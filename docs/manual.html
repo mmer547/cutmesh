@@ -240,6 +240,7 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <li><code>domain</code> は全領域を合わせた外形です（流体と固体の両方を含む閉曲面）。</li>
   <li>領域の形は <code>stl</code>（閉曲面）、<code>cylinder</code>、<code>box</code> のどれか 1 つです。<code>type</code> は <code>solid</code>（既定）か <code>fluid</code> で、<code>regionProperties</code> に書かれます。</li>
   <li>領域どうしは重ねられません（入れ子も不可）。<code>rotatingZones</code> とは一緒に使えません（分割すると回転ゾーンが別の領域になるため）。</li>
+  <li><code>regions</code> を外して同じケースに作り直すと、前回 cutmesh が書いた <code>regionProperties</code> は消します（自分で書いたファイルは消さずに警告します）。</li>
   <li>領域の鋭い辺はセル寸法程度で面取りされることがあります。<code>surfaceLevel</code> で領域の表面を細かくしてください（例：半径 5 セルの円筒で体積の誤差 1% 程度）。</li>
 </ul>
 <pre><code>python -m cutmesh meshDict.json

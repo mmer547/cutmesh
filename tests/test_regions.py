@@ -90,6 +90,28 @@ class Regions(unittest.TestCase):
             for n in (b"air", b"heater", b"rod"):
                 self.assertIn(n, zones)
 
+    def test_region_properties_removed_without_regions(self):
+        """remeshed into the same case without regions: the regionProperties cutmesh wrote goes
+        (tools would still take the case for a multi-region one); one the user wrote stays"""
+        with tempfile.TemporaryDirectory() as d:
+            md = write_case(d, case="case", baseCellSize=0.08)
+            rp = os.path.join(d, "case", "constant", "regionProperties")
+            run(md, check=False, log=lambda s: None)
+            self.assertTrue(os.path.exists(rp))
+            md_ = json.load(open(md))
+            del md_["regions"]
+            json.dump(md_, open(md, "w"))
+            msgs = []
+            run(md, check=False, log=msgs.append)
+            self.assertFalse(os.path.exists(rp))
+            self.assertTrue(any("regionProperties: removed" in m for m in msgs))
+            with open(rp, "w") as f:                       # the user's own file
+                f.write("regions ( fluid (air) solid (wall) );\n")
+            msgs = []
+            run(md, check=False, log=msgs.append)
+            self.assertTrue(os.path.exists(rp))
+            self.assertTrue(any("WARNING: constant/regionProperties" in m for m in msgs))
+
     def test_input_errors(self):
         with tempfile.TemporaryDirectory() as d:
             write_case(d)
