@@ -68,7 +68,8 @@ window.MESHDICT_SCHEMA = {
      "items": {
       "type": "string",
       "minLength": 1
-     }
+     },
+     "x-widget": "solidList"
     },
     "names": {
      "type": "object",
@@ -87,7 +88,8 @@ window.MESHDICT_SCHEMA = {
        "zmin",
        "zmax"
       ]
-     }
+     },
+     "x-widget": "json"
     },
     "seed": {
      "type": "array",
@@ -307,7 +309,8 @@ window.MESHDICT_SCHEMA = {
        "type": "string",
        "minLength": 1
       },
-      "minItems": 1
+      "minItems": 1,
+      "x-widget": "solidList"
      },
      "levels": {
       "type": "array",
@@ -327,7 +330,8 @@ window.MESHDICT_SCHEMA = {
          "minimum": 0
         }
        ]
-      }
+      },
+      "x-widget": "json"
      }
     }
    },
@@ -1029,7 +1033,8 @@ window.MESHDICT_SCHEMA = {
         "exclusiveMinimum": 0
        }
       }
-     }
+     },
+     "x-widget": "json"
     },
     "relativeSizes": {
      "type": "boolean",

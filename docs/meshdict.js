@@ -31,6 +31,7 @@
     remove: ["消す", "Remove"],
     addZone: ["＋ 回転ゾーンを足す", "＋ Add rotating zone"],
     addRegion: ["＋ 細分化領域を足す", "＋ Add refinement region"],
+    addBand: ["＋ 距離帯を足す", "＋ Add distance band"],
     zoneShape: ["ゾーンの形", "Zone shape"],
     shape: ["形:", "Shape"],
     cylinder: [" 円筒", " Cylinder"],
@@ -591,10 +592,10 @@
       type: "button", class: "btn mdf-small", onclick: function () {
         var a = getAt(path); if (!Array.isArray(a)) a = [];
         a.push(key === "rotatingZones" ? { name: "rotor" + (a.length ? a.length : ""), cylinder: {} } :
-          { cylinder: {}, level: 1 });
+          key === "distanceRefinement" ? { patches: [], levels: [] } : { cylinder: {}, level: 1 });
         setAt(path, a); rerender();
       }
-    }, key === "rotatingZones" ? ui.addZone : ui.addRegion));
+    }, key === "rotatingZones" ? ui.addZone : key === "distanceRefinement" ? ui.addBand : ui.addRegion));
     return wrap;
   }
 

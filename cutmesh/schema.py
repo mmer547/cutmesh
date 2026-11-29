@@ -124,13 +124,13 @@ def _top(D):
                 "取り除く物体の STL（閉曲面。solid 名が壁のパッチ名。箱の面にかかっても、物体どうしが重なってもよい）",
                 "STLs of the bodies to take out (watertight; solid names become wall patches; they may cut the "
                 "box faces and each other)",
-            ), [], items={"type": "string", "minLength": 1}),
+            ), [], items={"type": "string", "minLength": 1}, widget="solidList"),
             "names": _p("object", (
                 "箱の面のパッチ名（xmin, xmax, ymin, ymax, zmin, zmax → 名前。同じ名前の面は 1 つのパッチ。型は"
                 " patchTypes で指定がなければ patch）",
                 "Patch names of the box faces (xmin, xmax, ymin, ymax, zmin, zmax -> name; faces with one name "
                 "make one patch, of type patch unless patchTypes says otherwise)",
-            ), {}, additionalProperties={"type": "string", "minLength": 1},
+            ), {}, additionalProperties={"type": "string", "minLength": 1}, widget="json",
                 propertyNames={"enum": ["xmin", "xmax", "ymin", "ymax", "zmin", "zmax"]}),
             "seed": _vec3((
                 "種点：この点を含む流体の領域だけを残す（物体の中の閉じた空洞などを除く）",
@@ -206,11 +206,12 @@ def _top(D):
         items={"type": "object", "required": ["patches", "levels"], "additionalProperties": False,
                "properties": {
                    "patches": _p("array", ("距離を測るパッチ名", "Patches the distance is measured from"),
-                                 has_default=False, items={"type": "string", "minLength": 1}, minItems=1),
+                                 has_default=False, items={"type": "string", "minLength": 1}, minItems=1,
+                                 widget="solidList"),
                    "levels": _p("array", (
                        "[距離, レベル] の組の並び（例 [[0.05, 4], [0.2, 3]]）",
                        "List of [distance, level] pairs (e.g. [[0.05, 4], [0.2, 3]])",
-                   ), has_default=False, minItems=1,
+                   ), has_default=False, minItems=1, widget="json",
                        items={"type": "array", "minItems": 2, "maxItems": 2,
                               "prefixItems": [{"type": "number", "exclusiveMinimum": 0},
                                               {"type": "integer", "minimum": 0}]})}}))
@@ -580,7 +581,7 @@ def _layers(LD):
             "Number of layers, expansion ratio and thickness per patch (patch name -> the values to override). "
             "The patches listed get layers too.",
         ),
-          additionalProperties={
+          widget="json", additionalProperties={
               "type": "object", "additionalProperties": False,
               "properties": {
                   "nLayers": {"type": "integer", "minimum": 1},

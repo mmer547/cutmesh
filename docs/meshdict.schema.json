@@ -67,7 +67,8 @@
      "items": {
       "type": "string",
       "minLength": 1
-     }
+     },
+     "x-widget": "solidList"
     },
     "names": {
      "type": "object",
@@ -86,7 +87,8 @@
        "zmin",
        "zmax"
       ]
-     }
+     },
+     "x-widget": "json"
     },
     "seed": {
      "type": "array",
@@ -306,7 +308,8 @@
        "type": "string",
        "minLength": 1
       },
-      "minItems": 1
+      "minItems": 1,
+      "x-widget": "solidList"
      },
      "levels": {
       "type": "array",
@@ -326,7 +329,8 @@
          "minimum": 0
         }
        ]
-      }
+      },
+      "x-widget": "json"
      }
     }
    },
@@ -1028,7 +1032,8 @@
         "exclusiveMinimum": 0
        }
       }
-     }
+     },
+     "x-widget": "json"
     },
     "relativeSizes": {
      "type": "boolean",
