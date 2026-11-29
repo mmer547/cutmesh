@@ -22,7 +22,7 @@ from cutmesh.layers import add_layers                         # noqa: E402
 from cutmesh.mesher import load_config, generate              # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "benchmark", "repro"))
-from junction_dent import channel_stl, wall_error, C, R, D    # noqa: E402
+from junction_dent import channel_stl, wall_error, D          # noqa: E402
 
 
 def channel_mesh(hfrac, nz, layers=0):

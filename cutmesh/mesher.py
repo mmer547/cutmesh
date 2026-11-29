@@ -13,6 +13,7 @@ from .geometry import (Surface, Cylinder, Box, SurfaceZone, FeatureSet, read_stl
 from .octree import Octree
 from .cylbase import CylindricalBase
 from .cutcell import CutContext, split_components
+from .external import domain_solids
 from .polymesh import write_polymesh
 from .featclip import PlaneClip, clip_cell, clipped_face, make_alloc
 from .config import validate_config, check_names, upgrade_keys, ConfigError  # noqa: F401
@@ -2323,7 +2324,9 @@ def generate(cfg, log=print):
     T = Timer(log)
     log(f"cutmesh {__version__}")
     validate_config(cfg, log)
-    dom = Surface(read_stl(_rel(cfg, cfg["domain"])), log=log, what="domain STL")
+    solids, dom_types = domain_solids(cfg, log)
+    dom = Surface(solids, log=log, what="domain STL")
+    del solids
     check_names(cfg, dom.names, log)
     rp = dom.repair
     if cfg["strictInput"] and (rp["openEdges"] or rp["nonManifoldEdges"]):
@@ -3860,14 +3863,24 @@ def generate(cfg, log=print):
     from scipy.sparse.csgraph import connected_components
     ncomp, lab = connected_components(coo_matrix((np.ones(len(i_own)), (i_own, i_nei)), shape=(nC, nC)),
                                       directed=False)
+    seed = (cfg.get("externalFlow") or {}).get("seed")
     if ncomp > 1:
         ann, avv = gather(np.concatenate([i_occ, b_occ]))
         Cf_, Sf_ = diagnose._face_geometry(P, (ann, avv))
-        _, Vc = quality.cell_geometry(nC, np.concatenate([i_own, b_own]), i_nei, Cf_, Sf_)
+        Cc, Vc = quality.cell_geometry(nC, np.concatenate([i_own, b_own]), i_nei, Cf_, Sf_)
         del ann, avv, Cf_, Sf_
         vol = np.bincount(lab, np.abs(Vc), ncomp)
-        drop = vol < cfg["minRegionVolume"] * vol.sum()
-        drop[np.argmax(vol)] = False            # never the main fluid region
+        if seed is not None:
+            # only the region holding the seed point (the cell centre nearest to it)
+            ds, ks = cKDTree(Cc).query(np.asarray(seed, float))
+            if ds > h0:
+                log(f"WARNING: the seed point is {ds:.3g} from the nearest cell (outside the fluid?)")
+            drop = np.arange(ncomp) != lab[ks]
+            log(f"seed point: the fluid region holding it kept, {int(drop.sum())} other regions removed")
+        else:
+            drop = vol < cfg["minRegionVolume"] * vol.sum()
+            drop[np.argmax(vol)] = False            # never the main fluid region
+        del Cc
         if drop.any():
             kc = ~drop[lab]
             new = np.cumsum(kc) - 1
@@ -3915,7 +3928,8 @@ def generate(cfg, log=print):
     for r, name in enumerate(dom.names):
         sel = np.nonzero(reg == r)[0]
         sel = sel[np.argsort(b_own[sel], kind="stable")]
-        patches.append(dict(name=name, type=ptypes.get(name, "wall"), startFace=start, nFaces=len(sel)))
+        patches.append(dict(name=name, type=ptypes.get(name, dom_types.get(name, "wall")), startFace=start,
+                            nFaces=len(sel)))
         b_order.append(sel)
         start += len(sel)
     b_order = np.concatenate(b_order)

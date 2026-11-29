@@ -158,7 +158,7 @@ def through_wall(dom, points, faces, owner, neighbour, samples=16, cos_opposite=
 
 def main(argv=None):
     import sys
-    from .geometry import Surface, read_stl
+    from .geometry import Surface
     from .mesher import load_config, _rel
     from .readfoam import read_mesh
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -167,7 +167,8 @@ def main(argv=None):
         return 0
     cfg = load_config(argv[0])
     case = argv[1] if len(argv) > 1 else _rel(cfg, cfg.get("case", "."))
-    dom = Surface(read_stl(_rel(cfg, cfg["domain"])), log=print, what="domain STL")
+    from .external import domain_solids
+    dom = Surface(domain_solids(cfg)[0], log=print, what="domain STL")
     m = read_mesh(case)
     st = {}
     n, X = through_wall(dom, m["points"], m["faces"], m["owner"], m["neighbour"],

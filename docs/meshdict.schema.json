@@ -5,17 +5,103 @@
  "description": "cutmesh の設定ファイル meshDict.json。_ または // で始まるキーはコメント。",
  "type": "object",
  "required": [
-  "domain",
   "baseCellSize"
  ],
  "properties": {
   "domain": {
    "type": "string",
-   "description": "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス",
+   "description": "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス。domain か externalFlow のどちらかが要る",
    "minLength": 1,
    "x-group": "basic",
    "x-widget": "stl",
    "x-doc": "md-basic"
+  },
+  "externalFlow": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から、manifold3d が要る）",
+   "additionalProperties": false,
+   "required": [
+    "box"
+   ],
+   "properties": {
+    "box": {
+     "type": "object",
+     "description": "外側の箱（座標軸に沿う）。面は xmin, xmax, ymin, ymax, zmin, zmax のパッチになる",
+     "required": [
+      "min",
+      "max"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "min": {
+       "type": "array",
+       "description": "最小の角（x, y, z）",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 3,
+       "maxItems": 3,
+       "x-widget": "vec3",
+       "x-unit": "m"
+      },
+      "max": {
+       "type": "array",
+       "description": "最大の角（各成分が min より大きい）",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 3,
+       "maxItems": 3,
+       "x-widget": "vec3",
+       "x-unit": "m"
+      }
+     }
+    },
+    "bodies": {
+     "type": "array",
+     "description": "取り除く物体の STL（閉曲面。solid 名が壁のパッチ名。箱の面にかかっても、物体どうしが重なってもよい）",
+     "default": [],
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "names": {
+     "type": "object",
+     "description": "箱の面のパッチ名（xmin, xmax, ymin, ymax, zmin, zmax → 名前。同じ名前の面は 1 つのパッチ。型は patchTypes で指定がなければ patch）",
+     "default": {},
+     "additionalProperties": {
+      "type": "string",
+      "minLength": 1
+     },
+     "propertyNames": {
+      "enum": [
+       "xmin",
+       "xmax",
+       "ymin",
+       "ymax",
+       "zmin",
+       "zmax"
+      ]
+     }
+    },
+    "seed": {
+     "type": "array",
+     "description": "種点：この点を含む流体の領域だけを残す（物体の中の閉じた空洞などを除く）",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3,
+     "x-widget": "vec3",
+     "x-unit": "m"
+    }
+   },
+   "x-group": "basic",
+   "x-doc": "md-external"
   },
   "baseCellSize": {
    "type": "number",
