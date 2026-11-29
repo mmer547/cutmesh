@@ -2,6 +2,16 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v1.1.0 (2026-11-29)
+
+**More local refinement and boundary-layer settings; no dent where a body meets a face on a grid plane.** The first version of the plan after v1.0.0 ([#68](https://github.com/mmer547/cutmesh/issues/68)). A meshDict without the new keys means what it meant before.
+- **Box refinement**: an item of `refinementRegions` takes `"box": {"min": [x, y, z], "max": [x, y, z]}` (an axis-aligned box, such as a wake region). With a `cylinder` as well, both are refined.
+- **First layer thickness**: `addLayers.firstLayerThickness` gives the thickness of the layer at the wall (instead of `finalLayerThickness`; the innermost layer is then the first × `expansionRatio`^(nLayers−1)). Both together are an input error.
+- **Boundary layers per patch**: `addLayers.patchLayers` sets `nLayers`, `expansionRatio` and the thickness per patch. Patches with the same settings get their layers together, the thickest first; layers made earlier keep their shape.
+
+**The dent fix.** Where a flat face of the domain lies on a grid plane and a body meets it (a cylinder through the side wall of a channel, a body standing on a floor), the body's wall was dented by up to a cell. In a 2D mesh one cell thick the whole wall was dented and the boundary layers came out arrow-shaped. On the DFG 2D-1 shape (D/20) the wall vertices were up to 0.82 h outside the circle; they are now within 0.001 h (1, 2 and 4 cells thick, also with 4 layers).
+On faces with only grid vertices on the plane and inside the body, the vertices on the plane count as fluid and the face is split along the chord between the vertices on the body. The workaround (`featureSnapTolerance` and the like at 0.85) is no longer needed. **Meshes of such shapes change.** Among the public examples, the meshes of six stirred-tank cases, `helical_coil` and `pin_fins` (pins standing on a floor) change. The quality gate passes on every case of `showcase` and `synthetic`; the stirred tanks and `helical_coil` keep their quality measures (cells, volume, non-orthogonality, skewness), and `pin_fins` goes from 63287 to 63365 cells, its volume from +0.06% to +0.07% of the STL's.
+
 ## v1.0.3 (2026-11-28)
 
 **Catching mesh degradation in the benchmark.** The public benchmark now catches the degradation seen on the DrivAer mesh of [#71](https://github.com/mmer547/cutmesh/issues/71), where the faces with an adjacent cell volume ratio below 0.01 rose from 17 to 57 ([#72](https://github.com/mmer547/cutmesh/pull/72)).

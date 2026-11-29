@@ -40,6 +40,10 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-11-29">2026-11-29</time><span class="ver">v1.1.0</span>
+    <p><strong>局所細分化と境界層の設定を増やし、平面に物体が接する所の壁のへこみを直す。</strong>v1.0.0 以降の計画（<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>）の最初の版です。新しいキーを省いた meshDict は、これまでと同じ意味です。
+    <code>refinementRegions</code> に直方体 <code>"box": {"min": [...], "max": [...]}</code>（後流の領域など）、<code>addLayers</code> に壁に接する層の厚さ <code>firstLayerThickness</code>（<code>finalLayerThickness</code> の代わり）と、パッチごとの層数・成長率・厚さ <code>patchLayers</code> を加えました。
+    領域の境界の平らな面が格子の面と一致し、そこに物体が接する所（流路の側壁を貫く円柱、床に立つ物体）で物体の壁が最大でセル寸法程度へこんでいたのを直しました。DFG 2D-1 の形（D/20）で、壁の頂点は円から最大 0.82 h 外へ出ていましたが、0.001 h 以内になります。<strong>このような形のケースはメッシュが変わります</strong>（公開の例では攪拌槽の 6 例、<code>helical_coil</code>、<code>pin_fins</code>。品質ゲートは全例で合格）。</p></li>
   <li><time datetime="2026-11-28">2026-11-28</time><span class="ver">v1.0.3</span>
     <p><strong>ベンチマークで格子の悪化を捕まえる。</strong><a href="https://github.com/mmer547/cutmesh/issues/71">#71</a> の DrivAer のメッシュで、隣接セルの体積比が 0.01 未満の面が 17 から 57 に増えた悪化を、公開のベンチマークで捕まえられるようにしました（<a href="https://github.com/mmer547/cutmesh/pull/72">#72</a>）。
     内部面の隣接体積比（0.01 未満と 0.05 未満の面の数）と、最小セル体積を最小格子幅の 3 乗で割った値を測り、品質ゲート（<code>--gate</code>）で基準と比べます。車輪と車体のすきまのスイート <code>wheel_gaps</code> と、DrivAer の設定で作るスイート <code>drivaer_settings</code> を加えました。メッシャー本体は変えておらず、メッシュは変わりません。</p></li>
