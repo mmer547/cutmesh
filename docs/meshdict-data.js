@@ -6,17 +6,105 @@ window.MESHDICT_SCHEMA = {
  "description": "cutmesh の設定ファイル meshDict.json。_ または // で始まるキーはコメント。",
  "type": "object",
  "required": [
-  "domain",
   "baseCellSize"
  ],
  "properties": {
   "domain": {
    "type": "string",
-   "description": "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス",
+   "description": "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス。domain か externalFlow のどちらかが要る",
    "minLength": 1,
    "x-group": "basic",
    "x-widget": "stl",
    "x-doc": "md-basic"
+  },
+  "externalFlow": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から、manifold3d が要る）",
+   "additionalProperties": false,
+   "required": [
+    "box"
+   ],
+   "properties": {
+    "box": {
+     "type": "object",
+     "description": "外側の箱（座標軸に沿う）。面は xmin, xmax, ymin, ymax, zmin, zmax のパッチになる",
+     "required": [
+      "min",
+      "max"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "min": {
+       "type": "array",
+       "description": "最小の角（x, y, z）",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 3,
+       "maxItems": 3,
+       "x-widget": "vec3",
+       "x-unit": "m"
+      },
+      "max": {
+       "type": "array",
+       "description": "最大の角（各成分が min より大きい）",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 3,
+       "maxItems": 3,
+       "x-widget": "vec3",
+       "x-unit": "m"
+      }
+     }
+    },
+    "bodies": {
+     "type": "array",
+     "description": "取り除く物体の STL（閉曲面。solid 名が壁のパッチ名。箱の面にかかっても、物体どうしが重なってもよい）",
+     "default": [],
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "x-widget": "solidList"
+    },
+    "names": {
+     "type": "object",
+     "description": "箱の面のパッチ名（xmin, xmax, ymin, ymax, zmin, zmax → 名前。同じ名前の面は 1 つのパッチ。型は patchTypes で指定がなければ patch）",
+     "default": {},
+     "additionalProperties": {
+      "type": "string",
+      "minLength": 1
+     },
+     "propertyNames": {
+      "enum": [
+       "xmin",
+       "xmax",
+       "ymin",
+       "ymax",
+       "zmin",
+       "zmax"
+      ]
+     },
+     "x-widget": "json"
+    },
+    "seed": {
+     "type": "array",
+     "description": "種点：この点を含む流体の領域だけを残す（物体の中の閉じた空洞などを除く）",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3,
+     "x-widget": "vec3",
+     "x-unit": "m"
+    }
+   },
+   "x-group": "basic",
+   "x-doc": "md-external"
   },
   "baseCellSize": {
    "type": "number",
@@ -196,6 +284,54 @@ window.MESHDICT_SCHEMA = {
       "type": "integer",
       "description": "細分化レベル",
       "minimum": 0
+     }
+    }
+   },
+   "x-group": "refine",
+   "x-doc": "md-refine"
+  },
+  "distanceRefinement": {
+   "type": "array",
+   "description": "パッチからの距離帯別の細分化：patches から距離 distance 以内をレベル level まで細かくする（levels は [distance, level] の組。v1.2.0 から）",
+   "default": [],
+   "items": {
+    "type": "object",
+    "required": [
+     "patches",
+     "levels"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "patches": {
+      "type": "array",
+      "description": "距離を測るパッチ名",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      },
+      "minItems": 1,
+      "x-widget": "solidList"
+     },
+     "levels": {
+      "type": "array",
+      "description": "[距離, レベル] の組の並び（例 [[0.05, 4], [0.2, 3]]）",
+      "minItems": 1,
+      "items": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "prefixItems": [
+        {
+         "type": "number",
+         "exclusiveMinimum": 0
+        },
+        {
+         "type": "integer",
+         "minimum": 0
+        }
+       ]
+      },
+      "x-widget": "json"
      }
     }
    },
@@ -897,7 +1033,8 @@ window.MESHDICT_SCHEMA = {
         "exclusiveMinimum": 0
        }
       }
-     }
+     },
+     "x-widget": "json"
     },
     "relativeSizes": {
      "type": "boolean",
@@ -1068,6 +1205,95 @@ window.MESHDICT_SCHEMA = {
  ]
 };
 window.MESHDICT_EXAMPLES = {
+ "buildings/meshDict.json": {
+  "_comment": "Wind around two buildings (externalFlow, v1.2.0): python -m cutmesh meshDict.json. Needs manifold3d. buildings.stl: python make_geometry.py",
+  "externalFlow": {
+   "box": {
+    "min": [
+     -60,
+     -50,
+     0
+    ],
+    "max": [
+     140,
+     60,
+     90
+    ]
+   },
+   "bodies": [
+    "buildings.stl"
+   ],
+   "names": {
+    "xmin": "inlet",
+    "xmax": "outlet",
+    "zmin": "ground",
+    "ymin": "sides",
+    "ymax": "sides",
+    "zmax": "top"
+   },
+   "seed": [
+    -50,
+    0,
+    40
+   ]
+  },
+  "baseCellSize": 8.0,
+  "patchTypes": {
+   "ground": "wall",
+   "sides": "symmetry",
+   "top": "symmetry"
+  },
+  "surfaceRefinement": {
+   "tower": 3,
+   "block": 3
+  },
+  "distanceRefinement": [
+   {
+    "patches": [
+     "tower",
+     "block"
+    ],
+    "levels": [
+     [
+      3.0,
+      3
+     ],
+     [
+      12.0,
+      2
+     ]
+    ]
+   }
+  ],
+  "refinementRegions": [
+   {
+    "box": {
+     "min": [
+      -5,
+      -15,
+      0
+     ],
+     "max": [
+      90,
+      25,
+      40
+     ]
+    },
+    "level": 1
+   }
+  ],
+  "addLayers": {
+   "patches": [
+    "tower",
+    "block"
+   ],
+   "nLayers": 3,
+   "firstLayerThickness": 0.1,
+   "relativeSizes": false,
+   "expansionRatio": 1.3
+  },
+  "case": "case"
+ },
  "stirred_tank/meshDict.json": {
   "domain": "tank.stl",
   "baseCellSize": 0.0125,

@@ -16,8 +16,8 @@ from scipy.spatial import cKDTree
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 
-from cutmesh.mesher import load_config, generate, _rel                      # noqa: E402
-from cutmesh.geometry import Surface, Cylinder, read_stl, sample_segments, cylinder_features  # noqa: E402
+from cutmesh.mesher import load_config, generate                            # noqa: E402
+from cutmesh.geometry import Surface, Cylinder, sample_segments, cylinder_features  # noqa: E402
 
 
 def edge_samples(P, nn, vv, faces, spacing):
@@ -67,7 +67,8 @@ def main(argv):
     nC = int(max(R["owner"].max(), R["neighbour"].max())) + 1
     print(f"{nC} cells, hmin {hmin * 1e3:g} mm")
 
-    dom = Surface(read_stl(_rel(cfg, cfg["domain"])), log=print, what="domain STL")
+    from cutmesh.external import domain_solids
+    dom = Surface(domain_solids(cfg)[0], log=print, what="domain STL")
     dom.build_search(2 * hmin)
     seg = dom.feature_edges(cfg.get("featureAngle", 30.0))
     fs = sample_segments(seg, hmin / 4)

@@ -105,11 +105,39 @@ def _top(D):
 
     # ---- basic
     add("domain", _p("string", (
-        "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス",
+        "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス。"
+        "domain か externalFlow のどちらかが要る",
         "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch "
-        "names. The path is relative to meshDict.json.",
+        "names. The path is relative to meshDict.json. Either domain or externalFlow is required.",
     ), has_default=False,
                      group="basic", widget="stl", minLength=1, doc="md-basic"))
+    add("externalFlow", _p(["object", "null"], (
+        "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から、manifold3d が要る）",
+        "External-flow domain: the outer box with the bodies taken out, given instead of domain (since v1.2.0; "
+        "needs manifold3d).",
+    ), has_default=False, group="basic", doc="md-external",
+        additionalProperties=False, required=["box"],
+        properties={
+            "box": _box(("外側の箱（座標軸に沿う）。面は xmin, xmax, ymin, ymax, zmin, zmax のパッチになる",
+                         "Outer box (axis-aligned); its faces become the patches xmin, xmax, ymin, ymax, zmin, zmax")),
+            "bodies": _p("array", (
+                "取り除く物体の STL（閉曲面。solid 名が壁のパッチ名。箱の面にかかっても、物体どうしが重なってもよい）",
+                "STLs of the bodies to take out (watertight; solid names become wall patches; they may cut the "
+                "box faces and each other)",
+            ), [], items={"type": "string", "minLength": 1}, widget="solidList"),
+            "names": _p("object", (
+                "箱の面のパッチ名（xmin, xmax, ymin, ymax, zmin, zmax → 名前。同じ名前の面は 1 つのパッチ。型は"
+                " patchTypes で指定がなければ patch）",
+                "Patch names of the box faces (xmin, xmax, ymin, ymax, zmin, zmax -> name; faces with one name "
+                "make one patch, of type patch unless patchTypes says otherwise)",
+            ), {}, additionalProperties={"type": "string", "minLength": 1}, widget="json",
+                propertyNames={"enum": ["xmin", "xmax", "ymin", "ymax", "zmin", "zmax"]}),
+            "seed": _vec3((
+                "種点：この点を含む流体の領域だけを残す（物体の中の閉じた空洞などを除く）",
+                "Seed point: only the fluid region holding it is kept (removes closed cavities in bodies and "
+                "the like)",
+            ), has_default=False, unit="m"),
+        }))
     add("baseCellSize", _p("number", (
         "レベル 0 のセルの辺長。レベル L のセルは baseCellSize / 2^L",
         "Level 0 cell edge length. The size at level L is baseCellSize / 2^L.",
@@ -169,6 +197,24 @@ def _top(D):
                                                "Refinement level",
                                            ), has_default=False,
                                                        minimum=0)}}))
+    add("distanceRefinement", _p("array", (
+        "パッチからの距離帯別の細分化：patches から距離 distance 以内をレベル level まで細かくする"
+        "（levels は [distance, level] の組。v1.2.0 から）",
+        "Refinement in distance bands around patches: within each distance of the patches, refine to its "
+        "level (levels: [distance, level] pairs; since v1.2.0)",
+    ), D["distanceRefinement"], group="refine", doc="md-refine",
+        items={"type": "object", "required": ["patches", "levels"], "additionalProperties": False,
+               "properties": {
+                   "patches": _p("array", ("距離を測るパッチ名", "Patches the distance is measured from"),
+                                 has_default=False, items={"type": "string", "minLength": 1}, minItems=1,
+                                 widget="solidList"),
+                   "levels": _p("array", (
+                       "[距離, レベル] の組の並び（例 [[0.05, 4], [0.2, 3]]）",
+                       "List of [distance, level] pairs (e.g. [[0.05, 4], [0.2, 3]])",
+                   ), has_default=False, minItems=1, widget="json",
+                       items={"type": "array", "minItems": 2, "maxItems": 2,
+                              "prefixItems": [{"type": "number", "exclusiveMinimum": 0},
+                                              {"type": "integer", "minimum": 0}]})}}))
     add("bufferLayers", _p("integer", (
         "レベルの遷移ごとのバッファセルの数。1 にするとセル数が減る",
         "Number of buffer cells at each level transition. Set to 1 to reduce the cell count.",
@@ -535,7 +581,7 @@ def _layers(LD):
             "Number of layers, expansion ratio and thickness per patch (patch name -> the values to override). "
             "The patches listed get layers too.",
         ),
-          additionalProperties={
+          widget="json", additionalProperties={
               "type": "object", "additionalProperties": False,
               "properties": {
                   "nLayers": {"type": "integer", "minimum": 1},
@@ -649,7 +695,7 @@ def meshdict_schema(language="ja"):
             "comments.",
         ),
         "type": "object",
-        "required": ["domain", "baseCellSize"],
+        "required": ["baseCellSize"],
         "properties": {k: props[k] for k in keys},
         "patternProperties": {"^(_|//)": {"description": ("コメント（無視される）", "Comment (ignored)")}},
         "additionalProperties": False,

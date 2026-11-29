@@ -13,6 +13,7 @@ from .geometry import (Surface, Cylinder, Box, SurfaceZone, FeatureSet, read_stl
 from .octree import Octree
 from .cylbase import CylindricalBase
 from .cutcell import CutContext, split_components
+from .external import domain_solids
 from .polymesh import write_polymesh
 from .featclip import PlaneClip, clip_cell, clipped_face, make_alloc
 from .config import validate_config, check_names, upgrade_keys, ConfigError  # noqa: F401
@@ -45,6 +46,7 @@ DEFAULTS = {
     "exactFeatureCut": True,    # cut the cells at convex feature edges by clipping with the STL planes (featclip)
     "surfaceRefinement": {},
     "refinementRegions": [],
+    "distanceRefinement": [],   # [{patches, levels: [[distance, level], ...]}]: bands around patches
     "patchTypes": {},
     "rotatingZones": [],
     "writeMRFProperties": True,
@@ -962,6 +964,27 @@ def faces_on_plane(dom, feat, pts, phi, signs, fptr, fverts, f_key, f_cell, cls,
     return set(keys.tolist()), nre
 
 
+def seed_cell(x, Cc, Cf, Sf, own, nei, bown, k=32):
+    """the cell holding the point x: of the k cells with centres nearest to x, the one where
+    x is farthest inside all its faces (Cf, Sf: internal faces first, then boundary faces,
+    Sf pointing out of own) -> (cell, distance outside it: <= 0 inside)"""
+    k = min(k, len(Cc))
+    _, cand = cKDTree(Cc).query(x, k=k)
+    cand = np.atleast_1d(cand)
+    nI = len(nei)
+    allown = np.concatenate([own, bown])
+    worst = np.full(len(cand), -np.inf)
+    for j, c in enumerate(cand.tolist()):
+        fo = np.flatnonzero(allown == c)                      # faces pointing out of c
+        fi = np.flatnonzero(nei == c)                         # internal faces pointing into c
+        n = np.concatenate([Sf[fo], -Sf[fi]])
+        f = np.concatenate([Cf[fo], Cf[fi]])
+        n /= np.maximum(np.linalg.norm(n, axis=1), 1e-300)[:, None]
+        worst[j] = float(np.max(np.einsum("ij,ij->i", x - f, n)))
+    j = int(np.argmin(worst))
+    return int(cand[j]), worst[j]
+
+
 def surface_contact(dom, pts, phi, cells, faces_of, csize, push=0.2, face_ok=None, csr=None):
     """Faces touching the surface along more than a vertex (vertices with phi == 0,
     typically snapped onto a wall next to a concave edge).  Interpolating phi there
@@ -1251,6 +1274,18 @@ def _exact_sources():
     """whether refine's surface sources can be the surfaces themselves (Rust)"""
     return (_core is not None and hasattr(getattr(_core, "TriMesh", None), "distance_below")
             and hasattr(getattr(_core, "SegSet", None), "distance_below"))
+
+
+class _Inflated:
+    """a surface source grown by a distance d: the distance to the geometry minus d (0 within
+    d), as the refinement queries it (distanceRefinement)"""
+
+    def __init__(self, src, d):
+        self.src, self.d = src, float(d)
+
+    def query(self, c, distance_upper_bound=np.inf, workers=-1):
+        dd, _ = self.src.query(c, distance_upper_bound=distance_upper_bound + self.d, workers=workers)
+        return np.maximum(np.asarray(dd, float) - self.d, 0.0), None
 
 
 class _NearSource:
@@ -2323,7 +2358,9 @@ def generate(cfg, log=print):
     T = Timer(log)
     log(f"cutmesh {__version__}")
     validate_config(cfg, log)
-    dom = Surface(read_stl(_rel(cfg, cfg["domain"])), log=log, what="domain STL")
+    solids, dom_types = domain_solids(cfg, log)
+    dom = Surface(solids, log=log, what="domain STL")
+    del solids
     check_names(cfg, dom.names, log)
     rp = dom.repair
     if cfg["strictInput"] and (rp["openEdges"] or rp["nonManifoldEdges"]):
@@ -2345,7 +2382,9 @@ def generate(cfg, log=print):
             regions.append((Cylinder(c["point1"], c["point2"], c["radius"]), int(r["level"])))
         if "box" in r:
             regions.append((Box(r["box"]["min"], r["box"]["max"]), int(r["level"])))
-    Lmax = int(max([region_level.max(), flevel] + [max(z["surfaceLevel"], z["volumeLevel"]) for z in zones]
+    dist_levels = [int(lv) for dr in cfg["distanceRefinement"] for _, lv in dr["levels"]]
+    Lmax = int(max([region_level.max(), flevel] + dist_levels
+                   + [max(z["surfaceLevel"], z["volumeLevel"]) for z in zones]
                    + [int(z["wallProximity"]["level"]) for z in zones if z["wallProximity"]]
                    + ([int(cfg["gapRefinement"]["level"])] if cfg.get("gapRefinement") else [])
                    + ([_auto_gap_spec(cfg, sref)[1]] if cfg.get("autoGapRefinement") else [])
@@ -2387,6 +2426,23 @@ def generate(cfg, log=print):
                 p, _ = dom.samples(h0 / 2 ** region_level[r] / 2, regions=[r], ordered=False)
                 src = _points_kd(p)
             ssrc.append((src, int(region_level[r]), nbuf))
+    for dr in cfg["distanceRefinement"]:
+        # bands around patches: within each distance, that level
+        rr = [dom.names.index(n) for n in dr["patches"] if n in dom.names]
+        if not rr:
+            log(f"WARNING: distanceRefinement: none of the patches {dr['patches']} is in the domain")
+            continue
+        sel = np.isin(dom.region, rr)
+        lv_max = max(int(lv) for _, lv in dr["levels"])
+        if exact_src:
+            src = _NearSource(_core.TriMesh(np.ascontiguousarray(dom.tris[sel])).distance_below)
+        else:
+            p, _ = dom.samples(h0 / 2 ** lv_max / 2, regions=rr, ordered=False)
+            src = _points_kd(p)
+        for dist, lv in dr["levels"]:
+            ssrc.append((_Inflated(src, dist), int(lv), nbuf))
+        log(f"distance refinement around {[dom.names[r] for r in rr]}: "
+            + ", ".join(f"level {int(lv)} within {float(dist):g}" for dist, lv in dr["levels"]))
     T.mark("surface sources")
     if cfg.get("autoGapRefinement"):
         nacross, lag = _auto_gap_spec(cfg, sref)
@@ -3860,14 +3916,25 @@ def generate(cfg, log=print):
     from scipy.sparse.csgraph import connected_components
     ncomp, lab = connected_components(coo_matrix((np.ones(len(i_own)), (i_own, i_nei)), shape=(nC, nC)),
                                       directed=False)
+    seed = (cfg.get("externalFlow") or {}).get("seed")
     if ncomp > 1:
         ann, avv = gather(np.concatenate([i_occ, b_occ]))
         Cf_, Sf_ = diagnose._face_geometry(P, (ann, avv))
-        _, Vc = quality.cell_geometry(nC, np.concatenate([i_own, b_own]), i_nei, Cf_, Sf_)
-        del ann, avv, Cf_, Sf_
+        Cc, Vc = quality.cell_geometry(nC, np.concatenate([i_own, b_own]), i_nei, Cf_, Sf_)
         vol = np.bincount(lab, np.abs(Vc), ncomp)
-        drop = vol < cfg["minRegionVolume"] * vol.sum()
-        drop[np.argmax(vol)] = False            # never the main fluid region
+        if seed is not None:
+            # only the region holding the seed point: the cell it lies in (not the nearest
+            # centre, which across a thin wall can be a finer cell of the other region)
+            ks, out = seed_cell(np.asarray(seed, float), Cc, Cf_, Sf_, i_own, i_nei, b_own)
+            if out > 1e-6 * h0:
+                log(f"WARNING: the seed point is in no cell (outside the fluid?): the nearest one, {out:.3g}"
+                    " outside it, decides")
+            drop = np.arange(ncomp) != lab[ks]
+            log(f"seed point: the fluid region holding it kept, {int(drop.sum())} other regions removed")
+        else:
+            drop = vol < cfg["minRegionVolume"] * vol.sum()
+            drop[np.argmax(vol)] = False            # never the main fluid region
+        del Cc, ann, avv, Cf_, Sf_
         if drop.any():
             kc = ~drop[lab]
             new = np.cumsum(kc) - 1
@@ -3915,7 +3982,8 @@ def generate(cfg, log=print):
     for r, name in enumerate(dom.names):
         sel = np.nonzero(reg == r)[0]
         sel = sel[np.argsort(b_own[sel], kind="stable")]
-        patches.append(dict(name=name, type=ptypes.get(name, "wall"), startFace=start, nFaces=len(sel)))
+        patches.append(dict(name=name, type=ptypes.get(name, dom_types.get(name, "wall")), startFace=start,
+                            nFaces=len(sel)))
         b_order.append(sel)
         start += len(sel)
     b_order = np.concatenate(b_order)

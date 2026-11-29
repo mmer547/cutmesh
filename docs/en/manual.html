@@ -29,6 +29,7 @@
     <li><a href="#meshdict">meshDict.json</a>
       <ol>
         <li><a href="#md-basic">Basic</a></li>
+        <li><a href="#md-external">External flow</a></li>
         <li><a href="#md-refine">Refinement</a></li>
         <li><a href="#md-snap">Snapping and merging</a></li>
         <li><a href="#md-thin">Thin geometry</a></li>
@@ -116,7 +117,8 @@ python run.py                         # Also plot cross-sections → slice_z.png
 <h3 id="md-basic">Basic</h3>
 <div class="table-wrap"><table>
   <tr><th>Key</th><th>Description</th><th>Default</th></tr>
-  <tr><td><code>domain</code></td><td>Watertight STL of the fluid domain. Multiple solids are supported and their names become patch names. Accepts ASCII and binary.</td><td>Required</td></tr>
+  <tr><td><code>domain</code></td><td>Watertight STL of the fluid domain. Multiple solids are supported and their names become patch names. Accepts ASCII and binary.</td><td>Either <code>domain</code> or <code>externalFlow</code> is required</td></tr>
+  <tr><td><code>externalFlow</code></td><td>External-flow domain: the outer box with the bodies taken out (see <a href="#md-external">External flow</a>), given instead of <code>domain</code>. Since v1.2.0</td><td>None</td></tr>
   <tr><td><code>baseCellSize</code></td><td>Level 0 cell edge length [m]. The size at level L is <code>baseCellSize / 2^L</code>.</td><td>Required</td></tr>
   <tr><td><code>case</code></td><td>Output case directory</td><td><code>.</code></td></tr>
   <tr><td><code>patchTypes</code></td><td>Patch name → type (for example, <code>wall</code> or <code>patch</code>)</td><td>All <code>wall</code></td></tr>
@@ -126,6 +128,24 @@ python run.py                         # Also plot cross-sections → slice_z.png
   <tr><td><code>addLayers</code></td><td><a href="#layers">Boundary-layer</a> settings</td><td>None</td></tr>
 </table></div>
 
+<h3 id="md-external">External flow (externalFlow)</h3>
+<p>For the flow around a car or a building, give the outer box and the STLs of the bodies instead of a closed surface of the fluid domain (since v1.2.0). cutmesh takes the bodies out of the box with a mesh boolean and meshes the result as it meshes the STL of <code>domain</code>. The boolean uses <code>manifold3d</code>: install it with <code>pip install manifold3d</code>.</p>
+<pre><code>"externalFlow": {
+  "box": {"min": [-5, -4, 0], "max": [15, 4, 5]},
+  "bodies": ["car.stl"],
+  "names": {"xmin": "inlet", "xmax": "outlet", "zmin": "ground",
+            "ymin": "sides", "ymax": "sides", "zmax": "top"},
+  "seed": [-4, 0, 2]
+},
+"patchTypes": {"ground": "wall"}</code></pre>
+<ul>
+  <li><code>box</code>: the outer box (axis-aligned). Its faces become the patches <code>xmin</code>, <code>xmax</code>, <code>ymin</code>, <code>ymax</code>, <code>zmin</code> and <code>zmax</code>.</li>
+  <li><code>bodies</code>: STLs of the bodies to take out (watertight). Their solid names become wall patches. They may cut the box faces (a building sunk into the ground, wheels touching it) and each other; the lines where they meet become triangle edges, so they are caught as feature edges.</li>
+  <li><code>names</code>: patch names of the box faces. Faces given one name make one patch. Box faces are of type <code>patch</code> unless <code>patchTypes</code> says otherwise; bodies are <code>wall</code>.</li>
+  <li><code>seed</code>: seed point. Only the fluid region holding it is kept (removing closed cavities in bodies and the like). Without it, only small isolated regions are removed (<code>minRegionVolume</code>).</li>
+</ul>
+<p>Changing only the size of the outer box remeshes with the same patch names and types. Refine around the bodies with <code>surfaceRefinement</code> (the bodies' solid names), <code>distanceRefinement</code> (distance bands around them) and boxes in <code>refinementRegions</code> (the wake).</p>
+
 <h3 id="md-refine">Refinement</h3>
 <div class="table-wrap"><table>
   <tr><th>Key</th><th>Description</th><th>Default</th></tr>
@@ -133,6 +153,7 @@ python run.py                         # Also plot cross-sections → slice_z.png
   <tr><td><code>featureLevel</code></td><td>Refinement level near sharp feature edges (<code>null</code> uses the maximum surface level)</td><td><code>null</code></td></tr>
   <tr><td><code>featureAngle</code></td><td>Angle threshold for detecting feature edges [deg]</td><td>30</td></tr>
   <tr><td><code>refinementRegions</code></td><td>Volume refinement regions <code>[{"cylinder": {...}, "level": n}]</code> or <code>[{"box": {"min": [x, y, z], "max": [x, y, z]}, "level": n}]</code> (an axis-aligned box, such as a wake region; since v1.1.0)</td><td><code>[]</code></td></tr>
+  <tr><td><code>distanceRefinement</code></td><td>Refinement in distance bands around patches <code>[{"patches": ["car"], "levels": [[0.05, 5], [0.2, 4], [1.0, 3]]}]</code>: within each distance of the patches, refine to that level. Since v1.2.0</td><td><code>[]</code></td></tr>
   <tr><td><code>bufferLayers</code></td><td>Number of buffer cells per level transition. Set to 1 to reduce the cell count.</td><td>2</td></tr>
   <tr><td><code>gapRefinement</code></td><td>With <code>{"thickness": t, "level": L}</code>, refine walls to <code>L</code> where the fluid is thinner than <code>t</code>, such as at slot tips or in narrow channels.</td><td>None</td></tr>
   <tr><td><code>autoGapRefinement</code></td><td>With <code>{"cellsAcross": n, "maxLevel": L}</code> (or <code>true</code> for defaults), measure the gap width w along the wall normal and refine until <code>n</code> cells fit across the gap, up to level <code>L</code>. This preserves grooves, slits, and narrow gaps without a prescribed thickness.</td><td><code>n</code> = 3, <code>L</code> = maximum surface level + 2</td></tr>

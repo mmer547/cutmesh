@@ -13,6 +13,7 @@ dependencies = ["numpy", "scipy"]
 
 [project.optional-dependencies]
 plot = ["matplotlib"]
+external = ["manifold3d"]    # externalFlow: the box with the bodies taken out (mesh boolean)
 
 [project.scripts]
 cutmesh = "cutmesh.__main__:main"

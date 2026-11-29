@@ -101,8 +101,9 @@ def feature_edge_deviation(points, faces, nI, segments, hmin, k=24, chunk=200000
 
 def domain_feature_segments(meshdict_path):
     """the domain STL's feature edges with the meshDict's featureAngle"""
-    from cutmesh.mesher import load_config, _rel
-    from cutmesh.geometry import Surface, read_stl
+    from cutmesh.mesher import load_config
+    from cutmesh.geometry import Surface
     cfg = load_config(meshdict_path)
-    dom = Surface(read_stl(_rel(cfg, cfg["domain"])), log=lambda s: None, what="domain STL")
+    from cutmesh.external import domain_solids
+    dom = Surface(domain_solids(cfg)[0], log=lambda s: None, what="domain STL")
     return dom.feature_edges(cfg["featureAngle"])

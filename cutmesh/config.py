@@ -47,7 +47,7 @@ def upgrade_keys(cfg):
 
 
 # keys read by the mesher besides DEFAULTS (cutmesh/mesher.py)
-OTHER_KEYS = {"domain", "baseCellSize", "gapRefinement", "autoGapRefinement", "case",
+OTHER_KEYS = {"domain", "externalFlow", "baseCellSize", "gapRefinement", "autoGapRefinement", "case",
               "addLayers", "baseMesh"}
 ZONE_KEYS = {"name", "cylinder", "stl", "origin", "axis", "surfaceLevel", "volumeLevel", "omega",
              "nonRotatingPatches", "wallProximity", "conforming", "ami"}
@@ -186,6 +186,11 @@ class _Checker:
                 return False
             if isinstance(p.get("items"), dict):
                 return all([self.by_schema(x, p["items"], f"{name}[{i}]") for i, x in enumerate(v)])
+        if isinstance(v, dict) and "enum" in (p.get("propertyNames") or {}):
+            bad = [k for k in v if k not in p["propertyNames"]["enum"]]
+            if bad:
+                self.err(f"{name}: unknown keys {bad} (one of {', '.join(p['propertyNames']['enum'])})")
+                return False
         if isinstance(v, dict) and isinstance(p.get("additionalProperties"), dict) and "properties" not in p:
             return all([self.by_schema(x, p["additionalProperties"], f"{name}.{k}") for k, x in v.items()])
         if isinstance(v, dict) and "properties" in p:
@@ -275,11 +280,21 @@ def validate_config(cfg, log=None, layer_keys=None):
                + (f" ({note})" if note else "") + "; it will be removed in the next major version")
     c.unknown({k: v for k, v in cfg.items() if k not in ("_base", "_deprecated")}, set(DEFAULTS) | OTHER_KEYS, "")
 
-    for k in ("domain", "baseCellSize"):
-        if k not in cfg:
-            c.err(f"{k} is required")
+    if "baseCellSize" not in cfg:
+        c.err("baseCellSize is required")
+    ext = cfg.get("externalFlow")
+    if "domain" not in cfg and ext is None:
+        c.err("domain (an STL) or externalFlow (a box with bodies) is required")
+    if "domain" in cfg and ext is not None:
+        c.err("give domain or externalFlow, not both")
     if "domain" in cfg:
         c.file(cfg, cfg["domain"], "domain")
+    if ext is not None and c.by_schema(ext, _schema()["properties"]["externalFlow"], "externalFlow"):
+        b = ext.get("box")
+        if isinstance(b, dict):
+            c.box(b, "externalFlow.box")
+        for i, f in enumerate(ext.get("bodies", [])):
+            c.file(cfg, f, f"externalFlow.bodies[{i}]")
     if "baseCellSize" in cfg:
         c.num(cfg["baseCellSize"], "baseCellSize", lo=0, lo_open=True)
     if not isinstance(cfg.get("case", "."), str):
@@ -365,6 +380,32 @@ def validate_config(cfg, log=None, layer_keys=None):
                 c.err(f"{nm}: level is required")
             else:
                 c.int_(r["level"], f"{nm}.level")
+
+    drs = cfg["distanceRefinement"]
+    if c.list_(drs, "distanceRefinement"):
+        for i, dr in enumerate(drs):
+            nm = f"distanceRefinement[{i}]"
+            if not c.dict_(dr, nm):
+                continue
+            c.unknown(dr, {"patches", "levels"}, f"in {nm}: ")
+            for k in ("patches", "levels"):
+                if k not in dr:
+                    c.err(f"{nm}: {k} is required")
+            p = dr.get("patches")
+            if p is not None and not (isinstance(p, list) and p and all(isinstance(x, str) and x for x in p)):
+                c.err(f"{nm}.patches must be a non-empty list of patch names, got {p!r}")
+            lv = dr.get("levels")
+            if lv is not None:
+                if not (isinstance(lv, list) and lv):
+                    c.err(f"{nm}.levels must be a non-empty list of [distance, level] pairs, got {lv!r}")
+                else:
+                    for j, pair in enumerate(lv):
+                        if not (isinstance(pair, list) and len(pair) == 2):
+                            c.err(f"{nm}.levels[{j}] must be [distance, level], got {pair!r}")
+                            continue
+                        c.num(pair[0], f"{nm}.levels[{j}] distance", lo=0, lo_open=True)
+                        if c.int_(pair[1], f"{nm}.levels[{j}] level"):
+                            pair[1] = int(pair[1])
 
     zs = cfg["rotatingZones"]
     if c.list_(zs, "rotatingZones"):
@@ -494,3 +535,7 @@ def check_names(cfg, names, log):
     for k in al.get("patchLayers") or {}:
         if k not in have:
             warn("addLayers.patchLayers", k)
+    for dr in cfg.get("distanceRefinement") or []:
+        for k in dr.get("patches") or []:
+            if k not in have:
+                warn("distanceRefinement.patches", k)

@@ -5,17 +5,105 @@
  "description": "cutmesh configuration file (meshDict.json). Keys starting with _ or // are treated as comments.",
  "type": "object",
  "required": [
-  "domain",
   "baseCellSize"
  ],
  "properties": {
   "domain": {
    "type": "string",
-   "description": "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch names. The path is relative to meshDict.json.",
+   "description": "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch names. The path is relative to meshDict.json. Either domain or externalFlow is required.",
    "minLength": 1,
    "x-group": "basic",
    "x-widget": "stl",
    "x-doc": "md-basic"
+  },
+  "externalFlow": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "External-flow domain: the outer box with the bodies taken out, given instead of domain (since v1.2.0; needs manifold3d).",
+   "additionalProperties": false,
+   "required": [
+    "box"
+   ],
+   "properties": {
+    "box": {
+     "type": "object",
+     "description": "Outer box (axis-aligned); its faces become the patches xmin, xmax, ymin, ymax, zmin, zmax",
+     "required": [
+      "min",
+      "max"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "min": {
+       "type": "array",
+       "description": "Lower corner (x, y, z)",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 3,
+       "maxItems": 3,
+       "x-widget": "vec3",
+       "x-unit": "m"
+      },
+      "max": {
+       "type": "array",
+       "description": "Upper corner (each component greater than in min)",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 3,
+       "maxItems": 3,
+       "x-widget": "vec3",
+       "x-unit": "m"
+      }
+     }
+    },
+    "bodies": {
+     "type": "array",
+     "description": "STLs of the bodies to take out (watertight; solid names become wall patches; they may cut the box faces and each other)",
+     "default": [],
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "x-widget": "solidList"
+    },
+    "names": {
+     "type": "object",
+     "description": "Patch names of the box faces (xmin, xmax, ymin, ymax, zmin, zmax -> name; faces with one name make one patch, of type patch unless patchTypes says otherwise)",
+     "default": {},
+     "additionalProperties": {
+      "type": "string",
+      "minLength": 1
+     },
+     "propertyNames": {
+      "enum": [
+       "xmin",
+       "xmax",
+       "ymin",
+       "ymax",
+       "zmin",
+       "zmax"
+      ]
+     },
+     "x-widget": "json"
+    },
+    "seed": {
+     "type": "array",
+     "description": "Seed point: only the fluid region holding it is kept (removes closed cavities in bodies and the like)",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3,
+     "x-widget": "vec3",
+     "x-unit": "m"
+    }
+   },
+   "x-group": "basic",
+   "x-doc": "md-external"
   },
   "baseCellSize": {
    "type": "number",
@@ -195,6 +283,54 @@
       "type": "integer",
       "description": "Refinement level",
       "minimum": 0
+     }
+    }
+   },
+   "x-group": "refine",
+   "x-doc": "md-refine"
+  },
+  "distanceRefinement": {
+   "type": "array",
+   "description": "Refinement in distance bands around patches: within each distance of the patches, refine to its level (levels: [distance, level] pairs; since v1.2.0)",
+   "default": [],
+   "items": {
+    "type": "object",
+    "required": [
+     "patches",
+     "levels"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "patches": {
+      "type": "array",
+      "description": "Patches the distance is measured from",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      },
+      "minItems": 1,
+      "x-widget": "solidList"
+     },
+     "levels": {
+      "type": "array",
+      "description": "List of [distance, level] pairs (e.g. [[0.05, 4], [0.2, 3]])",
+      "minItems": 1,
+      "items": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "prefixItems": [
+        {
+         "type": "number",
+         "exclusiveMinimum": 0
+        },
+        {
+         "type": "integer",
+         "minimum": 0
+        }
+       ]
+      },
+      "x-widget": "json"
      }
     }
    },
@@ -896,7 +1032,8 @@
         "exclusiveMinimum": 0
        }
       }
-     }
+     },
+     "x-widget": "json"
     },
     "relativeSizes": {
      "type": "boolean",

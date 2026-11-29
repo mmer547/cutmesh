@@ -150,7 +150,7 @@ class DocsCopies(unittest.TestCase):
             with self.subTest(directory=directory):
                 with open(os.path.join(ROOT, directory, "meshdict.schema.json"), encoding="utf-8") as f:
                     s = json.load(f)
-                self.assertEqual(s["required"], ["domain", "baseCellSize"])
+                self.assertEqual(s["required"], ["baseCellSize"])      # and domain or externalFlow
 
 
 if __name__ == "__main__":

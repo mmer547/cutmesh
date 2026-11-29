@@ -110,16 +110,22 @@ class SchemaAgreement(TempDir):
             {"cylinder": {"point1": [0, 0, 0], "point2": [0, 0, 0.5], "radius": 0.2}, "level": 2}])[0],
         "refinementRegions/[]/box": lambda d: SchemaAgreement.PLACES["refinementRegions/[]"](d).setdefault(
             "box", {"min": [-0.5, -0.5, -0.5], "max": [0.5, 0.5, 0.5]}),
+        # externalFlow instead of domain (a box without bodies)
+        "externalFlow": lambda d: (d.pop("domain", None),
+                                   d.setdefault("externalFlow", {"box": {"min": [-2, -2, -2], "max": [2, 2, 2]}}))[1],
+        "externalFlow/box": lambda d: SchemaAgreement.PLACES["externalFlow"](d)["box"],
     }
     # (place/key, value) the checker rejects on purpose: no direction, an empty range, a
-    # size ratio never met (cells halve), blocks without a core, an empty box
+    # size ratio never met (cells halve), blocks without a core, an empty box, body files
+    # that are not there
     STRICTER = {("baseMesh/axis", "[0.0, 0.0, 0.0]"), ("rotatingZones/[]/axis", "[0.0, 0.0, 0.0]"),
                 ("baseMesh/zRange", "[0.0, 0.0]"), ("baseMesh/zRange", "[1.0, 1.0]"),
                 ("baseMesh/zRange", "[-1.0, -1.0]"), ("baseMesh/maxSizeRatio", "1"),
                 ("baseMesh/maxSizeRatio", "1e-09"), ("baseMesh/blocks", "[]"),
                 ("refinementRegions/[]/box/min", "[1.0, 1.0, 1.0]"),
                 ("refinementRegions/[]/box/max", "[0.0, 0.0, 0.0]"),
-                ("refinementRegions/[]/box/max", "[-1.0, -1.0, -1.0]")}
+                ("refinementRegions/[]/box/max", "[-1.0, -1.0, -1.0]"),
+                ("externalFlow/bodies", "['a', 'a', 'a']")}
 
     @staticmethod
     def values(p):

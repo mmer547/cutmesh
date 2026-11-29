@@ -2,6 +2,13 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v1.2.0 (2026-11-29)
+
+**External flow.** Meshes of the flow around a car or a building no longer need a closed surface of the fluid domain ([#68](https://github.com/mmer547/cutmesh/issues/68)). A meshDict without the new keys means what it meant before, and its mesh does not change.
+- **`externalFlow`**: given the outer `box` and the STLs of the `bodies`, a mesh boolean makes the closed surface of the box with the bodies taken out (instead of `domain`). Bodies may cut the box faces (a building sunk into the ground) and each other. The box faces become the patches `xmin` ... `zmax`, renamed by `names` to inlet, outlet, ground and so on (type `patch` unless `patchTypes` says otherwise); the bodies' solids become walls. Only the fluid region holding the `seed` point can be kept. The boolean uses `manifold3d` (`pip install manifold3d`).
+- **`distanceRefinement`**: refinement levels in distance bands around patches (`[{"patches": ["car"], "levels": [[0.05, 5], [0.2, 4]]}]`).
+- **Example**: `examples/buildings` (wind around two buildings standing on the ground, with distance bands, a wake box and boundary layers; about 50,000 cells). The checkMesh CI meshes it too.
+
 ## v1.1.0 (2026-11-29)
 
 **More local refinement and boundary-layer settings; no dent where a body meets a face on a grid plane.** The first version of the plan after v1.0.0 ([#68](https://github.com/mmer547/cutmesh/issues/68)). A meshDict without the new keys means what it meant before.

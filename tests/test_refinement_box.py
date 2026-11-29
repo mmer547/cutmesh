@@ -1,5 +1,6 @@
 """refinementRegions with a box (v1.1.0): the cells inside the box are refined to its level,
 those well outside stay at the base size; a box and a cylinder in one region refine both.
+distanceRefinement (v1.2.0): the bands around a patch get their levels.
 
 python -m unittest discover -s tests
 """
@@ -27,13 +28,16 @@ def box_tris(lo, hi):
     return V[np.array(F)]
 
 
-def mesh(regions, h=0.1):
+def mesh(regions, h=0.1, **kw):
     with tempfile.TemporaryDirectory() as d:
-        # a channel 2 x 1 x 1: the box stands for the wake region behind a body
-        write_stl_ascii(os.path.join(d, "s.stl"), [("walls", box_tris([0, 0, 0], [2, 1, 1]))])
+        # a channel 2 x 1 x 1: the box stands for the wake region behind a body; its floor
+        # (z = 0) is a patch of its own
+        T = box_tris([0, 0, 0], [2, 1, 1])
+        floor = np.all(np.abs(T[:, :, 2]) < 1e-12, axis=1)
+        write_stl_ascii(os.path.join(d, "s.stl"), [("walls", T[~floor]), ("floor", T[floor])])
         with open(os.path.join(d, "m.json"), "w") as f:
-            json.dump({"domain": "s.stl", "baseCellSize": h, "refinementRegions": regions,
-                       "fillThinGaps": 0, "fillThinWalls": 0}, f)
+            json.dump(dict({"domain": "s.stl", "baseCellSize": h, "refinementRegions": regions,
+                            "fillThinGaps": 0, "fillThinWalls": 0}, **kw), f)
         M = generate(load_config(os.path.join(d, "m.json")), log=lambda s: None)
     q = quality.check(M["points"], M["faces"], M["owner"], M["neighbour"], log=lambda s: None)
     return q["_C"], np.cbrt(q["_V"]), q
@@ -61,6 +65,20 @@ class RefinementBox(unittest.TestCase):
         r = np.hypot(C[:, 0] - 1.4, C[:, 1] - 0.5)
         incyl = (r < 0.15) & (C[:, 2] > 0.2) & (C[:, 2] < 0.8)
         np.testing.assert_allclose(s[incyl], self.h / 2, rtol=1e-6)
+
+
+class DistanceRefinement(unittest.TestCase):
+    h = 0.1
+
+    def test_bands_around_a_patch(self):
+        C, s, q = mesh([], distanceRefinement=[{"patches": ["floor"], "levels": [[0.08, 3], [0.3, 1]]}])
+        z = C[:, 2]
+        np.testing.assert_allclose(s[z < 0.08], self.h / 8, rtol=1e-6)        # within 0.08: level 3
+        self.assertTrue(np.all(s[z < 0.3] <= self.h / 2 * (1 + 1e-6)))       # within 0.3: level 1 or finer
+        # beyond the outer band and its buffer layers (2 cells of level 1): the base size
+        np.testing.assert_allclose(s[z > 0.3 + 2 * self.h / 2 + self.h], self.h, rtol=1e-6)
+        self.assertEqual(q["nNegVol"], 0)
+        self.assertAlmostEqual(q["totalVol"], 2.0, places=9)
 
 
 if __name__ == "__main__":
