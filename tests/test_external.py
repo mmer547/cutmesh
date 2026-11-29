@@ -86,6 +86,37 @@ class ExternalFlow(unittest.TestCase):
             self.assertAlmostEqual(q["totalVol"], cavity, places=9)
 
 
+class SeedCell(unittest.TestCase):
+    def test_the_cell_holding_the_seed(self):
+        # a big cell [0, 1]^3 and a small one beside it: the seed at x = 0.97 is in the big
+        # cell, although the small cell's centre is nearer (as a refined cell across a thin
+        # wall can be)
+        from cutmesh.mesher import seed_cell
+
+        def faces(lo, hi):
+            lo, hi = np.array(lo, float), np.array(hi, float)
+            F, S = [], []
+            for ax in range(3):
+                for s in (-1, 1):
+                    f = 0.5 * (lo + hi)
+                    f[ax] = lo[ax] if s < 0 else hi[ax]
+                    n = np.zeros(3)
+                    n[ax] = s
+                    F.append(f)
+                    S.append(n * np.prod([hi[a] - lo[a] for a in range(3) if a != ax]))
+            return np.array(F), np.array(S)
+
+        F0, S0 = faces([0, 0, 0], [1, 1, 1])
+        F1, S1 = faces([1, 0, 0], [1.1, 0.1, 0.1])
+        Cc = np.array([[0.5, 0.5, 0.5], [1.05, 0.05, 0.05]])
+        x = np.array([0.97, 0.05, 0.05])
+        self.assertEqual(int(np.argmin(np.linalg.norm(Cc - x, axis=1))), 1)
+        c, out = seed_cell(x, Cc, np.concatenate([F0, F1]), np.concatenate([S0, S1]),
+                           np.zeros(0, int), np.zeros(0, int), np.array([0] * 6 + [1] * 6))
+        self.assertEqual(c, 0)
+        self.assertLess(out, 0)
+
+
 class ExternalFlowInput(unittest.TestCase):
     def test_domain_or_external(self):
         with tempfile.TemporaryDirectory() as d:

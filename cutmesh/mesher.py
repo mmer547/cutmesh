@@ -964,6 +964,27 @@ def faces_on_plane(dom, feat, pts, phi, signs, fptr, fverts, f_key, f_cell, cls,
     return set(keys.tolist()), nre
 
 
+def seed_cell(x, Cc, Cf, Sf, own, nei, bown, k=32):
+    """the cell holding the point x: of the k cells with centres nearest to x, the one where
+    x is farthest inside all its faces (Cf, Sf: internal faces first, then boundary faces,
+    Sf pointing out of own) -> (cell, distance outside it: <= 0 inside)"""
+    k = min(k, len(Cc))
+    _, cand = cKDTree(Cc).query(x, k=k)
+    cand = np.atleast_1d(cand)
+    nI = len(nei)
+    allown = np.concatenate([own, bown])
+    worst = np.full(len(cand), -np.inf)
+    for j, c in enumerate(cand.tolist()):
+        fo = np.flatnonzero(allown == c)                      # faces pointing out of c
+        fi = np.flatnonzero(nei == c)                         # internal faces pointing into c
+        n = np.concatenate([Sf[fo], -Sf[fi]])
+        f = np.concatenate([Cf[fo], Cf[fi]])
+        n /= np.maximum(np.linalg.norm(n, axis=1), 1e-300)[:, None]
+        worst[j] = float(np.max(np.einsum("ij,ij->i", x - f, n)))
+    j = int(np.argmin(worst))
+    return int(cand[j]), worst[j]
+
+
 def surface_contact(dom, pts, phi, cells, faces_of, csize, push=0.2, face_ok=None, csr=None):
     """Faces touching the surface along more than a vertex (vertices with phi == 0,
     typically snapped onto a wall next to a concave edge).  Interpolating phi there
@@ -3900,19 +3921,20 @@ def generate(cfg, log=print):
         ann, avv = gather(np.concatenate([i_occ, b_occ]))
         Cf_, Sf_ = diagnose._face_geometry(P, (ann, avv))
         Cc, Vc = quality.cell_geometry(nC, np.concatenate([i_own, b_own]), i_nei, Cf_, Sf_)
-        del ann, avv, Cf_, Sf_
         vol = np.bincount(lab, np.abs(Vc), ncomp)
         if seed is not None:
-            # only the region holding the seed point (the cell centre nearest to it)
-            ds, ks = cKDTree(Cc).query(np.asarray(seed, float))
-            if ds > h0:
-                log(f"WARNING: the seed point is {ds:.3g} from the nearest cell (outside the fluid?)")
+            # only the region holding the seed point: the cell it lies in (not the nearest
+            # centre, which across a thin wall can be a finer cell of the other region)
+            ks, out = seed_cell(np.asarray(seed, float), Cc, Cf_, Sf_, i_own, i_nei, b_own)
+            if out > 1e-6 * h0:
+                log(f"WARNING: the seed point is in no cell (outside the fluid?): the nearest one, {out:.3g}"
+                    " outside it, decides")
             drop = np.arange(ncomp) != lab[ks]
             log(f"seed point: the fluid region holding it kept, {int(drop.sum())} other regions removed")
         else:
             drop = vol < cfg["minRegionVolume"] * vol.sum()
             drop[np.argmax(vol)] = False            # never the main fluid region
-        del Cc
+        del Cc, ann, avv, Cf_, Sf_
         if drop.any():
             kc = ~drop[lab]
             new = np.cumsum(kc) - 1
