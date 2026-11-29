@@ -288,6 +288,52 @@ window.MESHDICT_SCHEMA = {
    "x-group": "refine",
    "x-doc": "md-refine"
   },
+  "distanceRefinement": {
+   "type": "array",
+   "description": "パッチからの距離帯別の細分化：patches から距離 distance 以内をレベル level まで細かくする（levels は [distance, level] の組。v1.2.0 から）",
+   "default": [],
+   "items": {
+    "type": "object",
+    "required": [
+     "patches",
+     "levels"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "patches": {
+      "type": "array",
+      "description": "距離を測るパッチ名",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      },
+      "minItems": 1
+     },
+     "levels": {
+      "type": "array",
+      "description": "[距離, レベル] の組の並び（例 [[0.05, 4], [0.2, 3]]）",
+      "minItems": 1,
+      "items": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "prefixItems": [
+        {
+         "type": "number",
+         "exclusiveMinimum": 0
+        },
+        {
+         "type": "integer",
+         "minimum": 0
+        }
+       ]
+      }
+     }
+    }
+   },
+   "x-group": "refine",
+   "x-doc": "md-refine"
+  },
   "bufferLayers": {
    "type": "integer",
    "description": "レベルの遷移ごとのバッファセルの数。1 にするとセル数が減る",

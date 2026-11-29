@@ -381,6 +381,32 @@ def validate_config(cfg, log=None, layer_keys=None):
             else:
                 c.int_(r["level"], f"{nm}.level")
 
+    drs = cfg["distanceRefinement"]
+    if c.list_(drs, "distanceRefinement"):
+        for i, dr in enumerate(drs):
+            nm = f"distanceRefinement[{i}]"
+            if not c.dict_(dr, nm):
+                continue
+            c.unknown(dr, {"patches", "levels"}, f"in {nm}: ")
+            for k in ("patches", "levels"):
+                if k not in dr:
+                    c.err(f"{nm}: {k} is required")
+            p = dr.get("patches")
+            if p is not None and not (isinstance(p, list) and p and all(isinstance(x, str) and x for x in p)):
+                c.err(f"{nm}.patches must be a non-empty list of patch names, got {p!r}")
+            lv = dr.get("levels")
+            if lv is not None:
+                if not (isinstance(lv, list) and lv):
+                    c.err(f"{nm}.levels must be a non-empty list of [distance, level] pairs, got {lv!r}")
+                else:
+                    for j, pair in enumerate(lv):
+                        if not (isinstance(pair, list) and len(pair) == 2):
+                            c.err(f"{nm}.levels[{j}] must be [distance, level], got {pair!r}")
+                            continue
+                        c.num(pair[0], f"{nm}.levels[{j}] distance", lo=0, lo_open=True)
+                        if c.int_(pair[1], f"{nm}.levels[{j}] level"):
+                            pair[1] = int(pair[1])
+
     zs = cfg["rotatingZones"]
     if c.list_(zs, "rotatingZones"):
         seen = set()
@@ -509,3 +535,7 @@ def check_names(cfg, names, log):
     for k in al.get("patchLayers") or {}:
         if k not in have:
             warn("addLayers.patchLayers", k)
+    for dr in cfg.get("distanceRefinement") or []:
+        for k in dr.get("patches") or []:
+            if k not in have:
+                warn("distanceRefinement.patches", k)

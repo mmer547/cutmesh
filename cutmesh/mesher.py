@@ -46,6 +46,7 @@ DEFAULTS = {
     "exactFeatureCut": True,    # cut the cells at convex feature edges by clipping with the STL planes (featclip)
     "surfaceRefinement": {},
     "refinementRegions": [],
+    "distanceRefinement": [],   # [{patches, levels: [[distance, level], ...]}]: bands around patches
     "patchTypes": {},
     "rotatingZones": [],
     "writeMRFProperties": True,
@@ -1254,6 +1255,18 @@ def _exact_sources():
             and hasattr(getattr(_core, "SegSet", None), "distance_below"))
 
 
+class _Inflated:
+    """a surface source grown by a distance d: the distance to the geometry minus d (0 within
+    d), as the refinement queries it (distanceRefinement)"""
+
+    def __init__(self, src, d):
+        self.src, self.d = src, float(d)
+
+    def query(self, c, distance_upper_bound=np.inf, workers=-1):
+        dd, _ = self.src.query(c, distance_upper_bound=distance_upper_bound + self.d, workers=workers)
+        return np.maximum(np.asarray(dd, float) - self.d, 0.0), None
+
+
 class _NearSource:
     """A surface source of the refinement without sample points: query(c,
     distance_upper_bound=r) gives the distance to the geometry where it is below r and
@@ -2348,7 +2361,9 @@ def generate(cfg, log=print):
             regions.append((Cylinder(c["point1"], c["point2"], c["radius"]), int(r["level"])))
         if "box" in r:
             regions.append((Box(r["box"]["min"], r["box"]["max"]), int(r["level"])))
-    Lmax = int(max([region_level.max(), flevel] + [max(z["surfaceLevel"], z["volumeLevel"]) for z in zones]
+    dist_levels = [int(lv) for dr in cfg["distanceRefinement"] for _, lv in dr["levels"]]
+    Lmax = int(max([region_level.max(), flevel] + dist_levels
+                   + [max(z["surfaceLevel"], z["volumeLevel"]) for z in zones]
                    + [int(z["wallProximity"]["level"]) for z in zones if z["wallProximity"]]
                    + ([int(cfg["gapRefinement"]["level"])] if cfg.get("gapRefinement") else [])
                    + ([_auto_gap_spec(cfg, sref)[1]] if cfg.get("autoGapRefinement") else [])
@@ -2390,6 +2405,23 @@ def generate(cfg, log=print):
                 p, _ = dom.samples(h0 / 2 ** region_level[r] / 2, regions=[r], ordered=False)
                 src = _points_kd(p)
             ssrc.append((src, int(region_level[r]), nbuf))
+    for dr in cfg["distanceRefinement"]:
+        # bands around patches: within each distance, that level
+        rr = [dom.names.index(n) for n in dr["patches"] if n in dom.names]
+        if not rr:
+            log(f"WARNING: distanceRefinement: none of the patches {dr['patches']} is in the domain")
+            continue
+        sel = np.isin(dom.region, rr)
+        lv_max = max(int(lv) for _, lv in dr["levels"])
+        if exact_src:
+            src = _NearSource(_core.TriMesh(np.ascontiguousarray(dom.tris[sel])).distance_below)
+        else:
+            p, _ = dom.samples(h0 / 2 ** lv_max / 2, regions=rr, ordered=False)
+            src = _points_kd(p)
+        for dist, lv in dr["levels"]:
+            ssrc.append((_Inflated(src, dist), int(lv), nbuf))
+        log(f"distance refinement around {[dom.names[r] for r in rr]}: "
+            + ", ".join(f"level {int(lv)} within {float(dist):g}" for dist, lv in dr["levels"]))
     T.mark("surface sources")
     if cfg.get("autoGapRefinement"):
         nacross, lag = _auto_gap_spec(cfg, sref)

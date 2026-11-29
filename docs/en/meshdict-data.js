@@ -288,6 +288,52 @@ window.MESHDICT_SCHEMA = {
    "x-group": "refine",
    "x-doc": "md-refine"
   },
+  "distanceRefinement": {
+   "type": "array",
+   "description": "Refinement in distance bands around patches: within each distance of the patches, refine to its level (levels: [distance, level] pairs; since v1.2.0)",
+   "default": [],
+   "items": {
+    "type": "object",
+    "required": [
+     "patches",
+     "levels"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "patches": {
+      "type": "array",
+      "description": "Patches the distance is measured from",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      },
+      "minItems": 1
+     },
+     "levels": {
+      "type": "array",
+      "description": "List of [distance, level] pairs (e.g. [[0.05, 4], [0.2, 3]])",
+      "minItems": 1,
+      "items": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "prefixItems": [
+        {
+         "type": "number",
+         "exclusiveMinimum": 0
+        },
+        {
+         "type": "integer",
+         "minimum": 0
+        }
+       ]
+      }
+     }
+    }
+   },
+   "x-group": "refine",
+   "x-doc": "md-refine"
+  },
   "bufferLayers": {
    "type": "integer",
    "description": "Number of buffer cells at each level transition. Set to 1 to reduce the cell count.",

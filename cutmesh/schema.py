@@ -197,6 +197,23 @@ def _top(D):
                                                "Refinement level",
                                            ), has_default=False,
                                                        minimum=0)}}))
+    add("distanceRefinement", _p("array", (
+        "パッチからの距離帯別の細分化：patches から距離 distance 以内をレベル level まで細かくする"
+        "（levels は [distance, level] の組。v1.2.0 から）",
+        "Refinement in distance bands around patches: within each distance of the patches, refine to its "
+        "level (levels: [distance, level] pairs; since v1.2.0)",
+    ), D["distanceRefinement"], group="refine", doc="md-refine",
+        items={"type": "object", "required": ["patches", "levels"], "additionalProperties": False,
+               "properties": {
+                   "patches": _p("array", ("距離を測るパッチ名", "Patches the distance is measured from"),
+                                 has_default=False, items={"type": "string", "minLength": 1}, minItems=1),
+                   "levels": _p("array", (
+                       "[距離, レベル] の組の並び（例 [[0.05, 4], [0.2, 3]]）",
+                       "List of [distance, level] pairs (e.g. [[0.05, 4], [0.2, 3]])",
+                   ), has_default=False, minItems=1,
+                       items={"type": "array", "minItems": 2, "maxItems": 2,
+                              "prefixItems": [{"type": "number", "exclusiveMinimum": 0},
+                                              {"type": "integer", "minimum": 0}]})}}))
     add("bufferLayers", _p("integer", (
         "レベルの遷移ごとのバッファセルの数。1 にするとセル数が減る",
         "Number of buffer cells at each level transition. Set to 1 to reduce the cell count.",
