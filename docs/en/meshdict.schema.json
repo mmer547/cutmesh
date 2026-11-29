@@ -862,6 +862,42 @@
      "default": 0.3,
      "exclusiveMinimum": 0
     },
+    "firstLayerThickness": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "Thickness of the layer at the wall, given instead of finalLayerThickness (not both); a fraction of the local cell size if relativeSizes is enabled",
+     "default": null,
+     "exclusiveMinimum": 0
+    },
+    "patchLayers": {
+     "type": "object",
+     "description": "Number of layers, expansion ratio and thickness per patch (patch name -> the values to override). The patches listed get layers too.",
+     "default": {},
+     "additionalProperties": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "nLayers": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "expansionRatio": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "finalLayerThickness": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "firstLayerThickness": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       }
+      }
+     }
+    },
     "relativeSizes": {
      "type": "boolean",
      "description": "Specify thickness as a fraction of the local cell size.",

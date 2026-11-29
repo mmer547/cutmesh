@@ -209,6 +209,8 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
 | `nLayers` | 層数 | 3 |
 | `expansionRatio` | 壁から内側への層厚の比 | 1.2 |
 | `finalLayerThickness` | 最も内側の層の厚さ（`relativeSizes` なら局所セル寸法比） | 0.3 |
+| `firstLayerThickness` | 壁に接する層の厚さ（`finalLayerThickness` の代わり、両方はエラー。最も内側の層 = これ × `expansionRatio`^(nLayers−1)。v1.1.0 から） | null |
+| `patchLayers` | パッチごとの `nLayers`・`expansionRatio`・`firstLayerThickness`/`finalLayerThickness`（`{"パッチ名": {...}}`。挙げたパッチにも層が付く。設定の同じパッチごとに総厚の大きい順に付け、先の層は後の処理で動かさない。v1.1.0 から） | {} |
 | `relativeSizes` | 厚さを局所セル寸法（壁セルの最大寸法）に対する比で与える | true |
 | `minThickness` | 総厚がこれ未満の所は層を付けない | 0.05 |
 | `minNormalCos` | 節点法線と面法線の cos がこれ未満（鋭い凸エッジ）の所は層を付けない | 0.25 |

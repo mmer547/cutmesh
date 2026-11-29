@@ -186,6 +186,8 @@ class _Checker:
                 return False
             if isinstance(p.get("items"), dict):
                 return all([self.by_schema(x, p["items"], f"{name}[{i}]") for i, x in enumerate(v)])
+        if isinstance(v, dict) and isinstance(p.get("additionalProperties"), dict) and "properties" not in p:
+            return all([self.by_schema(x, p["additionalProperties"], f"{name}.{k}") for k, x in v.items()])
         if isinstance(v, dict) and "properties" in p:
             ok = True
             for k in p.get("required", []):
@@ -427,6 +429,14 @@ def validate_config(cfg, log=None, layer_keys=None):
         for k, v in al.items():
             if k in props and k != "patches":
                 c.by_schema(v, props[k], "addLayers." + k)
+        both = "give finalLayerThickness or firstLayerThickness, not both (one sets the other)"
+        if al.get("firstLayerThickness") is not None and "finalLayerThickness" in al:
+            c.err(f"addLayers: {both}")
+        pl = al.get("patchLayers")
+        if isinstance(pl, dict):
+            for n, e in pl.items():
+                if isinstance(e, dict) and "firstLayerThickness" in e and "finalLayerThickness" in e:
+                    c.err(f"addLayers.patchLayers.{n}: {both}")
 
     bm = cfg.get("baseMesh")
     if bm is not None and c.dict_(bm, "baseMesh"):
@@ -481,3 +491,6 @@ def check_names(cfg, names, log):
     for k in al.get("patches") or []:
         if k not in have:
             warn("addLayers.patches", k)
+    for k in al.get("patchLayers") or {}:
+        if k not in have:
+            warn("addLayers.patchLayers", k)

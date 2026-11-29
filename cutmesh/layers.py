@@ -24,7 +24,9 @@ The mesh is shrunk away from the walls and the gap is filled with prism layers:
    terminate there with wedge cells (as in snappyHexMesh).
 
 Thicknesses are relative to the local cell size (max extent of the cell at the wall)
-unless relativeSizes is false.  minThickness left out stays relative (0.05 x the cell size)
+unless relativeSizes is false.  firstLayerThickness gives the layer at the wall instead of
+finalLayerThickness (the innermost): final = first x expansionRatio^(nLayers - 1).
+patchLayers sets nLayers, expansionRatio and the thickness per patch.  minThickness left out stays relative (0.05 x the cell size)
 also with relativeSizes false.
 """
 import itertools
@@ -45,6 +47,8 @@ DEFAULTS = {
     "nLayers": 3,
     "expansionRatio": 1.2,
     "finalLayerThickness": 0.3,  # thickness of the layer next to the interior mesh
+    "firstLayerThickness": None,  # thickness of the layer at the wall instead (not with finalLayerThickness)
+    "patchLayers": {},           # {patch: {nLayers, expansionRatio, finalLayerThickness | firstLayerThickness}}
     "relativeSizes": True,       # thicknesses relative to the local cell size
     "minThickness": 0.05,        # total thickness below this collapses the layers (left out: x the local cell size)
     "minNormalCos": 0.25,        # collapse where cos(point normal, face normal) is below
@@ -433,10 +437,78 @@ def _merge_close_wall_points(mesh, names, tol, log, max_rounds=10):
     return out, int(len(mem) - ok.sum()), int((~fkeep).sum())
 
 
-@paused_gc
+PATCH_KEYS = ("nLayers", "expansionRatio", "finalLayerThickness", "firstLayerThickness")
+
+
+def patch_settings(spec, names):
+    """the layer settings of each patch: those of addLayers, with its patchLayers entry on
+    top.  An entry's firstLayerThickness replaces finalLayerThickness and the other way
+    round.  -> [(settings, [patch names])], patches with the same settings together, in
+    the order of names"""
+    base = {k: v for k, v in (spec or {}).items() if k not in ("patchLayers", "patches")}
+    groups = {}
+    for n in names:
+        e = dict(base)
+        o = ((spec or {}).get("patchLayers") or {}).get(n) or {}
+        if "firstLayerThickness" in o:
+            e.pop("finalLayerThickness", None)
+        if "finalLayerThickness" in o:
+            e.pop("firstLayerThickness", None)
+        e.update(o)
+        key = tuple(e.get(k) for k in PATCH_KEYS)
+        groups.setdefault(key, (e, []))[1].append(n)
+    return list(groups.values())
+
+
 def add_layers(mesh, spec=None, log=print):
     """mesh: dict(points, faces=(sizes, flat), owner, neighbour, patches,
-    cell_zones={name: cells}, face_zones={name: (faces, flip)}).  Returns a new dict."""
+    cell_zones={name: cells}, face_zones={name: (faces, flip)}).  Returns a new dict.
+
+    With patchLayers, the patches with the same settings get their layers together, one
+    group after the other, the thickest first (the walls of a later group extrude the layers
+    of an earlier one where they meet, and leave them as they are elsewhere); layer_thickness
+    is that of the last group, layer_passes those of all."""
+    pl = (spec or {}).get("patchLayers") or {}
+    if not pl:
+        return _add_layers(mesh, spec, log)
+    names = (spec or {}).get("patches") or [p["name"] for p in mesh["patches"] if p["type"] == "wall"]
+    names = list(names) + [n for n in pl if n not in names]
+    out, passes = mesh, []
+    mw = float((spec or {}).get("mergeWallPoints", DEFAULTS["mergeWallPoints"]) or 0)
+    if mw:
+        # once for all the patches: a later merge would renumber the points kept below
+        res = _merge_close_wall_points(out, names, mw, log)
+        if res[1]:
+            out = res[0]
+            log(f"addLayers: merged {res[1]} wall points closer than {mw:g} x the local edge length into"
+                f" their neighbour ({res[2]} degenerate faces removed)")
+    keep = np.zeros(len(out["points"]), bool)
+
+    def total(e):
+        g = dict(DEFAULTS, **e)
+        n, r = int(g["nLayers"]), float(g["expansionRatio"])
+        fin = float(g["finalLayerThickness"]) if g.get("firstLayerThickness") is None \
+            else float(g["firstLayerThickness"]) * r ** (n - 1)
+        return fin * sum(r ** -k for k in range(n))
+
+    # the thickest layers first: a later group cannot compress the layers kept before it
+    for e, ns in sorted(patch_settings(spec, names), key=lambda g_: -total(g_[0])):
+        e = dict(e, patches=ns, mergeWallPoints=0, _keep=keep)
+        log(f"addLayers: patches {ns}: " + ", ".join(f"{k} {e[k]:g}" for k in PATCH_KEYS
+                                                     if e.get(k) is not None))
+        n0 = len(out["points"])
+        out = _add_layers(out, e, log)
+        passes.append(out["layer_thickness"])
+        # the layers made so far keep their shape: their points stay out of the interior
+        # band of the later groups (new points, and the wall points moved to the layer top)
+        keep = np.concatenate([keep, np.ones(len(out["points"]) - n0, bool)])
+        keep[out["layer_thickness"]["points"]] = True
+    out["layer_passes"] = passes
+    return out
+
+
+@paused_gc
+def _add_layers(mesh, spec=None, log=print):
     t0 = time.time()
     s = dict(DEFAULTS)
     s.update(spec or {})
@@ -554,7 +626,9 @@ def add_layers(mesh, spec=None, log=print):
     scale = hw if s["relativeSizes"] else np.ones(nW)
 
     gsum = float(sum(r ** -(N - 1 - j) for j in range(N)))
-    tfin = float(s["finalLayerThickness"])
+    # the layer at the wall is tfin r^-(N-1) thick (frac below)
+    tfin = float(s["finalLayerThickness"]) if s.get("firstLayerThickness") is None \
+        else float(s["firstLayerThickness"]) * r ** (N - 1)
     T = np.where(ok_dir, tfin * gsum * scale, 0.0)
     T_target = T.copy()
     gf = s["maxGapFraction"]
@@ -617,7 +691,10 @@ def add_layers(mesh, spec=None, log=print):
             m = np.maximum(m, (adj @ m > 0).astype(float))
         return m > 0
 
-    band = np.nonzero(rings(isw, int(s["nRings"])) & ~isw)[0]
+    inb = rings(isw, int(s["nRings"])) & ~isw
+    if s.get("_keep") is not None:
+        inb &= ~np.asarray(s["_keep"], bool)       # the layers of earlier patch groups stay
+    band = np.nonzero(inb)[0]
     # the band rows split into the band columns (iterated) and the wall columns (fixed in
     # one smoothing); the points beyond the band stay at zero
     adjB = adj[band]

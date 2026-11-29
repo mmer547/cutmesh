@@ -524,6 +524,24 @@ def _layers(LD):
             "relativeSizes is enabled",
         ),
           exclusiveMinimum=0),
+        p("firstLayerThickness", ["number", "null"], (
+            "壁に接する層の厚さ（finalLayerThickness の代わりに与える。両方は不可。relativeSizes なら局所セル寸法比）",
+            "Thickness of the layer at the wall, given instead of finalLayerThickness (not both); a fraction of "
+            "the local cell size if relativeSizes is enabled",
+        ),
+          exclusiveMinimum=0),
+        p("patchLayers", "object", (
+            "パッチごとの層数・成長率・厚さ（パッチ名 → 上書きする値）。挙げたパッチにも層が付く",
+            "Number of layers, expansion ratio and thickness per patch (patch name -> the values to override). "
+            "The patches listed get layers too.",
+        ),
+          additionalProperties={
+              "type": "object", "additionalProperties": False,
+              "properties": {
+                  "nLayers": {"type": "integer", "minimum": 1},
+                  "expansionRatio": {"type": "number", "exclusiveMinimum": 0},
+                  "finalLayerThickness": {"type": "number", "exclusiveMinimum": 0},
+                  "firstLayerThickness": {"type": "number", "exclusiveMinimum": 0}}}),
         p("relativeSizes", "boolean", (
             "厚さを局所セル寸法に対する比で与える",
             "Specify thickness as a fraction of the local cell size.",

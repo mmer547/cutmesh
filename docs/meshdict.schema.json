@@ -862,6 +862,42 @@
      "default": 0.3,
      "exclusiveMinimum": 0
     },
+    "firstLayerThickness": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "壁に接する層の厚さ（finalLayerThickness の代わりに与える。両方は不可。relativeSizes なら局所セル寸法比）",
+     "default": null,
+     "exclusiveMinimum": 0
+    },
+    "patchLayers": {
+     "type": "object",
+     "description": "パッチごとの層数・成長率・厚さ（パッチ名 → 上書きする値）。挙げたパッチにも層が付く",
+     "default": {},
+     "additionalProperties": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "nLayers": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "expansionRatio": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "finalLayerThickness": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "firstLayerThickness": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       }
+      }
+     }
+    },
     "relativeSizes": {
      "type": "boolean",
      "description": "厚さを局所セル寸法に対する比で与える",

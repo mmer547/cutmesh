@@ -287,6 +287,8 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
   <tr><td><code>nLayers</code></td><td>Number of layers</td><td>3</td></tr>
   <tr><td><code>expansionRatio</code></td><td>Ratio of successive layer thicknesses away from the wall</td><td>1.2</td></tr>
   <tr><td><code>finalLayerThickness</code></td><td>Thickness of the innermost layer, as a fraction of the local cell size if <code>relativeSizes</code> is enabled</td><td>0.3</td></tr>
+  <tr><td><code>firstLayerThickness</code></td><td>Thickness of the layer at the wall, given instead of <code>finalLayerThickness</code> (both is an error). The innermost layer is then <code>firstLayerThickness</code> × <code>expansionRatio</code><sup>nLayers−1</sup>. Since v1.1.0</td><td>null</td></tr>
+  <tr><td><code>patchLayers</code></td><td>Settings per patch <code>{"patch": {"nLayers": n, "expansionRatio": r, "firstLayerThickness": t}}</code> (or <code>finalLayerThickness</code>). Values left out are those of <code>addLayers</code>; the patches listed get layers too. Patches with the same settings get their layers together, the thickest first (layers made earlier keep their shape while later patches get theirs). Since v1.1.0</td><td>{}</td></tr>
   <tr><td><code>relativeSizes</code></td><td>Specify thickness as a fraction of the local cell size.</td><td>true</td></tr>
   <tr><td><code>minThickness</code></td><td>Omit layers below this total thickness (relative to the local cell size when <code>relativeSizes</code> is on; with it off and this left out, 0.05 x the local cell size).</td><td>0.05</td></tr>
   <tr><td><code>maxNonOrtho</code></td><td>Treat cells above this non-orthogonality angle [deg] as invalid and reduce the layer thickness there.</td><td>65</td></tr>
