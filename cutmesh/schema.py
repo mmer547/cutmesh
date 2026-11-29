@@ -60,6 +60,21 @@ def _vec3(desc, default=None, **kw):
     return _p("array", desc, default, items={"type": "number"}, minItems=3, maxItems=3, **kw)
 
 
+def _box(desc):
+    return {
+        "type": "object", "description": desc,
+        "required": ["min", "max"],
+        "additionalProperties": False,
+        "properties": {
+            "min": _vec3(("最小の角（x, y, z）", "Lower corner (x, y, z)"), has_default=False, unit="m"),
+            "max": _vec3((
+                "最大の角（各成分が min より大きい）",
+                "Upper corner (each component greater than in min)",
+            ), has_default=False, unit="m"),
+        },
+    }
+
+
 def _cylinder(desc):
     return {
         "type": "object", "description": desc, "x-widget": "cylinder",
@@ -138,14 +153,17 @@ def _top(D):
     ), D["featureAngle"], group="refine",
                            exclusiveMinimum=0, exclusiveMaximum=180, unit="deg", doc="md-refine"))
     add("refinementRegions", _p("array", (
-        "体積の細分化領域（円筒の中をレベル level まで細かくする）",
-        "Volume refinement regions. Refine inside each cylinder to its specified level.",
+        "体積の細分化領域（円筒 cylinder または直方体 box の中をレベル level まで細かくする。両方を書くと両方）",
+        "Volume refinement regions. Refine inside each cylinder or box to its specified level"
+        " (both, if both are given).",
     ),
                                 D["refinementRegions"], group="refine", doc="md-refine",
-                                items={"type": "object", "required": ["cylinder", "level"],
+                                items={"type": "object", "required": ["level"],
                                        "additionalProperties": False,
                                        "properties": {
                                            "cylinder": _cylinder(("細分化する円筒", "Cylinder to refine")),
+                                           "box": _box(("細分化する直方体（座標軸に沿う）",
+                                                        "Axis-aligned box to refine")),
                                            "level": _p("integer", (
                                                "細分化レベル",
                                                "Refinement level",

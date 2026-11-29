@@ -52,6 +52,7 @@ OTHER_KEYS = {"domain", "baseCellSize", "gapRefinement", "autoGapRefinement", "c
 ZONE_KEYS = {"name", "cylinder", "stl", "origin", "axis", "surfaceLevel", "volumeLevel", "omega",
              "nonRotatingPatches", "wallProximity", "conforming", "ami"}
 CYLINDER_KEYS = {"point1", "point2", "radius", "origin"}
+BOX_KEYS = {"min", "max"}
 BASEMESH_KEYS = {"type", "origin", "axis", "zRange", "nz", "dz", "core", "blocks", "maxSizeRatio",
                  "rOuter", "cellSize"}
 
@@ -232,6 +233,17 @@ class _Checker:
             return False
         return True
 
+    def box(self, b, name):
+        if not self.dict_(b, name):
+            return
+        self.unknown(b, BOX_KEYS, f"in {name}: ")
+        for k in ("min", "max"):
+            if k not in b:
+                self.err(f"{name}: {k} is required")
+        ok = all(self.vec3(b[k], f"{name}.{k}") for k in ("min", "max") if k in b)
+        if ok and "min" in b and "max" in b and not all(hi > lo for lo, hi in zip(b["min"], b["max"])):
+            self.err(f"{name}: each component of max must be greater than in min (the box is empty)")
+
     def cylinder(self, c, name):
         if not self.dict_(c, name):
             return
@@ -340,11 +352,13 @@ def validate_config(cfg, log=None, layer_keys=None):
             nm = f"refinementRegions[{i}]"
             if not c.dict_(r, nm):
                 continue
-            c.unknown(r, {"cylinder", "level"}, f"in {nm}: ")
-            if "cylinder" not in r:
-                c.err(f"{nm}: cylinder is required (the only region shape)")
-            else:
+            c.unknown(r, {"cylinder", "box", "level"}, f"in {nm}: ")
+            if "cylinder" not in r and "box" not in r:
+                c.err(f"{nm}: cylinder or box is required")
+            if "cylinder" in r:
                 c.cylinder(r["cylinder"], f"{nm}.cylinder")
+            if "box" in r:
+                c.box(r["box"], f"{nm}.box")
             if "level" not in r:
                 c.err(f"{nm}: level is required")
             else:

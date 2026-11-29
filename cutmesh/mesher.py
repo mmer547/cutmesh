@@ -7,7 +7,7 @@ import time
 import numpy as np
 from scipy.spatial import cKDTree
 
-from .geometry import (Surface, Cylinder, SurfaceZone, FeatureSet, read_stl,
+from .geometry import (Surface, Cylinder, Box, SurfaceZone, FeatureSet, read_stl,
                        sample_segments, cylinder_features, paused_gc, _core, LevelSet, unique, STLError,
                        subdivide_triangles)
 from .octree import Octree
@@ -247,6 +247,8 @@ def _volume(geom):
     """the volume of a refinement region or rotating zone (a Cylinder or a closed STL)"""
     if isinstance(geom, Cylinder):
         return np.pi * geom.R ** 2 * geom.H
+    if isinstance(geom, Box):
+        return geom.volume
     t = geom.s.tris
     return abs(float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum()) / 6)
 
@@ -2338,8 +2340,11 @@ def generate(cfg, log=print):
         flevel = int(region_level.max())
     regions = []
     for r in cfg["refinementRegions"]:
-        c = r["cylinder"]
-        regions.append((Cylinder(c["point1"], c["point2"], c["radius"]), int(r["level"])))
+        if "cylinder" in r:
+            c = r["cylinder"]
+            regions.append((Cylinder(c["point1"], c["point2"], c["radius"]), int(r["level"])))
+        if "box" in r:
+            regions.append((Box(r["box"]["min"], r["box"]["max"]), int(r["level"])))
     Lmax = int(max([region_level.max(), flevel] + [max(z["surfaceLevel"], z["volumeLevel"]) for z in zones]
                    + [int(z["wallProximity"]["level"]) for z in zones if z["wallProximity"]]
                    + ([int(cfg["gapRefinement"]["level"])] if cfg.get("gapRefinement") else [])
@@ -2353,7 +2358,7 @@ def generate(cfg, log=print):
     bm = cfg.get("baseMesh") or {}
     cyl = None
     if bm.get("type", "cartesian") == "cylindrical":
-        cyls = [(c.p1, c.a, c.R) for c, _ in regions] + \
+        cyls = [(c.p1, c.a, c.R) for c, _ in regions if isinstance(c, Cylinder)] + \
                [(z["geom"].p1, z["geom"].a, z["geom"].R) for z in zones if isinstance(z["geom"], Cylinder)]
         surfs = [z["geom"].s.tris for z in zones if isinstance(z["geom"], SurfaceZone)]
         cyl = CylindricalBase(bm, dom, h0, hmin, Lmax, log=log, cylinders=cyls, surfaces=surfs)

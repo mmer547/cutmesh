@@ -96,12 +96,11 @@
   },
   "refinementRegions": {
    "type": "array",
-   "description": "体積の細分化領域（円筒の中をレベル level まで細かくする）",
+   "description": "体積の細分化領域（円筒 cylinder または直方体 box の中をレベル level まで細かくする。両方を書くと両方）",
    "default": [],
    "items": {
     "type": "object",
     "required": [
-     "cylinder",
      "level"
     ],
     "additionalProperties": false,
@@ -154,6 +153,39 @@
         "minItems": 3,
         "maxItems": 3,
         "x-advanced": true,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       }
+      }
+     },
+     "box": {
+      "type": "object",
+      "description": "細分化する直方体（座標軸に沿う）",
+      "required": [
+       "min",
+       "max"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "min": {
+        "type": "array",
+        "description": "最小の角（x, y, z）",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "max": {
+        "type": "array",
+        "description": "最大の角（各成分が min より大きい）",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
         "x-widget": "vec3",
         "x-unit": "m"
        }

@@ -97,12 +97,11 @@ window.MESHDICT_SCHEMA = {
   },
   "refinementRegions": {
    "type": "array",
-   "description": "Volume refinement regions. Refine inside each cylinder to its specified level.",
+   "description": "Volume refinement regions. Refine inside each cylinder or box to its specified level (both, if both are given).",
    "default": [],
    "items": {
     "type": "object",
     "required": [
-     "cylinder",
      "level"
     ],
     "additionalProperties": false,
@@ -155,6 +154,39 @@ window.MESHDICT_SCHEMA = {
         "minItems": 3,
         "maxItems": 3,
         "x-advanced": true,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       }
+      }
+     },
+     "box": {
+      "type": "object",
+      "description": "Axis-aligned box to refine",
+      "required": [
+       "min",
+       "max"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "min": {
+        "type": "array",
+        "description": "Lower corner (x, y, z)",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "max": {
+        "type": "array",
+        "description": "Upper corner (each component greater than in min)",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
         "x-widget": "vec3",
         "x-unit": "m"
        }

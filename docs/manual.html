@@ -132,7 +132,7 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <tr><td><code>surfaceRefinement</code></td><td>solid 名 → 細分化レベル。<code>default</code> で既定値</td><td><code>{}</code></td></tr>
   <tr><td><code>featureLevel</code></td><td>特徴線（鋭角エッジ）の近くの細分化レベル（<code>null</code> = 表面の最大レベル）</td><td><code>null</code></td></tr>
   <tr><td><code>featureAngle</code></td><td>特徴線を抽出する角度 [deg]</td><td>30</td></tr>
-  <tr><td><code>refinementRegions</code></td><td>体積の細分化領域 <code>[{"cylinder": {...}, "level": n}]</code></td><td><code>[]</code></td></tr>
+  <tr><td><code>refinementRegions</code></td><td>体積の細分化領域 <code>[{"cylinder": {...}, "level": n}]</code> または <code>[{"box": {"min": [x, y, z], "max": [x, y, z]}, "level": n}]</code>（座標軸に沿う直方体。後流の領域など。v1.1.0 から）</td><td><code>[]</code></td></tr>
   <tr><td><code>bufferLayers</code></td><td>レベルの遷移ごとのバッファセルの数。1 にするとセル数が減る</td><td>2</td></tr>
   <tr><td><code>gapRefinement</code></td><td><code>{"thickness": t, "level": L}</code>: 流体の厚みが <code>t</code> 未満の所（スロットの先端、狭い流路）の壁を <code>L</code> まで細分化</td><td>なし</td></tr>
   <tr><td><code>autoGapRefinement</code></td><td><code>{"cellsAcross": n, "maxLevel": L}</code>（<code>true</code> で既定値）: 壁から法線方向に向かいの壁までの隙間の幅 w を測り、隙間に <code>n</code> 個のセルが入るレベル（上限 <code>L</code>）まで壁を細分化する。厚さを指定せずに、溝・スリット・狭い隙間がつぶれるのを防ぐ</td><td><code>n</code> = 3、<code>L</code> = 表面レベルの最大 + 2</td></tr>

@@ -48,7 +48,7 @@
 | `strictInput` | STL に開いた辺・非多様体の辺があるとき、警告ではなくエラーで止める（下記「入力 STL の修正と検査」） | false |
 | `volumeCheckTolerance` | 完成したメッシュの体積と STL の符号付き体積の差がこの割合を超えたら警告する | 0.05 |
 | `minRegionVolume` | 流体の本体とつながっていない領域（鋭角の溝の先端がセルより細くなって切り離された断片など）のうち、体積が全体のこの割合未満のものを削除する。それ以上の領域は削除せず、警告を出す | 1e-3 |
-| `refinementRegions` | 体積細分化領域 `[{"cylinder": {...}, "level": n}]` | `[]` |
+| `refinementRegions` | 体積細分化領域 `[{"cylinder": {...}, "level": n}]` または `[{"box": {"min": [x, y, z], "max": [x, y, z]}, "level": n}]`（座標軸に沿う直方体、v1.1.0 から。両方を書くと両方） | `[]` |
 | `featureCaps` | 凸の鋭角部でカット面を特徴線に沿わせる（`"domain"`/`"zone"`/`"both"`/`false`。`"zone"` は回転ゾーンだけ、`"both"` は両方） | `"domain"` |
 | `exactFeatureCut` | 凸の鋭角エッジの近くのセルを、STL の平面で直接切る（下記「アルゴリズム」4）。格子に沿わないエッジがギザギザにならない。`featureCaps` が `"domain"`/`"both"` のときだけ働く | true |
 | `patchTypes` | パッチ名→タイプ（`wall`,`patch`,…） | 全て `wall` |
