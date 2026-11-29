@@ -480,6 +480,8 @@ orientation is inconsistent.
   When a corner meets a coarse face at a hanging vertex, bend the cut line at that vertex and split the cell in two
   along the edge. Chamfering remains where no vertex reaches the edge, such as when the corner is near the center
   of a cell and the nearby wall vertices are hanging vertices or their parents.
+- Where a body meets a flat face lying on a grid plane (a body standing on a floor, a cylinder touching the floor or a side wall of a channel), the body's wall can be dented near the junction by up to about a cell. Grid vertices on the face farther than `featureSnapMax×h` from the junction (the feature edge) stay as vertices of the body's wall. In a 2D mesh one cell thick, the whole wall of the body is dented. Workaround: `"featureSnapTolerance": 0.85, "featureSnapMax": 0.85, "concaveSnapMax": 0.85` (close to 1.0, cells collapse). A fix is planned for v1.1.0 ([#68](https://github.com/mmer547/cutmesh/issues/68)).
+- For a 2D mesh one cell thick (front and back patches `empty`), set `fillThinGaps`, `fillThinWalls` and `thinCutCells` to 0 (each splits cells beyond the maximum level, which adds points through the thickness). Make the domain `baseCellSize` thick and use refinement level 0, so that the front and back faces lie on grid planes.
 - A few boundary faces can have skewness > 4, which can fail the checkMesh “highly skew faces” check.
 - Hanging vertices at wall level transitions are projected to avoid wall irregularities. A projection that invalidates
   the octree cell is undone, leaving a depression up to about 0.3 times the smallest cell size at that location.
