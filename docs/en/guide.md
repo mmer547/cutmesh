@@ -55,6 +55,8 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `exactFeatureCut` | Cut cells near sharp convex edges directly with STL planes to keep off-grid edges straight. Works with `featureCaps` set to `"domain"` or `"both"`. See step 4 of [Algorithm](#algorithm). | true |
 | `patchTypes` | Patch name → type (`wall`, `patch`, etc.) | All `wall` |
 | `rotatingZones` | List of [rotating zones](#rotating-zones-rotatingzones-optional). Omit for a mesh without zones. | `[]` |
+| `regions` | Named regions (solids, heaters) `[{"name", "stl" / "cylinder" / "box", "type": "solid" / "fluid", "surfaceLevel", "volumeLevel"}]`. The mesh follows their surfaces; each region and the rest (`defaultRegion`) become cell zones, the interfaces the face zones `name_interface`, and `constant/regionProperties` is written (split with `splitMeshRegions -cellZonesOnly`). Not with `rotatingZones`. Since v1.3.0 | `[]` |
+| `defaultRegion` | With `regions`: the cell zone name of the cells outside every region (a fluid) | `fluid` |
 | `writeMRFProperties` | Write a `constant/MRFProperties` template when rotating zones are present. | true |
 | `writeFormat` | [polyMesh export format](#export-format-writeformat), `"binary"` or `"ascii"` | `"binary"` |
 | `openfoam` | [Sliding-mesh dialect](#sliding-meshes-ami-cutmeshamipy) for zones with `"ami": true`. Use `"com"` for openfoam.com / ESI, or `"org10"`, `"org11"`, or `"org12"` for openfoam.org. | `"com"` |

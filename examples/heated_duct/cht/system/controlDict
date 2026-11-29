@@ -1,0 +1,65 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  cutmesh examples/heated_duct: conjugate heat transfer (chtMultiRegionSimpleFoam)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+application     chtMultiRegionSimpleFoam;
+
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         1500;   // the heat flows settle by about 800 iterations
+deltaT          1;
+
+writeControl    timeStep;
+writeInterval   500;
+purgeWrite      0;
+writeFormat     binary;
+writePrecision  8;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable false;
+
+// the heat flux through the walls of every region (W, the "integral" column) and the mass and
+// enthalpy flows through the inlet and the outlet: benchmark/check_cht.py reads them
+wallHeat
+{
+    type            wallHeatFlux;
+    libs            (fieldFunctionObjects);
+    writeControl    writeTime;
+}
+flow
+{
+    type            surfaceFieldValue;
+    libs            (fieldFunctionObjects);
+    region          fluid;
+    regionType      patch;
+    writeFields     false;
+    writeControl    timeStep;
+    writeInterval   10;
+    log             false;
+}
+
+functions
+{
+    wallHeatFlux_fluid  { $wallHeat; region fluid; }
+    wallHeatFlux_heater { $wallHeat; region heater; }
+    wallHeatFlux_rod    { $wallHeat; region rod; }
+
+    // mass flow sum(phi) [kg/s] and sum(phi*T) [kg K/s] at the inlet and the outlet
+    massFlow_inlet      { $flow; name inlet;  operation sum;         fields (phi); }
+    massFlow_outlet     { $flow; name outlet; operation sum;         fields (phi); }
+    phiT_inlet          { $flow; name inlet;  operation weightedSum; weightField phi; fields (T); }
+    phiT_outlet         { $flow; name outlet; operation weightedSum; weightField phi; fields (T); }
+}
+
+// ************************************************************************* //

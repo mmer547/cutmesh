@@ -2,6 +2,13 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## v1.3.0 (2026-11-29)
+
+**名前付き領域と界面（共役熱伝達）。** 流体・固体・ヒーターなどの領域を一緒にメッシュにし、OpenFOAM の共役熱伝達の計算に使えるようにしました（[#68](https://github.com/mmer547/cutmesh/issues/68)）。新しいキーを省いた meshDict は、これまでと同じ意味で、メッシュも変わりません。
+- **`regions` と `defaultRegion`**：領域の形（`stl`・`cylinder`・`box`）、`type`（`solid` か `fluid`）、表面と内部の細分化レベルを与えると、メッシュが領域の境界面に沿います。各領域と、どの領域にも入らないセル（`defaultRegion`、既定 `fluid`）がセルゾーン、界面が `名前_interface` のフェイスゾーンになり、`constant/regionProperties` も書きます。OpenFOAM の `splitMeshRegions -cellZonesOnly` で領域ごとのメッシュに分けられます。領域の重なり・入れ子と、`rotatingZones` との併用はできません。
+- **例**：`examples/heated_duct`（ヒーターの直方体と棒の円筒を入れたダクト、約 1.8 万セル）と、`chtMultiRegionSimpleFoam` のケース一式 `cht/`。定常に収束させると、界面の熱流量は流体側と固体側で大きさが等しく符号が逆（heater +20.0000 W / −20.0000 W、rod +10.0000 W / −10.0000 W）、出口と入口のエンタルピー流量の差は 29.9999 W で、発熱の合計 30 W と発熱の 2e-6 まで一致しました。
+- **CI**：checkMesh の CI が、領域のあるケースを `splitMeshRegions` で分けてから各領域に `checkMesh` をかけます。共役熱伝達の計算（`benchmark/check_cht.py`）も毎回回し、熱収支が 2% を超えて外れると失敗にします。
+
 ## v1.2.0 (2026-11-29)
 
 **外部流れ。** 車体や建物の周りの流れのメッシュを、流体領域の閉曲面を作らずに作れるようにしました（[#68](https://github.com/mmer547/cutmesh/issues/68)）。新しいキーを省いた meshDict は、これまでと同じ意味で、メッシュも変わりません。

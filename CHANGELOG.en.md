@@ -2,6 +2,13 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v1.3.0 (2026-11-29)
+
+**Named regions and their interfaces (conjugate heat transfer).** Fluid, solid, heater and other regions are meshed together, ready for a conjugate heat transfer run in OpenFOAM ([#68](https://github.com/mmer547/cutmesh/issues/68)). A meshDict without the new keys means what it meant before, and its mesh does not change.
+- **`regions` and `defaultRegion`**: given a region's shape (`stl`, `cylinder` or `box`), its `type` (`solid` or `fluid`) and the refinement levels of its surface and inside, the mesh follows the region surfaces. Each region and the cells outside every region (`defaultRegion`, `fluid` by default) become cell zones, the interfaces the face zones `name_interface`, and cutmesh writes `constant/regionProperties`. OpenFOAM's `splitMeshRegions -cellZonesOnly` splits the mesh into one mesh per region. Regions may not overlap or nest, and cannot be combined with `rotatingZones`.
+- **Example**: `examples/heated_duct` (a duct with a heater block and a heater rod inside; about 18,000 cells) with a `chtMultiRegionSimpleFoam` case, `cht/`. Run to a steady state, the interface heat flows are equal and opposite on the fluid and the solid side (heater +20.0000 W / −20.0000 W, rod +10.0000 W / −10.0000 W), and the enthalpy flow out of the duct is 29.9999 W: the 30 W generated, to 2e-6 of it.
+- **CI**: the checkMesh CI splits a case with regions with `splitMeshRegions` and checks every region. It also runs the conjugate heat transfer case (`benchmark/check_cht.py`) and fails when a heat balance is off by more than 2%.
+
 ## v1.2.0 (2026-11-29)
 
 **External flow.** Meshes of the flow around a car or a building no longer need a closed surface of the fluid domain ([#68](https://github.com/mmer547/cutmesh/issues/68)). A meshDict without the new keys means what it meant before, and its mesh does not change.

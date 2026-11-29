@@ -213,5 +213,18 @@
   "nonOrtho": 65.0,
   "skew": 5.07,
   "layerFull": 77.2
+ },
+ "heated_duct": {
+  "cells": 17645,
+  "seconds": 0.2,
+  "nonOrtho": 42.8,
+  "skew": 1.72
+ },
+ "buildings": {
+  "cells": 50352,
+  "seconds": 1.4,
+  "nonOrtho": 54.4,
+  "skew": 2.83,
+  "layerFull": 100.0
  }
 }

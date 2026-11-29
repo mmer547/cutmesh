@@ -1,0 +1,16 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  cutmesh examples/heated_duct: conjugate heat transfer (chtMultiRegionSimpleFoam)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant/fluid";
+    object      turbulenceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+simulationType  laminar;
+
+// ************************************************************************* //

@@ -37,6 +37,7 @@
       </ol>
     </li>
     <li><a href="#zones">回転ゾーン</a></li>
+    <li><a href="#regions">名前付き領域（共役熱伝達）</a></li>
     <li><a href="#ami">スライディングメッシュ（AMI）</a></li>
     <li><a href="#cylbase">円筒ベースメッシュ</a></li>
     <li><a href="#layers">境界層</a></li>
@@ -225,6 +226,32 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <code>wallProximity</code> の <code>level</code> を「隙間の半分 ≧ セル寸法」になるように選びます。隙間が狭いほどセル数が急に増えます
   （<a href="examples.html#stator">実行例: ローター・ステーター</a>）。</p>
 </div>
+
+<h2 id="regions">名前付き領域（<code>regions</code>、共役熱伝達）</h2>
+<p>固体やヒーターなどの領域を流体と一緒にメッシュにします（v1.3.0 から）。メッシュは領域の境界面に沿い、各領域と、どの領域にも入らないセル（<code>defaultRegion</code>、既定 <code>fluid</code>）がセルゾーンになります。界面は <code>名前_interface</code> のフェイスゾーンです。OpenFOAM の <code>splitMeshRegions -cellZonesOnly</code> で領域ごとのメッシュに分けられ、界面は領域どうしをつなぐ <code>mappedWall</code> のパッチになります。cutmesh は <code>constant/regionProperties</code>（流体と固体の領域の一覧）も書きます。</p>
+<pre><code>"domain": "duct.stl",
+"regions": [
+  {"name": "heater", "box": {"min": [0.32, 0.12, 0.13], "max": [0.58, 0.29, 0.27]}, "surfaceLevel": 2},
+  {"name": "rod", "cylinder": {"point1": [1, 0.2, 0.06], "point2": [1, 0.2, 0.34], "radius": 0.05}},
+  {"name": "core", "stl": "core.stl", "type": "solid"}
+],
+"defaultRegion": "fluid"</code></pre>
+<ul>
+  <li><code>domain</code> は全領域を合わせた外形です（流体と固体の両方を含む閉曲面）。</li>
+  <li>領域の形は <code>stl</code>（閉曲面）、<code>cylinder</code>、<code>box</code> のどれか 1 つです。<code>type</code> は <code>solid</code>（既定）か <code>fluid</code> で、<code>regionProperties</code> に書かれます。</li>
+  <li>領域名と <code>defaultRegion</code> は、英字・数字・<code>_</code>・<code>-</code> で、英字か <code>_</code> で始まる名前にします（OpenFOAM の辞書、フォルダー名、パッチ名になるため）。</li>
+  <li>領域どうしは重ねられません（入れ子も不可）。<code>rotatingZones</code> とは一緒に使えません（分割すると回転ゾーンが別の領域になるため）。</li>
+  <li><code>regions</code> を外して同じケースに作り直すと、前回 cutmesh が書いた <code>regionProperties</code> は消します（自分で書いたファイルは消さずに警告します）。</li>
+  <li>領域の鋭い辺はセル寸法程度で面取りされることがあります。<code>surfaceLevel</code> で領域の表面を細かくしてください（例：半径 5 セルの円筒で体積の誤差 1% 程度）。</li>
+</ul>
+<pre><code>python -m cutmesh meshDict.json
+splitMeshRegions -cellZonesOnly -overwrite
+checkMesh -allRegions</code></pre>
+<p><strong>共役熱伝達の計算での確認。</strong>例 <code>examples/heated_duct</code>（1.4 × 0.4 × 0.4 m のダクトに、発熱する直方体 <code>heater</code> と円筒 <code>rod</code>。約 1.8 万セル）には、<code>chtMultiRegionSimpleFoam</code>（定常）のケース一式 <code>cht/</code> があります。流体は層流の空気（重力なし、入口 0.05 m/s・300 K、壁は断熱）、<code>heater</code> はアルミニウムで 20 W、<code>rod</code> はステンレス鋼で 10 W の発熱、界面は <code>compressible::turbulentTemperatureCoupledBaffleMixed</code> です。cutmesh は毎回 <code>constant/regionProperties</code> を書き直すので、<code>cht/</code> はメッシュを作ってから写します（<code>cht/</code> にはこのファイルがなく、cutmesh の書いたものが残ります）。</p>
+<pre><code>python -m cutmesh meshDict.json      # examples/heated_duct で
+cp -r cht/. case/
+cd case &amp;&amp; ./Allrun                  # splitMeshRegions、chtMultiRegionSimpleFoam</code></pre>
+<p>定常に収束すると（約 800 反復）、界面の熱流量は流体側 +20.0000 W・固体側 −20.0000 W（heater）、+10.0000 W・−10.0000 W（rod）で、大きさが等しく符号が逆になり、各固体の発熱と一致します。出口と入口のエンタルピー流量の差 ṁ·cp·ΔT（cp (Σφ<i>T</i><sub>出口</sub> + Σφ<i>T</i><sub>入口</sub>)）は 29.9999 W で、発熱の合計 30 W と発熱の 2e-6 まで合います（空気の平均の温度上昇 3.21 K）。<code>python benchmark/check_cht.py</code> がメッシュ作成から収支の確認までを行い（docker、<code>--native</code>、<code>--wsl</code>）、OpenFOAM v2512 の checkMesh の CI で毎回回します。収支が 2% を超えて外れると失敗です。出力は毎回新しいフォルダー（<code>benchmark/results/cht/&lt;日時&gt;</code>）に書き、<code>--out</code> は新しいか空のフォルダーに限ります（何も消しません）。オプションと判定の詳細は<a href="examples.html#heated-duct">実行例</a>にあります。</p>
 
 <h2 id="ami">スライディングメッシュ（AMI）</h2>
 <p>回転ゾーンに <code>"ami": true</code> を付けると、界面の内部面を、回転側のセルが持つ面と静止側のセルが持つ面の 2 つのパッチに分け、

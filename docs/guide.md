@@ -55,6 +55,8 @@
 | `exactFeatureCut` | 凸の鋭角エッジの近くのセルを、STL の平面で直接切る（下記「アルゴリズム」4）。格子に沿わないエッジがギザギザにならない。`featureCaps` が `"domain"`/`"both"` のときだけ働く | true |
 | `patchTypes` | パッチ名→タイプ（`wall`,`patch`,…） | 全て `wall` |
 | `rotatingZones` | 回転ゾーンのリスト（下記「回転ゾーン」）。省略時はゾーンなし | `[]` |
+| `regions` | 名前付き領域（固体・ヒーター）`[{"name", "stl" / "cylinder" / "box", "type": "solid" / "fluid", "surfaceLevel", "volumeLevel"}]`。メッシュは境界面に沿い、各領域と残り（`defaultRegion`）がセルゾーン、界面が `名前_interface` のフェイスゾーン、`constant/regionProperties` も書く（`splitMeshRegions -cellZonesOnly` で分割）。`rotatingZones` とは併用不可。v1.3.0 から | `[]` |
+| `defaultRegion` | `regions` があるとき、どの領域にも入らないセルのセルゾーン名（流体） | `fluid` |
 | `writeMRFProperties` | 回転ゾーンがあるとき `constant/MRFProperties` の雛形を書く | true |
 | `writeFormat` | polyMesh の書き出し形式: `"binary"` または `"ascii"`（下記「書き出し形式」） | `"binary"` |
 | `openfoam` | スライディングメッシュ（`"ami": true` のゾーン）の書き方: `"com"`（openfoam.com / ESI）、`"org10"`・`"org11"`・`"org12"`（openfoam.org）（下記「スライディングメッシュ」） | `"com"` |

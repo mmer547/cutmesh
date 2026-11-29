@@ -3,7 +3,8 @@
 python tools/make_docs_images.py [--only NAME ...] [--work DIR]
 
 Meshes the examples (stirred tank: rotating zone, cylindrical base, boundary layers; the
-rotor-stator with a 1 mm gap), a few benchmark shapes and the showcase suite
+rotor-stator with a 1 mm gap; the heated duct with its regions and the buildings in an external
+flow), a few benchmark shapes and the showcase suite
 (pipes, ducts, a bluff body) (benchmark/make_synthetic.py is
 run first if their STLs are missing), then draws 3D views and plane sections with
 benchmark/render_mesh.py and cutmesh.viz.
@@ -11,6 +12,8 @@ benchmark/render_mesh.py and cutmesh.viz.
 Each mesh is made twice: as configured, and with boundary layers (LAYERS added as
 "addLayers"); the pictures of the second get the suffix _layers (e.g. shape_sphere_layers.png),
 which the page shows with its "with layers" switch.  --variant plain / layers makes only one.
+The heated duct and the buildings are made as configured only (the buildings have their own
+layers).
 Takes about 15 minutes with the Rust extension.
 docs/images/stats.json records cells, times and quality shown on the pages.
 """
@@ -290,9 +293,41 @@ def case_showcase(work, stats):
                 slices(R, fig["panels"], f"showcase_{s}{sfx}.png", size=fig["size"], widths=fig["widths"])
 
 
+def example_md(name):
+    """the meshDict of examples/<name> with its paths absolute"""
+    d = os.path.join(ROOT, "examples", name)
+    md = json.load(open(os.path.join(d, "meshDict.json")))
+    md.pop("_comment", None)
+    if "domain" in md:
+        md["domain"] = os.path.join(d, md["domain"])
+    if "externalFlow" in md:
+        md["externalFlow"]["bodies"] = [os.path.join(d, b) for b in md["externalFlow"]["bodies"]]
+    for r in md.get("regions", []):
+        if "stl" in r:
+            r["stl"] = os.path.join(d, r["stl"])
+    return md
+
+
+def case_examples(work, stats):
+    """examples/heated_duct (regions) and examples/buildings (externalFlow, its own boundary
+    layers): as configured only, so no _layers pictures"""
+    R, t = mesh(example_md("heated_duct"), work, "heated_duct")
+    record(stats, "heated_duct", R, t)
+    slices(R, [(1, 0.2001, "y = 0.2: heater block and rod in the duct", None, None),
+               (2, 0.2001, "z = 0.2: around the rod", (0.9, 1.1), (0.1, 0.3))],
+           "example_heated_duct.png", "black: duct walls   red: region interfaces (faceZones)   grey: cell faces",
+           size=(14, 3.6), widths=[2.6, 1])
+    R, t = mesh(example_md("buildings"), work, "buildings")
+    record(stats, "buildings", R, t)
+    slices(R, [(1, 4.0001, "y = 4: tower and block, wake box, distance bands", None, None),
+               (2, 2.0001, "z = 2: around the buildings", (-12, 48), (-20, 24)),
+               (2, 2.0001, "z = 2: corner of the tower, 3 layers", (-1.5, 2.0), (-1.5, 2.0))],
+           "example_buildings.png", size=(17, 4.4), widths=[2.2, 1.4, 1])
+
+
 CASES = {"tank": case_tank, "cylindrical": case_cylindrical,
          "stator": case_stator, "shapes": case_shapes,
-         "showcase": case_showcase}
+         "showcase": case_showcase, "examples": case_examples}
 
 
 def main(argv=None):

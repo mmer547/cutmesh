@@ -1,0 +1,30 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  cutmesh examples/heated_duct: conjugate heat transfer (chtMultiRegionSimpleFoam)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system/heater";
+    object      fvOptions;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// the heat generated in the heater block: 20 W in total (volumeMode absolute)
+heatSource
+{
+    type            scalarSemiImplicitSource;
+    selectionMode   all;
+    volumeMode      absolute;
+    sources
+    {
+        h
+        {
+            explicit    20;    // W
+            implicit    0;
+        }
+    }
+}
+
+// ************************************************************************* //

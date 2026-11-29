@@ -114,6 +114,9 @@ class SchemaAgreement(TempDir):
         "externalFlow": lambda d: (d.pop("domain", None),
                                    d.setdefault("externalFlow", {"box": {"min": [-2, -2, -2], "max": [2, 2, 2]}}))[1],
         "externalFlow/box": lambda d: SchemaAgreement.PLACES["externalFlow"](d)["box"],
+        "regions/[]": lambda d: d.setdefault("regions", [
+            {"name": "heater", "box": {"min": [0.2, 0.2, 0.2], "max": [0.4, 0.4, 0.4]}}])[0],
+        "regions/[]/box": lambda d: SchemaAgreement.PLACES["regions/[]"](d)["box"],
     }
     # (place/key, value) the checker rejects on purpose: no direction, an empty range, a
     # size ratio never met (cells halve), blocks without a core, an empty box, body files
@@ -125,7 +128,10 @@ class SchemaAgreement(TempDir):
                 ("refinementRegions/[]/box/min", "[1.0, 1.0, 1.0]"),
                 ("refinementRegions/[]/box/max", "[0.0, 0.0, 0.0]"),
                 ("refinementRegions/[]/box/max", "[-1.0, -1.0, -1.0]"),
-                ("externalFlow/bodies", "['a', 'a', 'a']")}
+                ("externalFlow/bodies", "['a', 'a', 'a']"),
+                ("regions/[]/stl", "'x'"),               # beside the box: one shape only (and no file x)
+                ("regions/[]/box/min", "[1.0, 1.0, 1.0]"), ("regions/[]/box/max", "[0.0, 0.0, 0.0]"),
+                ("regions/[]/box/max", "[-1.0, -1.0, -1.0]")}
 
     @staticmethod
     def values(p):
@@ -136,6 +142,8 @@ class SchemaAgreement(TempDir):
             if k in p:
                 out += [p[k], p[k] - 1e-9, p[k] + 1e-9, p[k] - 1, p[k] + 1]
         out += p.get("enum", [])
+        if "pattern" in p:
+            out += ["a b", "1x", "a\n#codeStream", "a;b", "x_1-y"]
         if "integer" in ts:
             out += [3, 3.0, 3.5]
         if "array" in ts:

@@ -590,6 +590,150 @@ window.MESHDICT_SCHEMA = {
    "x-group": "zones",
    "x-doc": "zones"
   },
+  "regions": {
+   "type": "array",
+   "description": "List of named regions (solids, heaters). The mesh follows their surfaces; each region and the rest (defaultRegion) become cell zones, ready for splitMeshRegions -cellZonesOnly. The regions must not overlap. Since v1.3.0",
+   "default": [],
+   "items": {
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Region (cell zone) name: letters, digits, _ and -, starting with a letter or _",
+      "minLength": 1,
+      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+     },
+     "stl": {
+      "type": "string",
+      "description": "Closed STL of the region",
+      "minLength": 1,
+      "x-widget": "stl"
+     },
+     "cylinder": {
+      "type": "object",
+      "description": "Cylindrical region",
+      "x-widget": "cylinder",
+      "required": [
+       "point1",
+       "point2",
+       "radius"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "point1": {
+        "type": "array",
+        "description": "One endpoint of the axis",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "point2": {
+        "type": "array",
+        "description": "The other endpoint of the axis (must differ from point1)",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "radius": {
+        "type": "number",
+        "description": "Radius",
+        "exclusiveMinimum": 0,
+        "x-unit": "m"
+       },
+       "origin": {
+        "type": "array",
+        "description": "Center of rotation (rotating zones only, defaults to point1)",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-advanced": true,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       }
+      }
+     },
+     "box": {
+      "type": "object",
+      "description": "Axis-aligned box region",
+      "required": [
+       "min",
+       "max"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "min": {
+        "type": "array",
+        "description": "Lower corner (x, y, z)",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "max": {
+        "type": "array",
+        "description": "Upper corner (each component greater than in min)",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       }
+      }
+     },
+     "type": {
+      "type": "string",
+      "description": "Region type (written to constant/regionProperties)",
+      "default": "solid",
+      "enum": [
+       "solid",
+       "fluid"
+      ]
+     },
+     "surfaceLevel": {
+      "type": "integer",
+      "description": "Refinement level at the region's surface",
+      "default": 0,
+      "minimum": 0
+     },
+     "volumeLevel": {
+      "type": "integer",
+      "description": "Refinement level inside the region",
+      "default": 0,
+      "minimum": 0
+     }
+    }
+   },
+   "x-group": "zones",
+   "x-doc": "regions"
+  },
+  "defaultRegion": {
+   "type": "string",
+   "description": "With regions: the cell zone name of the cells outside every region (a fluid)",
+   "default": "fluid",
+   "minLength": 1,
+   "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+   "x-group": "zones",
+   "x-doc": "regions"
+  },
   "snapTolerance": {
    "type": "number",
    "description": "Distance for snapping vertices to surfaces, as a fraction of the cell edge length. Helps prevent sliver cells. Use 0.2 to 0.45 (outside it, faces skewed over 4 are likely).",
@@ -1292,6 +1436,52 @@ window.MESHDICT_EXAMPLES = {
    "relativeSizes": false,
    "expansionRatio": 1.3
   },
+  "case": "case"
+ },
+ "heated_duct/meshDict.json": {
+  "_comment": "Heated duct (regions, v1.3.0): python -m cutmesh meshDict.json, then splitMeshRegions -cellZonesOnly -overwrite and checkMesh -allRegions. duct.stl: python make_geometry.py",
+  "domain": "duct.stl",
+  "baseCellSize": 0.04,
+  "patchTypes": {
+   "inlet": "patch",
+   "outlet": "patch"
+  },
+  "regions": [
+   {
+    "name": "heater",
+    "box": {
+     "min": [
+      0.32,
+      0.12,
+      0.13
+     ],
+     "max": [
+      0.58,
+      0.29,
+      0.27
+     ]
+    },
+    "surfaceLevel": 2
+   },
+   {
+    "name": "rod",
+    "cylinder": {
+     "point1": [
+      1.0,
+      0.2,
+      0.06
+     ],
+     "point2": [
+      1.0,
+      0.2,
+      0.34
+     ],
+     "radius": 0.05
+    },
+    "surfaceLevel": 2
+   }
+  ],
+  "defaultRegion": "fluid",
   "case": "case"
  },
  "stirred_tank/meshDict.json": {

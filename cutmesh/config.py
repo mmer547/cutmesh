@@ -16,6 +16,9 @@ import functools
 import json
 import math
 import os
+import re
+
+from .schema import REGION_NAME
 
 
 class ConfigError(ValueError):
@@ -49,6 +52,8 @@ def upgrade_keys(cfg):
 # keys read by the mesher besides DEFAULTS (cutmesh/mesher.py)
 OTHER_KEYS = {"domain", "externalFlow", "baseCellSize", "gapRefinement", "autoGapRefinement", "case",
               "addLayers", "baseMesh"}
+REGION_KEYS = {"name", "stl", "cylinder", "box", "type", "surfaceLevel", "volumeLevel"}
+REGION_NAME_RULE = "letters, digits, _ and -, starting with a letter or _"   # REGION_NAME (schema)
 ZONE_KEYS = {"name", "cylinder", "stl", "origin", "axis", "surfaceLevel", "volumeLevel", "omega",
              "nonRotatingPatches", "wallProximity", "conforming", "ami"}
 CYLINDER_KEYS = {"point1", "point2", "radius", "origin"}
@@ -406,6 +411,46 @@ def validate_config(cfg, log=None, layer_keys=None):
                         c.num(pair[0], f"{nm}.levels[{j}] distance", lo=0, lo_open=True)
                         if c.int_(pair[1], f"{nm}.levels[{j}] level"):
                             pair[1] = int(pair[1])
+
+    dflt = cfg.get("defaultRegion", "fluid")
+    if not isinstance(dflt, str) or not re.fullmatch(REGION_NAME, dflt):
+        c.err(f"defaultRegion must be a name of {REGION_NAME_RULE}, got {dflt!r}")
+        dflt = "fluid"
+    rg = cfg.get("regions", [])
+    if c.list_(rg, "regions"):
+        if rg and cfg.get("rotatingZones"):
+            c.err("regions and rotatingZones together are not supported (a rotating zone would become a"
+                  " region of its own when the mesh is split)")
+        seen = {dflt}
+        for i, r in enumerate(rg):
+            nm = f"regions[{i}]"
+            if not c.dict_(r, nm):
+                continue
+            c.unknown(r, REGION_KEYS, f"in {nm}: ")
+            name = r.get("name")
+            if not isinstance(name, str) or not name:
+                c.err(f"{nm}: name is required")
+            elif not re.fullmatch(REGION_NAME, name):
+                c.err(f"{nm}: name must be {REGION_NAME_RULE}, got {name!r}")
+            elif name in seen:
+                c.err(f"{nm}: region name {name!r} is used twice (or is the defaultRegion)")
+            else:
+                seen.add(name)
+                nm = f"regions[{i}] ({name!r})"
+            shapes = [k for k in ("stl", "cylinder", "box") if k in r]
+            if len(shapes) != 1:
+                c.err(f"{nm}: give one of stl, cylinder or box")
+            elif shapes[0] == "stl":
+                c.file(cfg, r["stl"], f"{nm}.stl")
+            elif shapes[0] == "cylinder":
+                c.cylinder(r["cylinder"], f"{nm}.cylinder")
+            else:
+                c.box(r["box"], f"{nm}.box")
+            if "type" in r and r["type"] not in ("solid", "fluid"):
+                c.err(f"{nm}.type must be \"solid\" or \"fluid\", got {r['type']!r}")
+            for k in ("surfaceLevel", "volumeLevel"):
+                if k in r:
+                    c.int_(r[k], f"{nm}.{k}")
 
     zs = cfg["rotatingZones"]
     if c.list_(zs, "rotatingZones"):

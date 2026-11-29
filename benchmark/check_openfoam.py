@@ -1,5 +1,6 @@
 """Do the public examples pass OpenFOAM's checkMesh?  Meshes the stirred-tank examples, the
-external-flow example (examples/buildings) and the showcase suite with this checkout and runs checkMesh of OpenFOAM on each mesh.
+external-flow example (examples/buildings), the multi-region example (examples/heated_duct:
+split with splitMeshRegions, each region checked) and the showcase suite with this checkout and runs checkMesh of OpenFOAM on each mesh.
 
     python benchmark/check_openfoam.py [--out DIR] [--only NAME ...]
                                        [--docker IMAGE | --native] [--known FILE]
@@ -78,17 +79,19 @@ def mesh_cases(out, only):
             f.write(p.stdout + p.stderr)
         print(f"  mesh {name:26s} {'ok' if p.returncode == 0 else 'FAILED'} {time.time() - t0:6.1f} s", flush=True)
         cases[name] = case if p.returncode == 0 else None
-    # the external-flow example (externalFlow, needs manifold3d)
-    if not only or "buildings" in only:
-        case = os.path.join(out, "buildings")
+    # the external-flow example (externalFlow, needs manifold3d) and the multi-region one
+    # (regions: split into its regions before checkMesh, see check_mesh)
+    for ex in ("buildings", "heated_duct"):
+        if only and ex not in only:
+            continue
+        case = os.path.join(out, ex)
         t0 = time.time()
         p = subprocess.run([sys.executable, "-m", "cutmesh", "meshDict.json", "-noCheck", "-case", case],
-                           cwd=os.path.join(ROOT, "examples", "buildings"), env=env, capture_output=True, text=True)
+                           cwd=os.path.join(ROOT, "examples", ex), env=env, capture_output=True, text=True)
         with open(case + ".cutmesh.log", "w", encoding="utf-8") as f:
             f.write(p.stdout + p.stderr)
-        print(f"  mesh {'buildings':26s} {'ok' if p.returncode == 0 else 'FAILED'} {time.time() - t0:6.1f} s",
-              flush=True)
-        cases["buildings"] = case if p.returncode == 0 else None
+        print(f"  mesh {ex:26s} {'ok' if p.returncode == 0 else 'FAILED'} {time.time() - t0:6.1f} s", flush=True)
+        cases[ex] = case if p.returncode == 0 else None
     suite = os.path.join(HERE, "suites", "showcase.json")
     with open(suite, encoding="utf-8") as f:
         names = [c["name"] for c in json.load(f)["cases"]]
@@ -123,19 +126,35 @@ def mesh_cases(out, only):
     return cases
 
 
+def regions_of(case):
+    """the region names of constant/regionProperties (cutmesh's regions), [] for one region"""
+    try:
+        with open(os.path.join(case, "constant", "regionProperties"), encoding="utf-8") as f:
+            txt = f.read()
+    except OSError:
+        return []
+    return [n for grp in re.findall(r"(?:fluid|solid)\s*\(([^)]*)\)", txt) for n in grp.split()]
+
+
 def check_mesh(case, docker, image):
-    """run checkMesh on the case -> (output, return code)"""
+    """run checkMesh on the case -> (output, return code).  A case with regions is split into
+    them first (splitMeshRegions -cellZonesOnly -overwrite) and every region is checked
+    (checkMesh -allRegions)"""
     case = os.path.abspath(case)
+    split = bool(regions_of(case))
+    # the case path is the script's $1 (one argument whatever it holds: spaces, $, quotes)
+    run = ('splitMeshRegions -cellZonesOnly -overwrite -case "$1" && checkMesh -allRegions -case "$1"'
+           if split else 'checkMesh -case "$1"')
     if docker:
         uid = f"{os.getuid()}:{os.getgid()}" if hasattr(os, "getuid") else None
         cmd = ["docker", "run", "--rm", "-v", f"{case}:/case", "-w", "/case", "--entrypoint", "bash"]
         if uid:
             cmd += ["-u", uid, "-e", "HOME=/tmp"]
         # the image's OpenFOAM environment (its bashrc may trip `set -u`-style checks: not used)
-        cmd += [image, "-c", "for f in /usr/lib/openfoam/openfoam*/etc/bashrc; do . \"$f\"; done; "
-                             "checkMesh -case /case"]
+        cmd += [image, "-c", "for f in /usr/lib/openfoam/openfoam*/etc/bashrc; do . \"$f\"; done; " + run,
+                "bash", "/case"]
     else:
-        cmd = ["checkMesh", "-case", case]
+        cmd = ["bash", "-c", run, "bash", case]
     p = subprocess.run(cmd, capture_output=True, text=True)
     return p.stdout + p.stderr, p.returncode
 
@@ -187,6 +206,9 @@ def main(argv=None):
             with open(os.path.join(out, name + ".checkMesh.log"), "w", encoding="utf-8") as f:
                 f.write(text)
             status, failed = judge(text, rc)
+            nreg = len(regions_of(case))
+            if status == "ok" and nreg and len(re.findall(r"^\s*Mesh OK\.", text, re.M)) != nreg:
+                status, failed = "failed", [f"Mesh OK for fewer than the {nreg} regions"]
             print(f"  {name:26s} {status:7s} {time.time() - t0:5.1f} s  {'; '.join(failed)[:150]}", flush=True)
         expected = name in known
         if status == "ok":
