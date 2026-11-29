@@ -96,6 +96,15 @@ class PatchLayers(unittest.TestCase):
         self.assertEqual(q["openCellEdges"], 0)
         self.assertFalse(any("WARNING" in m for m in msgs))
 
+    def test_unknown_patch(self):
+        # a group with no faces (an unknown name, which check_names only warns about) is skipped
+        for spec in ({"patches": ["missing"], "patchLayers": {"missing": {"nLayers": 4}}},
+                     {"patches": ["floor"], "patchLayers": {"missing": {"nLayers": 4}}}):
+            M = add_layers(base_mesh(), spec, log=lambda s: None)
+            q = quality.check(M["points"], M["faces"], M["owner"], M["neighbour"], log=lambda s: None)
+            self.assertEqual(q["nNegVol"], 0)
+        self.assertEqual(len(M["layer_passes"]), 1)               # the floor's
+
     def test_settings_per_patch(self):
         spec = {"nLayers": 3, "finalLayerThickness": 0.3,
                 "patchLayers": {"a": {"firstLayerThickness": 0.1}, "b": {"nLayers": 3}}}

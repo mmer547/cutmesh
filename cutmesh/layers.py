@@ -497,7 +497,10 @@ def add_layers(mesh, spec=None, log=print):
         log(f"addLayers: patches {ns}: " + ", ".join(f"{k} {e[k]:g}" for k in PATCH_KEYS
                                                      if e.get(k) is not None))
         n0 = len(out["points"])
-        out = _add_layers(out, e, log)
+        res = _add_layers(out, e, log)
+        if res is out:
+            continue                      # no faces on these patches (unknown names): nothing done
+        out = res
         passes.append(out["layer_thickness"])
         # the layers made so far keep their shape: their points stay out of the interior
         # band of the later groups (new points, and the wall points moved to the layer top)
