@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>実行例 — cutmesh</title>
-<meta name="description" content="cutmesh で作ったメッシュの例: 攪拌槽（回転ゾーン、円筒ベースメッシュ、境界層）、ローター・ステーターの狭い隙間、形状のテスト集、配管・ダクト・外部流れの例。どの図も境界層ありの図に切り替えられる">
+<meta name="description" content="cutmesh で作ったメッシュの例: 攪拌槽（回転ゾーン、円筒ベースメッシュ、境界層）、ローター・ステーターの狭い隙間、形状のテスト集、配管・ダクト・外部流れの例、名前付き領域（共役熱伝達）と建物のまわりの風の例。どの図も境界層ありの図に切り替えられる">
 <link rel="stylesheet" href="style.css">
 <link rel="alternate" hreflang="en" href="en/examples.html">
 </head>
@@ -36,6 +36,8 @@
       <ol><li><a href="#tilted-edges">格子に沿わないエッジ</a></li></ol>
     </li>
     <li><a href="#showcase">実用的な形状</a></li>
+    <li><a href="#heated-duct">名前付き領域と共役熱伝達</a></li>
+    <li><a href="#buildings">外部流れ（建物）</a></li>
     <li><a href="#reproduce">画像の作り方</a></li>
   </ol>
 </nav>
@@ -348,10 +350,78 @@ python benchmark/run_bench.py benchmark/suites/showcase.json --only venturi --ke
 <p>solid は <code>inlet</code>, <code>outlet</code>, <code>floor</code>, <code>walls</code>（風洞の側面と天井）, <code>body</code>（法線は物体の内側＝流体の外向き）です。</p>
 </details>
 
+<h2 id="heated-duct">名前付き領域と共役熱伝達（<code>examples/heated_duct</code>）</h2>
+<p>1.4 × 0.4 × 0.4 m の正方形のダクトに、ヒーターの直方体 <code>heater</code> と棒の円筒 <code>rod</code> を入れた例です（v1.3.0 の <code>regions</code>）。
+メッシュは領域の境界面に沿い、<code>heater</code>・<code>rod</code>・残りの <code>fluid</code> がセルゾーン、界面（図の赤い線）がフェイスゾーンになります。
+cutmesh は <code>constant/regionProperties</code> も書くので、<code>splitMeshRegions -cellZonesOnly</code> で領域ごとのメッシュに分けて、<code>chtMultiRegionSimpleFoam</code> にそのまま使えます。</p>
+<ul class="stats"><li><span data-stat="heated_duct.cells">17,645</span> セル</li><li><span data-stat="heated_duct.seconds">0.2</span> 秒</li><li>流体 1 + 固体 2 の領域</li></ul>
+<figure>
+  <a class="img" href="images/example_heated_duct.png"><img src="images/example_heated_duct.png" alt="ヒーターの直方体と棒の円筒を入れたダクトの縦断面と、棒のまわりの水平断面。領域の界面が赤い線" loading="lazy"></a>
+  <figcaption>左: ダクトの中心を通る縦断面（ヒーターと棒）。右: 棒のまわりの水平断面。赤は領域の界面、黒はダクトの壁</figcaption>
+</figure>
+<p class="cmd-label">実行コマンド</p>
+<pre><code>cd examples/heated_duct
+python -m cutmesh meshDict.json             # → case/constant/polyMesh、case/constant/regionProperties
+cp -r cht/. case/                           # 共役熱伝達のケース一式（regionProperties は含まない）
+cd case &amp;&amp; ./Allrun                         # splitMeshRegions → chtMultiRegionSimpleFoam（1500 反復、約 1 分）</code></pre>
+<p>流体は層流の空気（入口 0.05 m/s・300 K、壁は断熱、重力なし）、<code>heater</code>（アルミニウム）は 20 W、<code>rod</code>（ステンレス鋼）は 10 W の発熱です。
+cutmesh は毎回 <code>constant/regionProperties</code> を書き直すので、<code>cht/</code> はメッシュを作ってから写します。
+定常に収束すると、界面の熱流量は流体側と固体側で大きさが等しく符号が逆（heater +20.0000 W / −20.0000 W、rod +10.0000 W / −10.0000 W）になり、
+出口と入口のエンタルピー流量の差は 29.9999 W で、発熱の合計 30 W と一致します（OpenFOAM v2512・v2606）。</p>
+<p class="cmd-label">熱収支の確認（リポジトリの直下で）</p>
+<pre><code>python benchmark/check_cht.py                       # docker の opencfd/openfoam-default:2512 で
+python benchmark/check_cht.py --native              # PATH にある OpenFOAM で（環境を読み込んでから）
+python benchmark/check_cht.py --wsl &lt;distro&gt;        # WSL のディストリビューションの OpenFOAM で
+    # 出力: 毎回新しいフォルダー benchmark/results/cht/&lt;日時&gt;/（summary.md、case/ と各ログ）
+    # --out DIR: 出力先を指定。新しいか空のフォルダーに限り、中身があれば何も消さずに終了コード 2
+    # --tol 0.02: 許容（発熱に対する割合）</code></pre>
+<p>メッシュ作成、<code>cht/</code> の写し、<code>Allrun</code> の実行、結果の読み取りをまとめて行います。
+確かめるのは、界面ごとの流体側と固体側の熱流量、各固体から出る熱と発熱、ダクトの出口と入口のエンタルピー流量と発熱の合計、質量流量の出入りです。
+どれかが許容を超えるか、最後の 1 割の反復での最大と最小の差が許容の 1/10 以上（定常でない）なら終了コード 1 です（その範囲に値が 10 個未満のときも判断できないので失敗）。
+checkMesh の CI で毎回回しています。</p>
+
+<h2 id="buildings">外部流れ（<code>examples/buildings</code>）</h2>
+<p>地面に立つ 2 棟の建物（高さ 30 m の塔と、切妻屋根の低い棟）のまわりの風の例です（v1.2.0 の <code>externalFlow</code>）。
+外側の箱（200 × 110 × 90 m）から建物を取り除いた閉曲面をブール演算（<code>manifold3d</code>）で作るので、流体領域の STL は要りません。
+建物は地面に 1 m めり込ませてあり、地面で切られます。建物から 3 m・12 m の距離帯をレベル 3・2 に（<code>distanceRefinement</code>）、後流の箱をレベル 1 にし（<code>refinementRegions</code> の <code>box</code>）、
+建物に第一層 0.1 m の境界層を 3 層付けています（<code>firstLayerThickness</code>）。</p>
+<ul class="stats"><li><span data-stat="buildings.cells">50,352</span> セル</li><li><span data-stat="buildings.seconds">1.4</span> 秒</li><li>目標の厚さ <span data-stat="buildings.layerFull">100.0</span>%</li></ul>
+<figure>
+  <a class="img" href="images/example_buildings.png"><img src="images/example_buildings.png" alt="2 棟の建物を通る縦断面、地上 2 m の水平断面、塔の角の境界層の拡大" loading="lazy"></a>
+  <figcaption>左: 建物を通る縦断面（y = 4 m。後流の箱と距離帯の細分化）。中: 地上 2 m の水平断面。右: 塔の角の境界層</figcaption>
+</figure>
+<p class="cmd-label">実行コマンド</p>
+<pre><code>pip install manifold3d
+cd examples/buildings
+python make_geometry.py                     # buildings.stl（solid: tower, block。リポジトリにも入っている）
+python -m cutmesh meshDict.json             # → case/constant/polyMesh</code></pre>
+<p>パッチは <code>inlet</code>・<code>outlet</code>・<code>sides</code>・<code>ground</code>・<code>top</code>（箱の面を <code>names</code> で改名）と、建物の <code>tower</code>・<code>block</code> です。
+領域を広げるには <code>externalFlow.box</code> だけを変えます。</p>
+<details>
+  <summary>examples/buildings/meshDict.json</summary>
+<pre><code>{
+  "externalFlow": {
+    "box": {"min": [-60, -50, 0], "max": [140, 60, 90]},
+    "bodies": ["buildings.stl"],
+    "names": {"xmin": "inlet", "xmax": "outlet", "zmin": "ground",
+              "ymin": "sides", "ymax": "sides", "zmax": "top"},
+    "seed": [-50, 0, 40]
+  },
+  "baseCellSize": 8.0,
+  "patchTypes": {"ground": "wall", "sides": "symmetry", "top": "symmetry"},
+  "surfaceRefinement": {"tower": 3, "block": 3},
+  "distanceRefinement": [{"patches": ["tower", "block"], "levels": [[3.0, 3], [12.0, 2]]}],
+  "refinementRegions": [{"box": {"min": [-5, -15, 0], "max": [90, 25, 40]}, "level": 1}],
+  "addLayers": {"patches": ["tower", "block"], "nLayers": 3, "firstLayerThickness": 0.1,
+                "relativeSizes": false, "expansionRatio": 1.3},
+  "case": "case"
+}</code></pre>
+</details>
+
 <h2 id="reproduce">画像の作り方</h2>
 <p>このページの画像は、次のスクリプトで作り直せます（境界層なし・ありの両方で、Rust 拡張ありで約 2 分）。</p>
 <pre><code>python tools/make_docs_images.py                    # すべて → docs/images/
-python tools/make_docs_images.py --only stator      # 一部だけ（tank, cylindrical, stator, shapes, showcase）
+python tools/make_docs_images.py --only stator      # 一部だけ（tank, cylindrical, stator, shapes, showcase, examples）
 python tools/make_docs_images.py --variant plain    # 境界層なしの図だけ（layers: ありの図だけ。ファイル名の末尾が _layers）</code></pre>
 <p>手元のメッシュの画像は <code>python benchmark/render_mesh.py CASE</code>（3D 図と断面図）、または
 <code>examples/stirred_tank/run.py</code> の <code>cutmesh.viz.plot_slice</code>（断面図）で描けます。</p>

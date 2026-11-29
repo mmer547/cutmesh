@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Examples — cutmesh</title>
-<meta name="description" content="See cutmesh examples for a stirred tank, cylindrical base mesh, boundary layers, a narrow rotor–stator gap, shape tests, pipe and duct flows, and external flow.">
+<meta name="description" content="See cutmesh examples for a stirred tank, cylindrical base mesh, boundary layers, a narrow rotor–stator gap, shape tests, pipe and duct flows, external flow, named regions (conjugate heat transfer) and wind around buildings.">
 <link rel="stylesheet" href="../style.css">
 <link rel="alternate" hreflang="ja" href="../examples.html">
 </head>
@@ -36,6 +36,8 @@
       <ol><li><a href="#tilted-edges">Off-grid edges</a></li></ol>
     </li>
     <li><a href="#showcase">Showcase geometries</a></li>
+    <li><a href="#heated-duct">Named regions and conjugate heat transfer</a></li>
+    <li><a href="#buildings">External flow (buildings)</a></li>
     <li><a href="#reproduce">Reproducing the images</a></li>
   </ol>
 </nav>
@@ -348,10 +350,78 @@ to <code>cutmesh meshDict.json</code>.</p>
 <p>The solids are <code>inlet</code>, <code>outlet</code>, <code>floor</code>, <code>walls</code> (wind-tunnel sides and ceiling), and <code>body</code> (normals point into the body, out of the fluid).</p>
 </details>
 
+<h2 id="heated-duct">Named regions and conjugate heat transfer (<code>examples/heated_duct</code>)</h2>
+<p>A 1.4 × 0.4 × 0.4 m square duct with a heater block <code>heater</code> and a heater rod <code>rod</code> inside (<code>regions</code>, v1.3.0).
+The mesh follows the region surfaces; <code>heater</code>, <code>rod</code> and the rest, <code>fluid</code>, become cell zones, and the interfaces (red in the figure) face zones.
+cutmesh also writes <code>constant/regionProperties</code>, so <code>splitMeshRegions -cellZonesOnly</code> splits the mesh into one per region, ready for <code>chtMultiRegionSimpleFoam</code>.</p>
+<ul class="stats"><li><span data-stat="heated_duct.cells">17,645</span> cells</li><li><span data-stat="heated_duct.seconds">0.2</span> s</li><li>1 fluid + 2 solid regions</li></ul>
+<figure>
+  <a class="img" href="../images/example_heated_duct.png"><img src="../images/example_heated_duct.png" alt="Vertical section of the duct with the heater block and the rod, and a horizontal section around the rod; the region interfaces are red" loading="lazy"></a>
+  <figcaption>Left: vertical section through the middle of the duct (heater and rod). Right: horizontal section around the rod. Red: region interfaces; black: duct walls</figcaption>
+</figure>
+<p class="cmd-label">Commands</p>
+<pre><code>cd examples/heated_duct
+python -m cutmesh meshDict.json             # → case/constant/polyMesh, case/constant/regionProperties
+cp -r cht/. case/                           # the conjugate heat transfer case (no regionProperties)
+cd case &amp;&amp; ./Allrun                         # splitMeshRegions → chtMultiRegionSimpleFoam (1500 iterations, about a minute)</code></pre>
+<p>The fluid is laminar air (inlet 0.05 m/s at 300 K, adiabatic walls, no gravity); <code>heater</code> (aluminium) generates 20 W and <code>rod</code> (stainless steel) 10 W.
+cutmesh writes <code>constant/regionProperties</code> on every run, so copy <code>cht/</code> after meshing.
+Once steady, the interface heat flows are equal and opposite on the fluid and the solid side (heater +20.0000 W / −20.0000 W, rod +10.0000 W / −10.0000 W),
+and the enthalpy flow out of the duct is 29.9999 W: the 30 W generated (OpenFOAM v2512 and v2606).</p>
+<p class="cmd-label">Checking the heat balance (from the repository root)</p>
+<pre><code>python benchmark/check_cht.py                       # with docker, opencfd/openfoam-default:2512
+python benchmark/check_cht.py --native              # with the OpenFOAM on PATH (its environment sourced)
+python benchmark/check_cht.py --wsl &lt;distro&gt;        # with the OpenFOAM of a WSL distribution
+    # output: a new folder each run, benchmark/results/cht/&lt;date-time&gt;/ (summary.md, case/ and logs)
+    # --out DIR: the output folder; it must be new or empty, otherwise nothing is deleted and the exit code is 2
+    # --tol 0.02: the tolerance (a fraction of the heat generated)</code></pre>
+<p>It meshes the example, copies <code>cht/</code>, runs <code>Allrun</code> and reads the results.
+It compares the fluid-side and solid-side heat flows of each interface, the heat leaving each solid with its source, the enthalpy flow out of the duct with the total heat generated, and the mass flows in and out.
+The exit code is 1 when one is off by more than the tolerance, or when the values vary (max − min) by a tenth of the tolerance or more over the last tenth of the iterations (not steady; fewer than 10 values there cannot be judged and fail too).
+The checkMesh CI runs it every time.</p>
+
+<h2 id="buildings">External flow (<code>examples/buildings</code>)</h2>
+<p>Wind around two buildings standing on the ground: a 30 m tower and a lower block with a pitched roof (<code>externalFlow</code>, v1.2.0).
+A mesh boolean (<code>manifold3d</code>) makes the closed surface of the outer box (200 × 110 × 90 m) with the buildings taken out, so no STL of the fluid domain is needed.
+The buildings are sunk 1 m into the ground and cut off at the ground plane. Distance bands of 3 m and 12 m around the buildings get levels 3 and 2 (<code>distanceRefinement</code>), a wake box level 1 (<code>refinementRegions</code> with <code>box</code>),
+and the buildings get 3 boundary layers with a first layer of 0.1 m (<code>firstLayerThickness</code>).</p>
+<ul class="stats"><li><span data-stat="buildings.cells">50,352</span> cells</li><li><span data-stat="buildings.seconds">1.4</span> s</li><li>full layer thickness <span data-stat="buildings.layerFull">100.0</span>%</li></ul>
+<figure>
+  <a class="img" href="../images/example_buildings.png"><img src="../images/example_buildings.png" alt="Vertical section through the two buildings, horizontal section 2 m above the ground, and a close-up of the boundary layers at a corner of the tower" loading="lazy"></a>
+  <figcaption>Left: vertical section through the buildings (y = 4 m; the wake box and the distance bands). Middle: horizontal section 2 m above the ground. Right: boundary layers at a corner of the tower</figcaption>
+</figure>
+<p class="cmd-label">Commands</p>
+<pre><code>pip install manifold3d
+cd examples/buildings
+python make_geometry.py                     # buildings.stl (solids tower, block; also in the repository)
+python -m cutmesh meshDict.json             # → case/constant/polyMesh</code></pre>
+<p>The patches are <code>inlet</code>, <code>outlet</code>, <code>sides</code>, <code>ground</code> and <code>top</code> (the box faces renamed by <code>names</code>) and the buildings' <code>tower</code> and <code>block</code>.
+To make the domain larger or smaller, change only <code>externalFlow.box</code>.</p>
+<details>
+  <summary>examples/buildings/meshDict.json</summary>
+<pre><code>{
+  "externalFlow": {
+    "box": {"min": [-60, -50, 0], "max": [140, 60, 90]},
+    "bodies": ["buildings.stl"],
+    "names": {"xmin": "inlet", "xmax": "outlet", "zmin": "ground",
+              "ymin": "sides", "ymax": "sides", "zmax": "top"},
+    "seed": [-50, 0, 40]
+  },
+  "baseCellSize": 8.0,
+  "patchTypes": {"ground": "wall", "sides": "symmetry", "top": "symmetry"},
+  "surfaceRefinement": {"tower": 3, "block": 3},
+  "distanceRefinement": [{"patches": ["tower", "block"], "levels": [[3.0, 3], [12.0, 2]]}],
+  "refinementRegions": [{"box": {"min": [-5, -15, 0], "max": [90, 25, 40]}, "level": 1}],
+  "addLayers": {"patches": ["tower", "block"], "nLayers": 3, "firstLayerThickness": 0.1,
+                "relativeSizes": false, "expansionRatio": 1.3},
+  "case": "case"
+}</code></pre>
+</details>
+
 <h2 id="reproduce">Reproducing the images</h2>
 <p>Use the commands below to regenerate the images. With the Rust extension, both variants together take about 2 minutes.</p>
 <pre><code>python tools/make_docs_images.py                    # All images → docs/images/
-python tools/make_docs_images.py --only stator      # Selected cases (tank, cylindrical, stator, shapes, showcase)
+python tools/make_docs_images.py --only stator      # Selected cases (tank, cylindrical, stator, shapes, showcase, examples)
 python tools/make_docs_images.py --variant plain    # Without layers (use layers for files ending in _layers)</code></pre>
 <p>For your own mesh, run <code>python benchmark/render_mesh.py CASE</code> for 3D views and sections, or see
 <code>cutmesh.viz.plot_slice</code> in <code>examples/stirred_tank/run.py</code> for sections only.</p>
