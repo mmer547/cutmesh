@@ -24,7 +24,8 @@
 
 | キー | 意味 | 既定値 |
 |---|---|---|
-| `domain` | 流体領域のSTL（閉曲面、複数solid可。solid名がパッチ名） | 必須 |
+| `domain` | 流体領域のSTL（閉曲面、複数solid可。solid名がパッチ名） | `domain` か `externalFlow` が必須 |
+| `externalFlow` | 外部流れの領域 `{"box": {"min", "max"}, "bodies": [STL], "names": {"xmin": "inlet", ...}, "seed": [x, y, z]}`：箱から物体を除いた領域をブール演算（manifold3d）で作る。箱の面は `xmin`〜`zmax`（`names` で改名、型は patch）、物体の solid は壁。`seed` を含む流体の領域だけを残す。v1.2.0 から | なし |
 | `baseCellSize` | レベル0セルの辺長 [m] | 必須 |
 | `surfaceRefinement` | solid名→細分化レベル。`default` で既定値 | `{}` |
 | `featureLevel` | 特徴線近傍の細分化レベル（`null`=表面最大レベル） | `null` |
@@ -49,6 +50,7 @@
 | `volumeCheckTolerance` | 完成したメッシュの体積と STL の符号付き体積の差がこの割合を超えたら警告する | 0.05 |
 | `minRegionVolume` | 流体の本体とつながっていない領域（鋭角の溝の先端がセルより細くなって切り離された断片など）のうち、体積が全体のこの割合未満のものを削除する。それ以上の領域は削除せず、警告を出す | 1e-3 |
 | `refinementRegions` | 体積細分化領域 `[{"cylinder": {...}, "level": n}]` または `[{"box": {"min": [x, y, z], "max": [x, y, z]}, "level": n}]`（座標軸に沿う直方体、v1.1.0 から。両方を書くと両方） | `[]` |
+| `distanceRefinement` | パッチからの距離帯別の細分化 `[{"patches": ["car"], "levels": [[0.05, 5], [0.2, 4]]}]`（各距離以内をそのレベルまで。v1.2.0 から） | `[]` |
 | `featureCaps` | 凸の鋭角部でカット面を特徴線に沿わせる（`"domain"`/`"zone"`/`"both"`/`false`。`"zone"` は回転ゾーンだけ、`"both"` は両方） | `"domain"` |
 | `exactFeatureCut` | 凸の鋭角エッジの近くのセルを、STL の平面で直接切る（下記「アルゴリズム」4）。格子に沿わないエッジがギザギザにならない。`featureCaps` が `"domain"`/`"both"` のときだけ働く | true |
 | `patchTypes` | パッチ名→タイプ（`wall`,`patch`,…） | 全て `wall` |

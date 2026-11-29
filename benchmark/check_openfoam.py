@@ -1,5 +1,5 @@
-"""Do the public examples pass OpenFOAM's checkMesh?  Meshes the stirred-tank examples and the
-showcase suite with this checkout and runs checkMesh of OpenFOAM on each mesh.
+"""Do the public examples pass OpenFOAM's checkMesh?  Meshes the stirred-tank examples, the
+external-flow example (examples/buildings) and the showcase suite with this checkout and runs checkMesh of OpenFOAM on each mesh.
 
     python benchmark/check_openfoam.py [--out DIR] [--only NAME ...]
                                        [--docker IMAGE | --native] [--known FILE]
@@ -61,7 +61,8 @@ def write_system(case):
 
 
 def mesh_cases(out, only):
-    """mesh the tank examples and the showcase suite with this checkout -> {name: case dir or None}"""
+    """mesh the tank examples, the buildings example and the showcase suite with this checkout
+    -> {name: case dir or None}"""
     env = dict(os.environ, PYTHONPATH=ROOT)
     src = os.path.join(ROOT, "examples", "stirred_tank")
     cases = {}
@@ -77,6 +78,17 @@ def mesh_cases(out, only):
             f.write(p.stdout + p.stderr)
         print(f"  mesh {name:26s} {'ok' if p.returncode == 0 else 'FAILED'} {time.time() - t0:6.1f} s", flush=True)
         cases[name] = case if p.returncode == 0 else None
+    # the external-flow example (externalFlow, needs manifold3d)
+    if not only or "buildings" in only:
+        case = os.path.join(out, "buildings")
+        t0 = time.time()
+        p = subprocess.run([sys.executable, "-m", "cutmesh", "meshDict.json", "-noCheck", "-case", case],
+                           cwd=os.path.join(ROOT, "examples", "buildings"), env=env, capture_output=True, text=True)
+        with open(case + ".cutmesh.log", "w", encoding="utf-8") as f:
+            f.write(p.stdout + p.stderr)
+        print(f"  mesh {'buildings':26s} {'ok' if p.returncode == 0 else 'FAILED'} {time.time() - t0:6.1f} s",
+              flush=True)
+        cases["buildings"] = case if p.returncode == 0 else None
     suite = os.path.join(HERE, "suites", "showcase.json")
     with open(suite, encoding="utf-8") as f:
         names = [c["name"] for c in json.load(f)["cases"]]

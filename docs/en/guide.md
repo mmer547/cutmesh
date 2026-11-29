@@ -24,7 +24,8 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 
 | Key | Description | Default |
 |---|---|---|
-| `domain` | Watertight STL of the fluid domain. Multiple solids are supported and their names become patch names. | Required |
+| `domain` | Watertight STL of the fluid domain. Multiple solids are supported and their names become patch names. | `domain` or `externalFlow` is required |
+| `externalFlow` | External-flow domain `{"box": {"min", "max"}, "bodies": [STL], "names": {"xmin": "inlet", ...}, "seed": [x, y, z]}`: the box with the bodies taken out by a mesh boolean (manifold3d). Box faces are `xmin` ... `zmax` (renamed by `names`, type patch), the bodies' solids walls. Only the fluid region holding `seed` is kept. Since v1.2.0 | None |
 | `baseCellSize` | Level 0 cell edge length [m] | Required |
 | `surfaceRefinement` | Solid name → refinement level. Set `default` for other solids. | `{}` |
 | `featureLevel` | Refinement level near feature edges (`null` uses the maximum surface level) | `null` |
@@ -49,6 +50,7 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `volumeCheckTolerance` | Warn if the final mesh volume differs from the signed STL volume by more than this fraction. | 0.05 |
 | `minRegionVolume` | Remove disconnected fluid regions below this fraction of the total volume, such as fragments at groove tips thinner than a cell. Larger regions produce a warning. | 1e-3 |
 | `refinementRegions` | Volume refinement regions `[{"cylinder": {...}, "level": n}]` or `[{"box": {"min": [x, y, z], "max": [x, y, z]}, "level": n}]` (an axis-aligned box, since v1.1.0; both if both are given) | `[]` |
+| `distanceRefinement` | Refinement in distance bands around patches `[{"patches": ["car"], "levels": [[0.05, 5], [0.2, 4]]}]` (within each distance, that level; since v1.2.0) | `[]` |
 | `featureCaps` | Align cut faces with sharp convex feature edges. Use `"domain"`, `"zone"` for rotating zones only, `"both"`, or `false`. | `"domain"` |
 | `exactFeatureCut` | Cut cells near sharp convex edges directly with STL planes to keep off-grid edges straight. Works with `featureCaps` set to `"domain"` or `"both"`. See step 4 of [Algorithm](#algorithm). | true |
 | `patchTypes` | Patch name → type (`wall`, `patch`, etc.) | All `wall` |

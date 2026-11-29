@@ -29,6 +29,7 @@
     <li><a href="#meshdict">meshDict.json</a>
       <ol>
         <li><a href="#md-basic">基本</a></li>
+        <li><a href="#md-external">外部流れ</a></li>
         <li><a href="#md-refine">細分化</a></li>
         <li><a href="#md-snap">スナップと統合</a></li>
         <li><a href="#md-thin">薄い形状</a></li>
@@ -116,7 +117,8 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
 <h3 id="md-basic">基本</h3>
 <div class="table-wrap"><table>
   <tr><th>キー</th><th>意味</th><th>既定値</th></tr>
-  <tr><td><code>domain</code></td><td>流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。ASCII・バイナリどちらも可</td><td>必須</td></tr>
+  <tr><td><code>domain</code></td><td>流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。ASCII・バイナリどちらも可</td><td><code>domain</code> か <code>externalFlow</code> のどちらかが必須</td></tr>
+  <tr><td><code>externalFlow</code></td><td>外部流れの領域：外側の箱から物体を除いた領域（<a href="#md-external">外部流れ</a>）。<code>domain</code> の代わりに与える。v1.2.0 から</td><td>なし</td></tr>
   <tr><td><code>baseCellSize</code></td><td>レベル 0 のセルの辺長 [m]。レベル L のセルは <code>baseCellSize / 2^L</code></td><td>必須</td></tr>
   <tr><td><code>case</code></td><td>出力先のケースディレクトリ</td><td><code>.</code></td></tr>
   <tr><td><code>patchTypes</code></td><td>パッチ名 → タイプ（<code>wall</code>, <code>patch</code> など）</td><td>すべて <code>wall</code></td></tr>
@@ -126,6 +128,24 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <tr><td><code>addLayers</code></td><td>境界層の設定（<a href="#layers">境界層</a>）</td><td>なし</td></tr>
 </table></div>
 
+<h3 id="md-external">外部流れ（externalFlow）</h3>
+<p>車体や建物の周りの流れでは、流体領域の閉曲面を自分で作る代わりに、外側の箱と物体の STL を与えます（v1.2.0 から）。cutmesh が箱から物体を取り除いた閉曲面をブール演算で作り、あとは <code>domain</code> の STL と同じにメッシュを作ります。ブール演算に <code>manifold3d</code> を使うので、<code>pip install manifold3d</code> で入れてください。</p>
+<pre><code>"externalFlow": {
+  "box": {"min": [-5, -4, 0], "max": [15, 4, 5]},
+  "bodies": ["car.stl"],
+  "names": {"xmin": "inlet", "xmax": "outlet", "zmin": "ground",
+            "ymin": "sides", "ymax": "sides", "zmax": "top"},
+  "seed": [-4, 0, 2]
+},
+"patchTypes": {"ground": "wall"}</code></pre>
+<ul>
+  <li><code>box</code>: 外側の箱（座標軸に沿う）。面は <code>xmin</code>, <code>xmax</code>, <code>ymin</code>, <code>ymax</code>, <code>zmin</code>, <code>zmax</code> のパッチになります。</li>
+  <li><code>bodies</code>: 取り除く物体の STL（閉曲面）。solid 名が壁のパッチ名になります。箱の面にかかっても（地面にめり込んだ建物、地面に接する車輪）、物体どうしが重なってもかまいません。交わる線は三角形の辺になるので、特徴線として捉えられます。</li>
+  <li><code>names</code>: 箱の面のパッチ名。同じ名前にした面は 1 つのパッチになります。箱の面の型は、<code>patchTypes</code> で指定しなければ <code>patch</code>、物体は <code>wall</code> です。</li>
+  <li><code>seed</code>: 種点。この点を含む流体の領域だけを残します（物体の中の閉じた空洞などを除く）。省くと、小さい孤立領域だけを <code>minRegionVolume</code> で除きます。</li>
+</ul>
+<p>外側の箱の寸法だけを変えても、パッチの名前と型はそのままで作り直せます。物体の周りの細分化には、<code>surfaceRefinement</code>（物体の solid 名）、<code>distanceRefinement</code>（物体からの距離帯）、<code>refinementRegions</code> の <code>box</code>（後流の領域）を組み合わせます。</p>
+
 <h3 id="md-refine">細分化</h3>
 <div class="table-wrap"><table>
   <tr><th>キー</th><th>意味</th><th>既定値</th></tr>
@@ -133,6 +153,7 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <tr><td><code>featureLevel</code></td><td>特徴線（鋭角エッジ）の近くの細分化レベル（<code>null</code> = 表面の最大レベル）</td><td><code>null</code></td></tr>
   <tr><td><code>featureAngle</code></td><td>特徴線を抽出する角度 [deg]</td><td>30</td></tr>
   <tr><td><code>refinementRegions</code></td><td>体積の細分化領域 <code>[{"cylinder": {...}, "level": n}]</code> または <code>[{"box": {"min": [x, y, z], "max": [x, y, z]}, "level": n}]</code>（座標軸に沿う直方体。後流の領域など。v1.1.0 から）</td><td><code>[]</code></td></tr>
+  <tr><td><code>distanceRefinement</code></td><td>パッチからの距離帯別の細分化 <code>[{"patches": ["car"], "levels": [[0.05, 5], [0.2, 4], [1.0, 3]]}]</code>：パッチの面から各距離以内をそのレベルまで細かくする。v1.2.0 から</td><td><code>[]</code></td></tr>
   <tr><td><code>bufferLayers</code></td><td>レベルの遷移ごとのバッファセルの数。1 にするとセル数が減る</td><td>2</td></tr>
   <tr><td><code>gapRefinement</code></td><td><code>{"thickness": t, "level": L}</code>: 流体の厚みが <code>t</code> 未満の所（スロットの先端、狭い流路）の壁を <code>L</code> まで細分化</td><td>なし</td></tr>
   <tr><td><code>autoGapRefinement</code></td><td><code>{"cellsAcross": n, "maxLevel": L}</code>（<code>true</code> で既定値）: 壁から法線方向に向かいの壁までの隙間の幅 w を測り、隙間に <code>n</code> 個のセルが入るレベル（上限 <code>L</code>）まで壁を細分化する。厚さを指定せずに、溝・スリット・狭い隙間がつぶれるのを防ぐ</td><td><code>n</code> = 3、<code>L</code> = 表面レベルの最大 + 2</td></tr>
