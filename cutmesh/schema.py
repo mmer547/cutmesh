@@ -60,6 +60,21 @@ def _vec3(desc, default=None, **kw):
     return _p("array", desc, default, items={"type": "number"}, minItems=3, maxItems=3, **kw)
 
 
+def _box(desc):
+    return {
+        "type": "object", "description": desc,
+        "required": ["min", "max"],
+        "additionalProperties": False,
+        "properties": {
+            "min": _vec3(("最小の角（x, y, z）", "Lower corner (x, y, z)"), has_default=False, unit="m"),
+            "max": _vec3((
+                "最大の角（各成分が min より大きい）",
+                "Upper corner (each component greater than in min)",
+            ), has_default=False, unit="m"),
+        },
+    }
+
+
 def _cylinder(desc):
     return {
         "type": "object", "description": desc, "x-widget": "cylinder",
@@ -138,14 +153,17 @@ def _top(D):
     ), D["featureAngle"], group="refine",
                            exclusiveMinimum=0, exclusiveMaximum=180, unit="deg", doc="md-refine"))
     add("refinementRegions", _p("array", (
-        "体積の細分化領域（円筒の中をレベル level まで細かくする）",
-        "Volume refinement regions. Refine inside each cylinder to its specified level.",
+        "体積の細分化領域（円筒 cylinder または直方体 box の中をレベル level まで細かくする。両方を書くと両方）",
+        "Volume refinement regions. Refine inside each cylinder or box to its specified level"
+        " (both, if both are given).",
     ),
                                 D["refinementRegions"], group="refine", doc="md-refine",
-                                items={"type": "object", "required": ["cylinder", "level"],
+                                items={"type": "object", "required": ["level"],
                                        "additionalProperties": False,
                                        "properties": {
                                            "cylinder": _cylinder(("細分化する円筒", "Cylinder to refine")),
+                                           "box": _box(("細分化する直方体（座標軸に沿う）",
+                                                        "Axis-aligned box to refine")),
                                            "level": _p("integer", (
                                                "細分化レベル",
                                                "Refinement level",
@@ -506,6 +524,24 @@ def _layers(LD):
             "relativeSizes is enabled",
         ),
           exclusiveMinimum=0),
+        p("firstLayerThickness", ["number", "null"], (
+            "壁に接する層の厚さ（finalLayerThickness の代わりに与える。両方は不可。relativeSizes なら局所セル寸法比）",
+            "Thickness of the layer at the wall, given instead of finalLayerThickness (not both); a fraction of "
+            "the local cell size if relativeSizes is enabled",
+        ),
+          exclusiveMinimum=0),
+        p("patchLayers", "object", (
+            "パッチごとの層数・成長率・厚さ（パッチ名 → 上書きする値）。挙げたパッチにも層が付く",
+            "Number of layers, expansion ratio and thickness per patch (patch name -> the values to override). "
+            "The patches listed get layers too.",
+        ),
+          additionalProperties={
+              "type": "object", "additionalProperties": False,
+              "properties": {
+                  "nLayers": {"type": "integer", "minimum": 1},
+                  "expansionRatio": {"type": "number", "exclusiveMinimum": 0},
+                  "finalLayerThickness": {"type": "number", "exclusiveMinimum": 0},
+                  "firstLayerThickness": {"type": "number", "exclusiveMinimum": 0}}}),
         p("relativeSizes", "boolean", (
             "厚さを局所セル寸法に対する比で与える",
             "Specify thickness as a fraction of the local cell size.",

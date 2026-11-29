@@ -1,0 +1,67 @@
+"""refinementRegions with a box (v1.1.0): the cells inside the box are refined to its level,
+those well outside stay at the base size; a box and a cylinder in one region refine both.
+
+python -m unittest discover -s tests
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+from cutmesh import quality                                   # noqa: E402
+from cutmesh.geometry import Box, write_stl_ascii             # noqa: E402
+from cutmesh.mesher import load_config, generate              # noqa: E402
+
+
+def box_tris(lo, hi):
+    x0, y0, z0 = lo; x1, y1, z1 = hi
+    V = np.array([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+                  [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], float)
+    F = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4),
+         (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
+    return V[np.array(F)]
+
+
+def mesh(regions, h=0.1):
+    with tempfile.TemporaryDirectory() as d:
+        # a channel 2 x 1 x 1: the box stands for the wake region behind a body
+        write_stl_ascii(os.path.join(d, "s.stl"), [("walls", box_tris([0, 0, 0], [2, 1, 1]))])
+        with open(os.path.join(d, "m.json"), "w") as f:
+            json.dump({"domain": "s.stl", "baseCellSize": h, "refinementRegions": regions,
+                       "fillThinGaps": 0, "fillThinWalls": 0}, f)
+        M = generate(load_config(os.path.join(d, "m.json")), log=lambda s: None)
+    q = quality.check(M["points"], M["faces"], M["owner"], M["neighbour"], log=lambda s: None)
+    return q["_C"], np.cbrt(q["_V"]), q
+
+
+class RefinementBox(unittest.TestCase):
+    h = 0.1
+
+    def test_level_inside_the_box(self):
+        lo, hi = [0.8, 0.3, 0.3], [1.6, 0.7, 0.7]
+        C, s, q = mesh([{"box": {"min": lo, "max": hi}, "level": 2}])
+        inside = Box(lo, hi).inside(C)
+        np.testing.assert_allclose(s[inside], self.h / 4, rtol=1e-6)
+        # beyond the buffer layers (2 cells per level) the base size
+        far = Box(lo, hi).sdf(C) > 2 * self.h + 2 * self.h / 2 + self.h
+        np.testing.assert_allclose(s[far], self.h, rtol=1e-6)
+        self.assertEqual(q["nNegVol"], 0)
+        self.assertAlmostEqual(q["totalVol"], 2.0, places=9)
+
+    def test_box_and_cylinder(self):
+        lo, hi = [0.2, 0.2, 0.2], [0.6, 0.6, 0.6]
+        cyl = {"point1": [1.4, 0.5, 0.2], "point2": [1.4, 0.5, 0.8], "radius": 0.15}
+        C, s, _ = mesh([{"box": {"min": lo, "max": hi}, "cylinder": cyl, "level": 1}])
+        np.testing.assert_allclose(s[Box(lo, hi).inside(C)], self.h / 2, rtol=1e-6)
+        r = np.hypot(C[:, 0] - 1.4, C[:, 1] - 0.5)
+        incyl = (r < 0.15) & (C[:, 2] > 0.2) & (C[:, 2] < 0.8)
+        np.testing.assert_allclose(s[incyl], self.h / 2, rtol=1e-6)
+
+
+if __name__ == "__main__":
+    unittest.main()

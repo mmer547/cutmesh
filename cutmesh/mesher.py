@@ -7,7 +7,7 @@ import time
 import numpy as np
 from scipy.spatial import cKDTree
 
-from .geometry import (Surface, Cylinder, SurfaceZone, FeatureSet, read_stl,
+from .geometry import (Surface, Cylinder, Box, SurfaceZone, FeatureSet, read_stl,
                        sample_segments, cylinder_features, paused_gc, _core, LevelSet, unique, STLError,
                        subdivide_triangles)
 from .octree import Octree
@@ -247,6 +247,8 @@ def _volume(geom):
     """the volume of a refinement region or rotating zone (a Cylinder or a closed STL)"""
     if isinstance(geom, Cylinder):
         return np.pi * geom.R ** 2 * geom.H
+    if isinstance(geom, Box):
+        return geom.volume
     t = geom.s.tris
     return abs(float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum()) / 6)
 
@@ -868,6 +870,96 @@ def _piece_bad(pos, comp, h):
         return True
     cc = (pv[:, None] * (0.75 * Cf + 0.25 * est)).sum(0) / pv.sum()
     return bool(np.any(np.einsum("ij,ij->i", Sf, Cf - cc) < 0.05 * np.linalg.norm(Sf, axis=1) * h))
+
+
+FACE_FLUID = 2      # CutContext.zero_edge[(face, -1, -1)]: the face's surface vertices count as fluid
+
+
+def faces_on_plane(dom, feat, pts, phi, signs, fptr, fverts, f_key, f_cell, cls, csize, cptr):
+    """Faces lying on a face of the STL where a body meets it (a cylinder through a
+    channel's side wall, a body standing on a floor, the face on a grid plane): no vertex
+    in the fluid, one in the solid (inside the body) and the others on the surface.  By
+    the plain rule such a face is all solid and the cut cell closes along its surface
+    vertices, so the body's wall passes through the vertices on the plane, up to a cell
+    off (in a mesh one cell thick the cell has no fluid vertex at all and is dropped).
+    The surface vertices of these faces count as fluid instead: the face is split along
+    the chord between the vertices on the body, and the part on the plane stays a wall
+    of the cell on the fluid side.  Taken where the polygon of the surface vertices lies
+    on the surface with fluid on one side and solid on the other, and holds a vertex off
+    the feature edges (feat: one on the plane only; the vertices on the junction alone
+    would only make a sliver along it).
+
+    Returns (face keys, number of cells with no fluid vertex now cut); cls is updated."""
+    nneg, npos, nz = signs
+    fo = np.flatnonzero((nneg == 0) & (npos > 0) & (nz >= 3))
+    if not len(fo):
+        return set(), 0
+    _, first = np.unique(f_key[fo], return_index=True)
+    fo1 = fo[first]
+    hf = csize[f_cell[fo1]]
+    C, N, ok = np.zeros((len(fo1), 3)), np.zeros((len(fo1), 3)), np.zeros(len(fo1), bool)
+    if feat is not None and feat._kd is not None:
+        zv = unique(fverts[_cat_ranges(fptr[fo1], fptr[fo1 + 1])])
+        zv = zv[phi[zv] == 0]
+        _, dz = feat.closest(pts[zv])
+        offf = np.zeros(len(pts), bool)
+        offf[zv] = dz > 0.05 * np.min(csize)
+    else:
+        offf = np.ones(len(pts), bool)
+    M_ = np.zeros((len(fo1), 3))
+    for i, f in enumerate(fo1.tolist()):
+        v0 = fverts[fptr[f]:fptr[f + 1]]
+        z = phi[v0] == 0
+        v = v0[z]
+        if not offf[v].any():
+            continue
+        # the ends of the run of surface vertices: the chord the face is split along
+        k = len(v0)
+        st = [j for j in range(k) if z[j] and not z[j - 1]]
+        if len(st) != 1:
+            continue
+        e1 = v0[st[0]]
+        e2 = v0[(st[0] + int(z.sum()) - 1) % k]
+        Q = pts[v]
+        c = Q.mean(0)
+        nrm = _newell(Q - c)
+        a = np.linalg.norm(nrm)
+        if a > 1e-3 * hf[i] ** 2:
+            C[i], N[i], ok[i] = c, nrm / a, True
+            M_[i] = 0.5 * (pts[e1] + pts[e2])
+    if not ok.any():
+        return set(), 0
+    fo1, C, N, hf, M_ = fo1[ok], C[ok], N[ok], hf[ok], M_[ok]
+    off = 0.1 * hf[:, None] * N
+    sd = dom.sdf(np.concatenate([C, C + off, C - off, M_]))
+    m = len(fo1)
+    s0, sp, sm, smid = sd[:m], sd[m:2 * m], sd[2 * m:3 * m], sd[3 * m:]
+    eps = 1e-3 * hf
+    # The chord passes through the solid where the junction bulges into the fluid (a
+    # convex body).  Where it bulges into the solid (a hole in the plane, the end of a
+    # closed cylinder) the cap hook already bends the cut along the junction, through
+    # the vertex on the plane, which keeps the cell convex there.
+    good = (np.abs(s0) < 1e-6 * hf) & (np.minimum(sp, sm) < -eps) & (np.maximum(sp, sm) > eps) \
+        & (smid > 1e-6 * hf)
+    fo1, C, N = fo1[good], C[good], N[good]
+    N[sp[good] > 0] *= -1                       # towards the fluid
+    keys = f_key[fo1]
+    # the cells on the fluid side with no fluid vertex are cut there
+    kf = np.zeros(int(f_key.max()) + 1, np.int64) - 1
+    kf[keys] = np.arange(len(keys))
+    occ = np.flatnonzero(kf[f_key] >= 0)
+    lv = f_cell[occ]
+    pos_ = cls[lv] > 0
+    nre = 0
+    if pos_.any():
+        occ, lv = occ[pos_], lv[pos_]
+        cen = _leaf_centres(pts, lv, cptr, fptr, fverts)
+        j = kf[f_key[occ]]
+        fl = np.einsum("ij,ij->i", cen - C[j], N[j]) > 0
+        cut = np.unique(lv[fl])
+        cls[cut] = 0
+        nre = len(cut)
+    return set(keys.tolist()), nre
 
 
 def surface_contact(dom, pts, phi, cells, faces_of, csize, push=0.2, face_ok=None, csr=None):
@@ -2248,8 +2340,11 @@ def generate(cfg, log=print):
         flevel = int(region_level.max())
     regions = []
     for r in cfg["refinementRegions"]:
-        c = r["cylinder"]
-        regions.append((Cylinder(c["point1"], c["point2"], c["radius"]), int(r["level"])))
+        if "cylinder" in r:
+            c = r["cylinder"]
+            regions.append((Cylinder(c["point1"], c["point2"], c["radius"]), int(r["level"])))
+        if "box" in r:
+            regions.append((Box(r["box"]["min"], r["box"]["max"]), int(r["level"])))
     Lmax = int(max([region_level.max(), flevel] + [max(z["surfaceLevel"], z["volumeLevel"]) for z in zones]
                    + [int(z["wallProximity"]["level"]) for z in zones if z["wallProximity"]]
                    + ([int(cfg["gapRefinement"]["level"])] if cfg.get("gapRefinement") else [])
@@ -2263,7 +2358,7 @@ def generate(cfg, log=print):
     bm = cfg.get("baseMesh") or {}
     cyl = None
     if bm.get("type", "cartesian") == "cylindrical":
-        cyls = [(c.p1, c.a, c.R) for c, _ in regions] + \
+        cyls = [(c.p1, c.a, c.R) for c, _ in regions if isinstance(c, Cylinder)] + \
                [(z["geom"].p1, z["geom"].a, z["geom"].R) for z in zones if isinstance(z["geom"], Cylinder)]
         surfs = [z["geom"].s.tris for z in zones if isinstance(z["geom"], SurfaceZone)]
         cyl = CylindricalBase(bm, dom, h0, hmin, Lmax, log=log, cylinders=cyls, surfaces=surfs)
@@ -2980,6 +3075,11 @@ def generate(cfg, log=print):
     # Uncut leaves stay in flat arrays ("bulk"); only cut cells become python pieces.
     signs_d = face_signs(phi_d)
     cls = classify_leaves(phi_d, np.arange(nleaf), signs_d)
+    face_fluid, nre = faces_on_plane(dom, dom_feat, pts, phi_d, signs_d, fptr, fverts, f_key, f_cell, cls, csize,
+                                     cptr)
+    if face_fluid:
+        log(f"faces on a face of the STL where a body meets it: {len(face_fluid)} (their surface"
+            f" vertices count as fluid), {nre} cells with no fluid vertex cut there")
     bulk_alive = cls < 0
     bulk_zone = np.full(nleaf, -1, np.int64)
     cut_leaves = np.nonzero(cls == 0)[0]
@@ -3115,7 +3215,7 @@ def generate(cfg, log=print):
         # (the concave edges whether or not vertices are snapped onto them)
         ccv = dom_ccv if dom_ccv is not None else             FeatureSet(dom.feature_edges(cfg["featureAngle"], concave_only=True), L=dom.L)
         pc = PlaneClip(dom, pts, phi_d, hmin, dom_feat, ccv, cfg["featureAngle"])
-        pc.zero_edge = ctx.zero_edge
+        pc.zero_edge = dict(ctx.zero_edge)
         special = set(drop) | split_cells | set(opened) | set(cb)
         if _core is not None and hasattr(_core, "leaf_min"):
             mphi = _core.leaf_min(np.ascontiguousarray(phi_d, float), leaf_vptr_full, fverts)
@@ -3202,6 +3302,13 @@ def generate(cfg, log=print):
                     bulk_alive[ci] = False
                     items.append((take_clipped(leaf_faces(ci)), ci))
                     cl.append(ci)
+    if face_fluid:
+        # the faces on a plane where a body meets it, cut by the level set (the clip
+        # takes those of its cells exactly)
+        if clip:
+            face_fluid -= set(fid for c in clip for fid, _ in leaf_faces(c))
+        for k_ in face_fluid:
+            ctx.zero_edge[(k_, -1, -1)] = FACE_FLUID
     T.mark("exact feature cut: cells")
     res, nsh, nfb = cut_with_fallback(ctx, items, False, hk, csize, P0=pts, faces_of=leaf_faces,
                                       leaf_csr=(cptr, fptr, fverts, f_key))

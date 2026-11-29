@@ -132,7 +132,7 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <tr><td><code>surfaceRefinement</code></td><td>solid 名 → 細分化レベル。<code>default</code> で既定値</td><td><code>{}</code></td></tr>
   <tr><td><code>featureLevel</code></td><td>特徴線（鋭角エッジ）の近くの細分化レベル（<code>null</code> = 表面の最大レベル）</td><td><code>null</code></td></tr>
   <tr><td><code>featureAngle</code></td><td>特徴線を抽出する角度 [deg]</td><td>30</td></tr>
-  <tr><td><code>refinementRegions</code></td><td>体積の細分化領域 <code>[{"cylinder": {...}, "level": n}]</code></td><td><code>[]</code></td></tr>
+  <tr><td><code>refinementRegions</code></td><td>体積の細分化領域 <code>[{"cylinder": {...}, "level": n}]</code> または <code>[{"box": {"min": [x, y, z], "max": [x, y, z]}, "level": n}]</code>（座標軸に沿う直方体。後流の領域など。v1.1.0 から）</td><td><code>[]</code></td></tr>
   <tr><td><code>bufferLayers</code></td><td>レベルの遷移ごとのバッファセルの数。1 にするとセル数が減る</td><td>2</td></tr>
   <tr><td><code>gapRefinement</code></td><td><code>{"thickness": t, "level": L}</code>: 流体の厚みが <code>t</code> 未満の所（スロットの先端、狭い流路）の壁を <code>L</code> まで細分化</td><td>なし</td></tr>
   <tr><td><code>autoGapRefinement</code></td><td><code>{"cellsAcross": n, "maxLevel": L}</code>（<code>true</code> で既定値）: 壁から法線方向に向かいの壁までの隙間の幅 w を測り、隙間に <code>n</code> 個のセルが入るレベル（上限 <code>L</code>）まで壁を細分化する。厚さを指定せずに、溝・スリット・狭い隙間がつぶれるのを防ぐ</td><td><code>n</code> = 3、<code>L</code> = 表面レベルの最大 + 2</td></tr>
@@ -287,6 +287,8 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
   <tr><td><code>nLayers</code></td><td>層の数</td><td>3</td></tr>
   <tr><td><code>expansionRatio</code></td><td>壁から内側への層厚の比</td><td>1.2</td></tr>
   <tr><td><code>finalLayerThickness</code></td><td>最も内側の層の厚さ（<code>relativeSizes</code> なら局所セル寸法比）</td><td>0.3</td></tr>
+  <tr><td><code>firstLayerThickness</code></td><td>壁に接する層の厚さ。<code>finalLayerThickness</code> の代わりに与える（両方を書くとエラー）。最も内側の層は <code>firstLayerThickness</code> × <code>expansionRatio</code><sup>nLayers−1</sup> になる。v1.1.0 から</td><td>null</td></tr>
+  <tr><td><code>patchLayers</code></td><td>パッチごとの設定 <code>{"パッチ名": {"nLayers": n, "expansionRatio": r, "firstLayerThickness": t}}</code>（<code>finalLayerThickness</code> も可）。書かなかった値は <code>addLayers</code> の値。挙げたパッチにも層が付く。設定の同じパッチごとに、総厚の大きい順に層を付ける（先に付けた層は後のパッチの処理で形を変えない）。v1.1.0 から</td><td>{}</td></tr>
   <tr><td><code>relativeSizes</code></td><td>厚さを局所セル寸法に対する比で与える</td><td>true</td></tr>
   <tr><td><code>minThickness</code></td><td>総厚がこれ未満の所は層を付けない（<code>relativeSizes</code> なら局所セル寸法比。<code>relativeSizes</code> が false でも、省いたときは局所セル寸法の 0.05 倍）</td><td>0.05</td></tr>
   <tr><td><code>maxNonOrtho</code></td><td>非直交角 [deg] がこれを超えるセルは不正とみなし、そこで層を薄くする</td><td>65</td></tr>
@@ -446,7 +448,6 @@ python benchmark/run_bench.py benchmark/suites/synthetic.json [オプション]<
   <li>STL は水密（閉じた・向きの揃った）である必要がある。開いた辺・自己交差は直さない（開いた辺は警告、自己交差は体積チェックの警告で分かることが多い）。</li>
   <li>セルより薄い形状（薄翼・バッフル板）は、その厚さ程度まで細分化が必要。</li>
   <li>壁と別の壁が交わる入隅や円筒の縁は、セル寸法程度で面取りされることがある。凸の鋭角エッジは厳密カットで捉えるが、凹のエッジや曲面と交わる所の近くでは面取りが残ることがある。</li>
-  <li>格子に沿った平らな面に物体が接する所（床に立つ物体、流路の壁に接する円柱など）では、物体の壁が接線の近くで最大でセル寸法程度へこむことがある。厚さ方向に 1 セルの 2D のメッシュでは、物体の壁全体がへこむ。回避策は <code>"featureSnapTolerance": 0.85, "featureSnapMax": 0.85, "concaveSnapMax": 0.85</code>。修正は v1.1.0 で予定（<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>）。</li>
   <li>厚さ方向に 1 セルの 2D のメッシュ（前後の面を <code>empty</code>）では、<code>fillThinGaps</code>・<code>fillThinWalls</code>・<code>thinCutCells</code> を 0 にし、領域の厚さを <code>baseCellSize</code>、細分化レベルを 0 にする（分割すると厚さ方向にも点が増える）。</li>
   <li>歪度 &gt; 4 の境界面が少数残ることがある（checkMesh では 1 項目の失敗になる可能性がある）。</li>
   <li>メモリは 100 万セルあたり約 1.5〜2 GB 使う。狭い隙間の中に回転ゾーンの界面を置くと、セル数とメモリが急に増える。</li>

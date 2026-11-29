@@ -382,6 +382,9 @@ impl PlaneClipRs {
 
     /// ls_compatible (see the method)
     fn ls_compatible_rs(&mut self, fid: i64, poly: &[i64]) -> bool {
+        if self.zero_edge.contains_key(&(fid, -1, -1)) {
+            return false; // surface vertices counted as fluid: not the plain rule
+        }
         let (recs, _) = self.clip_face_rs(fid, poly);
         let ph: Vec<f64> = poly.iter().map(|&v| self.phi[v as usize]).collect();
         let m = poly.len();

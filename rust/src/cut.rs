@@ -425,7 +425,7 @@ fn cut_with<A: Alloc>(al: &mut A, faces: Vec<Face>, shared_cap: bool) -> (Vec<Fa
             neg.push((fid, poly));
             continue;
         }
-        if !has_n {
+        if !has_n && !al.zero_edge().contains_key(&(fid, -1, -1)) {
             pos.push((fid, poly));
             continue;
         }

@@ -1308,7 +1308,7 @@ fn cut_one_env<E: Env>(e: &mut E, faces: Vec<Face>) -> Result<(Vec<Face>, Vec<Fa
             neg.push((fid, poly));
             continue;
         }
-        if !has_n {
+        if !has_n && !e.zero_edge().contains_key(&(fid, -1, -1)) {
             pos.push((fid, poly));
             continue;
         }

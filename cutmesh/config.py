@@ -52,6 +52,7 @@ OTHER_KEYS = {"domain", "baseCellSize", "gapRefinement", "autoGapRefinement", "c
 ZONE_KEYS = {"name", "cylinder", "stl", "origin", "axis", "surfaceLevel", "volumeLevel", "omega",
              "nonRotatingPatches", "wallProximity", "conforming", "ami"}
 CYLINDER_KEYS = {"point1", "point2", "radius", "origin"}
+BOX_KEYS = {"min", "max"}
 BASEMESH_KEYS = {"type", "origin", "axis", "zRange", "nz", "dz", "core", "blocks", "maxSizeRatio",
                  "rOuter", "cellSize"}
 
@@ -185,6 +186,8 @@ class _Checker:
                 return False
             if isinstance(p.get("items"), dict):
                 return all([self.by_schema(x, p["items"], f"{name}[{i}]") for i, x in enumerate(v)])
+        if isinstance(v, dict) and isinstance(p.get("additionalProperties"), dict) and "properties" not in p:
+            return all([self.by_schema(x, p["additionalProperties"], f"{name}.{k}") for k, x in v.items()])
         if isinstance(v, dict) and "properties" in p:
             ok = True
             for k in p.get("required", []):
@@ -231,6 +234,17 @@ class _Checker:
             self.err(f"{name}: file not found: {full}")
             return False
         return True
+
+    def box(self, b, name):
+        if not self.dict_(b, name):
+            return
+        self.unknown(b, BOX_KEYS, f"in {name}: ")
+        for k in ("min", "max"):
+            if k not in b:
+                self.err(f"{name}: {k} is required")
+        ok = all(self.vec3(b[k], f"{name}.{k}") for k in ("min", "max") if k in b)
+        if ok and "min" in b and "max" in b and not all(hi > lo for lo, hi in zip(b["min"], b["max"])):
+            self.err(f"{name}: each component of max must be greater than in min (the box is empty)")
 
     def cylinder(self, c, name):
         if not self.dict_(c, name):
@@ -340,11 +354,13 @@ def validate_config(cfg, log=None, layer_keys=None):
             nm = f"refinementRegions[{i}]"
             if not c.dict_(r, nm):
                 continue
-            c.unknown(r, {"cylinder", "level"}, f"in {nm}: ")
-            if "cylinder" not in r:
-                c.err(f"{nm}: cylinder is required (the only region shape)")
-            else:
+            c.unknown(r, {"cylinder", "box", "level"}, f"in {nm}: ")
+            if "cylinder" not in r and "box" not in r:
+                c.err(f"{nm}: cylinder or box is required")
+            if "cylinder" in r:
                 c.cylinder(r["cylinder"], f"{nm}.cylinder")
+            if "box" in r:
+                c.box(r["box"], f"{nm}.box")
             if "level" not in r:
                 c.err(f"{nm}: level is required")
             else:
@@ -413,6 +429,14 @@ def validate_config(cfg, log=None, layer_keys=None):
         for k, v in al.items():
             if k in props and k != "patches":
                 c.by_schema(v, props[k], "addLayers." + k)
+        both = "give finalLayerThickness or firstLayerThickness, not both (one sets the other)"
+        if al.get("firstLayerThickness") is not None and "finalLayerThickness" in al:
+            c.err(f"addLayers: {both}")
+        pl = al.get("patchLayers")
+        if isinstance(pl, dict):
+            for n, e in pl.items():
+                if isinstance(e, dict) and "firstLayerThickness" in e and "finalLayerThickness" in e:
+                    c.err(f"addLayers.patchLayers.{n}: {both}")
 
     bm = cfg.get("baseMesh")
     if bm is not None and c.dict_(bm, "baseMesh"):
@@ -467,3 +491,6 @@ def check_names(cfg, names, log):
     for k in al.get("patches") or []:
         if k not in have:
             warn("addLayers.patches", k)
+    for k in al.get("patchLayers") or {}:
+        if k not in have:
+            warn("addLayers.patchLayers", k)

@@ -802,6 +802,28 @@ class Surface:
 # ----------------------------------------------------------------------------
 # Analytic finite cylinder
 # ----------------------------------------------------------------------------
+class Box:
+    """Axis-aligned box (a refinement region)"""
+
+    def __init__(self, lo, hi):
+        self.lo = np.asarray(lo, float)
+        self.hi = np.asarray(hi, float)
+        self.L = float(np.linalg.norm(self.hi - self.lo))
+
+    def sdf(self, p, exact_mask=None, far_value=None):
+        p = np.atleast_2d(p)
+        c, e = 0.5 * (self.lo + self.hi), 0.5 * (self.hi - self.lo)
+        q = np.abs(p - c) - e
+        return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0)
+
+    def inside(self, p):
+        return self.sdf(p) < 0
+
+    @property
+    def volume(self):
+        return float(np.prod(self.hi - self.lo))
+
+
 class Cylinder:
     def __init__(self, point1, point2, radius):
         self.p1 = np.asarray(point1, float)

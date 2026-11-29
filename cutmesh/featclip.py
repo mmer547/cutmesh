@@ -329,6 +329,8 @@ class PlaneClip:
         joined by straight chords (no crease inside the face)."""
         if self._rs is not None:
             return self._rs.ls_compatible(int(fid), [int(v) for v in poly])
+        if (int(fid), -1, -1) in self.zero_edge:
+            return False              # surface vertices counted as fluid: not the plain rule
         recs, _ = self.clip_face(fid, poly)
         ph = self.phi[poly]
         if not (ph > 0).any():
