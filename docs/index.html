@@ -40,6 +40,9 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-11-29">2026-11-29</time><span class="ver">v1.3.0</span>
+    <p><strong>名前付き領域と界面（共役熱伝達）。</strong>流体・固体・ヒーターなどの領域を一緒にメッシュにし、OpenFOAM の共役熱伝達の計算に使えるようにしました（<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>）。新しいキーを省いた meshDict は、これまでと同じ意味で、メッシュも変わりません。
+    <code>regions</code> に領域の形（STL・円筒・直方体）と種類（固体・流体）を与えると、メッシュが領域の境界面に沿い、各領域と残り（<code>defaultRegion</code>）がセルゾーン、界面がフェイスゾーンになり、<code>constant/regionProperties</code> も書きます。<code>splitMeshRegions -cellZonesOnly</code> で領域ごとのメッシュに分けられます。例 <code>examples/heated_duct</code>（ヒーターと棒を入れたダクト）には <code>chtMultiRegionSimpleFoam</code> のケースを付け、界面の熱流量が流体側と固体側で大きさが等しく符号が逆になり、出口と入口のエンタルピー流量の差が発熱の合計と一致することを確かめました（誤差は発熱の 2e-6）。この計算は CI でも毎回回します。</p></li>
   <li><time datetime="2026-11-29">2026-11-29</time><span class="ver">v1.2.0</span>
     <p><strong>外部流れ。</strong>車体や建物の周りの流れのメッシュを、流体領域の閉曲面を作らずに作れるようにしました（<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>）。新しいキーを省いた meshDict は、これまでと同じ意味で、メッシュも変わりません。
     <code>externalFlow</code> に外側の箱と物体の STL を与えると、箱から物体を取り除いた閉曲面をブール演算（<code>manifold3d</code>）で作ります。物体が地面にめり込んでいても、物体どうしが重なっていてもかまいません。箱の面は名前を付けたパッチになり、種点を含む流体の領域だけを残せます。パッチからの距離帯ごとの細分化 <code>distanceRefinement</code> と、例 <code>examples/buildings</code>（2 棟の建物の周りの風）を加えました。</p></li>
