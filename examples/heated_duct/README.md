@@ -43,7 +43,8 @@ every region (`wallHeatFlux`) and the mass and enthalpy flows of the inlet and t
 (`surfaceFieldValue`) to `postProcessing/`.
 
 `python benchmark/check_cht.py` does all of this (with docker, `--native` or `--wsl DISTRO`) and
-checks the heat balance; the checkMesh CI runs it. Result (OpenFOAM v2606, 1500 iterations, 61 s):
+checks the heat balance; the checkMesh CI runs it. Each run writes to a new folder
+`benchmark/results/cht/<date-time>`; an `--out` folder must be new or empty (nothing is deleted). Result (OpenFOAM v2606, 1500 iterations, 61 s):
 
 | check | value | expected |
 |---|---|---|
@@ -78,7 +79,8 @@ OpenFOAM.com v2512）。
 （`surfaceFieldValue`）が `postProcessing/` に書かれます。
 
 `python benchmark/check_cht.py` がこの手順と熱収支の確認をまとめて行います（docker、`--native`、
-`--wsl ディストリビューション`）。checkMesh の CI でも回します。結果（OpenFOAM v2606、1500 反復、61 秒）：
+`--wsl ディストリビューション`）。checkMesh の CI でも回します。出力は毎回新しいフォルダー
+`benchmark/results/cht/<日時>` に書きます。`--out` は新しいか空のフォルダーに限ります（何も消しません）。結果（OpenFOAM v2606、1500 反復、61 秒）：
 界面の熱流量は流体側 +20.0000 W・固体側 −20.0000 W（heater）、+10.0000 W・−10.0000 W（rod）で、
 各固体の発熱と一致します。出口と入口のエンタルピー流量の差 cp (Σ(φT)出口 + Σ(φT)入口) は
 29.9999 W（誤差 2e-6）で、発熱の合計 30 W と一致します。空気の平均の温度上昇は 3.21 K、

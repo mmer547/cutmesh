@@ -25,9 +25,10 @@ Checks (relative to the heat generated, --tol, default 0.02):
     heat generated in all the solids (the duct walls are adiabatic)
   - the mass flow out is the mass flow in
   - steady: over the last tenth of the iterations the fluid-side heat flows and the enthalpy
-    flow change by less than a tenth of the tolerance
+    flow vary (max - min) by less than a tenth of the tolerance (at least 10 samples there)
 Exit code 1 when a check fails or a step does not run.  Written: DIR/summary.md, DIR/case (the
-case with its logs).
+case with its logs).  --out DIR must be new or empty (nothing is deleted); without it each run
+writes to a new folder benchmark/results/cht/<date-time>.  Exit code 2 for an --out in use.
 """
 import argparse
 import glob
@@ -126,10 +127,20 @@ def series(case, region, name):
     return [(float(r[0]), float(r[1])) for r in dat(case, region, name, "surfaceFieldValue.dat")]
 
 
-def at(seq, frac):
-    """the value of [(iteration, value)] at the iteration closest to frac of the last one"""
-    t = seq[-1][0] * frac
-    return min(seq, key=lambda iv: abs(iv[0] - t))[1]
+MIN_SAMPLES = 10   # samples over the last tenth of the run that the steadiness check needs
+
+
+def spread(seq, frac=0.9):
+    """max - min of [(iteration, value)] over the iterations from frac of the last one on.  The
+    run's function objects write a sample every iteration (wallHeatFlux) or every 10
+    (surfaceFieldValue); with fewer than MIN_SAMPLES in the window, or none before the last
+    iteration, steadiness cannot be judged: ValueError"""
+    last = seq[-1][0]
+    win = [v for i, v in seq if i >= frac * last]
+    if len(win) < MIN_SAMPLES or min(i for i, _ in seq if i >= frac * last) >= last:
+        raise ValueError(f"{len(win)} sample(s) over the last tenth of the run (iterations "
+                         f"{frac * last:g} to {last:g}): {MIN_SAMPLES} needed to judge steadiness")
+    return max(win) - min(win)
 
 
 def checks(case, tol):
@@ -161,7 +172,7 @@ def checks(case, tol):
         ss = wall_heat(case, s).get(spatch)
         if not fs or not ss:
             raise ValueError(f"no wallHeatFlux values for {fpatch} / {spatch}")
-        drift = abs(fs[-1][1] - at(fs, 0.9)) / scale
+        drift = spread(fs) / scale
         row(f"interface {s}: fluid side = -(solid side)", fs[-1][1], -ss[-1][1], steady=drift)
         row(f"interface {s}: heat leaving the solid = its source", -ss[-1][1], q[s])
     others = [p for p in fw if not p.startswith(f"{fluid}_to_")]
@@ -173,7 +184,7 @@ def checks(case, tol):
     n = min(len(ti), len(to))
     h = [(ti[k][0], cp * (to[k][1] + ti[k][1])) for k in range(n)]
     row("enthalpy flow cp (sum(phi T)_out + sum(phi T)_in) = total source", h[-1][1], qtot,
-        steady=abs(h[-1][1] - at(h, 0.9)) / scale)
+        steady=spread(h) / scale)
     dT = (to[-1][1] / mo[-1][1]) - (ti[-1][1] / mi[-1][1])
     notes.append(f"mass flow {mo[-1][1]:.6g} kg/s, cp {cp:g} J/(kg K), bulk temperature rise "
                  f"{dT:.4g} K, sources {', '.join(f'{s} {v:g} W' for s, v in q.items())}")
@@ -182,7 +193,8 @@ def checks(case, tol):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", default=os.path.join(HERE, "results", "cht"))
+    ap.add_argument("--out", help="output folder: new or empty (default: a new folder "
+                    "benchmark/results/cht/<date-time>)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--docker", default=DEFAULT_IMAGE, metavar="IMAGE", help=f"OpenFOAM image (default {DEFAULT_IMAGE})")
     g.add_argument("--native", action="store_true", help="the OpenFOAM on PATH")
@@ -190,10 +202,21 @@ def main(argv=None):
     ap.add_argument("--tol", type=float, default=0.02, help="relative tolerance (default 0.02)")
     args = ap.parse_args(argv)
     runner, image = ("native", None) if args.native else ("wsl", args.wsl) if args.wsl else ("docker", args.docker)
-    out = os.path.abspath(args.out)
-    if os.path.isdir(out):
-        shutil.rmtree(out)
-    os.makedirs(out)
+    if args.out:
+        # never delete what is there: the folder must be new or empty
+        out = os.path.abspath(args.out)
+        if os.path.exists(out) and (not os.path.isdir(out) or os.listdir(out)):
+            print(f"--out {out} exists and is not an empty folder: give a new one")
+            return 2
+    else:
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        out = base = os.path.join(HERE, "results", "cht", stamp)
+        k = 1
+        while os.path.exists(out):
+            k += 1
+            out = f"{base}-{k}"
+    os.makedirs(out, exist_ok=True)
+    print(f"output: {out}")
     case = os.path.join(out, "case")
     md = ["# Conjugate heat transfer on examples/heated_duct", "",
           f"OpenFOAM: {runner}{' ' + image if image else ''}", ""]
@@ -237,9 +260,9 @@ def main(argv=None):
         return fail(f"cannot read the results: {e}")
     md += [f"chtMultiRegionSimpleFoam: {len(iters)} iterations"
            f" ({'residual control met' if converged else 'stopped at endTime'}), {elapsed:.0f} s", "",
-           f"tolerance: {args.tol:g} of the heat generated (steady: {args.tol / 10:g} over the last tenth "
-           "of the iterations)", "",
-           "| check | value | expected | relative error | change over the last tenth | ok |",
+           f"tolerance: {args.tol:g} of the heat generated (steady: max - min under {args.tol / 10:g} over the last "
+           "tenth of the iterations)", "",
+           "| check | value | expected | relative error | max - min over the last tenth | ok |",
            "|---|---|---|---|---|---|"]
     for name, v, ref, err, steady, ok in rows:
         md.append(f"| {name} | {v} | {ref} | {err:.2e} | {'' if steady is None else f'{steady:.2e}'} | "
@@ -249,7 +272,7 @@ def main(argv=None):
         f.write("\n".join(md) + "\n")
     for name, v, ref, err, steady, ok in rows:
         print(f"  {'ok  ' if ok else 'FAIL'} {name}: {v} (expected {ref}, error {err:.2e}"
-              f"{'' if steady is None else f', change {steady:.2e}'})")
+              f"{'' if steady is None else f', max - min over the last tenth {steady:.2e}'})")
     for n in notes:
         print("  " + n)
     bad = sum(not r[-1] for r in rows)
