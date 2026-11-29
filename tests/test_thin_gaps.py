@@ -267,6 +267,28 @@ class ThinWalls(unittest.TestCase):
         n, _ = through_wall(dom, R["points"], R["faces"], R["owner"], R["neighbour"], ends=ends, stats=st)
         self.assertEqual(n, 0, st)
 
+    def test_leak_hint_when_the_passes_run_out(self):
+        # one pass leaves cells of 0.5 h, thicker than the plate of 0.3 h: the plate vanishes,
+        # and the leak warning names fillThinWalls; with three passes no leak and no hint
+        h, v = self.h, self.h / 20
+        G = np.ones((120, 120, 180), bool)
+        y0, y1 = int(round(2.05 * h / v)), int(round(2.35 * h / v))
+        G[:, y0:y1, 0:120] = False
+        with tempfile.TemporaryDirectory() as d:
+            voxel_stl(os.path.join(d, "w.stl"), G, v)
+            logs = {}
+            for fill in (1, 3):
+                _write_json(os.path.join(d, "m.json"), {"domain": "w.stl", "baseCellSize": h,
+                            "surfaceRefinement": {"default": 0}, "featureLevel": 0, "fillThinWalls": fill})
+                lines = []
+                generate(load_config(os.path.join(d, "m.json")), log=lines.append)
+                logs[fill] = [s for s in lines if s.startswith("WARNING: leak check")]
+        self.assertEqual(len(logs[1]), 2, logs[1])
+        self.assertIn("cross a solid wall", logs[1][0])
+        self.assertIn("fillThinWalls (1) used all its passes", logs[1][1])
+        self.assertIn("thinner than 0.005 ", logs[1][1])
+        self.assertEqual(logs[3], [])
+
     def test_plate_thinner_than_the_samples(self):
         n, vr = self.mesh(0.15 * self.h, 2.4 * self.h, fill=3)
         self.assertEqual(n, 0)

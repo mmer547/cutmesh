@@ -2367,6 +2367,9 @@ def generate(cfg, log=print):
         out = ~dom.inside(c)
         far = ~dom.approx_below(c, np.nextafter(hd + dom._rmax, np.inf))     # approx > hd + rmax
         return ~(out & far)
+    # cells split in the last fillThinWalls pass (0: the passes ended before the last one,
+    # or none): walls may be left that more passes would keep (a hint for the leak check)
+    walls_last_pass = 0
     if cyl is not None:
         oc = cyl
         oc.refine(ssrc, vsrc, log=lambda s: log(s), keep_fn=keep_fn, mark=T.mark)
@@ -2435,6 +2438,8 @@ def generate(cfg, log=print):
                 wall = _thin_wall_cells(dom, oc.centers(cand), oc.leaf_sizes(cand))
                 mark[cand[wall]] = True
                 nw = int(wall.sum())
+                if it == nfill_w - 1:
+                    walls_last_pass = nw
                 T.mark("thin walls")
             if not mark.any():
                 break
@@ -3865,6 +3870,11 @@ def generate(cfg, log=print):
             log(f"WARNING: leak check: {nw} cell-to-face lines cross a solid wall (fluid on both"
                 f" sides joined; refine there), e.g. at " + ", ".join(
                     "(" + " ".join(f"{v:.6g}" for v in x) + ")" for x in Xw[:5]))
+            if walls_last_pass:
+                nf = int(cfg["fillThinWalls"])
+                log(f"WARNING: leak check: fillThinWalls ({nf}) used all its passes, the last one still"
+                    f" splitting {walls_last_pass} cells: walls thinner than {hmin / 2 ** nf:.3g}"
+                    f" (the smallest cell / 2^{nf}) may vanish - raise fillThinWalls")
         else:
             log("leak check: no fluid connection through a solid wall")
         T("leak check")

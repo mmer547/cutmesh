@@ -157,7 +157,7 @@ python run.py                         # Also plot cross-sections → slice_z.png
 <div class="table-wrap"><table>
   <tr><th>Key</th><th>Description</th><th>Default</th></tr>
   <tr><td><code>fillThinGaps</code></td><td>Number of splits for cells with fluid inside but no corners in the fluid, as in thin gaps between grid planes. Set to 0 to disable (Cartesian only).</td><td>2</td></tr>
-  <tr><td><code>fillThinWalls</code></td><td>Number of splits for cells with a thin solid wall inside but no corners in the solid. Keeps the wall from disappearing and connecting the fluid on both sides (Cartesian only).</td><td>3</td></tr>
+  <tr><td><code>fillThinWalls</code></td><td>Number of splits for cells with a thin solid wall inside but no corners in the solid. Keeps the wall from disappearing and connecting the fluid on both sides; n splits keep walls thicker than about the smallest cell / 2<sup>n</sup> (Cartesian only).</td><td>3</td></tr>
   <tr><td><code>thinCutCells</code></td><td>Number of splits for cut cells with little remaining fluid and an adjacent finer cell (Cartesian only)</td><td>2</td></tr>
   <tr><td><code>thinCutFraction</code></td><td>Fluid fraction threshold for <code>thinCutCells</code></td><td>0.35</td></tr>
   <tr><td><code>minRegionVolume</code></td><td>Remove disconnected fluid regions below this fraction of total fluid volume. Warn about larger regions.</td><td>1e-3</td></tr>

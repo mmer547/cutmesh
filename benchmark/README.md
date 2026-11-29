@@ -166,8 +166,9 @@ python benchmark/run_bench.py benchmark/suites/drivaer_settings.json --baseline 
 
 基準（`baselines/drivaer_settings.json`）は `588953b` のメッシャーで、Linux で作りました。`6d0975a` を含むので、
 `thin_walls_drivaer` は 794 面です。ほかのマシンでは、変更前のコードで作った `results.json` を基準にしてください。
-`thin_walls_drivaer` は WARN です。`fillThinWalls: 1` ではリーク検査で約 3 万本の線が固体の壁を横切っており
-（既定の `fillThinWalls: 2` では出ない）、その警告が出るためです。
+`thin_walls_drivaer` は WARN です。`fillThinWalls: 1` ではリーク検査で約 3 万本の線が固体の壁を横切っており、その警告が出るためです。
+板の厚さ 0.004 は最小セル 0.0104 の半分より薄く、1 回の分割（0.0052）では角の頂点が板に入らないセルが残ります。
+2 回以上（既定は 3）なら出ません。
 
 `baseCellSize` を指定しないケースは「外接箱の最長辺 / `cellsAcross`」（既定 24）で決めます。
 Thingi10K などは単位や大きさがばらばらなので、この方法で揃えます。
