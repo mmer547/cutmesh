@@ -1,0 +1,261 @@
+"""Does the heat balance of a conjugate heat transfer run on a cutmesh multi-region mesh close?
+Meshes the multi-region example (examples/heated_duct: a duct with a heated block and a heated
+rod) with this checkout, runs chtMultiRegionSimpleFoam of OpenFOAM on it with the case files of
+examples/heated_duct/cht, and checks the heat flows at the end of the run.
+
+    python benchmark/check_cht.py [--out DIR] [--docker IMAGE | --native | --wsl DISTRO]
+                                  [--tol FRACTION]
+
+--docker IMAGE (default opencfd/openfoam-default:2512): OpenFOAM in that image (docker run, the
+case folder mounted); --native: the OpenFOAM on PATH (its environment sourced); --wsl DISTRO:
+the OpenFOAM of that WSL distribution (its /usr/lib/openfoam/openfoam*/etc/bashrc).
+
+Steps: cutmesh writes case/constant/polyMesh and case/constant/regionProperties; the files of
+examples/heated_duct/cht are copied into the case (they hold no regionProperties, so cutmesh's
+is kept); the case's Allrun splits the mesh into its regions (splitMeshRegions -cellZonesOnly
+-overwrite) and runs chtMultiRegionSimpleFoam, whose function objects write the wall heat
+flows of every region (wallHeatFlux) and the mass and enthalpy flows of the inlet and the outlet
+(surfaceFieldValue) to postProcessing/.
+
+Checks (relative to the heat generated, --tol, default 0.02):
+  - each interface: the heat flow on the fluid side and on the solid side are equal and opposite
+  - each solid: the heat leaving it through its interface is the heat it generates (the h
+    source of system/<solid>/fvOptions)
+  - the enthalpy flow out of the duct, cp (sum(phi T) at the outlet + at the inlet), is the
+    heat generated in all the solids (the duct walls are adiabatic)
+  - the mass flow out is the mass flow in
+  - steady: over the last tenth of the iterations the fluid-side heat flows and the enthalpy
+    flow change by less than a tenth of the tolerance
+Exit code 1 when a check fails or a step does not run.  Written: DIR/summary.md, DIR/case (the
+case with its logs).
+"""
+import argparse
+import glob
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+EXAMPLE = os.path.join(ROOT, "examples", "heated_duct")
+DEFAULT_IMAGE = "opencfd/openfoam-default:2512"
+BASHRC = 'for f in /usr/lib/openfoam/openfoam*/etc/bashrc; do . "$f"; done; '
+
+
+def mesh(case):
+    """mesh examples/heated_duct into case with this checkout -> (ok, output)"""
+    env = dict(os.environ, PYTHONPATH=ROOT)
+    p = subprocess.run([sys.executable, "-m", "cutmesh", "meshDict.json", "-case", case], cwd=EXAMPLE, env=env,
+                       capture_output=True, text=True)
+    return p.returncode == 0, p.stdout + p.stderr
+
+
+def wsl_path(path):
+    """C:\\a\\b -> /mnt/c/a/b"""
+    path = os.path.abspath(path)
+    drive, rest = os.path.splitdrive(path)
+    return "/mnt/" + drive.rstrip(":").lower() + rest.replace("\\", "/")
+
+
+def run_openfoam(case, runner, image):
+    """run the case's Allrun -> (return code, output)"""
+    case = os.path.abspath(case)
+    if runner == "docker":
+        cmd = ["docker", "run", "--rm", "-v", f"{case}:/case", "-w", "/case", "--entrypoint", "bash"]
+        if hasattr(os, "getuid"):
+            cmd += ["-u", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
+        cmd += [image, "-c", BASHRC + "sh ./Allrun"]
+    elif runner == "native":
+        cmd = ["bash", "-c", "sh ./Allrun"]
+    else:  # wsl: --exec, so that no shell of WSL expands the command line before bash -c
+        cmd = ["wsl", "-d", image, "--exec", "bash", "-c", BASHRC + f"cd '{wsl_path(case)}' && sh ./Allrun"]
+    p = subprocess.run(cmd, cwd=case, capture_output=True, text=True)
+    return p.returncode, p.stdout + p.stderr
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def regions(case):
+    """{"fluid": [...], "solid": [...]} from constant/regionProperties"""
+    txt = read(os.path.join(case, "constant", "regionProperties"))
+    return {k: v.split() for k, v in re.findall(r"\b(fluid|solid)\s*\(([^)]*)\)", txt)}
+
+
+def heat_source(case, solid):
+    """the heat generated in a solid, W: the explicit h source of system/<solid>/fvOptions"""
+    p = os.path.join(case, "system", solid, "fvOptions")
+    if not os.path.exists(p):
+        return 0.0
+    m = re.search(r"\bh\s*\{[^}]*\bexplicit\s+([-+0-9.eE]+)\s*;", re.sub(r"//[^\n]*", "", read(p)))
+    return float(m.group(1)) if m else 0.0
+
+
+def fluid_cp(case, fluid):
+    m = re.search(r"\bCp\s+([-+0-9.eE]+)\s*;", read(os.path.join(case, "constant", fluid, "thermophysicalProperties")))
+    return float(m.group(1))
+
+
+def dat(case, region, name, fname):
+    """the rows of postProcessing/<region>/<name>/<time>/<fname> (all start times, in order) as
+    lists of strings, comments dropped"""
+    files = sorted(glob.glob(os.path.join(case, "postProcessing", region, name, "*", fname)),
+                   key=lambda p: float(os.path.basename(os.path.dirname(p))))
+    rows = []
+    for p in files:
+        rows += [s.split() for s in read(p).splitlines() if s.strip() and not s.startswith("#")]
+    return rows
+
+
+def wall_heat(case, region):
+    """{patch: [(iteration, heat flow W)]} from the wallHeatFlux file of a region (the
+    "integral" column: positive into the region's domain is OpenFOAM's sign, see below)"""
+    out = {}
+    for r in dat(case, region, f"wallHeatFlux_{region}", "wallHeatFlux.dat"):
+        out.setdefault(r[1], []).append((float(r[0]), float(r[-1])))
+    return out
+
+
+def series(case, region, name):
+    """[(iteration, value)] of a surfaceFieldValue file with one field"""
+    return [(float(r[0]), float(r[1])) for r in dat(case, region, name, "surfaceFieldValue.dat")]
+
+
+def at(seq, frac):
+    """the value of [(iteration, value)] at the iteration closest to frac of the last one"""
+    t = seq[-1][0] * frac
+    return min(seq, key=lambda iv: abs(iv[0] - t))[1]
+
+
+def checks(case, tol):
+    """-> (rows [(check, value, reference, relative error, ok)], notes)"""
+    reg = regions(case)
+    fluids, solids = reg.get("fluid", []), reg.get("solid", [])
+    if len(fluids) != 1:
+        raise ValueError(f"one fluid region expected, regionProperties has {fluids}")
+    fluid = fluids[0]
+    q = {s: heat_source(case, s) for s in solids}
+    qtot = sum(q.values())
+    scale = max(abs(qtot), 1e-30)
+    cp = fluid_cp(case, fluid)
+    fw = wall_heat(case, fluid)
+    rows, notes = [], []
+
+    def row(name, value, ref, unit="W", base=scale, steady=None):
+        err = abs(value - ref) / base
+        ok = err <= tol
+        if steady is not None:
+            ok = ok and steady <= tol / 10
+        rows.append((name, f"{value:.6g} {unit}", f"{ref:.6g} {unit}", err, steady, ok))
+
+    # wallHeatFlux: q = (heat flux into the wall from the region): positive on the fluid side
+    # where the fluid is heated, negative on the side of the solid that loses its heat
+    for s in solids:
+        fpatch, spatch = f"{fluid}_to_{s}", f"{s}_to_{fluid}"
+        fs = fw.get(fpatch)
+        ss = wall_heat(case, s).get(spatch)
+        if not fs or not ss:
+            raise ValueError(f"no wallHeatFlux values for {fpatch} / {spatch}")
+        drift = abs(fs[-1][1] - at(fs, 0.9)) / scale
+        row(f"interface {s}: fluid side = -(solid side)", fs[-1][1], -ss[-1][1], steady=drift)
+        row(f"interface {s}: heat leaving the solid = its source", -ss[-1][1], q[s])
+    others = [p for p in fw if not p.startswith(f"{fluid}_to_")]
+    for p in others:
+        row(f"wall {p}: adiabatic", fw[p][-1][1], 0.0)
+    mi, mo = series(case, fluid, "massFlow_inlet"), series(case, fluid, "massFlow_outlet")
+    row("mass flow out = in", mo[-1][1], -mi[-1][1], unit="kg/s", base=abs(mi[-1][1]))
+    ti, to = series(case, fluid, "phiT_inlet"), series(case, fluid, "phiT_outlet")
+    n = min(len(ti), len(to))
+    h = [(ti[k][0], cp * (to[k][1] + ti[k][1])) for k in range(n)]
+    row("enthalpy flow cp (sum(phi T)_out + sum(phi T)_in) = total source", h[-1][1], qtot,
+        steady=abs(h[-1][1] - at(h, 0.9)) / scale)
+    dT = (to[-1][1] / mo[-1][1]) - (ti[-1][1] / mi[-1][1])
+    notes.append(f"mass flow {mo[-1][1]:.6g} kg/s, cp {cp:g} J/(kg K), bulk temperature rise "
+                 f"{dT:.4g} K, sources {', '.join(f'{s} {v:g} W' for s, v in q.items())}")
+    return rows, notes
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--out", default=os.path.join(HERE, "results", "cht"))
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--docker", default=DEFAULT_IMAGE, metavar="IMAGE", help=f"OpenFOAM image (default {DEFAULT_IMAGE})")
+    g.add_argument("--native", action="store_true", help="the OpenFOAM on PATH")
+    g.add_argument("--wsl", metavar="DISTRO", help="the OpenFOAM of a WSL distribution")
+    ap.add_argument("--tol", type=float, default=0.02, help="relative tolerance (default 0.02)")
+    args = ap.parse_args(argv)
+    runner, image = ("native", None) if args.native else ("wsl", args.wsl) if args.wsl else ("docker", args.docker)
+    out = os.path.abspath(args.out)
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    os.makedirs(out)
+    case = os.path.join(out, "case")
+    md = ["# Conjugate heat transfer on examples/heated_duct", "",
+          f"OpenFOAM: {runner}{' ' + image if image else ''}", ""]
+
+    def fail(msg, log=""):
+        print(msg)
+        if log:
+            print(log[-3000:])
+        md.append(f"**{msg}**")
+        with open(os.path.join(out, "summary.md"), "w", encoding="utf-8") as f:
+            f.write("\n".join(md) + "\n")
+        return 1
+
+    t0 = time.time()
+    ok, log = mesh(case)
+    with open(os.path.join(out, "cutmesh.log"), "w", encoding="utf-8") as f:
+        f.write(log)
+    print(f"mesh examples/heated_duct {'ok' if ok else 'FAILED'} {time.time() - t0:.1f} s", flush=True)
+    if not ok:
+        return fail("meshing failed", log)
+    # the case files after the mesh: they hold no regionProperties, cutmesh's stays
+    src = os.path.join(EXAMPLE, "cht")
+    if os.path.exists(os.path.join(src, "constant", "regionProperties")):
+        return fail("examples/heated_duct/cht must not hold constant/regionProperties (cutmesh writes it)")
+    shutil.copytree(src, case, dirs_exist_ok=True)
+    t0 = time.time()
+    rc, log = run_openfoam(case, runner, image)
+    elapsed = time.time() - t0
+    with open(os.path.join(out, "Allrun.log"), "w", encoding="utf-8") as f:
+        f.write(log)
+    solver_log = os.path.join(case, "log.chtMultiRegionSimpleFoam")
+    slog = read(solver_log) if os.path.exists(solver_log) else ""
+    iters = re.findall(r"^Time = (\S+)", slog, re.M)
+    print(f"Allrun exit {rc}, {len(iters)} iterations, {elapsed:.0f} s", flush=True)
+    if rc != 0 or not re.search(r"^End\s*$", slog, re.M):
+        return fail(f"the OpenFOAM run failed (exit {rc})", log + slog[-3000:])
+    converged = "converged in" in slog or "reached convergence" in slog
+    try:
+        rows, notes = checks(case, args.tol)
+    except (OSError, ValueError, IndexError) as e:
+        return fail(f"cannot read the results: {e}")
+    md += [f"chtMultiRegionSimpleFoam: {len(iters)} iterations"
+           f" ({'residual control met' if converged else 'stopped at endTime'}), {elapsed:.0f} s", "",
+           f"tolerance: {args.tol:g} of the heat generated (steady: {args.tol / 10:g} over the last tenth "
+           "of the iterations)", "",
+           "| check | value | expected | relative error | change over the last tenth | ok |",
+           "|---|---|---|---|---|---|"]
+    for name, v, ref, err, steady, ok in rows:
+        md.append(f"| {name} | {v} | {ref} | {err:.2e} | {'' if steady is None else f'{steady:.2e}'} | "
+                  f"{'yes' if ok else '**NO**'} |")
+    md += [""] + notes
+    with open(os.path.join(out, "summary.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(md) + "\n")
+    for name, v, ref, err, steady, ok in rows:
+        print(f"  {'ok  ' if ok else 'FAIL'} {name}: {v} (expected {ref}, error {err:.2e}"
+              f"{'' if steady is None else f', change {steady:.2e}'})")
+    for n in notes:
+        print("  " + n)
+    bad = sum(not r[-1] for r in rows)
+    print(f"{len(rows) - bad} of {len(rows)} checks pass")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

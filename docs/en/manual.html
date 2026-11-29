@@ -245,6 +245,11 @@ a <code>constant/MRFProperties</code> template. Multiple zones are supported if 
 <pre><code>python -m cutmesh meshDict.json
 splitMeshRegions -cellZonesOnly -overwrite
 checkMesh -allRegions</code></pre>
+<p><strong>Checked by a conjugate heat transfer run.</strong> The example <code>examples/heated_duct</code> (a 1.4 × 0.4 × 0.4 m duct with a heated block <code>heater</code> and a heated cylinder <code>rod</code>; about 18,000 cells) comes with a <code>chtMultiRegionSimpleFoam</code> (steady) case, <code>cht/</code>: laminar air without gravity (inlet 0.05 m/s at 300 K, adiabatic walls), <code>heater</code> of aluminium generating 20 W, <code>rod</code> of stainless steel generating 10 W, and <code>compressible::turbulentTemperatureCoupledBaffleMixed</code> at the interfaces. cutmesh writes <code>constant/regionProperties</code> on every run, so copy <code>cht/</code> after meshing (it holds no such file, so cutmesh's stays).</p>
+<pre><code>python -m cutmesh meshDict.json      # in examples/heated_duct
+cp -r cht/. case/
+cd case &amp;&amp; ./Allrun                  # splitMeshRegions, chtMultiRegionSimpleFoam</code></pre>
+<p>Once steady (about 800 iterations), the interface heat flows are +20.0000 W on the fluid side and −20.0000 W on the solid side (heater), +10.0000 W and −10.0000 W (rod): equal and opposite, and equal to the heat each solid generates. The enthalpy flow out of the duct, ṁ·cp·ΔT (cp (Σφ<i>T</i><sub>outlet</sub> + Σφ<i>T</i><sub>inlet</sub>)), is 29.9999 W: the 30 W generated, to 2e-6 of it (the air warms up by 3.21 K on average). <code>python benchmark/check_cht.py</code> runs it all from the meshing to the balance (with docker, <code>--native</code> or <code>--wsl</code>), and the checkMesh CI runs it with OpenFOAM v2512 every time: a balance off by more than 2% fails it.</p>
 
 <h2 id="ami">Sliding meshes (AMI)</h2>
 <p>Set <code>"ami": true</code> on a rotating zone to split its internal interface faces into two patches, one owned by rotating cells and one by stationary cells.

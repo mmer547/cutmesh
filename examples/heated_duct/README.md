@@ -15,3 +15,72 @@ checkMesh -allRegions
 `splitMeshRegions` makes one mesh per region (`constant/fluid/polyMesh`, ...) with the
 interfaces as `mappedWall` patches (`fluid_to_heater`, `heater_to_fluid`, ...), ready for
 `chtMultiRegionSimpleFoam`.
+
+## Conjugate heat transfer
+
+`cht/` holds a steady conjugate heat transfer case for this mesh (`chtMultiRegionSimpleFoam`,
+OpenFOAM.com v2512):
+
+- **fluid** (`fluid`): laminar air (perfect gas, constant cp = 1005 J/(kg K), mu, Pr = 0.7), no
+  gravity. Inlet 0.05 m/s at 300 K, outlet at a fixed pressure (temperature `inletOutlet`),
+  adiabatic duct walls (`walls`).
+- **solids**: `heater` is aluminium (kappa = 200 W/(m K)) generating 20 W, `rod` stainless steel
+  (kappa = 16 W/(m K)) generating 10 W (`scalarSemiImplicitSource` on `h`,
+  `system/<solid>/fvOptions`).
+- **interfaces**: `compressible::turbulentTemperatureCoupledBaffleMixed` on `fluid_to_heater` /
+  `heater_to_fluid` and `fluid_to_rod` / `rod_to_fluid`.
+
+```bash
+python -m cutmesh meshDict.json           # case/ with constant/regionProperties
+cp -r cht/. case/                         # cht/ has no regionProperties: cutmesh's is kept
+cd case && ./Allrun                       # splitMeshRegions, then chtMultiRegionSimpleFoam
+```
+
+Copy `cht/` after meshing: cutmesh writes `constant/regionProperties` on every run, and the case
+files do not hold one. `Allrun` splits the mesh, copies `0.orig` to `0` and runs the solver
+(1500 iterations, about a minute). Function objects write the heat flow through the walls of
+every region (`wallHeatFlux`) and the mass and enthalpy flows of the inlet and the outlet
+(`surfaceFieldValue`) to `postProcessing/`.
+
+`python benchmark/check_cht.py` does all of this (with docker, `--native` or `--wsl DISTRO`) and
+checks the heat balance; the checkMesh CI runs it. Result (OpenFOAM v2606, 1500 iterations, 61 s):
+
+| check | value | expected |
+|---|---|---|
+| heater interface, fluid side / solid side | +20.0000 W / −20.0000 W | equal and opposite |
+| rod interface, fluid side / solid side | +10.0000 W / −10.0000 W | equal and opposite |
+| heat leaving each solid | 20 W, 10 W | its source |
+| enthalpy flow out of the duct, cp (Σ(φT)out + Σ(φT)in) | 29.9999 W (error 2e-6) | 20 + 10 W |
+| mass flow out / in | 0.00928823 kg/s | equal |
+
+The air warms up by 3.21 K on average; the heater reaches 353 K and the rod 335 K. The balances
+close to a few 1e-6 of the heat generated once the run is steady (about 800 iterations); the check
+allows 2%.
+
+## 共役熱伝達（日本語）
+
+`cht/` は、このメッシュで定常の共役熱伝達を解くケース一式です（`chtMultiRegionSimpleFoam`、
+OpenFOAM.com v2512）。
+
+- **流体**（`fluid`）：層流の空気（完全気体、cp = 1005 J/(kg K) 一定、粘度一定、Pr = 0.7）、
+  重力なし。入口は 0.05 m/s・300 K、出口は圧力固定（温度は `inletOutlet`）、ダクトの壁
+  （`walls`）は断熱です。
+- **固体**：`heater` はアルミニウム（熱伝導率 200 W/(m K)）で 20 W、`rod` はステンレス鋼
+  （16 W/(m K)）で 10 W の発熱です（`h` への `scalarSemiImplicitSource`、
+  `system/<固体>/fvOptions`）。
+- **界面**：`fluid_to_heater` / `heater_to_fluid` と `fluid_to_rod` / `rod_to_fluid` に
+  `compressible::turbulentTemperatureCoupledBaffleMixed`。
+
+上のコマンドのとおり、メッシュを作ってから `cht/` を写します。cutmesh は毎回
+`constant/regionProperties` を書き直し、`cht/` にはこのファイルがないので、cutmesh の書いたものが
+残ります。`Allrun` が分割、`0.orig` から `0` への写し、計算（1500 反復、約 1 分）を行います。
+各領域の壁を通る熱流量（`wallHeatFlux`）と、入口・出口の質量流量とエンタルピー流量
+（`surfaceFieldValue`）が `postProcessing/` に書かれます。
+
+`python benchmark/check_cht.py` がこの手順と熱収支の確認をまとめて行います（docker、`--native`、
+`--wsl ディストリビューション`）。checkMesh の CI でも回します。結果（OpenFOAM v2606、1500 反復、61 秒）：
+界面の熱流量は流体側 +20.0000 W・固体側 −20.0000 W（heater）、+10.0000 W・−10.0000 W（rod）で、
+各固体の発熱と一致します。出口と入口のエンタルピー流量の差 cp (Σ(φT)出口 + Σ(φT)入口) は
+29.9999 W（誤差 2e-6）で、発熱の合計 30 W と一致します。空気の平均の温度上昇は 3.21 K、
+ヒーターは 353 K、棒は 335 K になります。定常になると（約 800 反復）収支は発熱の数 1e-6 まで
+合います。確認の許容は 2% です。

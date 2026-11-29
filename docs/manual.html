@@ -245,6 +245,11 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
 <pre><code>python -m cutmesh meshDict.json
 splitMeshRegions -cellZonesOnly -overwrite
 checkMesh -allRegions</code></pre>
+<p><strong>共役熱伝達の計算での確認。</strong>例 <code>examples/heated_duct</code>（1.4 × 0.4 × 0.4 m のダクトに、発熱する直方体 <code>heater</code> と円筒 <code>rod</code>。約 1.8 万セル）には、<code>chtMultiRegionSimpleFoam</code>（定常）のケース一式 <code>cht/</code> があります。流体は層流の空気（重力なし、入口 0.05 m/s・300 K、壁は断熱）、<code>heater</code> はアルミニウムで 20 W、<code>rod</code> はステンレス鋼で 10 W の発熱、界面は <code>compressible::turbulentTemperatureCoupledBaffleMixed</code> です。cutmesh は毎回 <code>constant/regionProperties</code> を書き直すので、<code>cht/</code> はメッシュを作ってから写します（<code>cht/</code> にはこのファイルがなく、cutmesh の書いたものが残ります）。</p>
+<pre><code>python -m cutmesh meshDict.json      # examples/heated_duct で
+cp -r cht/. case/
+cd case &amp;&amp; ./Allrun                  # splitMeshRegions、chtMultiRegionSimpleFoam</code></pre>
+<p>定常に収束すると（約 800 反復）、界面の熱流量は流体側 +20.0000 W・固体側 −20.0000 W（heater）、+10.0000 W・−10.0000 W（rod）で、大きさが等しく符号が逆になり、各固体の発熱と一致します。出口と入口のエンタルピー流量の差 ṁ·cp·ΔT（cp (Σφ<i>T</i><sub>出口</sub> + Σφ<i>T</i><sub>入口</sub>)）は 29.9999 W で、発熱の合計 30 W と発熱の 2e-6 まで合います（空気の平均の温度上昇 3.21 K）。<code>python benchmark/check_cht.py</code> がメッシュ作成から収支の確認までを行い（docker、<code>--native</code>、<code>--wsl</code>）、OpenFOAM v2512 の checkMesh の CI で毎回回します。収支が 2% を超えて外れると失敗です。</p>
 
 <h2 id="ami">スライディングメッシュ（AMI）</h2>
 <p>回転ゾーンに <code>"ami": true</code> を付けると、界面の内部面を、回転側のセルが持つ面と静止側のセルが持つ面の 2 つのパッチに分け、

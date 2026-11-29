@@ -1,0 +1,25 @@
+#!/bin/sh
+# Conjugate heat transfer on the heated-duct mesh (chtMultiRegionSimpleFoam, OpenFOAM.com v2512).
+# Run in the case folder that cutmesh wrote (constant/polyMesh and constant/regionProperties),
+# with the files of this folder (examples/heated_duct/cht) copied into it:
+#
+#     python -m cutmesh meshDict.json        # in examples/heated_duct: case/
+#     cp -r cht/. case/                       # adds 0.orig, constant/<region>, system; keeps
+#                                             # the regionProperties cutmesh wrote
+#     cd case && ./Allrun
+#
+# benchmark/check_cht.py does all of this and checks the heat balance.
+cd "${0%/*}" || exit 1
+
+# one mesh per region (constant/fluid/polyMesh, ...) with the interfaces as mapped walls
+# (fluid_to_heater, heater_to_fluid, ...)
+splitMeshRegions -cellZonesOnly -overwrite > log.splitMeshRegions 2>&1 || {
+    echo "splitMeshRegions failed: see log.splitMeshRegions"; exit 1; }
+
+# the initial fields after the split (splitMeshRegions maps the fields of 0/ into the regions)
+rm -rf 0
+cp -r 0.orig 0
+
+chtMultiRegionSimpleFoam > log.chtMultiRegionSimpleFoam 2>&1 || {
+    echo "chtMultiRegionSimpleFoam failed: see log.chtMultiRegionSimpleFoam"; exit 1; }
+echo "done: postProcessing/ holds the wall heat fluxes and the inlet and outlet flows"

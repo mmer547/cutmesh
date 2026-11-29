@@ -1,0 +1,2 @@
+# OpenFOAM case files are run on Linux (also from a Windows checkout, through WSL or docker)
+examples/heated_duct/cht/** text eol=lf
