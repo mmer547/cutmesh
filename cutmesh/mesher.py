@@ -202,6 +202,7 @@ def _memory():
 # memory per cell below what a mesh takes (about 1.5 to 2 GB per million cells, README)
 _BYTES_PER_CELL = 1000.0
 _MAX_CELLS = 1e10            # beyond any machine, whatever its memory
+_JUNCTION_REACH = 0.9        # x h: wall vertices slide along their edge onto the feature edge it crosses
 
 
 def _min_cells(cfg, dom, zones, regions, h0, region_level, n_axis=32, cartesian=True):
@@ -2684,6 +2685,75 @@ def generate(cfg, log=print):
             res.append(sel)
         return np.concatenate(res)
 
+    # Vertices lying on a face of the STL (phi == 0) where a body meets that face (a
+    # cylinder through a channel's side wall, a body standing on a floor with the floor on
+    # a grid plane): the cut takes such a vertex as the crossing of each of its edges into
+    # the solid, so the body's wall would pass through it, up to a cell off.  The vertex
+    # slides along that edge onto the feature edge the edge crosses (the junction), up to
+    # _JUNCTION_REACH x h; farther, the solid vertex at the other end is within the feature
+    # snaps' reach.  Not onto concave edges or the corners / ends of feature edges (left to
+    # the snaps above).  A slide that breaks a cell keeping fluid is undone like the far
+    # feature snaps.
+    junc = np.zeros(len(pts), bool)                # slid onto a junction
+
+    def slide_to_junctions():
+        # the vertices lying on a face from the start (not moved by the snaps, not on a
+        # feature) with an edge or a face diagonal into the solid, by the positions before
+        # the snapping (the solid vertex near the junction has mostly been snapped onto it)
+        cand = movable & (phi_d == 0) & ~onf_d & ~no_far & (np.abs(phi_d0) <= 1e-9 * vh_min)
+        cand[cand] = np.linalg.norm(pts[cand] - pts0[cand], axis=1) <= 1e-9 * vh_min[cand]
+        occ = np.flatnonzero(cand[fverts])
+        if not len(occ):
+            return 0
+        f_ = np.searchsorted(fptr, occ, side="right") - 1
+        f0, fn_ = fptr[f_], fptr[f_ + 1] - fptr[f_]
+        a, b = [], []
+        for k in range(1, int(fn_.max())):
+            o_ = k < fn_
+            q = fverts[f0[o_] + (occ[o_] - f0[o_] + k) % fn_[o_]]
+            m = phi_d0[q] > 0
+            a.append(fverts[occ[o_][m]]); b.append(q[m])
+        a, b = np.concatenate(a), np.concatenate(b)
+        if not len(a):
+            return 0
+        k = np.unique(a * len(pts) + b)
+        a, b = k // len(pts), k % len(pts)
+        # the first point of a-b off the face, by bisection (the level set is 0 on the
+        # face): the crossing of the surface, kept where it is on a feature edge
+        A, B = pts[a], pts0[b]
+        reach = _JUNCTION_REACH * vh_min[a]
+        lo, hi = np.zeros(len(a)), np.ones(len(a))
+        eps = 1e-7 * vh_min[a]
+        for _ in range(40):
+            t = 0.5 * (lo + hi)
+            s_ = dom.sdf(A + t[:, None] * (B - A)) > eps
+            hi = np.where(s_, t, hi)
+            lo = np.where(s_, lo, t)
+        X = A + hi[:, None] * (B - A)
+        d = hi * np.linalg.norm(B - A, axis=1)
+        ok = (d < reach) & (d > 1e-6 * vh_min[a])
+        if ok.any():
+            _, df = dom_feat.closest(X[ok])
+            ok[ok] = df < 1e-3 * vh_min[a][ok]
+        # not onto a concave edge, a corner or an end
+        if ok.any() and dom_ccv is not None and dom_ccv._kd is not None:
+            _, dc = dom_ccv.closest(X[ok])
+            ok[ok] = dc > 1e-3 * vh_min[a][ok]
+        if ok.any() and len(dom_feat.corners):
+            dc, _ = cKDTree(dom_feat.corners).query(X[ok])
+            ok[ok] = dc > 1e-3 * vh_min[a][ok]
+        a, X, d = a[ok], X[ok], d[ok]
+        if not len(a):
+            return 0
+        o = np.lexsort((d, a))                     # the nearest crossing of each vertex
+        a, X = a[o], X[o]
+        first = np.r_[True, a[1:] != a[:-1]]
+        a, cp = a[first], X[first]
+        pts[a] = cp
+        snapped[a] = onf_d[a] = junc[a] = True
+        far_snap[a] = True
+        return len(a)
+
     # Far feature snaps (tol_f .. tol_f2) and free projections of hanging vertices are
     # kept only where the octree cells stay valid after all vertices (including the
     # hanging ones) have moved; otherwise they are forbidden for the vertices of the
@@ -2715,7 +2785,7 @@ def generate(cfg, log=print):
     for attempt in range(5):
         if attempt:
             pts[redo] = pts0[redo]; phi_d[redo] = phi_d0[redo]
-            for a_ in (snapped, far_snap, free_snap, ccv_far, slide_far, onf_d, *onf_z):
+            for a_ in (snapped, far_snap, free_snap, ccv_far, slide_far, junc, onf_d, *onf_z):
                 a_[redo] = False
             movable = movable_all & redo
             n_msgs = len(msgs)
@@ -2787,6 +2857,10 @@ def generate(cfg, log=print):
                 pts[sel] = cp
                 onf_d[sel] = True
             msgs.append(f"slid {len(sel)} wall vertices along their wall onto the concave STL feature edges")
+        if dom_feat._kd is not None:
+            nj = slide_to_junctions()
+            if nj:
+                msgs.append(f"slid {nj} wall vertices along their edge onto the STL feature edges they cross")
         # the zones' level sets: of every vertex in the first pass, of the vertices
         # snapped again later (the others keep theirs)
         rows = slice(None) if redo is None else np.flatnonzero(redo)
@@ -2938,6 +3012,18 @@ def generate(cfg, log=print):
             p_ = hp2[vb].ravel()
             vb = unique(np.concatenate([vb, p_[p_ >= 0]]))
         resp = vb[far_snap[vb] & ~no_far[vb]]
+        if junc.any():
+            # a slide onto a junction is undone only for the cells that keep fluid (a cell
+            # without a fluid vertex goes with the solid)
+            sb = leaf_any(phi_d > 0)[badl] & ~leaf_any(phi_d < 0)[badl]
+            if sb.any():
+                fo_ = np.concatenate([np.arange(cptr[c], cptr[c + 1]) for c in badl[~sb].tolist()]) \
+                    if (~sb).any() else np.zeros(0, np.int64)
+                vk = np.concatenate([fverts[fptr[f]:fptr[f + 1]] for f in fo_.tolist()]) \
+                    if len(fo_) else np.zeros(0, np.int64)
+                keep = np.zeros(len(pts), bool)
+                keep[vk] = True
+                resp = resp[~junc[resp] | keep[resp]]
         respf = vb[free_snap[vb] & ~no_free[vb]]
         if not (len(resp) or len(respf)):
             break
