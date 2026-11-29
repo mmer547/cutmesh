@@ -142,17 +142,19 @@ def check_mesh(case, docker, image):
     (checkMesh -allRegions)"""
     case = os.path.abspath(case)
     split = bool(regions_of(case))
-    run = ("splitMeshRegions -cellZonesOnly -overwrite -case /case && checkMesh -allRegions -case /case"
-           if split else "checkMesh -case /case")
+    # the case path is the script's $1 (one argument whatever it holds: spaces, $, quotes)
+    run = ('splitMeshRegions -cellZonesOnly -overwrite -case "$1" && checkMesh -allRegions -case "$1"'
+           if split else 'checkMesh -case "$1"')
     if docker:
         uid = f"{os.getuid()}:{os.getgid()}" if hasattr(os, "getuid") else None
         cmd = ["docker", "run", "--rm", "-v", f"{case}:/case", "-w", "/case", "--entrypoint", "bash"]
         if uid:
             cmd += ["-u", uid, "-e", "HOME=/tmp"]
         # the image's OpenFOAM environment (its bashrc may trip `set -u`-style checks: not used)
-        cmd += [image, "-c", "for f in /usr/lib/openfoam/openfoam*/etc/bashrc; do . \"$f\"; done; " + run]
+        cmd += [image, "-c", "for f in /usr/lib/openfoam/openfoam*/etc/bashrc; do . \"$f\"; done; " + run,
+                "bash", "/case"]
     else:
-        cmd = ["bash", "-c", run.replace("/case", case)]
+        cmd = ["bash", "-c", run, "bash", case]
     p = subprocess.run(cmd, capture_output=True, text=True)
     return p.stdout + p.stderr, p.returncode
 

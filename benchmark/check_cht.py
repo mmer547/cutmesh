@@ -72,7 +72,7 @@ def run_openfoam(case, runner, image):
     elif runner == "native":
         cmd = ["bash", "-c", "sh ./Allrun"]
     else:  # wsl: --exec, so that no shell of WSL expands the command line before bash -c
-        cmd = ["wsl", "-d", image, "--exec", "bash", "-c", BASHRC + f"cd '{wsl_path(case)}' && sh ./Allrun"]
+        cmd = ["wsl", "-d", image, "--exec", "bash", "-c", BASHRC + 'cd "$1" && sh ./Allrun', "bash", wsl_path(case)]
     p = subprocess.run(cmd, cwd=case, capture_output=True, text=True)
     return p.returncode, p.stdout + p.stderr
 
