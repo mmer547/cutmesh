@@ -362,6 +362,18 @@ including in `checkMesh`, solver startup, and `decomposePar` for parallel runs.
      the fluid and contact portions along a chord joining the ends of the run. Remove the contact part from the solid-side
      cell so it becomes a wall face of the fluid-side cell. Even an uncut cell then has a split face. Skip the split when
      the contact portion is narrower than 0.1h. All three operations use existing vertices.
+   - **Bodies meeting a face on a grid plane (STL only).** Where a flat face of the domain boundary lies on a grid
+     plane and a body meets it (a cylinder through the side wall of a channel, a body standing on a floor), some faces
+     have only vertices inside the body (P) and vertices on the plane (φ=0). By the plain rule (a face with no fluid
+     vertex is all solid) the cut wall passed through the vertices on the plane, denting the body's wall by up to a
+     cell (in a mesh one cell thick the cells had no fluid vertex and were dropped, denting the whole wall). On faces
+     whose polygon of φ=0 vertices lies on the STL with fluid on one side and solid on the other, that hold a vertex
+     off the feature edges, and whose chord between the ends of the run of φ=0 vertices passes through the solid (a
+     convex body, the junction bulging into the fluid), the φ=0 vertices count as fluid and the face is split along
+     that chord. The test is per face, so neighbors agree. The part on the plane becomes a wall face of the fluid-side
+     cell, and cells with no fluid vertex are cut there. Where the junction bulges into the solid (a hole in the plane,
+     the end of a closed cylinder), the cut still bends along the convex feature edge as before. Faces of the cells
+     clipped by planes (above) are left out.
 5. **Merging small and nonconvex cells.** Merge fragments below `mergeRatio` and cells with a face that cannot see the
    cell centroid into an adjacent cell in the same zone. Evaluate the merged geometry for each candidate. Require positive
    pyramids at every face and choose the candidate with the smallest non-orthogonality against neighboring cells, subject
@@ -480,7 +492,6 @@ orientation is inconsistent.
   When a corner meets a coarse face at a hanging vertex, bend the cut line at that vertex and split the cell in two
   along the edge. Chamfering remains where no vertex reaches the edge, such as when the corner is near the center
   of a cell and the nearby wall vertices are hanging vertices or their parents.
-- Where a body meets a flat face lying on a grid plane (a body standing on a floor, a cylinder touching the floor or a side wall of a channel), the body's wall can be dented near the junction by up to about a cell. Grid vertices on the face farther than `featureSnapMax×h` from the junction (the feature edge) stay as vertices of the body's wall. In a 2D mesh one cell thick, the whole wall of the body is dented. Workaround: `"featureSnapTolerance": 0.85, "featureSnapMax": 0.85, "concaveSnapMax": 0.85` (close to 1.0, cells collapse). A fix is planned for v1.1.0 ([#68](https://github.com/mmer547/cutmesh/issues/68)).
 - For a 2D mesh one cell thick (front and back patches `empty`), set `fillThinGaps`, `fillThinWalls` and `thinCutCells` to 0 (each splits cells beyond the maximum level, which adds points through the thickness). Make the domain `baseCellSize` thick and use refinement level 0, so that the front and back faces lie on grid planes.
 - A few boundary faces can have skewness > 4, which can fail the checkMesh “highly skew faces” check.
 - Hanging vertices at wall level transitions are projected to avoid wall irregularities. A projection that invalidates

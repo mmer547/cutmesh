@@ -33,7 +33,9 @@ class CutContext:
         self.chord_cache = {}
         self.onfeat = set()           # vertices lying on the feature edges of this pass
         self.used_chords = []         # chord_cache keys with a feature point, used by cut()
-        self.zero_edge = {}           # (face, lo, hi) -> +1 solid / -1 fluid for edges between phi == 0 vertices
+        self.zero_edge = {}           # (face, lo, hi) -> +1 solid / -1 fluid for edges between phi == 0 vertices;
+        #                               (face, -1, -1) present: its phi == 0 vertices count as fluid (a face with
+        #                               no phi < 0 vertex is split, not all on the P side; faces_on_plane)
         self.pinch_hook = None        # (ctx, poly, a, b, candidates) -> surface vertex the chord a-b bends through, or None
         self.pinch_cache = {}
         self.pinch_min_area = 0.05    # each kept piece of a bent face, as a fraction of the kept part
@@ -188,7 +190,8 @@ class CutContext:
 
         Face assignment depends only on the face itself (so both cells sharing it agree):
         no strictly-positive vertex -> whole face on N side; no strictly-negative vertex
-        -> whole face on P side; otherwise split along the crossing chord(s).  The cap
+        -> whole face on P side (unless marked in zero_edge as (fid, -1, -1)); otherwise
+        split along the crossing chord(s).  The cap
         is the boundary of the N-side face set, which makes it consistent by construction.
 
         shared_cap=True: cap polygons get one face id used by both sides (an internal
@@ -208,7 +211,7 @@ class CutContext:
                     hasP = True
             if not hasP:
                 neg.append((fid, poly)); continue
-            if not hasN:
+            if not hasN and (fid, -1, -1) not in self.zero_edge:
                 pos.append((fid, poly)); continue
             n = len(poly)
             cls = [phi[v] <= 0.0 for v in poly]
