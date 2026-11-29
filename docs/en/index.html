@@ -40,6 +40,9 @@
 
 <h2 id="news">News</h2>
 <ul class="news">
+  <li><time datetime="2026-11-29">2026-11-29</time><span class="ver">v1.2.0</span>
+    <p><strong>External flow.</strong> Meshes of the flow around a car or a building no longer need a closed surface of the fluid domain (<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>). A meshDict without the new keys means what it meant before, and its mesh does not change.
+    Given the outer box and the STLs of the bodies, <code>externalFlow</code> makes the closed surface of the box with the bodies taken out by a mesh boolean (<code>manifold3d</code>). Bodies may be sunk into the ground and may overlap each other. The box faces become named patches, and only the fluid region holding a seed point can be kept. New as well: refinement in distance bands around patches (<code>distanceRefinement</code>) and the example <code>examples/buildings</code> (wind around two buildings).</p></li>
   <li><time datetime="2026-11-29">2026-11-29</time><span class="ver">v1.1.0</span>
     <p><strong>More local refinement and boundary-layer settings; no dent where a body meets a face on a grid plane.</strong> The first version of the plan after v1.0.0 (<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>). A meshDict without the new keys means what it meant before.
     New: boxes in <code>refinementRegions</code> (<code>"box": {"min": [...], "max": [...]}</code>, such as a wake region), and in <code>addLayers</code> the thickness of the layer at the wall <code>firstLayerThickness</code> (instead of <code>finalLayerThickness</code>) and the number of layers, expansion ratio and thickness per patch <code>patchLayers</code>.
