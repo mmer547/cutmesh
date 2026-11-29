@@ -1200,6 +1200,95 @@ window.MESHDICT_SCHEMA = {
  ]
 };
 window.MESHDICT_EXAMPLES = {
+ "buildings/meshDict.json": {
+  "_comment": "Wind around two buildings (externalFlow, v1.2.0): python -m cutmesh meshDict.json. Needs manifold3d. buildings.stl: python make_geometry.py",
+  "externalFlow": {
+   "box": {
+    "min": [
+     -60,
+     -50,
+     0
+    ],
+    "max": [
+     140,
+     60,
+     90
+    ]
+   },
+   "bodies": [
+    "buildings.stl"
+   ],
+   "names": {
+    "xmin": "inlet",
+    "xmax": "outlet",
+    "zmin": "ground",
+    "ymin": "sides",
+    "ymax": "sides",
+    "zmax": "top"
+   },
+   "seed": [
+    -50,
+    0,
+    40
+   ]
+  },
+  "baseCellSize": 8.0,
+  "patchTypes": {
+   "ground": "wall",
+   "sides": "symmetry",
+   "top": "symmetry"
+  },
+  "surfaceRefinement": {
+   "tower": 3,
+   "block": 3
+  },
+  "distanceRefinement": [
+   {
+    "patches": [
+     "tower",
+     "block"
+    ],
+    "levels": [
+     [
+      3.0,
+      3
+     ],
+     [
+      12.0,
+      2
+     ]
+    ]
+   }
+  ],
+  "refinementRegions": [
+   {
+    "box": {
+     "min": [
+      -5,
+      -15,
+      0
+     ],
+     "max": [
+      90,
+      25,
+      40
+     ]
+    },
+    "level": 1
+   }
+  ],
+  "addLayers": {
+   "patches": [
+    "tower",
+    "block"
+   ],
+   "nLayers": 3,
+   "firstLayerThickness": 0.1,
+   "relativeSizes": false,
+   "expansionRatio": 1.3
+  },
+  "case": "case"
+ },
  "stirred_tank/meshDict.json": {
   "domain": "tank.stl",
   "baseCellSize": 0.0125,
