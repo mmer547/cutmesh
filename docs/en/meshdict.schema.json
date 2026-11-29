@@ -602,8 +602,9 @@
     "properties": {
      "name": {
       "type": "string",
-      "description": "Region (cell zone) name",
-      "minLength": 1
+      "description": "Region (cell zone) name: letters, digits, _ and -, starting with a letter or _",
+      "minLength": 1,
+      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
      },
      "stl": {
       "type": "string",
@@ -728,6 +729,7 @@
    "description": "With regions: the cell zone name of the cells outside every region (a fluid)",
    "default": "fluid",
    "minLength": 1,
+   "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
    "x-group": "zones",
    "x-doc": "regions"
   },

@@ -142,6 +142,8 @@ class SchemaAgreement(TempDir):
             if k in p:
                 out += [p[k], p[k] - 1e-9, p[k] + 1e-9, p[k] - 1, p[k] + 1]
         out += p.get("enum", [])
+        if "pattern" in p:
+            out += ["a b", "1x", "a\n#codeStream", "a;b", "x_1-y"]
         if "integer" in ts:
             out += [3, 3.0, 3.5]
         if "array" in ts:

@@ -16,6 +16,9 @@ import functools
 import json
 import math
 import os
+import re
+
+from .schema import REGION_NAME
 
 
 class ConfigError(ValueError):
@@ -50,6 +53,7 @@ def upgrade_keys(cfg):
 OTHER_KEYS = {"domain", "externalFlow", "baseCellSize", "gapRefinement", "autoGapRefinement", "case",
               "addLayers", "baseMesh"}
 REGION_KEYS = {"name", "stl", "cylinder", "box", "type", "surfaceLevel", "volumeLevel"}
+REGION_NAME_RULE = "letters, digits, _ and -, starting with a letter or _"   # REGION_NAME (schema)
 ZONE_KEYS = {"name", "cylinder", "stl", "origin", "axis", "surfaceLevel", "volumeLevel", "omega",
              "nonRotatingPatches", "wallProximity", "conforming", "ami"}
 CYLINDER_KEYS = {"point1", "point2", "radius", "origin"}
@@ -409,8 +413,8 @@ def validate_config(cfg, log=None, layer_keys=None):
                             pair[1] = int(pair[1])
 
     dflt = cfg.get("defaultRegion", "fluid")
-    if not isinstance(dflt, str) or not dflt:
-        c.err(f"defaultRegion must be a name, got {dflt!r}")
+    if not isinstance(dflt, str) or not re.fullmatch(REGION_NAME, dflt):
+        c.err(f"defaultRegion must be a name of {REGION_NAME_RULE}, got {dflt!r}")
         dflt = "fluid"
     rg = cfg.get("regions", [])
     if c.list_(rg, "regions"):
@@ -426,6 +430,8 @@ def validate_config(cfg, log=None, layer_keys=None):
             name = r.get("name")
             if not isinstance(name, str) or not name:
                 c.err(f"{nm}: name is required")
+            elif not re.fullmatch(REGION_NAME, name):
+                c.err(f"{nm}: name must be {REGION_NAME_RULE}, got {name!r}")
             elif name in seen:
                 c.err(f"{nm}: region name {name!r} is used twice (or is the defaultRegion)")
             else:

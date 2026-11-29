@@ -121,6 +121,12 @@ class Regions(unittest.TestCase):
                     ({"regions": [{"name": "h", "box": BLOCK, "cylinder": ROD}]}, "one of stl, cylinder or box"),
                     ({"regions": [{"name": "h"}]}, "one of stl, cylinder or box"),
                     ({"regions": [{"name": "h", "box": BLOCK, "type": "gas"}]}, "solid"),
+                    # names go into OpenFOAM dictionaries: no directives, spaces or separators
+                    ({"regions": [{"name": "h)\n#codeStream", "box": BLOCK}]}, "letters, digits"),
+                    ({"regions": [{"name": "my heater", "box": BLOCK}]}, "letters, digits"),
+                    ({"regions": [{"name": "1st", "box": BLOCK}]}, "letters, digits"),
+                    ({"regions": [{"name": "h", "box": BLOCK}], "defaultRegion": "air;#include \"x\""},
+                     "letters, digits"),
                     ({"regions": [{"name": "h", "box": BLOCK}],
                       "rotatingZones": [{"name": "r", "cylinder": ROD}]}, "not supported")):
                 with self.assertRaises(ConfigError) as cm:

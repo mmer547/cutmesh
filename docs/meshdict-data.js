@@ -603,8 +603,9 @@ window.MESHDICT_SCHEMA = {
     "properties": {
      "name": {
       "type": "string",
-      "description": "領域名（セルゾーン名）",
-      "minLength": 1
+      "description": "領域名（セルゾーン名）。英字・数字・_・- で、英字か _ で始まる",
+      "minLength": 1,
+      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
      },
      "stl": {
       "type": "string",
@@ -729,6 +730,7 @@ window.MESHDICT_SCHEMA = {
    "description": "regions があるとき、どの領域にも入らないセルのセルゾーン名（流体）",
    "default": "fluid",
    "minLength": 1,
+   "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
    "x-group": "zones",
    "x-doc": "regions"
   },
