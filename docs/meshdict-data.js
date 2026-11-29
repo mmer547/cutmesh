@@ -1436,6 +1436,52 @@ window.MESHDICT_EXAMPLES = {
   },
   "case": "case"
  },
+ "heated_duct/meshDict.json": {
+  "_comment": "Heated duct (regions, v1.3.0): python -m cutmesh meshDict.json, then splitMeshRegions -cellZonesOnly -overwrite and checkMesh -allRegions. duct.stl: python make_geometry.py",
+  "domain": "duct.stl",
+  "baseCellSize": 0.04,
+  "patchTypes": {
+   "inlet": "patch",
+   "outlet": "patch"
+  },
+  "regions": [
+   {
+    "name": "heater",
+    "box": {
+     "min": [
+      0.32,
+      0.12,
+      0.13
+     ],
+     "max": [
+      0.58,
+      0.29,
+      0.27
+     ]
+    },
+    "surfaceLevel": 2
+   },
+   {
+    "name": "rod",
+    "cylinder": {
+     "point1": [
+      1.0,
+      0.2,
+      0.06
+     ],
+     "point2": [
+      1.0,
+      0.2,
+      0.34
+     ],
+     "radius": 0.05
+    },
+    "surfaceLevel": 2
+   }
+  ],
+  "defaultRegion": "fluid",
+  "case": "case"
+ },
  "stirred_tank/meshDict.json": {
   "domain": "tank.stl",
   "baseCellSize": 0.0125,
