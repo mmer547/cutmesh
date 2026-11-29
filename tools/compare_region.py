@@ -41,6 +41,9 @@ def load(case):
 
 def summary(m, cells, what):
     cells = np.unique(cells)
+    if not len(cells):
+        print(f"  {what}: no cells")
+        return
     inside = np.zeros(len(m["V"]), bool)
     inside[cells] = True
     nI = m["nI"]
