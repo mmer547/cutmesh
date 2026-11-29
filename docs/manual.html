@@ -37,6 +37,7 @@
       </ol>
     </li>
     <li><a href="#zones">回転ゾーン</a></li>
+    <li><a href="#regions">名前付き領域（共役熱伝達）</a></li>
     <li><a href="#ami">スライディングメッシュ（AMI）</a></li>
     <li><a href="#cylbase">円筒ベースメッシュ</a></li>
     <li><a href="#layers">境界層</a></li>
@@ -225,6 +226,25 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <code>wallProximity</code> の <code>level</code> を「隙間の半分 ≧ セル寸法」になるように選びます。隙間が狭いほどセル数が急に増えます
   （<a href="examples.html#stator">実行例: ローター・ステーター</a>）。</p>
 </div>
+
+<h2 id="regions">名前付き領域（<code>regions</code>、共役熱伝達）</h2>
+<p>固体やヒーターなどの領域を流体と一緒にメッシュにします（v1.3.0 から）。メッシュは領域の境界面に沿い、各領域と、どの領域にも入らないセル（<code>defaultRegion</code>、既定 <code>fluid</code>）がセルゾーンになります。界面は <code>名前_interface</code> のフェイスゾーンです。OpenFOAM の <code>splitMeshRegions -cellZonesOnly</code> で領域ごとのメッシュに分けられ、界面は領域どうしをつなぐ <code>mappedWall</code> のパッチになります。cutmesh は <code>constant/regionProperties</code>（流体と固体の領域の一覧）も書きます。</p>
+<pre><code>"domain": "duct.stl",
+"regions": [
+  {"name": "heater", "box": {"min": [0.32, 0.12, 0.13], "max": [0.58, 0.29, 0.27]}, "surfaceLevel": 2},
+  {"name": "rod", "cylinder": {"point1": [1, 0.2, 0.06], "point2": [1, 0.2, 0.34], "radius": 0.05}},
+  {"name": "core", "stl": "core.stl", "type": "solid"}
+],
+"defaultRegion": "fluid"</code></pre>
+<ul>
+  <li><code>domain</code> は全領域を合わせた外形です（流体と固体の両方を含む閉曲面）。</li>
+  <li>領域の形は <code>stl</code>（閉曲面）、<code>cylinder</code>、<code>box</code> のどれか 1 つです。<code>type</code> は <code>solid</code>（既定）か <code>fluid</code> で、<code>regionProperties</code> に書かれます。</li>
+  <li>領域どうしは重ねられません（入れ子も不可）。<code>rotatingZones</code> とは一緒に使えません（分割すると回転ゾーンが別の領域になるため）。</li>
+  <li>領域の鋭い辺はセル寸法程度で面取りされることがあります。<code>surfaceLevel</code> で領域の表面を細かくしてください（例：半径 5 セルの円筒で体積の誤差 1% 程度）。</li>
+</ul>
+<pre><code>python -m cutmesh meshDict.json
+splitMeshRegions -cellZonesOnly -overwrite
+checkMesh -allRegions</code></pre>
 
 <h2 id="ami">スライディングメッシュ（AMI）</h2>
 <p>回転ゾーンに <code>"ami": true</code> を付けると、界面の内部面を、回転側のセルが持つ面と静止側のセルが持つ面の 2 つのパッチに分け、

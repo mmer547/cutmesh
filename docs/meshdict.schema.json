@@ -589,6 +589,148 @@
    "x-group": "zones",
    "x-doc": "zones"
   },
+  "regions": {
+   "type": "array",
+   "description": "名前付き領域（固体・ヒーターなど）のリスト。メッシュは領域の境界に沿い、各領域と残り（defaultRegion）がセルゾーンになる（splitMeshRegions -cellZonesOnly で分割できる）。領域どうしは重ならないこと。v1.3.0 から",
+   "default": [],
+   "items": {
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "領域名（セルゾーン名）",
+      "minLength": 1
+     },
+     "stl": {
+      "type": "string",
+      "description": "領域の閉じた STL",
+      "minLength": 1,
+      "x-widget": "stl"
+     },
+     "cylinder": {
+      "type": "object",
+      "description": "円筒の領域",
+      "x-widget": "cylinder",
+      "required": [
+       "point1",
+       "point2",
+       "radius"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "point1": {
+        "type": "array",
+        "description": "軸の一端",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "point2": {
+        "type": "array",
+        "description": "軸のもう一端（point1 と違う点）",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "radius": {
+        "type": "number",
+        "description": "半径",
+        "exclusiveMinimum": 0,
+        "x-unit": "m"
+       },
+       "origin": {
+        "type": "array",
+        "description": "回転の中心（回転ゾーンのみ。省略時は point1）",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-advanced": true,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       }
+      }
+     },
+     "box": {
+      "type": "object",
+      "description": "直方体の領域（座標軸に沿う）",
+      "required": [
+       "min",
+       "max"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "min": {
+        "type": "array",
+        "description": "最小の角（x, y, z）",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "max": {
+        "type": "array",
+        "description": "最大の角（各成分が min より大きい）",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       }
+      }
+     },
+     "type": {
+      "type": "string",
+      "description": "領域の種類（constant/regionProperties に書く）",
+      "default": "solid",
+      "enum": [
+       "solid",
+       "fluid"
+      ]
+     },
+     "surfaceLevel": {
+      "type": "integer",
+      "description": "領域の表面の細分化レベル",
+      "default": 0,
+      "minimum": 0
+     },
+     "volumeLevel": {
+      "type": "integer",
+      "description": "領域の内部の細分化レベル",
+      "default": 0,
+      "minimum": 0
+     }
+    }
+   },
+   "x-group": "zones",
+   "x-doc": "regions"
+  },
+  "defaultRegion": {
+   "type": "string",
+   "description": "regions があるとき、どの領域にも入らないセルのセルゾーン名（流体）",
+   "default": "fluid",
+   "minLength": 1,
+   "x-group": "zones",
+   "x-doc": "regions"
+  },
   "snapTolerance": {
    "type": "number",
    "description": "節点を表面へ寄せる距離（セル辺長比）。スライバーセルを防ぐ。0.2〜0.45 の範囲で使う（範囲外では歪度 4 超の面が出やすい）",

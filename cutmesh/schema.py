@@ -337,6 +337,34 @@ def _top(D):
     ), D["rotatingZones"], group="zones",
                             items=zone, doc="zones"))
 
+    add("regions", _p("array", (
+        "名前付き領域（固体・ヒーターなど）のリスト。メッシュは領域の境界に沿い、各領域と残り（defaultRegion）"
+        "がセルゾーンになる（splitMeshRegions -cellZonesOnly で分割できる）。領域どうしは重ならないこと。v1.3.0 から",
+        "List of named regions (solids, heaters). The mesh follows their surfaces; each region and the rest "
+        "(defaultRegion) become cell zones, ready for splitMeshRegions -cellZonesOnly. The regions must not "
+        "overlap. Since v1.3.0",
+    ), D["regions"], group="zones", doc="regions",
+        items={"type": "object", "required": ["name"], "additionalProperties": False,
+               "properties": {
+                   "name": _p("string", ("領域名（セルゾーン名）", "Region (cell zone) name"),
+                              has_default=False, minLength=1),
+                   "stl": _p("string", ("領域の閉じた STL", "Closed STL of the region"), has_default=False,
+                             widget="stl", minLength=1),
+                   "cylinder": _cylinder(("円筒の領域", "Cylindrical region")),
+                   "box": _box(("直方体の領域（座標軸に沿う）", "Axis-aligned box region")),
+                   "type": _p("string", (
+                       "領域の種類（constant/regionProperties に書く）",
+                       "Region type (written to constant/regionProperties)",
+                   ), "solid", enum=["solid", "fluid"]),
+                   "surfaceLevel": _p("integer", ("領域の表面の細分化レベル", "Refinement level at the region's "
+                                                  "surface"), 0, minimum=0),
+                   "volumeLevel": _p("integer", ("領域の内部の細分化レベル", "Refinement level inside the region"),
+                                     0, minimum=0)}}))
+    add("defaultRegion", _p("string", (
+        "regions があるとき、どの領域にも入らないセルのセルゾーン名（流体）",
+        "With regions: the cell zone name of the cells outside every region (a fluid)",
+    ), D["defaultRegion"], group="zones", doc="regions", minLength=1))
+
     # ---- snapping and merging
     for key, desc, unit, adv, rng in (
             ("snapTolerance", (

@@ -37,6 +37,7 @@
       </ol>
     </li>
     <li><a href="#zones">Rotating zones</a></li>
+    <li><a href="#regions">Named regions (conjugate heat transfer)</a></li>
     <li><a href="#ami">Sliding meshes (AMI)</a></li>
     <li><a href="#cylbase">Cylindrical base mesh</a></li>
     <li><a href="#layers">Boundary layers</a></li>
@@ -225,6 +226,25 @@ a <code>constant/MRFProperties</code> template. Multiple zones are supported if 
   Choose the <code>wallProximity</code> <code>level</code> so the cell size is at most half the gap width. The cell count rises sharply as the gap narrows.
   See the <a href="examples.html#stator">rotor–stator example</a>.</p>
 </div>
+
+<h2 id="regions">Named regions (<code>regions</code>, conjugate heat transfer)</h2>
+<p>Mesh solids, heaters and other regions together with the fluid (since v1.3.0). The mesh follows the region surfaces; each region and the cells outside every region (<code>defaultRegion</code>, <code>fluid</code> by default) become cell zones, and the interfaces become the face zones <code>name_interface</code>. OpenFOAM's <code>splitMeshRegions -cellZonesOnly</code> splits the mesh into one mesh per region, with the interfaces as <code>mappedWall</code> patches coupling them. cutmesh also writes <code>constant/regionProperties</code> (the fluid and solid regions).</p>
+<pre><code>"domain": "duct.stl",
+"regions": [
+  {"name": "heater", "box": {"min": [0.32, 0.12, 0.13], "max": [0.58, 0.29, 0.27]}, "surfaceLevel": 2},
+  {"name": "rod", "cylinder": {"point1": [1, 0.2, 0.06], "point2": [1, 0.2, 0.34], "radius": 0.05}},
+  {"name": "core", "stl": "core.stl", "type": "solid"}
+],
+"defaultRegion": "fluid"</code></pre>
+<ul>
+  <li><code>domain</code> is the outline of all regions together (a closed surface holding the fluid and the solids).</li>
+  <li>A region's shape is one of <code>stl</code> (closed surface), <code>cylinder</code> and <code>box</code>. <code>type</code> is <code>solid</code> (default) or <code>fluid</code> and goes into <code>regionProperties</code>.</li>
+  <li>Regions may not overlap (nor nest). They cannot be combined with <code>rotatingZones</code> (splitting would make a rotating zone a region of its own).</li>
+  <li>Sharp region edges can be chamfered at cell scale: refine the region surfaces with <code>surfaceLevel</code> (for example, a cylinder 5 cells in radius comes out within about 1% in volume).</li>
+</ul>
+<pre><code>python -m cutmesh meshDict.json
+splitMeshRegions -cellZonesOnly -overwrite
+checkMesh -allRegions</code></pre>
 
 <h2 id="ami">Sliding meshes (AMI)</h2>
 <p>Set <code>"ami": true</code> on a rotating zone to split its internal interface faces into two patches, one owned by rotating cells and one by stationary cells.
