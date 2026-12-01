@@ -182,7 +182,7 @@ python run.py                         # Also plot cross-sections → slice_z.png
   <tr><td><code>fillThinWalls</code></td><td>Number of splits for cells with a thin solid wall inside but no corners in the solid. Keeps the wall from disappearing and connecting the fluid on both sides; n splits keep walls thicker than about the smallest cell / 2<sup>n</sup> (Cartesian only).</td><td>3</td></tr>
   <tr><td><code>thinCutCells</code></td><td>Number of splits for cut cells with little remaining fluid and an adjacent finer cell (Cartesian only)</td><td>2</td></tr>
   <tr><td><code>thinCutFraction</code></td><td>Fluid fraction threshold for <code>thinCutCells</code></td><td>0.35</td></tr>
-  <tr><td><code>minRegionVolume</code></td><td>Remove disconnected fluid regions below this fraction of total fluid volume. Warn about larger regions.</td><td>1e-3</td></tr>
+  <tr><td><code>minRegionVolume</code></td><td>Remove disconnected fluid regions below this fraction of total fluid volume. Warn about larger regions. Each removed region is logged with its cell count, volume, centre and extent. Set 0 to keep a channel of its own (a separate cooling channel, for example).</td><td>1e-3</td></tr>
 </table></div>
 
 <h3 id="md-check">Checks and output</h3>
@@ -497,6 +497,8 @@ python benchmark/run_bench.py benchmark/suites/synthetic.json [OPTIONS]</code></
 <ul>
   <li>The STL must be watertight, closed, and consistently oriented. Open edges and self-intersections require repair in the source geometry. Open edges generate warnings and self-intersections often show up in the volume check.</li>
   <li>Geometry thinner than a cell, such as thin blades or baffles, needs refinement to around its thickness.</li>
+  <li>A zero-thickness partition written as coincident triangles of opposite orientation is removed by the STL repair (logged as <code>zero-thickness membranes</code>; no patch, the fluid on both sides joins). Give the plate a thickness in the STL. Zero-thickness baffles as an input of their own are planned for v1.5.0 (<a href="https://github.com/mmer547/cutmesh/issues/83">#83</a>).</li>
+  <li><code>fillThinGaps</code>, <code>fillThinWalls</code> and <code>thinCutCells</code> work on a Cartesian base only. Set with the cylindrical base, they are reported by a warning and not used (refine narrow gaps and thin walls with <code>surfaceRefinement</code> or <code>gapRefinement</code>; <a href="https://github.com/mmer547/cutmesh/issues/84">#84</a>).</li>
   <li>Re-entrant wall corners and cylinder rims can be chamfered at cell scale. Exact cuts capture sharp convex edges, while chamfering can persist at concave edges or where curved surfaces meet.</li>
   <li>For a 2D mesh one cell thick (front and back patches <code>empty</code>), set <code>fillThinGaps</code>, <code>fillThinWalls</code> and <code>thinCutCells</code> to 0, make the domain <code>baseCellSize</code> thick and use refinement level 0 (splitting adds points through the thickness).</li>
   <li>A few boundary faces can have skewness &gt; 4, which can cause a checkMesh quality check to fail.</li>

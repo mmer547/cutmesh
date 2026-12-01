@@ -5,6 +5,7 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 ## 未リリース（v1.3.1 に入れる予定）
 
 **`regionProperties` を上書きしない。** `regions` で作り直すと、手で書いた（手直しした）`constant/regionProperties` まで上書きしていました（[#82](https://github.com/mmer547/cutmesh/issues/82)）。cutmesh が書いたファイルだけを更新し、自分で書いたファイルは残します（領域の名前が足りなければ警告）。新しいキー `defaultRegionType`（残りの領域の種類。固体の母材に流路を通すなら `solid`、既定 `fluid`）と `writeRegionProperties`（既定 `true`。`false` で書かない）を加えました。新しいキーを省いた meshDict は、手で書いたファイルを残すこと以外これまでと同じで、メッシュは変わりません。
+**ログと警告。** `minRegionVolume` で削除した流体の領域ごとに、セル数・体積・中心・範囲と理由をログに出します（独立した流路を切断片と見分けるため。[#80](https://github.com/mmer547/cutmesh/issues/80)）。円筒ベースで `fillThinGaps`・`fillThinWalls`・`thinCutCells` を指定すると、直交格子のベース専用で使わないことを警告します（[#84](https://github.com/mmer547/cutmesh/issues/84)）。二重面で表した厚さゼロの仕切板が STL の修復で取り除かれることを、既知の制約に書きました（[#83](https://github.com/mmer547/cutmesh/issues/83)）。メッシュは変わりません。
 
 ## v1.3.0 (2026-11-29)
 

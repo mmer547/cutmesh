@@ -111,6 +111,7 @@ def load_config(path):
     cfg, dep = upgrade_keys(cfg)           # renamed / retired keys (config.DEPRECATED_KEYS)
     full = dict(DEFAULTS); full.update(cfg)
     full["_base"] = base
+    full["_given"] = sorted(k for k in cfg if not k.startswith(("_", "//")))   # keys the meshDict sets
     if dep:
         full["_deprecated"] = dep
     return full
@@ -2421,6 +2422,12 @@ def generate(cfg, log=print):
                [(z["geom"].p1, z["geom"].a, z["geom"].R) for z in zones if isinstance(z["geom"], Cylinder)]
         surfs = [z["geom"].s.tris for z in zones if isinstance(z["geom"], SurfaceZone)]
         cyl = CylindricalBase(bm, dom, h0, hmin, Lmax, log=log, cylinders=cyls, surfaces=surfs)
+        cart_only = [k for k in ("fillThinGaps", "fillThinWalls", "thinCutCells")
+                     if k in cfg.get("_given", ()) and cfg[k]]
+        if cart_only:
+            # #84: these split cells of the Cartesian base only
+            log(f"WARNING: {', '.join(cart_only)} work on a Cartesian base only: ignored with the cylindrical"
+                " base (refine narrow gaps and thin walls with surfaceRefinement / gapRefinement instead)")
         if cyl.min_base_size < hmin:
             hmin = cyl.min_base_size
             log(f"smallest cell of the cylindrical base {hmin:g}")
@@ -3954,8 +3961,25 @@ def generate(cfg, log=print):
         else:
             drop = vol < cfg["minRegionVolume"] * vol.sum()
             drop[np.argmax(vol)] = False            # never the main fluid region
+        # where the regions are (volume-weighted centre, bounding box of the cell centres): to
+        # tell a channel of its own from a fragment the cut left (#80)
+        w = np.abs(Vc)
+        cen = np.stack([np.bincount(lab, w * Cc[:, k], ncomp) for k in range(3)], 1) / np.maximum(vol, 1e-300)[:, None]
+        lo_ = np.full((ncomp, 3), np.inf); hi_ = np.full((ncomp, 3), -np.inf)
+        np.minimum.at(lo_, lab, Cc); np.maximum.at(hi_, lab, Cc)
+        ncell = np.bincount(lab, minlength=ncomp)
         del Cc, ann, avv, Cf_, Sf_
         if drop.any():
+            why = "not holding the seed point" if seed is not None else \
+                f"volume below minRegionVolume {cfg['minRegionVolume']:g} of the total"
+            order = np.flatnonzero(drop)[np.argsort(-vol[drop])]
+            for k in order[:10].tolist():
+                log(f"  removed fluid region: {ncell[k]} cells, volume {vol[k]:.3g} ({vol[k] / vol.sum():.2e} of the"
+                    f" total), centre ({cen[k, 0]:.4g} {cen[k, 1]:.4g} {cen[k, 2]:.4g}), cells in"
+                    f" ({lo_[k, 0]:.4g} {lo_[k, 1]:.4g} {lo_[k, 2]:.4g}) - ({hi_[k, 0]:.4g} {hi_[k, 1]:.4g}"
+                    f" {hi_[k, 2]:.4g}): {why}")
+            if len(order) > 10:
+                log(f"  ... and {len(order) - 10} more removed fluid regions")
             kc = ~drop[lab]
             new = np.cumsum(kc) - 1
             ki = kc[i_own]
@@ -3964,7 +3988,8 @@ def generate(cfg, log=print):
             b_occ, b_own = b_occ[kb], new[b_own[kb]]
             cell_zone = cell_zone[kc]
             log(f"isolated fluid regions: {int(drop.sum())} removed ({int((~kc).sum())} cells,"
-                f" volume {vol[drop].sum():.3g} = {vol[drop].sum() / vol.sum():.2e} of the total)")
+                f" volume {vol[drop].sum():.3g} = {vol[drop].sum() / vol.sum():.2e} of the total); a channel of"
+                " its own that should stay: set minRegionVolume to 0 (or a seed point with externalFlow)")
             nC = int(kc.sum())
         if (~drop).sum() > 1:
             big = np.sort(vol[~drop])[::-1]
