@@ -131,6 +131,12 @@ class Regions(unittest.TestCase):
             run(md, check=False, log=msgs.append)
             self.assertEqual(open(rp).read(), mine)
             self.assertTrue(any("kept (not written by cutmesh)" in m and "['rod']" in m for m in msgs))
+            # the type keyword fluid and names in comments do not count as region names
+            with open(rp, "w") as f:
+                f.write("// fluid heater rod\nregions ( fluid (air) solid (heater rod) );\n")
+            msgs = []
+            run(md, check=False, log=msgs.append)
+            self.assertTrue(any("kept (not written by cutmesh)" in m and "['fluid']" in m for m in msgs))
 
     def test_default_region_type_and_no_file(self):
         """#82: defaultRegionType solid (a solid body with channels: the regions are the

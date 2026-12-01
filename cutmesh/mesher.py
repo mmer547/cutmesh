@@ -4203,6 +4203,14 @@ def tidy_region_properties(case_dir, log=print):
     return False
 
 
+def region_properties_names(text):
+    """the region names listed in a regionProperties file: the entries of the lists after the
+    region types (fluid (a b) solid (c)), comments left out"""
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    text = re.sub(r"//[^\n]*", " ", text)
+    return {n for grp in re.findall(r"\b\w+\s*\(([^()]*)\)", text) for n in grp.split()}
+
+
 def write_region_properties(case_dir, default, regions, default_type="fluid", log=print):
     """constant/regionProperties of a multi-region case (chtMultiRegionFoam): the regions by
     type, the default region of default_type.  A file cutmesh wrote is replaced; one the
@@ -4216,7 +4224,8 @@ def write_region_properties(case_dir, default, regions, default_type="fluid", lo
         with open(p, encoding="utf-8", errors="replace") as f:
             old = f.read()
         if REGION_PROPERTIES_MARK not in old:
-            missing = [n for n in names if not re.search(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])", old)]
+            listed = region_properties_names(old)
+            missing = [n for n in names if n not in listed]
             log("constant/regionProperties: kept (not written by cutmesh)"
                 + (f"; WARNING: it does not name the regions {missing}" if missing else ""))
             return False
