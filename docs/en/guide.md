@@ -48,7 +48,7 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `checkLeaks` | Check for fluid cells that connect through a solid wall and log warnings with locations. | true |
 | `strictInput` | Stop with an error if the STL has open or non-manifold edges. See [Input STL repair and checks](#input-stl-repair-and-checks). | false |
 | `volumeCheckTolerance` | Warn if the final mesh volume differs from the signed STL volume by more than this fraction. | 0.05 |
-| `minRegionVolume` | Remove disconnected fluid regions below this fraction of the total volume, such as fragments at groove tips thinner than a cell. Larger regions produce a warning. | 1e-3 |
+| `minRegionVolume` | Remove disconnected fluid regions below this fraction of the total volume, such as fragments at groove tips thinner than a cell. Larger regions produce a warning. Each removed region is logged with its cell count, volume, centre and extent (set 0 to keep a channel of its own). | 1e-3 |
 | `refinementRegions` | Volume refinement regions `[{"cylinder": {...}, "level": n}]` or `[{"box": {"min": [x, y, z], "max": [x, y, z]}, "level": n}]` (an axis-aligned box, since v1.1.0; both if both are given) | `[]` |
 | `distanceRefinement` | Refinement in distance bands around patches `[{"patches": ["car"], "levels": [[0.05, 5], [0.2, 4]]}]` (within each distance, that level; since v1.2.0) | `[]` |
 | `featureCaps` | Align cut faces with sharp convex feature edges. Use `"domain"`, `"zone"` for rotating zones only, `"both"`, or `false`. | `"domain"` |
@@ -478,6 +478,8 @@ orientation is inconsistent.
 
 ## Known limitations
 
+- A zero-thickness partition written as coincident triangles of opposite orientation is removed by the STL repair (`zero-thickness membranes`; no patch, the fluid on both sides joins). Give the plate a thickness. Zero-thickness baffles are planned for v1.5.0 ([#83](https://github.com/mmer547/cutmesh/issues/83)).
+- `fillThinGaps`, `fillThinWalls` and `thinCutCells` work on a Cartesian base only; set with the cylindrical base they are reported by a warning and not used ([#84](https://github.com/mmer547/cutmesh/issues/84)).
 - STLs must be watertight and consistently oriented. Zero-area and duplicate triangles are removed on input and logged as
   `REPAIR:`. Open edges and self-intersections require source fixes. Open edges generate warnings and self-intersections
   often show up in the volume check.

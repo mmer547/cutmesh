@@ -5,6 +5,7 @@ Changes in each version of cutmesh, the same as the News on the documentation si
 ## Unreleased (planned for v1.3.1)
 
 **`regionProperties` is not overwritten.** Remeshing with `regions` overwrote even a `constant/regionProperties` written (or edited) by hand ([#82](https://github.com/mmer547/cutmesh/issues/82)). Only a file cutmesh wrote is updated now; one you wrote is kept (with a warning when it lacks region names). New keys: `defaultRegionType` (the type of the remaining region: `solid` for a solid body with channels in it, `fluid` by default) and `writeRegionProperties` (default `true`; `false` writes none). A meshDict without the new keys behaves as before except that a hand-written file is kept, and its mesh does not change.
+**Logs and warnings.** Each fluid region removed by `minRegionVolume` is logged with its cell count, volume, centre, extent and the reason (to tell a channel of its own from a fragment; [#80](https://github.com/mmer547/cutmesh/issues/80)). `fillThinGaps`, `fillThinWalls` and `thinCutCells` set with the cylindrical base give a warning that they work on a Cartesian base only ([#84](https://github.com/mmer547/cutmesh/issues/84)). The known limitations now say that a zero-thickness partition of coincident triangles is removed by the STL repair ([#83](https://github.com/mmer547/cutmesh/issues/83)). Meshes do not change.
 
 ## v1.3.0 (2026-11-29)
 
