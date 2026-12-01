@@ -2,6 +2,10 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## Unreleased (planned for v1.3.1)
+
+**`regionProperties` is not overwritten.** Remeshing with `regions` overwrote even a `constant/regionProperties` written (or edited) by hand ([#82](https://github.com/mmer547/cutmesh/issues/82)). Only a file cutmesh wrote is updated now; one you wrote is kept (with a warning when it lacks region names). New keys: `defaultRegionType` (the type of the remaining region: `solid` for a solid body with channels in it, `fluid` by default) and `writeRegionProperties` (default `true`; `false` writes none). A meshDict without the new keys behaves as before except that a hand-written file is kept, and its mesh does not change.
+
 ## v1.3.0 (2026-11-29)
 
 **Named regions and their interfaces (conjugate heat transfer).** Fluid, solid, heater and other regions are meshed together, ready for a conjugate heat transfer run in OpenFOAM ([#68](https://github.com/mmer547/cutmesh/issues/68)). A meshDict without the new keys means what it meant before, and its mesh does not change.

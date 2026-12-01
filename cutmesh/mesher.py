@@ -3,6 +3,7 @@ walls are both represented exactly by mesh faces) -> OpenFOAM polyMesh."""
 import itertools
 import json
 import os
+import re
 import time
 import numpy as np
 from scipy.spatial import cKDTree
@@ -51,6 +52,8 @@ DEFAULTS = {
     "rotatingZones": [],
     "regions": [],              # named regions (solids, heaters): [{name, stl | cylinder | box, type}]
     "defaultRegion": "fluid",   # with regions: the cell zone of the cells outside them
+    "defaultRegionType": "fluid",  # its type in constant/regionProperties: "fluid" or "solid"
+    "writeRegionProperties": True,  # with regions: write constant/regionProperties (one cutmesh wrote is updated)
     "writeMRFProperties": True,
     "writeFormat": "binary",    # polyMesh points/faces/owner/neighbour: "binary" or "ascii"
     "openfoam": "com",          # sliding-mesh patches and dynamicMeshDict: "com" (ESI) or "org10"/"org11"/"org12"
@@ -4139,9 +4142,11 @@ def run(config_path, case_dir=None, log=print, check=True):
     mrf_z = [z for z in R["zones"] if not z["ami"] and z.get("kind", "rotating") == "rotating"]
     reg_z = [z for z in R["zones"] if z.get("kind") == "region"]
     if reg_z:
-        write_region_properties(case_dir, cfg["defaultRegion"], reg_z)
-        log(f"regions: wrote constant/regionProperties ({cfg['defaultRegion']} and"
-            f" {', '.join(z['name'] for z in reg_z)}); split with splitMeshRegions -cellZonesOnly")
+        if cfg["writeRegionProperties"]:
+            write_region_properties(case_dir, cfg["defaultRegion"], reg_z, cfg["defaultRegionType"], log)
+        else:
+            log("regions: constant/regionProperties not written (writeRegionProperties false); split with"
+                " splitMeshRegions -cellZonesOnly")
     else:
         tidy_region_properties(case_dir, log)
     if cfg["writeMRFProperties"] and mrf_z:
@@ -4198,14 +4203,30 @@ def tidy_region_properties(case_dir, log=print):
     return False
 
 
-def write_region_properties(case_dir, default, regions):
+def write_region_properties(case_dir, default, regions, default_type="fluid", log=print):
     """constant/regionProperties of a multi-region case (chtMultiRegionFoam): the regions by
-    type, the default region a fluid"""
+    type, the default region of default_type.  A file cutmesh wrote is replaced; one the
+    user wrote (without cutmesh's mark) is kept, with a warning when it does not name every
+    region.  Returns True when the file was written."""
     d = os.path.join(case_dir, "constant")
     os.makedirs(d, exist_ok=True)
-    fluid = [default] + [z["name"] for z in regions if z["rtype"] == "fluid"]
-    solid = [z["name"] for z in regions if z["rtype"] == "solid"]
-    with open(os.path.join(d, "regionProperties"), "w") as f:
+    p = os.path.join(d, "regionProperties")
+    names = [default] + [z["name"] for z in regions]
+    if os.path.isfile(p):
+        with open(p, encoding="utf-8", errors="replace") as f:
+            old = f.read()
+        if REGION_PROPERTIES_MARK not in old:
+            missing = [n for n in names if not re.search(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])", old)]
+            log("constant/regionProperties: kept (not written by cutmesh)"
+                + (f"; WARNING: it does not name the regions {missing}" if missing else ""))
+            return False
+    rt = {z["name"]: z["rtype"] for z in regions}
+    rt[default] = default_type
+    fluid = [n for n in names if rt[n] == "fluid"]
+    solid = [n for n in names if rt[n] == "solid"]
+    log(f"regions: wrote constant/regionProperties (fluid {fluid}, solid {solid}); split with"
+        " splitMeshRegions -cellZonesOnly")
+    with open(p, "w") as f:
         f.write("""FoamFile
 {
     format      ascii;
@@ -4222,6 +4243,7 @@ regions
     solid       (""" + " ".join(solid) + """)
 );
 """)
+    return True
 
 
 def write_mrf(case_dir, zones):

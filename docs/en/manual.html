@@ -242,6 +242,8 @@ a <code>constant/MRFProperties</code> template. Multiple zones are supported if 
   <li>Region names and <code>defaultRegion</code> are made of letters, digits, <code>_</code> and <code>-</code>, starting with a letter or <code>_</code> (they become OpenFOAM dictionary entries, folder names and patch names).</li>
   <li>Regions may not overlap (nor nest). They cannot be combined with <code>rotatingZones</code> (splitting would make a rotating zone a region of its own).</li>
   <li>Remeshed into the same case without <code>regions</code>, the <code>regionProperties</code> cutmesh wrote is removed (a file you wrote is kept, with a warning).</li>
+  <li>cutmesh updates only a <code>regionProperties</code> it wrote. A file you wrote (or edited) is kept as it is, with a warning when it lacks region names (since v1.3.1; before, it was overwritten). To write none, set <code>"writeRegionProperties": false</code>.</li>
+  <li><code>defaultRegionType</code> is the type of the remaining region (<code>defaultRegion</code>), <code>fluid</code> by default. For a solid body with channels in it, set <code>"solid"</code> and make the channels regions of <code>"type": "fluid"</code> (since v1.3.1).</li>
   <li>Sharp region edges can be chamfered at cell scale: refine the region surfaces with <code>surfaceLevel</code> (for example, a cylinder 5 cells in radius comes out within about 1% in volume).</li>
 </ul>
 <pre><code>python -m cutmesh meshDict.json
