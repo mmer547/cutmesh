@@ -2,6 +2,10 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## 未リリース（v1.3.1 に入れる予定）
+
+**`regionProperties` を上書きしない。** `regions` で作り直すと、手で書いた（手直しした）`constant/regionProperties` まで上書きしていました（[#82](https://github.com/mmer547/cutmesh/issues/82)）。cutmesh が書いたファイルだけを更新し、自分で書いたファイルは残します（領域の名前が足りなければ警告）。新しいキー `defaultRegionType`（残りの領域の種類。固体の母材に流路を通すなら `solid`、既定 `fluid`）と `writeRegionProperties`（既定 `true`。`false` で書かない）を加えました。新しいキーを省いた meshDict は、手で書いたファイルを残すこと以外これまでと同じで、メッシュは変わりません。
+
 ## v1.3.0 (2026-11-29)
 
 **名前付き領域と界面（共役熱伝達）。** 流体・固体・ヒーターなどの領域を一緒にメッシュにし、OpenFOAM の共役熱伝達の計算に使えるようにしました（[#68](https://github.com/mmer547/cutmesh/issues/68)）。新しいキーを省いた meshDict は、これまでと同じ意味で、メッシュも変わりません。

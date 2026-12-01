@@ -370,6 +370,16 @@ def _top(D):
         "regions があるとき、どの領域にも入らないセルのセルゾーン名（流体）",
         "With regions: the cell zone name of the cells outside every region (a fluid)",
     ), D["defaultRegion"], group="zones", doc="regions", minLength=1, pattern=REGION_NAME))
+    add("defaultRegionType", _p("string", (
+        "regions があるとき、defaultRegion の種類（constant/regionProperties に書く。固体の母材に流路を通すなら solid）",
+        "With regions: the type of defaultRegion in constant/regionProperties (solid for a solid body with "
+        "channels in it)",
+    ), D["defaultRegionType"], group="zones", doc="regions", enum=["fluid", "solid"]))
+    add("writeRegionProperties", _p("boolean", (
+        "regions があるとき constant/regionProperties を書く。cutmesh が書いたファイルは更新し、手で書いたファイルは残す",
+        "With regions: write constant/regionProperties. A file cutmesh wrote is updated; one written by hand is "
+        "kept.",
+    ), D["writeRegionProperties"], group="zones", doc="regions", advanced=True))
 
     # ---- snapping and merging
     for key, desc, unit, adv, rng in (

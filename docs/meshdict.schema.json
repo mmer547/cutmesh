@@ -733,6 +733,25 @@
    "x-group": "zones",
    "x-doc": "regions"
   },
+  "defaultRegionType": {
+   "type": "string",
+   "description": "regions があるとき、defaultRegion の種類（constant/regionProperties に書く。固体の母材に流路を通すなら solid）",
+   "default": "fluid",
+   "enum": [
+    "fluid",
+    "solid"
+   ],
+   "x-group": "zones",
+   "x-doc": "regions"
+  },
+  "writeRegionProperties": {
+   "type": "boolean",
+   "description": "regions があるとき constant/regionProperties を書く。cutmesh が書いたファイルは更新し、手で書いたファイルは残す",
+   "default": true,
+   "x-group": "zones",
+   "x-advanced": true,
+   "x-doc": "regions"
+  },
   "snapTolerance": {
    "type": "number",
    "description": "節点を表面へ寄せる距離（セル辺長比）。スライバーセルを防ぐ。0.2〜0.45 の範囲で使う（範囲外では歪度 4 超の面が出やすい）",

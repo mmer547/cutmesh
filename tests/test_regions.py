@@ -112,6 +112,52 @@ class Regions(unittest.TestCase):
             self.assertTrue(os.path.exists(rp))
             self.assertTrue(any("WARNING: constant/regionProperties" in m for m in msgs))
 
+    def test_region_properties_kept_when_written_by_hand(self):
+        """#82: a regionProperties the user wrote is kept when the mesh is written again with
+        regions (a warning names the regions it lacks); the one cutmesh wrote is updated"""
+        with tempfile.TemporaryDirectory() as d:
+            md = write_case(d, case="case", baseCellSize=0.08)
+            rp = os.path.join(d, "case", "constant", "regionProperties")
+            run(md, check=False, log=lambda s: None)
+            md_ = json.load(open(md))
+            md_["regions"][1]["type"] = "fluid"                # cutmesh's own file follows the change
+            json.dump(md_, open(md, "w"))
+            run(md, check=False, log=lambda s: None)
+            self.assertIn("fluid       (fluid rod)", open(rp).read())
+            mine = "// my case\nregions ( fluid (fluid) solid (heater) );\n"
+            with open(rp, "w") as f:                           # hand-written, without the rod
+                f.write(mine)
+            msgs = []
+            run(md, check=False, log=msgs.append)
+            self.assertEqual(open(rp).read(), mine)
+            self.assertTrue(any("kept (not written by cutmesh)" in m and "['rod']" in m for m in msgs))
+            # the type keyword fluid and names in comments do not count as region names
+            with open(rp, "w") as f:
+                f.write("// fluid heater rod\nregions ( fluid (air) solid (heater rod) );\n")
+            msgs = []
+            run(md, check=False, log=msgs.append)
+            self.assertTrue(any("kept (not written by cutmesh)" in m and "['fluid']" in m for m in msgs))
+
+    def test_default_region_type_and_no_file(self):
+        """#82: defaultRegionType solid (a solid body with channels: the regions are the
+        fluids); writeRegionProperties false writes no file"""
+        with tempfile.TemporaryDirectory() as d:
+            md = write_case(d, case="case", baseCellSize=0.08, defaultRegion="block",
+                            defaultRegionType="solid")
+            md_ = json.load(open(md))
+            for r in md_["regions"]:
+                r["type"] = "fluid"
+            json.dump(md_, open(md, "w"))
+            run(md, check=False, log=lambda s: None)
+            txt = open(os.path.join(d, "case", "constant", "regionProperties")).read()
+            self.assertIn("fluid       (heater rod)", txt)
+            self.assertIn("solid       (block)", txt)
+            md2 = write_case(d, case="case2", baseCellSize=0.08, writeRegionProperties=False)
+            msgs = []
+            run(md2, check=False, log=msgs.append)
+            self.assertFalse(os.path.exists(os.path.join(d, "case2", "constant", "regionProperties")))
+            self.assertTrue(any("not written (writeRegionProperties false)" in m for m in msgs))
+
     def test_input_errors(self):
         with tempfile.TemporaryDirectory() as d:
             write_case(d)
@@ -128,7 +174,9 @@ class Regions(unittest.TestCase):
                     ({"regions": [{"name": "h", "box": BLOCK}], "defaultRegion": "air;#include \"x\""},
                      "letters, digits"),
                     ({"regions": [{"name": "h", "box": BLOCK}],
-                      "rotatingZones": [{"name": "r", "cylinder": ROD}]}, "not supported")):
+                      "rotatingZones": [{"name": "r", "cylinder": ROD}]}, "not supported"),
+                    ({"defaultRegionType": "gas"}, "defaultRegionType"),
+                    ({"writeRegionProperties": "no"}, "writeRegionProperties")):
                 with self.assertRaises(ConfigError) as cm:
                     validate_config(dict(base, **extra), None)
                 self.assertIn(msg, str(cm.exception))

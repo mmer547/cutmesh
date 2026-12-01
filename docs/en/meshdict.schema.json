@@ -733,6 +733,25 @@
    "x-group": "zones",
    "x-doc": "regions"
   },
+  "defaultRegionType": {
+   "type": "string",
+   "description": "With regions: the type of defaultRegion in constant/regionProperties (solid for a solid body with channels in it)",
+   "default": "fluid",
+   "enum": [
+    "fluid",
+    "solid"
+   ],
+   "x-group": "zones",
+   "x-doc": "regions"
+  },
+  "writeRegionProperties": {
+   "type": "boolean",
+   "description": "With regions: write constant/regionProperties. A file cutmesh wrote is updated; one written by hand is kept.",
+   "default": true,
+   "x-group": "zones",
+   "x-advanced": true,
+   "x-doc": "regions"
+  },
   "snapTolerance": {
    "type": "number",
    "description": "Distance for snapping vertices to surfaces, as a fraction of the cell edge length. Helps prevent sliver cells. Use 0.2 to 0.45 (outside it, faces skewed over 4 are likely).",

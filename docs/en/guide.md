@@ -57,6 +57,8 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `rotatingZones` | List of [rotating zones](#rotating-zones-rotatingzones-optional). Omit for a mesh without zones. | `[]` |
 | `regions` | Named regions (solids, heaters) `[{"name", "stl" / "cylinder" / "box", "type": "solid" / "fluid", "surfaceLevel", "volumeLevel"}]`. The mesh follows their surfaces; each region and the rest (`defaultRegion`) become cell zones, the interfaces the face zones `name_interface`, and `constant/regionProperties` is written (split with `splitMeshRegions -cellZonesOnly`). Not with `rotatingZones`. Since v1.3.0 | `[]` |
 | `defaultRegion` | With `regions`: the cell zone name of the cells outside every region (a fluid) | `fluid` |
+| `defaultRegionType` | The type of `defaultRegion` in `regionProperties` (`solid` for a solid body with channels; since v1.3.1) | `fluid` |
+| `writeRegionProperties` | With `regions`: write `constant/regionProperties`. Only a file cutmesh wrote is updated; one written by hand is kept (since v1.3.1) | `true` |
 | `writeMRFProperties` | Write a `constant/MRFProperties` template when rotating zones are present. | true |
 | `writeFormat` | [polyMesh export format](#export-format-writeformat), `"binary"` or `"ascii"` | `"binary"` |
 | `openfoam` | [Sliding-mesh dialect](#sliding-meshes-ami-cutmeshamipy) for zones with `"ami": true`. Use `"com"` for openfoam.com / ESI, or `"org10"`, `"org11"`, or `"org12"` for openfoam.org. | `"com"` |
