@@ -28,6 +28,7 @@ PASS したケースの polyMesh は削除します（`--keep` で残す）。�
 | `mesh_hash.py` | 書き出した polyMesh の各ファイルの SHA-256。2 つのケースが同じメッシュかを比べる（`--save` / `--check` で保存した値とも比べられる）。`run_bench.py` が毎回記録する。値はマシンごとに違う（CPU・NumPy・OS で丸めが変わる）ので、同じマシンで作ったものどうしを比べる |
 | `check_openfoam.py` | 攪拌槽の例と `showcase` のメッシュを作り、OpenFOAM の `checkMesh` をかける（既定は Docker の `opencfd/openfoam-default:2512`、`--native` で手元の OpenFOAM）。`Mesh OK.` にならないケースが `checkmesh_known.json` にないと終了コード 1。CI（`.github/workflows/checkmesh.yml`）が毎回実行する |
 | `same_mesh.py` | 2 つのチェックアウト（例: main とプルリクエスト）のコードで、攪拌槽の例と `showcase` を同じマシンで作って比べる。CI（`.github/workflows/same-mesh.yml`）がプルリクエストごとに実行する。メッシュを意図して変えるプルリクエストはラベル `mesh-change` を付けると、違いを報告したうえで通る |
+| `stirred_tank_bench.py` | 翼端に狭い隙間がある攪拌槽を粗・中・細の格子で作り、隙間を横切るセルを数え、MRF の層流計算（`examples/stirred_tank/mrf`）で軸トルクの格子依存性を測る（[下](#攪拌槽の翼端隙間と軸トルクstirred_tank_benchpy)） |
 | `stl_check.py` | 入力 STL の診断: 開いた辺、非多様体の辺、向きの不一致、潰れた三角形、重複した三角形、部品の数、オイラー標数、符号付き体積 |
 | `make_synthetic.py` | 人工形状 25 個と実用的な形状 8 個（`showcase`）を `data/synthetic/` に生成 |
 | `fetch_thingi10k.py` | Thingi10K から段階ごとに抜き出して `data/thingi10k/` と `suites/thingi10k.json` を作る（`pip install thingi10k` が必要。初回はデータセット全体をダウンロードする） |
@@ -225,6 +226,63 @@ Thingi10K などは単位や大きさがばらばらなので、この方法で�
 ステーターのケースには `probes` を付けています。翼の先端の正面で隙間を横切る線分を内側半分と外側半分に分け、
 内側半分にセルがあって回転ゾーンに入っていること、外側半分にセルがあってゾーンに入っていないことを確かめます
 （隙間がつぶれても体積の差はわずかで、リーク検査にも出ないため）。足りなければ WARN になります。
+
+## 攪拌槽の翼端隙間と軸トルク（`stirred_tank_bench.py`）
+
+翼端の隙間に何セル残るか、生成した回転域で MRF の計算が回るか、格子を細かくすると軸トルクがどれだけ変わるかを、
+1 つの例で確かめます（[#68](https://github.com/mmer547/cutmesh/issues/68)）。形状は `examples/stirred_tank` の攪拌槽に、
+翼の外側の角から隙間 `--gap` mm（既定 2）の固定リングを付けたもの（`make_geometry.py --stator` と同じ）。
+回転域（MRF）は隙間の中央の円筒です。
+
+```bash
+python benchmark/stirred_tank_bench.py --out OUT                  # 5 格子のメッシュ、隙間の診断、OpenFOAM（docker）
+python benchmark/stirred_tank_bench.py --out OUT --mesh-only      # メッシュと隙間の診断だけ（OpenFOAM なし）
+python benchmark/stirred_tank_bench.py --out OUT --grids finer    # 4 段目の格子（約 140 万セル、4 コアで約 50 分）
+```
+
+- **格子**: `coarse`・`medium`・`fine`（`finer`）は細分化のレベルを同じにして、基本セルを 20・14.14・10（7.07）mm に
+  したもの（どこでもセルが √2 倍ずつ細かい）。`medium_autogap` は `medium` に `autoGapRefinement`（`cellsAcross` 3）を
+  加えたもの。`coarse_l3` は `coarse` の翼とリング内面を 1 段粗くしたもの（2 mm の隙間に 2.5 mm のセル）で、
+  隙間が所々で閉じる、隙間の診断の回帰ケース（`tests/test_stirred_tank_bench.py`）。
+- **隙間の診断**: 翼の先端の面からリングへ向かう線（4 枚 × 高さ 7 × 翼の幅方向 5 = 140 本）を、メッシュの断面で調べる。
+  線ごとに、残った流体の幅（本当の幅との比）と、横切るセルの数を数え、流体がなければ「閉塞」とする。
+  断面図 `gap_<grid>.png` は、翼の中央高さの水平断面と翼を通る鉛直断面で、閉塞した線と 2 セル未満の線に印を付ける。
+- **OpenFOAM**: `examples/stirred_tank/mrf` のケース（層流、ν = 1e-3 m²/s、N D²/ν = 50、回転域 31.416 rad/s）を
+  各ケースにコピーし、`Allrun` で `checkMesh` と `simpleFoam`（4 並列）を回す。翼と軸のトルク（軸まわり）は
+  forces の関数オブジェクトから取る。`residualControl`（p 1e-6、U 1e-7）で止まり、最後の 1 割の反復でトルクの
+  変動が 1e-4 未満なら収束とする。
+- 翼の境界条件は `fixedValue`（速度は MRF が回転域の壁に与える）。`rotatingWallVelocity` は壁に垂直な速度成分を
+  取り除くので、面が液を押す翼に使うと翼の速度が壁に沿う成分だけになり、トルクを誤る（軸のような回転面にだけ使う）。
+
+結果（2026-12-03、4 コア、Rust 拡張あり、OpenFOAM v2512 を docker で。`baselines/stirred_tank.json`）:
+
+| 格子 | 基本セル | セル数 | 生成 | 隙間の線: 閉塞 / 2 セル未満 | 横切るセル 最小 / 中央 | checkMesh | 反復 | トルク [N m] | finer との差 |
+|---|---|---|---|---|---|---|---|---|---|
+| coarse | 20 mm | 131,941 | 3.2 s | 0 / 0 | 2 / 2.5 | 歪度 > 4 が 2 面（max 4.55） | 649 | 0.25997 | −2.88% |
+| medium | 14.14 mm | 316,768 | 6.5 s | 0 / 0 | 2 / 3 | OK | 1058 | 0.26308 | −1.72% |
+| fine | 10 mm | 674,564 | 13.8 s | 0 / 0 | 3 / 4 | OK | 1438 | 0.26685 | −0.31% |
+| finer | 7.07 mm | 1,398,755 | 29.0 s | 0 / 0 | 5 / 5 | OK | 1902 | 0.26769 | – |
+| medium_autogap | 14.14 mm | 348,552 | 16.1 s | 0 / 0 | 5 / 5 | OK | 1058 | 0.26651 | −0.44% |
+| coarse_l3 | 20 mm | 52,835 | 1.5 s | 8 / 19 | 0 / 2 | OK | 382 | 0.21789 | −18.6% |
+
+- 全部のケースが `residualControl` で止まり、最後の 1 割のトルクの変動は 2e-6 以下（`torque_history.png`）。
+  非直交角の最大は 63〜66°。
+- トルクの変化は coarse → medium で +1.2%、medium → fine で +1.4% と縮まず、この 3 格子はまだ漸近域に入っていない。
+  fine → finer は +0.31% で、medium・fine・finer から見積もった外挿値は 0.26794 N m（GCI 0.11%）。ただし見かけの次数
+  4.3 は離散化の次数（2）より高いので、外挿値は目安にとどめる。
+- 格子による差の大部分は隙間の解像度による。`medium` に `autoGapRefinement` を加えるだけで（セル数 +10%）、
+  トルクは finer との差 −1.72% → −0.44% になり、隙間を横切るセルは finer と同じ 5 になった。
+- `coarse_l3` は隙間が 140 本中 8 本の線で閉じ、トルクは 18.6% 小さい（粘性によるトルクは半分）。
+  `checkMesh` は OK で、体積の差もわずかなので、隙間がつぶれたことはこの診断（または `probes`）でしか分からない。
+
+![翼端の隙間の断面（medium）](../docs/images/stirred_tank_gap_medium.png)
+![翼端の隙間の断面（coarse_l3、所々で閉じる）](../docs/images/stirred_tank_gap_coarse_l3.png)
+![トルクの履歴](../docs/images/stirred_tank_torque.png)
+
+AMI（スライディングメッシュ）は、`examples/stirred_tank/meshDict_ami.json`（約 10 万セル、層流で 90° 回転）で
+openfoam.com v2606 の `pimpleFoam` と OpenFOAM-13 の `foamRun` が最後まで回ること、界面の cyclicAMI の重みが
+回転前 1.0000・回転中 0.78〜1.01 であることを確かめています（ガイドの「スライディングメッシュ」）。v1.5.0 では
+分割済みケースで AMI を並列に回し、`checkMesh -parallel` を CI で毎回確かめています。
 
 ## 高速化の確認用スイート（`suites/scale.json`）
 
