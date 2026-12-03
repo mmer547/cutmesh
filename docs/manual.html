@@ -497,7 +497,7 @@ python benchmark/run_bench.py benchmark/suites/synthetic.json [オプション]<
 <ul>
   <li>STL は水密（閉じた・向きの揃った）である必要がある。開いた辺・自己交差は直さない（開いた辺は警告、自己交差は体積チェックの警告で分かることが多い）。</li>
   <li>セルより薄い形状（薄翼・バッフル板）は、その厚さ程度まで細分化が必要。</li>
-  <li>二重面（同じ位置に向きの逆な三角形の対）で表した厚さゼロの仕切板は、STL の修復で取り除かれる（ログに <code>zero-thickness membranes</code> と出る。パッチにならず、両側の流体はつながる）。板は厚さを持たせて STL に入れる。厚さゼロのバッフルは別の入力として v1.5.0 で予定（<a href="https://github.com/mmer547/cutmesh/issues/83">#83</a>）。</li>
+  <li>二重面（同じ位置に向きの逆な三角形の対）で表した厚さゼロの仕切板は、STL の修復で取り除かれる（ログに <code>zero-thickness membranes</code> と出る。パッチにならず、両側の流体はつながる）。板は厚さを持たせて STL に入れる。厚さゼロのバッフルを別の入力として扱うことは、計画（<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>）の改修アイデアにあり、版はまだ決まっていない（<a href="https://github.com/mmer547/cutmesh/issues/83">#83</a>）。</li>
   <li><code>fillThinGaps</code>・<code>fillThinWalls</code>・<code>thinCutCells</code> は直交格子のベースだけで働く。円筒ベースで指定すると警告を出して使わない（狭い隙間や薄い壁は <code>surfaceRefinement</code> や <code>gapRefinement</code> で細かくする。<a href="https://github.com/mmer547/cutmesh/issues/84">#84</a>）。</li>
   <li>壁と別の壁が交わる入隅や円筒の縁は、セル寸法程度で面取りされることがある。凸の鋭角エッジは厳密カットで捉えるが、凹のエッジや曲面と交わる所の近くでは面取りが残ることがある。</li>
   <li>厚さ方向に 1 セルの 2D のメッシュ（前後の面を <code>empty</code>）では、<code>fillThinGaps</code>・<code>fillThinWalls</code>・<code>thinCutCells</code> を 0 にし、領域の厚さを <code>baseCellSize</code>、細分化レベルを 0 にする（分割すると厚さ方向にも点が増える）。</li>
