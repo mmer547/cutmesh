@@ -62,6 +62,7 @@
 | `writeRegionProperties` | `regions` があるとき `constant/regionProperties` を書く。cutmesh が書いたファイルだけを更新し、手で書いたファイルは残す（v1.3.1 から） | `true` |
 | `writeMRFProperties` | 回転ゾーンがあるとき `constant/MRFProperties` の雛形を書く | true |
 | `writeFormat` | polyMesh の書き出し形式: `"binary"` または `"ascii"`（下記「書き出し形式」） | `"binary"` |
+| `decompose` | 分割済みケース `processor0`〜 も書く `{"n": 4, "method": "auto", "balanceRegions": true}`（下記「分割済みケース」）。v1.5.0 から | なし |
 | `openfoam` | スライディングメッシュ（`"ami": true` のゾーン）の書き方: `"com"`（openfoam.com / ESI）、`"org10"`・`"org11"`・`"org12"`（openfoam.org）（下記「スライディングメッシュ」） | `"com"` |
 | `writeDynamicMeshDict` | `"ami": true` のゾーンがあるとき `constant/dynamicMeshDict`（回転の設定）を書く | true |
 | `amiExactRims` | `"ami": true` のゾーンの界面を、ゾーンの縁（円筒の上下の縁）にぴったり沿わせる（縁の外側のセルを 2 つに切る。下記「スライディングメッシュ」） | true |
@@ -318,6 +319,47 @@ ASCII しか読めないツールに渡すときは `"writeFormat": "ascii"` に
 
 メッシュ生成全体（同じケースで約 70 s）に対しては 6% ほどの短縮です。OpenFOAM 側の読み込み（`checkMesh` や
 ソルバーの起動、並列計算の `decomposePar`）も、一般にバイナリの方が速くなります。
+
+### 分割済みケース（`decompose`、`cutmesh/decompose.py`）
+
+`"decompose": {"n": N}` で、`constant/polyMesh` に加えて OpenFOAM の分割済みケース `processor0`〜`processorN-1` を書きます
+（v1.5.0 から）。`decomposePar` を通さずに `mpirun -np N <solver> -parallel` を始められます。メッシュを作るのは 1 台で、
+書き出しの最後に分けます（MPI は使いません）。`python -m cutmesh.decompose CASE -n N` は既存のケースを同じ形で分けます。
+
+| キー | 意味 | 既定値 |
+|---|---|---|
+| `n` | 分割数。必須 | — |
+| `method` | `"rcb"`（外接箱の長い辺の向きに中央値で半分に切ることを繰り返す）、`"hilbert"`（ヒルベルト曲線の順に n 等分）、`"auto"`（両方を作り、部分の境の面が少ない方） | `"auto"` |
+| `balanceRegions` | `regions` があるとき、領域ごとに n 等分する | true |
+
+書き方は `decomposePar` に合わせています。
+
+- 各部分の中で、セルと面は全体のメッシュでの順を保つ（内部面は上三角の順のまま）。
+- 物理パッチは全部の部分に同じ順で置き（面のないものも）、その後に `procBoundary<自分>to<相手>`（`type processor`）を相手の番号の順に置く。
+- 2 つの部分の境の面は両方に同じ順で入り、オーナー側ではそのまま、相手側では向きを逆にする（最初の点は保つ）。
+- 対応表 `cellProcAddressing`・`pointProcAddressing`（全体での番号）、`faceProcAddressing`（全体での番号 + 1、向きを逆にした面は負）、
+  `boundaryProcAddressing`（物理パッチの番号、`processor` パッチは −1）も書く。`reconstructPar` で並列計算の結果を 1 つに戻せる。
+- セルゾーンは部分ごとの分、フェイスゾーンは部分ごとの面と、向きを逆にした面では反転した flipMap。
+- `system/decomposeParDict`（`numberOfSubdomains N`）も書く。自分で書いたものは残す。
+
+初期値は、分割済みのケースに `decomposePar -fields` が使えないので、`0/`（`0.orig/`）を各 `processor*/0` にコピーします。
+場の `boundaryField` に `#includeEtc "caseDicts/setConstraintTypes"` を入れておけば、`processor` パッチの条件は自動で決まります。
+名前付き領域は `mpirun -np N splitMeshRegions -cellZonesOnly -overwrite -parallel` で各部分の中で分けます
+（`examples/heated_duct/cht/Allrun.parallel`。`benchmark/check_cht.py --parallel 4` が熱収支まで確かめ、CI で毎回回す）。
+
+確かめたこと（OpenFOAM v2512、4 分割）:
+
+- 公開の例とショーケースの全部で `checkMesh -parallel` が Mesh OK（`benchmark/check_openfoam.py --decompose 4`、CI）。
+- 並列で書いたセル体積（`writeCellVolumes`）を `reconstructPar` で戻すと、直列のメッシュのセル体積とセルごとに一致する（ASCII の丸めの 1e-11 以内）。
+- 加熱ダクトの並列の chtMultiRegionSimpleFoam：界面の熱流量の対称性、発熱、エンタルピー流量の収支が直列と同じく閉じる（エンタルピー流量の誤差は発熱の 2.1e-7）。
+- 撹拌槽の AMI（pimpleFoam、8 ステップ）：AMI の重みの最小値（0.8838）、クーラン数、連続の式の誤差が直列と一致する。
+
+部分の境の面は、`decomposePar` の scotch の 0.9〜2 倍です（撹拌槽 5,039 対 5,648、AMI の撹拌槽 5,054 対 2,480、
+buildings 2,702 対 1,887）。各部分のセル数は 1 セル以内でそろいます。境の面をもっと減らしたいときは `decomposePar` を使ってください。
+
+前の実行で cutmesh が書いた `processor*`（メッシュだけのもの。ファイルのヘッダーで見分ける）は書き直すときに消し、
+`decompose` を外したときも消します。計算結果や場が入ったもの、`decomposePar` が書いたものは消さず、`decompose` があると
+メッシュを作る前にエラーで止めます。
 
 ## アルゴリズム
 

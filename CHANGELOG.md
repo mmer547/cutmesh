@@ -2,6 +2,10 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## v1.5.0 (2026-12-03)
+
+**分割済みケースの書き出し。** `"decompose": {"n": 4}` で、OpenFOAM の分割済みケース `processor0`〜 も書きます（[#68](https://github.com/mmer547/cutmesh/issues/68)）。`decomposePar` を使わずに、そのまま並列で計算を始められます。各部分には、processor パッチ、セルゾーン・フェイスゾーンの分割、`decomposePar` と同じ対応表を書くので、`reconstructPar` で結果を 1 つに戻せます。分け方は `rcb`・`hilbert`・`auto`（境の面が少ない方）で、`regions` があると領域ごとに等分します。既存のケースは `python -m cutmesh.decompose CASE -n N` で分けられます。加熱ダクトの例に並列の手順 `Allrun.parallel` を加え、CI で並列の熱収支と、全部の例の `checkMesh -parallel` を毎回確かめます。メッシュは 1 台で作ります（MPI による分散メッシングは計画の改修アイデアに移しました）。ベンチマークの 3 ケース（パイプの曲がり・風洞内の物体・約 93 万セルの撹拌槽の MRF）で simpleFoam を 4 並列で回すと、圧損・抗力係数・トルクが直列および `decomposePar`（scotch）と一致し（圧損は 6 桁、他は反復の振れの範囲内）、1 反復の時間は scotch と同等以下でした。新しいキーを省いた meshDict のメッシュは変わりません。
+
 ## v1.4.0 (2026-12-03)
 
 **特徴線ごとの細分化。** `featureRefinement` で、cutmesh が STL から取り出す特徴線ごとに細分化のレベルを決められます（[#68](https://github.com/mmer547/cutmesh/issues/68)）。`"solid 名"` はその solid の中の鋭い稜線、`"solidA/solidB"` は 2 つの solid の境目の線（翼の付け根など）、`default` は残りの特徴線です。新しいキーを省いた meshDict は、これまでどおり全部の特徴線が `featureLevel` になり、メッシュは変わりません。`tools/edge_check.py` は特徴線ごと（solid・solid の組ごと）の長さと崩れを出します。

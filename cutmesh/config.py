@@ -346,6 +346,11 @@ def validate_config(cfg, log=None, layer_keys=None):
         for k, v in sr.items():
             if not _is_comment(k):
                 c.int_(v, f"surfaceRefinement.{k}")
+    dc = cfg.get("decompose")
+    if dc is not None:
+        c.by_schema(dc, _schema()["properties"]["decompose"], "decompose")
+        if isinstance(dc, dict) and "n" not in dc:
+            c.err("decompose: n (the number of processors) is required")
     mq = cfg.get("meshQuality")
     if mq is not None:
         c.by_schema(mq, _schema()["properties"]["meshQuality"], "meshQuality")

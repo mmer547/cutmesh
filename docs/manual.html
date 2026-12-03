@@ -42,6 +42,7 @@
     <li><a href="#cylbase">円筒ベースメッシュ</a></li>
     <li><a href="#layers">境界層</a></li>
     <li><a href="#format">書き出し形式</a></li>
+    <li><a href="#decompose">分割済みケース（並列計算）</a></li>
     <li><a href="#rust">高速化（Rust 拡張）</a></li>
     <li><a href="#checks">設定と入力の検査</a></li>
     <li><a href="#compat">meshDict の互換性</a></li>
@@ -50,6 +51,7 @@
         <li><a href="#cmd-cutmesh">cutmesh</a></li>
         <li><a href="#cmd-layers">境界層の追加</a></li>
         <li><a href="#cmd-ami">スライディングメッシュへの変換</a></li>
+        <li><a href="#cmd-decompose">分割済みケースの書き出し</a></li>
         <li><a href="#cmd-check">メッシュの確認</a></li>
         <li><a href="#cmd-bench">ベンチマーク</a></li>
         <li><a href="#cmd-misc">そのほか</a></li>
@@ -194,6 +196,7 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <tr><td><code>volumeCheckTolerance</code></td><td>メッシュの体積と STL の体積の差がこの割合を超えたら警告する</td><td>0.05</td></tr>
   <tr><td><code>meshQuality</code></td><td>ケースの品質基準 <code>{"maxNonOrtho": 65, "maxSkewness": 4, "relaxed": {"maxNonOrtho": 75}, "onViolation": "warn"}</code>。自分の値を書いていない統合（<code>mergeMaxNonOrtho</code>）と境界層（<code>maxNonOrtho</code>・<code>maxSkewness</code>・<code>relaxed</code>）がこの値を使う。最後に基準を超える面の数と悪い順の 3 面の値・位置をログに出す。<code>onViolation</code> が <code>"error"</code> なら、緩和基準（無ければ基準）を超える面があるとメッシュを書いたあとエラーで止める。v1.4.0 から</td><td>なし</td></tr>
   <tr><td><code>writeFormat</code></td><td>polyMesh の形式: <code>"binary"</code> または <code>"ascii"</code>（<a href="#format">書き出し形式</a>）</td><td><code>"binary"</code></td></tr>
+  <tr><td><code>decompose</code></td><td>分割済みケース <code>processor0</code>〜 も書く <code>{"n": 4}</code>（<a href="#decompose">分割済みケース</a>）。v1.5.0 から</td><td>なし</td></tr>
   <tr><td><code>writeMRFProperties</code></td><td>回転ゾーンがあるとき <code>constant/MRFProperties</code> の雛形を書く（<code>"ami": true</code> のゾーンは除く）</td><td>true</td></tr>
   <tr><td><code>openfoam</code></td><td>スライディングメッシュの書き方: <code>"com"</code>（openfoam.com / ESI）、<code>"org10"</code>・<code>"org11"</code>・<code>"org12"</code>（openfoam.org）（<a href="#ami">スライディングメッシュ</a>）</td><td><code>"com"</code></td></tr>
   <tr><td><code>writeDynamicMeshDict</code></td><td><code>"ami": true</code> のゾーンがあるとき <code>constant/dynamicMeshDict</code> を書く</td><td>true</td></tr>
@@ -375,6 +378,41 @@ ASCII しか読めないツールに渡すときは <code>"writeFormat": "ascii"
   ほかの版で読めない場合は <code>"writeFormat": "ascii"</code> にするか、OpenFOAM の <code>foamFormatConvert</code> で変換してください。</p>
 </div>
 
+<h2 id="decompose">分割済みケース（<code>decompose</code>、並列計算）</h2>
+<p><code>"decompose": {"n": 4}</code> を書くと、いつもの <code>constant/polyMesh</code> に加えて、OpenFOAM の分割済みケース
+<code>processor0</code>〜<code>processor3</code> を書きます。<code>decomposePar</code> を使わずに、そのまま並列で計算を始められます
+（巨大なメッシュで <code>decomposePar</code> の時間とメモリが要らない）。v1.5.0 から。メッシュを作るのは今までどおり 1 台です（MPI は使いません）。</p>
+<pre><code>cutmesh meshDict.json                       # "decompose": {"n": 4}
+mpirun -np 4 simpleFoam -parallel           # 初期値は 0/ を processor*/0 にコピー（下記）</code></pre>
+<div class="table-wrap"><table>
+  <tr><th>キー</th><th>意味</th><th>既定値</th></tr>
+  <tr><td><code>n</code></td><td>分割数（<code>processor</code> の数）。必須</td><td>—</td></tr>
+  <tr><td><code>method</code></td><td>分け方。<code>"rcb"</code> はセルの中心を外接箱の長い辺の向きに中央値で半分に切ることを繰り返す（直線で切るので、箱に近い領域で境の面が少ない）。<code>"hilbert"</code> はセルをヒルベルト曲線の順に並べて n 等分する。<code>"auto"</code> は両方を作り、境の面が少ない方を使う</td><td><code>"auto"</code></td></tr>
+  <tr><td><code>balanceRegions</code></td><td><code>regions</code> があるとき、領域ごとに n 等分する（chtMultiRegionFoam は領域を順に解くので、どの領域も全プロセスに均等に配る）</td><td>true</td></tr>
+</table></div>
+<ul>
+  <li>各 <code>processor</code> には、その部分のメッシュ、隣の部分との境の <code>processor</code> パッチ（<code>procBoundary0to1</code> など）、セルゾーン・フェイスゾーンの分割、
+  <code>decomposePar</code> と同じ対応表（<code>cellProcAddressing</code>・<code>faceProcAddressing</code>・<code>pointProcAddressing</code>・<code>boundaryProcAddressing</code>）を書きます。
+  計算結果は <code>reconstructPar</code> でそのまま 1 つに戻せます。<code>system/decomposeParDict</code>（<code>numberOfSubdomains</code>）も書きます（自分で書いたものは残します）。</li>
+  <li>各部分のセル数は 1 セル以内で等しくなります。</li>
+  <li>初期値：分割済みのケースには <code>decomposePar -fields</code> が使えないので、<code>0/</code>（または <code>0.orig/</code>）を各 <code>processor*/0</code> にコピーします。
+  このとき、各場の <code>boundaryField</code> に <code>#includeEtc "caseDicts/setConstraintTypes"</code> を入れておくと、<code>processor</code> パッチの境界条件が自動で決まります（OpenFOAM の <code>restore0Dir -processor</code> と同じ手順）。</li>
+  <li>名前付き領域（共役熱伝達）：<code>mpirun -np 4 splitMeshRegions -cellZonesOnly -overwrite -parallel</code> で、各部分の中で領域に分けます。
+  例 <code>examples/heated_duct/cht/Allrun.parallel</code> がこの手順で <code>chtMultiRegionSimpleFoam -parallel</code> まで回し、熱収支が直列と同じく閉じることを CI で毎回確かめます。</li>
+  <li>スライディングメッシュ（<code>"ami": true</code>）：AMI の面が部分の境をまたいでも、そのまま並列で動きます（撹拌槽の例で、AMI の重みと連続の式の誤差が直列と一致することを確かめました）。</li>
+  <li>前の実行で cutmesh が書いた <code>processor*</code>（メッシュだけのもの）は、書き直すときに消します。<code>decompose</code> を外すと消えます。
+  計算結果や場が入った <code>processor*</code>、<code>decomposePar</code> が書いたものは消さず、<code>decompose</code> があるとメッシュを作る前にエラーで止めます。</li>
+</ul>
+<p>公開の例（4 分割）での、部分の境の面の数（<code>decomposePar</code> の scotch との比較）：</p>
+<div class="table-wrap"><table>
+  <tr><th>例</th><th class="num">セル数</th><th>cutmesh（選んだ方法）</th><th class="num">scotch</th></tr>
+  <tr><td>stirred_tank</td><td class="num">102,429</td><td>5,039（hilbert）</td><td class="num">5,648</td></tr>
+  <tr><td>stirred_tank（AMI）</td><td class="num">102,543</td><td>5,054（hilbert）</td><td class="num">2,480</td></tr>
+  <tr><td>buildings</td><td class="num">50,352</td><td>2,702（rcb）</td><td class="num">1,887</td></tr>
+  <tr><td>heated_duct（領域ごとに等分）</td><td class="num">17,645</td><td>4,168（rcb）</td><td class="num">1,530（領域は等分しない）</td></tr>
+</table></div>
+<p>境の面は scotch の 0.9〜2 倍です（heated_duct は領域ごとに等分するので比べられません）。各部分のセル数は cutmesh の方がそろいます。境の面をもっと減らしたいときは、<code>decompose</code> を使わずに <code>decomposePar</code>（scotch）で分割してください。</p>
+
 <h2 id="rust">高速化（Rust 拡張）</h2>
 <p>幾何の問い合わせ（最近点・内外判定・符号付き距離）、八分木の細分化とバランス、節点のスナップ、STL と回転ゾーンのカット、セル統合、組み立て、リーク検査、品質チェック、境界層の平滑化など、メッシュ生成のほぼすべての段階を Rust（BVH + rayon による並列化）で計算します。
 Rust ツールチェーン（cargo）があれば次でビルドされ、<code>cutmesh/_core</code> が置かれます。無ければ Python/NumPy の処理で動きます（結果は同じ）。</p>
@@ -455,6 +493,11 @@ CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Python の処理を強制�
   <tr><td><code>-noDynamicMeshDict</code></td><td><code>dynamicMeshDict</code> を書かない（回転の設定は <code>constant/MRFProperties</code> から読む。変換したゾーンの項目は <code>MRFProperties</code> から取り除く）</td></tr>
   <tr><td><code>-ascii</code> / <code>-binary</code></td><td>書き出し形式（省略すると入力と同じ）</td></tr>
 </table></div>
+
+<h3 id="cmd-decompose">分割済みケースの書き出し: <code>python -m cutmesh.decompose</code></h3>
+<pre><code>python -m cutmesh.decompose CASE -n N [-method auto|rcb|hilbert] [-noBalanceRegions] [-ascii | -binary]</code></pre>
+<p>既存のケースの <code>constant/polyMesh</code> を、<a href="#decompose"><code>decompose</code></a> と同じ形で <code>processor0</code>〜 に書きます（境界層やスライディングメッシュへの変換をコマンドで行った後など）。
+<code>constant/regionProperties</code> があると領域ごとに等分します（<code>-noBalanceRegions</code> で無効）。</p>
 
 <h3 id="cmd-check">メッシュの確認</h3>
 <div class="table-wrap"><table>

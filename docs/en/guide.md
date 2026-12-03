@@ -62,6 +62,7 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `writeRegionProperties` | With `regions`: write `constant/regionProperties`. Only a file cutmesh wrote is updated; one written by hand is kept (since v1.3.1) | `true` |
 | `writeMRFProperties` | Write a `constant/MRFProperties` template when rotating zones are present. | true |
 | `writeFormat` | [polyMesh export format](#export-format-writeformat), `"binary"` or `"ascii"` | `"binary"` |
+| `decompose` | Also write the [decomposed case](#decomposed-case-decompose-cutmeshdecomposepy) `processor0` ...: `{"n": 4, "method": "auto", "balanceRegions": true}`. Since v1.5.0. | None |
 | `openfoam` | [Sliding-mesh dialect](#sliding-meshes-ami-cutmeshamipy) for zones with `"ami": true`. Use `"com"` for openfoam.com / ESI, or `"org10"`, `"org11"`, or `"org12"` for openfoam.org. | `"com"` |
 | `writeDynamicMeshDict` | Write `constant/dynamicMeshDict` with the rotation settings when a zone has `"ami": true`. | true |
 | `amiExactRims` | Make a sliding-mesh interface follow the top and bottom cylinder rims exactly by splitting cells outside the rim in two. | true |
@@ -328,6 +329,50 @@ stirred-tank examples and the showcase (`benchmark/check_openfoam.py`). If anoth
 
 This saves about 6% of total meshing time (about 70 s for the same case). OpenFOAM generally reads binary meshes faster too,
 including in `checkMesh`, solver startup, and `decomposePar` for parallel runs.
+
+### Decomposed case (`decompose`, `cutmesh/decompose.py`)
+
+With `"decompose": {"n": N}`, cutmesh writes the OpenFOAM decomposed case `processor0` to `processorN-1` in addition to
+`constant/polyMesh` (since v1.5.0). `mpirun -np N <solver> -parallel` starts without `decomposePar`. The mesh is made on one
+machine and cut into parts as it is written (no MPI). `python -m cutmesh.decompose CASE -n N` cuts an existing case the same way.
+
+| Key | Description | Default |
+|---|---|---|
+| `n` | Number of parts. Required. | — |
+| `method` | `"rcb"` (halve again and again across the longest side of the bounding box at the median), `"hilbert"` (cut a Hilbert curve into n runs), `"auto"` (make both, keep the one with fewer faces between parts) | `"auto"` |
+| `balanceRegions` | With `regions`, cut each region into n equal parts | true |
+
+The layout follows `decomposePar`:
+
+- Within a part, cells and faces keep their order in the whole mesh (the internal faces stay upper-triangular).
+- Every part has all the physical patches in the same order (empty ones too), then `procBoundary<me>to<other>` (`type processor`) in the order of the other processor.
+- A face between two parts is in both, in the same order: as it is on the owner's side, reversed (first point kept) on the other.
+- The addressing is written too: `cellProcAddressing` and `pointProcAddressing` (indices in the whole mesh), `faceProcAddressing`
+  (index in the whole mesh + 1, negative for a reversed face), `boundaryProcAddressing` (the physical patch, −1 for processor patches).
+  `reconstructPar` puts the results of a parallel run back together.
+- Cell zones are split by part; face zones too, with the flipMap flipped on reversed faces.
+- `system/decomposeParDict` (`numberOfSubdomains N`) is written too; one you wrote is kept.
+
+Initial fields: `decomposePar -fields` does not work on a case decomposed this way, so copy `0/` (`0.orig/`) into every
+`processor*/0`. With `#includeEtc "caseDicts/setConstraintTypes"` in the `boundaryField` of each field, the processor patches get
+their conditions automatically. Named regions are split within each part with
+`mpirun -np N splitMeshRegions -cellZonesOnly -overwrite -parallel` (`examples/heated_duct/cht/Allrun.parallel`;
+`benchmark/check_cht.py --parallel 4` checks the heat balance, and the CI runs it every time).
+
+Checked (OpenFOAM v2512, 4 parts):
+
+- `checkMesh -parallel` gives Mesh OK on all the public examples and the showcase (`benchmark/check_openfoam.py --decompose 4`, CI).
+- Cell volumes written in parallel (`writeCellVolumes`) and put back with `reconstructPar` match the cell volumes of the serial mesh cell by cell (within the ASCII rounding, 1e-11).
+- The parallel chtMultiRegionSimpleFoam run on the heated duct: the interface heat flows, the heat sources and the enthalpy flow balance close as in the serial run (enthalpy flow off by 2.1e-7 of the heat generated).
+- The stirred tank with AMI (pimpleFoam, 8 steps): the smallest AMI weight sum (0.8838), the Courant numbers and the continuity errors match the serial run.
+
+There are 0.9 to 2 times as many faces between parts as with scotch in `decomposePar` (stirred tank 5,039 vs 5,648, stirred tank
+with AMI 5,054 vs 2,480, buildings 2,702 vs 1,887). The parts have the same number of cells to one cell. For fewer faces between
+parts, use `decomposePar`.
+
+Processor directories cutmesh wrote before (a mesh only, told by the file headers) are removed when the mesh is written again,
+and when `decompose` is removed. Those with results or fields, or written by `decomposePar`, are never removed: with `decompose`,
+cutmesh stops with an error before meshing.
 
 ## Algorithm
 

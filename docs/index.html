@@ -40,6 +40,9 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-03">2026-12-03</time><span class="ver">v1.5.0</span>
+    <p><strong>分割済みケースの書き出し。</strong><code>"decompose": {"n": 4}</code> で、OpenFOAM の分割済みケース <code>processor0</code>〜 も書きます（<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>）。<code>decomposePar</code> を使わずにそのまま並列で計算を始められ、<code>reconstructPar</code> で結果を 1 つに戻せます。分け方は <code>rcb</code>・<code>hilbert</code>・<code>auto</code> で、<code>regions</code> があると領域ごとに等分します。既存のケースは <code>python -m cutmesh.decompose CASE -n N</code> で分けられます。
+    CI で全部の例の <code>checkMesh -parallel</code> と、加熱ダクトの並列の熱収支を確かめます。新しいキーを省いた meshDict のメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-03">2026-12-03</time><span class="ver">v1.4.0</span>
     <p><strong>特徴線ごとの細分化、ケースごとの品質基準。</strong><code>featureRefinement</code> で、cutmesh が STL から取り出す特徴線ごとに細分化のレベルを決められます（solid の中の鋭い稜線、2 つの solid の境目の線）（<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>）。
     <code>meshQuality</code> にケースの品質基準（非直交角・歪度・緩和基準）を一か所に書くと、統合と境界層がその値を使い、最後に基準を超える面の数と悪い順の 3 面の位置をログに出します（<code>onViolation: "error"</code> でエラーにもできます）。境界層の <code>relaxed</code> は、厳しい基準では層が消える所に、緩和基準で薄い層を残します。新しいキーを省いた meshDict のメッシュは変わりません。</p></li>

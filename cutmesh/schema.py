@@ -515,6 +515,18 @@ def _top(D):
               "maxNonOrtho": {"type": "number", "exclusiveMinimum": 0, "maximum": 90},
               "maxSkewness": {"type": "number", "exclusiveMinimum": 0}}},
             "onViolation": {"type": "string", "enum": ["warn", "error"]}}))
+    add("decompose", _p(["object", "null"], (
+        "分割済みケースを書く：n 個の processor0..（processor パッチ、ゾーン、decomposePar と同じ対応表、"
+        "system/decomposeParDict）。method は分割の方法（auto・rcb・hilbert）、balanceRegions は領域ごとに均等に分けるか。"
+        "v1.5.0 から",
+        "Write a decomposed case: n processor directories (processor patches, zones, the addressing decomposePar "
+        "writes, system/decomposeParDict). method: how the cells are cut (auto, rcb, hilbert); balanceRegions: "
+        "cut each region evenly. Since v1.5.0",
+    ), D["decompose"], group="check", doc="decompose", widget="json", additionalProperties=False,
+        properties={
+            "n": {"type": "integer", "minimum": 1},
+            "method": {"type": "string", "enum": ["auto", "rcb", "hilbert"]},
+            "balanceRegions": {"type": "boolean"}}))
     add("writeMRFProperties", _p("boolean", (
         "回転ゾーンがあるとき constant/MRFProperties の雛形を書く",
         "Write a constant/MRFProperties template when rotating zones are present.",

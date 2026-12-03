@@ -117,6 +117,7 @@ class SchemaAgreement(TempDir):
         "regions/[]": lambda d: d.setdefault("regions", [
             {"name": "heater", "box": {"min": [0.2, 0.2, 0.2], "max": [0.4, 0.4, 0.4]}}])[0],
         "regions/[]/box": lambda d: SchemaAgreement.PLACES["regions/[]"](d)["box"],
+        "decompose": lambda d: d.setdefault("decompose", {"n": 2}),
     }
     # (place/key, value) the checker rejects on purpose: no direction, an empty range, a
     # size ratio never met (cells halve), blocks without a core, an empty box, body files
@@ -131,7 +132,8 @@ class SchemaAgreement(TempDir):
                 ("externalFlow/bodies", "['a', 'a', 'a']"),
                 ("regions/[]/stl", "'x'"),               # beside the box: one shape only (and no file x)
                 ("regions/[]/box/min", "[1.0, 1.0, 1.0]"), ("regions/[]/box/max", "[0.0, 0.0, 0.0]"),
-                ("regions/[]/box/max", "[-1.0, -1.0, -1.0]")}
+                ("regions/[]/box/max", "[-1.0, -1.0, -1.0]"),
+                ("decompose", "{}")}                      # n (the number of processors) is required
 
     @staticmethod
     def values(p):

@@ -122,6 +122,19 @@ def _write_ascii(d, points, faces, nfaces, owner, neighbour, note):
         _label_list(f, neighbour)
 
 
+def write_label_list(d, obj, arr, fmt="binary"):
+    """one labelList file in the directory d (the processor addressing of a decomposed case)"""
+    arr = np.asarray(arr, np.int64)
+    if fmt == "binary":
+        bits = 64 if len(arr) and max(int(arr.max()), -int(arr.min())) >= 2 ** 31 - 1 else 32
+        with open(os.path.join(d, obj), "wb") as f:
+            f.write(_header(obj, "labelList", "", "binary", bits).encode())
+            _raw_list(f, arr, "<i8" if bits == 64 else "<i4")
+    else:
+        with _open(d, obj, "labelList") as f:
+            _label_list(f, arr)
+
+
 def write_polymesh(case_dir, points, faces, owner, neighbour, patches,
                    cell_zones=None, face_zones=None, fmt="binary"):
     """faces: list of vertex-id lists or CSR (sizes, flat vertex ids); internal faces first,
@@ -155,7 +168,7 @@ def write_polymesh(case_dir, points, faces, owner, neighbour, patches,
         f.write(f"{len(patches)}\n(\n")
         for p in patches:
             f.write(f"    {p['name']}\n    {{\n        type            {p['type']};\n")
-            if p["type"] in ("wall", "cyclicAMI"):
+            if p["type"] in ("wall", "cyclicAMI", "processor"):
                 f.write(f"        inGroups        List<word> 1({p['type']});\n")
             f.write(f"        nFaces          {p['nFaces']};\n        startFace       {p['startFace']};\n")
             for k, v in (p.get("extra") or {}).items():      # e.g. neighbourPatch of a cyclicAMI

@@ -3,7 +3,7 @@ external-flow example (examples/buildings), the multi-region example (examples/h
 split with splitMeshRegions, each region checked) and the showcase suite with this checkout and runs checkMesh of OpenFOAM on each mesh.
 
     python benchmark/check_openfoam.py [--out DIR] [--only NAME ...]
-                                       [--docker IMAGE | --native] [--known FILE]
+                                       [--docker IMAGE | --native] [--known FILE] [--decompose N]
 
 --docker IMAGE (default opencfd/openfoam-default:2512): checkMesh in that image (docker run,
 the case folder mounted); --native: the checkMesh on PATH (an OpenFOAM environment sourced).
@@ -15,6 +15,12 @@ benchmark/checkmesh_known.json) lists the cases known to fail and why; a case th
 is not listed (or whose meshing fails) is a regression: exit code 1.  A listed case that
 passes is reported, to be removed from the list.  Written: DIR/summary.md, and per case
 DIR/<name>.checkMesh.log.
+
+--decompose N (v1.5.0): each mesh that passes is also written as a decomposed case by
+cutmesh (python -m cutmesh.decompose, N processors, in DIR/<name>_decomposed) and checked in
+parallel (mpirun -np N checkMesh -parallel; with regions split in parallel first,
+splitMeshRegions -cellZonesOnly -overwrite -parallel, then checkMesh -allRegions -parallel).
+A decomposed mesh that fails is a regression (it is the same mesh, cut into parts).
 """
 import argparse
 import json
@@ -159,6 +165,42 @@ def check_mesh(case, docker, image):
     return p.stdout + p.stderr, p.returncode
 
 
+def check_decomposed(case, n, docker, image):
+    """write the mesh of the case as a decomposed case (cutmesh) in <case>_decomposed and run
+    checkMesh -parallel on it -> (output, return code)"""
+    case = os.path.abspath(case)
+    dst = case + "_decomposed"
+    if os.path.exists(dst):
+        shutil.rmtree(dst)
+    os.makedirs(os.path.join(dst, "constant"))
+    shutil.copytree(os.path.join(case, "constant", "polyMesh"), os.path.join(dst, "constant", "polyMesh"))
+    if os.path.exists(os.path.join(case, "constant", "regionProperties")):
+        shutil.copy(os.path.join(case, "constant", "regionProperties"), os.path.join(dst, "constant"))
+    write_system(dst)
+    env = dict(os.environ, PYTHONPATH=ROOT)
+    p = subprocess.run([sys.executable, "-m", "cutmesh.decompose", dst, "-n", str(n)], env=env,
+                       capture_output=True, text=True)
+    if p.returncode:
+        return "cutmesh.decompose failed\n" + p.stdout + p.stderr, p.returncode
+    mpi = f"mpirun -np {n}"
+    run = (f'{mpi} splitMeshRegions -cellZonesOnly -overwrite -parallel -case "$1" && '
+           f'{mpi} checkMesh -allRegions -parallel -case "$1"' if regions_of(case)
+           else f'{mpi} checkMesh -parallel -case "$1"')
+    if docker:
+        cmd = ["docker", "run", "--rm", "-v", f"{dst}:/case", "-w", "/case", "--entrypoint", "bash",
+               # more processes than cores on a small runner; mpirun as root where the uid is 0
+               "-e", "OMPI_MCA_rmaps_base_oversubscribe=1",
+               "-e", "OMPI_ALLOW_RUN_AS_ROOT=1", "-e", "OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1"]
+        if hasattr(os, "getuid"):
+            cmd += ["-u", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
+        cmd += [image, "-c", "for f in /usr/lib/openfoam/openfoam*/etc/bashrc; do . \"$f\"; done; " + run,
+                "bash", "/case"]
+    else:
+        cmd = ["bash", "-c", run, "bash", dst]
+    q = subprocess.run(cmd, capture_output=True, text=True)
+    return p.stdout + q.stdout + q.stderr, q.returncode
+
+
 def judge(text, rc):
     """(status, failed checks): "ok" (Mesh OK.), "failed" (Failed n mesh checks), "error"
     (no verdict: OpenFOAM could not read or check the mesh)"""
@@ -183,6 +225,8 @@ def main(argv=None):
     g.add_argument("--native", action="store_true", help="the checkMesh on PATH")
     ap.add_argument("--known", default=os.path.join(HERE, "checkmesh_known.json"),
                     help="cases known to fail checkMesh ({name: reason})")
+    ap.add_argument("--decompose", type=int, default=0, metavar="N",
+                    help="also check each passing mesh decomposed by cutmesh into N parts (checkMesh -parallel)")
     args = ap.parse_args(argv)
     out = os.path.abspath(args.out)
     if os.path.isdir(out):
@@ -210,6 +254,19 @@ def main(argv=None):
             if status == "ok" and nreg and len(re.findall(r"^\s*Mesh OK\.", text, re.M)) != nreg:
                 status, failed = "failed", [f"Mesh OK for fewer than the {nreg} regions"]
             print(f"  {name:26s} {status:7s} {time.time() - t0:5.1f} s  {'; '.join(failed)[:150]}", flush=True)
+            if args.decompose and status == "ok":
+                t0 = time.time()
+                text, rc = check_decomposed(case, args.decompose, not args.native, args.docker)
+                with open(os.path.join(out, name + ".decomposed.checkMesh.log"), "w", encoding="utf-8") as f:
+                    f.write(text)
+                dstat, dfail = judge(text, rc)
+                if dstat == "ok" and nreg and len(re.findall(r"^\s*Mesh OK\.", text, re.M)) != nreg:
+                    dstat, dfail = "failed", [f"Mesh OK for fewer than the {nreg} regions"]
+                print(f"  {name + ' (decomposed)':26s} {dstat:7s} {time.time() - t0:5.1f} s  "
+                      f"{'; '.join(dfail)[:150]}", flush=True)
+                rows.append((name + f" (decomposed, {args.decompose} parts)", dstat, "; ".join(dfail),
+                             "" if dstat == "ok" else "REGRESSION"))
+                bad += dstat != "ok"
         expected = name in known
         if status == "ok":
             note = "listed as failing: remove it from the known list" if expected else ""

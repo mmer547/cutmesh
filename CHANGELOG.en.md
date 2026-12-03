@@ -2,6 +2,10 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v1.5.0 (2026-12-03)
+
+**Decomposed case.** With `"decompose": {"n": 4}`, cutmesh also writes the OpenFOAM decomposed case `processor0` ... ([#68](https://github.com/mmer547/cutmesh/issues/68)): a parallel run starts at once, without `decomposePar`. Each part comes with its processor patches, its share of the cell and face zones and the addressing `decomposePar` writes, so `reconstructPar` puts the results back together. The cells are cut by `rcb`, `hilbert` or `auto` (the one with fewer faces between parts), each region evenly when there are `regions`. `python -m cutmesh.decompose CASE -n N` cuts an existing case. The heated-duct example gets a parallel `Allrun.parallel`, and the CI checks the parallel heat balance and `checkMesh -parallel` on all the examples every time. The mesh is still made on one machine (distributed meshing with MPI moved to the ideas in the plan). On three benchmark cases (a pipe bend, a body in a wind tunnel, a stirred tank with MRF at about 930k cells) simpleFoam on 4 processors gives the pressure drop, drag coefficient and torque of the serial run and of `decomposePar` (scotch) (the pressure drop to 6 digits, the others within the swing over the iterations), in the same time per iteration as scotch or less. A meshDict without the new key gives the same mesh.
+
 ## v1.4.0 (2026-12-03)
 
 **Refinement per feature line.** `featureRefinement` sets the refinement level of each feature line cutmesh finds in the STL ([#68](https://github.com/mmer547/cutmesh/issues/68)): `"solid"` for the sharp edges within that solid, `"solidA/solidB"` for the line between two solids (a wing root, for example), `default` for the other feature lines. A meshDict without the new key refines every feature line to `featureLevel` as before, and its mesh does not change. `tools/edge_check.py` reports the length and the defects of each feature line (per solid and pair of solids).
