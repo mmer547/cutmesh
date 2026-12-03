@@ -603,7 +603,7 @@
   },
   "regions": {
    "type": "array",
-   "description": "List of named regions (solids, heaters). The mesh follows their surfaces; each region and the rest (defaultRegion) become cell zones, ready for splitMeshRegions -cellZonesOnly. The regions must not overlap. Since v1.3.0",
+   "description": "List of named regions (solids, heaters). The mesh follows their surfaces; each region and the rest (defaultRegion) become cell zones, ready for splitMeshRegions -cellZonesOnly. The regions must not overlap. MRF rotatingZones may lie in the default region (a fluid): the regions then go to regionZones, split with splitMeshRegions -cellZonesFileOnly regionZones. Since v1.3.0",
    "default": [],
    "items": {
     "type": "object",

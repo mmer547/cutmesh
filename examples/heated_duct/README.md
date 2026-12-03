@@ -50,6 +50,15 @@ into every `processor*/0` (the fields set the processor patches with
 `python benchmark/check_cht.py --parallel 4` checks it the same way (the CI runs it too): the
 balances close as in the serial run (the enthalpy flow is off by 2.1e-7 of the heat generated).
 
+With an MRF rotor in the fluid (#81): add a rotating zone (`rotatingZones`, MRF) inside the fluid
+to the meshDict. cutmesh then writes the regions to `constant/polyMesh/regionZones` and the
+rotor to `cellZones`, and `constant/fluid/MRFProperties`; `Allrun` and `Allrun.parallel` split
+by `regionZones` (`splitMeshRegions -cellZonesFileOnly regionZones`), so the rotor stays a cell
+zone of the fluid. `python benchmark/check_cht.py --rotor` (with `--parallel 4` too) checks it
+with a rotor between the block and the rod: the interface balances close as before (within
+6e-6 of the heat generated), the enthalpy flow is 30.026 W for the 30 W generated (8.8e-4,
+inside the 2% tolerance; 2e-6 without the rotor).
+
 `python benchmark/check_cht.py` does all of this (with docker, `--native` or `--wsl DISTRO`) and
 checks the heat balance; the checkMesh CI runs it. Each run writes to a new folder
 `benchmark/results/cht/<date-time>`; an `--out` folder must be new or empty (nothing is deleted). Result (OpenFOAM v2606, 1500 iterations, 61 s):
@@ -92,6 +101,14 @@ OpenFOAM.com v2512）。
 `processor*/0` への写し（場は `caseDicts/setConstraintTypes` で processor パッチの条件を決める）、
 `chtMultiRegionSimpleFoam -parallel` を行います。`python benchmark/check_cht.py --parallel 4` が同じ
 確認を行い（CI でも回す）、収支は直列と同じく閉じます（エンタルピー流量の誤差は発熱の 2.1e-7）。
+
+流体の中に MRF の回転域を置く場合（#81）：meshDict の `rotatingZones`（MRF）に流体の中の回転域を
+加えると、cutmesh は領域を `constant/polyMesh/regionZones` に、回転域を `cellZones` に書き、
+`constant/fluid/MRFProperties` も書きます。`Allrun`・`Allrun.parallel` は `regionZones` で分ける
+（`splitMeshRegions -cellZonesFileOnly regionZones`）ので、回転域は流体のセルゾーンとして残ります。
+`python benchmark/check_cht.py --rotor`（`--parallel 4` も可）が、ブロックと棒の間に回転域を置いて
+確かめます。界面の収支はこれまでどおり閉じ（発熱の 6e-6 以内）、エンタルピー流量は発熱 30 W
+に対し 30.026 W（8.8e-4。許容 2% の内。回転域なしでは 2e-6）です。
 
 `python benchmark/check_cht.py` がこの手順と熱収支の確認をまとめて行います（docker、`--native`、
 `--wsl ディストリビューション`）。checkMesh の CI でも回します。出力は毎回新しいフォルダー

@@ -56,7 +56,7 @@
 | `exactFeatureCut` | 凸の鋭角エッジの近くのセルを、STL の平面で直接切る（下記「アルゴリズム」4）。格子に沿わないエッジがギザギザにならない。`featureCaps` が `"domain"`/`"both"` のときだけ働く | true |
 | `patchTypes` | パッチ名→タイプ（`wall`,`patch`,…） | 全て `wall` |
 | `rotatingZones` | 回転ゾーンのリスト（下記「回転ゾーン」）。省略時はゾーンなし | `[]` |
-| `regions` | 名前付き領域（固体・ヒーター）`[{"name", "stl" / "cylinder" / "box", "type": "solid" / "fluid", "surfaceLevel", "volumeLevel"}]`。メッシュは境界面に沿い、各領域と残り（`defaultRegion`）がセルゾーン、界面が `名前_interface` のフェイスゾーン、`constant/regionProperties` も書く（`splitMeshRegions -cellZonesOnly` で分割）。`rotatingZones` とは併用不可。v1.3.0 から | `[]` |
+| `regions` | 名前付き領域（固体・ヒーター）`[{"name", "stl" / "cylinder" / "box", "type": "solid" / "fluid", "surfaceLevel", "volumeLevel"}]`。メッシュは境界面に沿い、各領域と残り（`defaultRegion`）がセルゾーン、界面が `名前_interface` のフェイスゾーン、`constant/regionProperties` も書く（`splitMeshRegions -cellZonesOnly` で分割）。MRF の `rotatingZones` は既定の領域（流体）の中に置ける（領域は `constant/polyMesh/regionZones` に書き、`splitMeshRegions -cellZonesFileOnly regionZones` で分割。回転域は分割後も流体のセルゾーン。未リリース）。AMI とは併用不可。v1.3.0 から | `[]` |
 | `defaultRegion` | `regions` があるとき、どの領域にも入らないセルのセルゾーン名（流体） | `fluid` |
 | `defaultRegionType` | `defaultRegion` の種類（`regionProperties` に書く。固体の母材に流路を通すなら `solid`。v1.3.1 から） | `fluid` |
 | `writeRegionProperties` | `regions` があるとき `constant/regionProperties` を書く。cutmesh が書いたファイルだけを更新し、手で書いたファイルは残す（v1.3.1 から） | `true` |
@@ -505,11 +505,14 @@ REPAIR: domain STL: removed 20 zero-area triangles, 50 duplicated triangles (one
 ## 既知の制約
 
 - 二重面（同じ位置に向きの逆な三角形の対）で表した厚さゼロの仕切板は、STL の修復で取り除かれる（`zero-thickness membranes`。パッチにならず、両側の流体はつながる）。板は厚さを持たせる。厚さゼロのバッフルは、計画（[#68](https://github.com/mmer547/cutmesh/issues/68)）の改修アイデアにあり、版はまだ決まっていない（[#83](https://github.com/mmer547/cutmesh/issues/83)）
-- `fillThinGaps`・`fillThinWalls`・`thinCutCells` は直交格子のベースのみ。円筒ベースで指定すると警告を出して使わない（[#84](https://github.com/mmer547/cutmesh/issues/84)）
+- `fillThinGaps`・`fillThinWalls`・`thinCutCells` は直交格子のベースのみ。円筒ベースで指定すると警告を出して使わない（[#84](https://github.com/mmer547/cutmesh/issues/84)）。
+  同軸の環状の隙間と薄い円筒の壁で測ると、円筒ベースは、その場のセル寸法 h に対して隙間が h より狭いと
+  閉じることがあり（体積の警告が出る）、厚さ h/4 の壁は越えてつながる（リーク検査が警告する）。表面を
+  1 段細かくして隙間 0.6 h・壁 0.5 h 以上にすると、測った全部の組み合わせで隙間が開き、つながりもなかった
 - STLは水密（閉じた・向きの揃った）である必要あり。面積 0 や重複した三角形は読み込み時に除くが（ログに `REPAIR:`）、開いた辺・自己交差は直さない（開いた辺は警告、自己交差は体積チェックの警告で分かることが多い）
 - セルより薄い形状（薄翼・バッフル板）は、その厚さ程度まで細分化が必要
 - セルより薄い流体の隙間は、閉じないように扱う: 格子の面の間を通る隙間は `fillThinGaps` で細分化し、頂点の面が中を通る隙間では、スナップで壁に寄せるとセルが流体の頂点を失う場合に、その頂点を隙間の中央へ動かす（壁に近すぎて中央へ動かせない頂点は、そのままスナップする）。円筒ベースでは `fillThinGaps` は未対応
-- セルより薄い固体の壁は、消えないように扱う（消えると両側の流体がつながり、計算が破綻する）: 角の頂点が壁に入らないセルは `fillThinWalls` で細分化し、固体側の頂点がスナップで両面に寄せられてセルが固体の頂点を失う場合は、その頂点を壁の厚みの中央へ動かす。固体の角を持つセルでも、薄い壁が別の壁と交わる所（天井の下の板など）で流体の角どうしの間に壁があれば分割する。それでも残るつながりは `checkLeaks` の警告で分かる（`python -m cutmesh.diagnose meshDict.json [CASE]` で既存のメッシュも検査できる）。壁の自由端（固体が突き出した特徴線）がセルの範囲内にある線は、端を回ってもセル 1 つ以内でつながるので数えない。壁と別の壁が交わる入隅では、面取りが残ることがある
+- セルより薄い固体の壁は、消えないように扱う（消えると両側の流体がつながり、計算が破綻する）: 角の頂点が壁に入らないセルは `fillThinWalls` で細分化し、固体側の頂点がスナップで両面に寄せられてセルが固体の頂点を失う場合は、その頂点を壁の厚みの中央へ動かす。固体の角を持つセルでも、流体の角どうしの間に壁があれば分割する（薄い壁が別の壁と交わる所（天井の下の板など）や、曲がった薄い壁がセルを横切って両側に流体の角がある所）。頂点がすべて STL 上にあるセル（厚さがちょうどセル 1 つの壁の中に収まったセル）は、中心が固体なら除く（[#91](https://github.com/mmer547/cutmesh/issues/91)）。直交格子でも、細分化しない所（ベースのセル）の厚さ h/2 程度の曲がった壁は、隣が細かいセルだとスナップで壁の向こう側の面へ寄せられて残ることがある。それでも残るつながりは `checkLeaks` の警告で分かる（`python -m cutmesh.diagnose meshDict.json [CASE]` で既存のメッシュも検査できる）。壁の自由端（固体が突き出した特徴線）がセルの範囲内にある線は、端を回ってもセル 1 つ以内でつながるので数えない。壁と別の壁が交わる入隅では、面取りが残ることがある
 - 円筒の縁（リム）や凹の鋭角部はセル寸法程度で面取りされる（界面としては実用上問題小）。
   凸の鋭角部は厳密カット（`exactFeatureCut`）で捉える。凸のエッジが凹のエッジや曲面と交わる所の近く
   （周りが凸でないセルの隣）は従来のカットに戻るので、面取りが残ることがある。凹の鋭角部は、固体側の節点を

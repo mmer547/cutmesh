@@ -434,11 +434,23 @@ def validate_config(cfg, log=None, layer_keys=None):
         c.err(f"defaultRegion must be a name of {REGION_NAME_RULE}, got {dflt!r}")
         dflt = "fluid"
     rg = cfg.get("regions", [])
+    region_names = set()                 # with regions: theirs and the defaultRegion
     if c.list_(rg, "regions"):
-        if rg and cfg.get("rotatingZones"):
-            c.err("regions and rotatingZones together are not supported (a rotating zone would become a"
-                  " region of its own when the mesh is split)")
+        rz = cfg.get("rotatingZones") or []
+        if rg and rz:
+            # MRF zones in the default region (#81): the regions are written to regionZones
+            # and the rotating zones stay cell zones of the default region after the split
+            ami_z = [z.get("name", f"rotatingZones[{i}]") for i, z in enumerate(rz)
+                     if isinstance(z, dict) and z.get("ami")]
+            if ami_z:
+                c.err(f"regions and sliding-mesh rotating zones (ami) together are not supported ({ami_z});"
+                      " with regions a rotating zone must be MRF (ami false)")
+            if cfg.get("defaultRegionType", "fluid") != "fluid":
+                c.err("regions with rotatingZones: the rotating zones lie in the default region, which must"
+                      " be a fluid (defaultRegionType \"fluid\")")
         seen = {dflt}
+        if rg:
+            region_names = seen
         for i, r in enumerate(rg):
             nm = f"regions[{i}]"
             if not c.dict_(r, nm):
@@ -482,6 +494,9 @@ def validate_config(cfg, log=None, layer_keys=None):
                 c.err(f"{nm}: name is required")
             elif name in seen:
                 c.err(f"{nm}: zone name {name!r} is used twice")
+            elif name in region_names:
+                # a region of that name would replace the rotating zone's cell zone
+                c.err(f"{nm}: zone name {name!r} is also the name of a region (or the defaultRegion)")
             else:
                 seen.add(name)
                 nm = f"rotatingZones[{i}] ({name!r})"

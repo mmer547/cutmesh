@@ -7,7 +7,8 @@
 # of the enthalpy flow out of the duct is off by more than 2%.
 # v1.5.0: each mesh that passes is also decomposed by cutmesh (4 parts) and checked with
 # checkMesh -parallel, and the heat-transfer run is repeated in parallel on the case cutmesh
-# writes decomposed ("decompose": {"n": 4}).
+# writes decomposed ("decompose": {"n": 4}).  #81: once more with an MRF rotor in the fluid
+# (regions with rotatingZones, split by regionZones).
 name: checkMesh
 
 on:
@@ -59,12 +60,17 @@ jobs:
         if: ${{ !cancelled() }}
         run: python benchmark/check_cht.py --docker opencfd/openfoam-default:2512 --out cht_par_out --parallel 4
 
+      - name: With an MRF rotor in the fluid (regions with rotatingZones, split by regionZones)
+        if: ${{ !cancelled() }}
+        run: python benchmark/check_cht.py --docker opencfd/openfoam-default:2512 --out cht_rot_out --rotor
+
       - name: Summary
         if: always()
         run: |
           cat checkmesh_out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
           cat cht_out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
           cat cht_par_out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          cat cht_rot_out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Keep the logs
         if: always()
@@ -80,4 +86,7 @@ jobs:
             cht_par_out/summary.md
             cht_par_out/case/log.*
             cht_out/case/log.*
+            cht_rot_out/*.log
+            cht_rot_out/summary.md
+            cht_rot_out/case/log.*
           if-no-files-found: ignore

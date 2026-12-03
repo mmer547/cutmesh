@@ -136,15 +136,18 @@ def write_label_list(d, obj, arr, fmt="binary"):
 
 
 def write_polymesh(case_dir, points, faces, owner, neighbour, patches,
-                   cell_zones=None, face_zones=None, fmt="binary"):
+                   cell_zones=None, face_zones=None, fmt="binary", region_zones=None):
     """faces: list of vertex-id lists or CSR (sizes, flat vertex ids); internal faces first,
     then patches in order.  patches: list of dict(name, type, startFace, nFaces).
-    fmt: "binary" (default) or "ascii" for points / faces / owner / neighbour."""
+    fmt: "binary" (default) or "ascii" for points / faces / owner / neighbour.
+    region_zones: the regions as cell zones in a file of their own (regionZones), for a mesh
+    with both regions and rotating zones: splitMeshRegions -cellZonesFileOnly regionZones
+    splits by the regions and keeps the rotating zones (cellZones) in the region meshes."""
     if fmt not in FORMATS:
         raise ValueError(f"writeFormat must be one of {FORMATS}, got {fmt!r}")
     d = os.path.join(case_dir, "constant", "polyMesh")
     os.makedirs(d, exist_ok=True)
-    for fn in ("cellZones", "faceZones", "pointZones", "sets"):
+    for fn in ("cellZones", "faceZones", "pointZones", "sets", "regionZones"):
         p = os.path.join(d, fn)
         if os.path.isfile(p):
             os.remove(p)
@@ -175,14 +178,15 @@ def write_polymesh(case_dir, points, faces, owner, neighbour, patches,
                 f.write(f"        {k:<15} {v};\n")
             f.write("    }\n")
         f.write(")\n")
-    if cell_zones:
-        with _open(d, "cellZones", "regIOobject") as f:
-            f.write(f"{len(cell_zones)}\n(\n")
-            for name, cells in cell_zones.items():
-                f.write(f"{name}\n{{\n    type cellZone;\ncellLabels      List<label> ")
-                _label_list(f, cells)
-                f.write(";\n}\n")
-            f.write(")\n")
+    for obj, zones in (("cellZones", cell_zones), ("regionZones", region_zones)):
+        if zones:
+            with _open(d, obj, "regIOobject") as f:
+                f.write(f"{len(zones)}\n(\n")
+                for name, cells in zones.items():
+                    f.write(f"{name}\n{{\n    type cellZone;\ncellLabels      List<label> ")
+                    _label_list(f, cells)
+                    f.write(";\n}\n")
+                f.write(")\n")
     if face_zones:
         with _open(d, "faceZones", "regIOobject") as f:
             f.write(f"{len(face_zones)}\n(\n")

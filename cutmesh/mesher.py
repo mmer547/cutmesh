@@ -345,11 +345,16 @@ def check_zone_overlap(zones, spacing):
                     p = p[d > tol]
                 if len(p):
                     q = p[0]
-                    probs.append(f"rotating zones {x['name']!r} and {y['name']!r} overlap"
-                                 f" (e.g. at ({q[0]:.6g} {q[1]:.6g} {q[2]:.6g}))")
+                    kinds = {x.get("kind", "rotating"), y.get("kind", "rotating")}
+                    what = ("regions" if kinds == {"region"} else "rotating zones" if kinds == {"rotating"}
+                            else "rotating zone and region")
+                    probs.append(f"{what} {x['name']!r} and {y['name']!r} overlap"
+                                 f" (e.g. at ({q[0]:.6g} {q[1]:.6g} {q[2]:.6g}))"
+                                 + (" - a rotating zone must lie in the default region (defaultRegion),"
+                                    " outside the regions" if len(kinds) == 2 else ""))
                     break
     if probs:
-        raise ConfigError("meshDict: " + "; ".join(probs) + " - rotating zones must not overlap")
+        raise ConfigError("meshDict: " + "; ".join(probs) + " - rotating zones and regions must not overlap")
 
 
 def _newell(P):
@@ -2108,8 +2113,10 @@ def _thin_wall_cells(dom, c, h, cache=None):
       entered and left again with opposite normals (the two faces of a wall; a convex
       edge of the solid, poking into the cell, has its face normals at 90 degrees or less
       and does not count), or
-    - some corners in the solid, but two fluid corners joined by fluid cell edges have
-      such a wall between them (a thin wall meeting another wall: a fin under a ceiling).
+    - some corners in the solid, but two fluid corners have such a wall between them:
+      joined by fluid cell edges (a thin wall meeting another wall: a fin under a ceiling),
+      or apart, on the two sides of a wall with solid corners in it (a curved wall about a
+      cell thick: the cut keeps one cell, which spans the wall and joins the two sides, #91).
     cache: dom.point_cache() for the corner distances"""
     D = np.array([d for d in itertools.product((-1, 0, 1), repeat=3)
                   if any(d) and next(x for x in d if x) > 0], float)            # 13
@@ -2145,21 +2152,15 @@ def _thin_wall_cells(dom, c, h, cache=None):
         B = (c[idx][:, None, :] + 0.5 * h[idx][:, None, None] * D[None]).reshape(-1, 3)
         hit = np.nonzero(_through_wall_segments(dom, A, B))[0] // len(D)
         out[idx[hit]] = True
-    # corners in the solid, but two fluid corners joined by fluid cell edges (the cut
-    # keeps them in one cell) with a wall between them
+    # corners in the solid, but two fluid corners with a wall between them: the cut keeps
+    # the fluid of the cell in one cell, whether the two corners are joined by fluid cell
+    # edges or apart with solid corners between them
     idx = np.flatnonzero(near & solid.any(1) & (fluid.sum(1) >= 2))
     if not len(idx):
         return out
     fl = fluid[idx]
-    lab = np.where(fl, np.arange(8)[None], 8)
-    for _ in range(4):                                   # components over the 12 cube edges
-        for a, b in _CUBE_EDGES:
-            j = fl[:, a] & fl[:, b]
-            m = np.minimum(lab[j, a], lab[j, b])
-            lab[j, a] = m
-            lab[j, b] = m
     ci, cj = _CORNER_PAIRS[:, 0], _CORNER_PAIRS[:, 1]
-    sel = fl[:, ci] & fl[:, cj] & (lab[:, ci] == lab[:, cj])
+    sel = fl[:, ci] & fl[:, cj]
     cell, pr = np.nonzero(sel)
     if not len(cell):
         return out
@@ -2375,6 +2376,22 @@ def _thin_gap_py(dom, p, into, tg, eps, max_steps=512):
         t[act] += np.maximum(d, eps)
         act = act[t[act] < tg]
     return thin, len(act)
+
+
+def _all_zero_leaves(dom, cls, neg, vptr, pts, fverts):
+    """(leaves classified fluid with every vertex on the STL, which of them have the centre in
+    the solid).  phi is 0 at every vertex of a leaf lying in a wall exactly a cell thick whose
+    two faces pass through its vertices (a curved wall touching the vertex planes):
+    classify_leaves keeps it as fluid (no vertex > 0), and in the wall it joins the fluid on
+    the two sides (#91).  Such a leaf is solid when its centre is.  neg: per leaf, some
+    vertex with phi < 0; vptr, fverts: the leaves' vertices (CSR into pts)"""
+    allz = np.flatnonzero((cls < 0) & ~neg)
+    if not len(allz):
+        return allz, np.zeros(0, bool)
+    k = vptr[allz + 1] - vptr[allz]
+    occ = np.repeat(vptr[allz], k) + (np.arange(k.sum()) - np.repeat(np.cumsum(k) - k, k))
+    cen = np.add.reduceat(pts[fverts[occ]], np.r_[0, np.cumsum(k)[:-1]]) / k[:, None]
+    return allz, ~dom.inside(cen)
 
 
 @paused_gc
@@ -3183,6 +3200,12 @@ def generate(cfg, log=print):
     # Uncut leaves stay in flat arrays ("bulk"); only cut cells become python pieces.
     signs_d = face_signs(phi_d)
     cls = classify_leaves(phi_d, np.arange(nleaf), signs_d)
+    # a leaf with every vertex on the STL is fluid or solid by its centre (#91)
+    allz, in_wall = _all_zero_leaves(dom, cls, cell_any(signs_d[0] > 0), leaf_vptr_full, pts, fverts)
+    if in_wall.any():
+        cls[allz[in_wall]] = 1
+        log(f"cells with every vertex on the STL: {int(in_wall.sum())} with the centre in the solid dropped"
+            f" (a wall a cell thick), {int((~in_wall).sum())} kept")
     face_fluid, nre = faces_on_plane(dom, dom_feat, pts, phi_d, signs_d, fptr, fverts, f_key, f_cell, cls, csize,
                                      cptr)
     if face_fluid:
@@ -4089,11 +4112,25 @@ def generate(cfg, log=print):
         zn = cell_zone[i_nei] == zi
         fz = np.nonzero(zo != zn)[0]
         face_zones[z["name"] + "_interface"] = (fz, ~zo[fz])   # flip: normal points into zone
+    region_zones = None
     if any(z.get("kind") == "region" for z in zones):
         # every cell in a region's zone (splitMeshRegions -cellZonesOnly): the rest is the
         # default region
-        cell_zones[cfg["defaultRegion"]] = np.nonzero(cell_zone < 0)[0]
-        log("regions: " + ", ".join(f"{n} {len(c)} cells" for n, c in cell_zones.items()))
+        rot = [zi for zi, z in enumerate(zones) if z.get("kind") == "rotating"]
+        if rot:
+            # rotating zones (MRF) in the default region (#81): the regions go to a file of
+            # their own (regionZones, the rotating cells in the default region) and cellZones
+            # keeps the rotating zones, which splitMeshRegions -cellZonesFileOnly regionZones
+            # carries into the region meshes
+            dflt = (cell_zone < 0) | np.isin(cell_zone, rot)
+            region_zones = {z["name"]: cell_zones.pop(z["name"]) for z in zones if z.get("kind") == "region"}
+            region_zones[cfg["defaultRegion"]] = np.nonzero(dflt)[0]
+            log("regions: " + ", ".join(f"{n} {len(c)} cells" for n, c in region_zones.items())
+                + "; rotating zones in " + cfg["defaultRegion"] + ": "
+                + ", ".join(f"{n} {len(c)} cells" for n, c in cell_zones.items()))
+        else:
+            cell_zones[cfg["defaultRegion"]] = np.nonzero(cell_zone < 0)[0]
+            log("regions: " + ", ".join(f"{n} {len(c)} cells" for n, c in cell_zones.items()))
 
     T.mark("zones")
     # ------------------------------------------------------------ compact points
@@ -4117,7 +4154,7 @@ def generate(cfg, log=print):
             log(f"leak check: {lst['atWallEnds']} lines through a wall next to its free end not counted"
                 " (the fluid meets around the end within the cell)")
         if nw:
-            log(f"WARNING: leak check: {nw} cell-to-face lines cross a solid wall (fluid on both"
+            log(f"WARNING: leak check: {nw} lines within cells cross a solid wall (fluid on both"
                 f" sides joined; refine there), e.g. at " + ", ".join(
                     "(" + " ".join(f"{v:.6g}" for v in x) + ")" for x in Xw[:5]))
             if walls_last_pass:
@@ -4131,7 +4168,7 @@ def generate(cfg, log=print):
     else:
         geom = None
     return dict(points=Pout, faces=faces, owner=owner, neighbour=neighbour, patches=patches,
-                cell_zones=cell_zones, face_zones=face_zones, zones=zones, timer=T,
+                cell_zones=cell_zones, face_zones=face_zones, region_zones=region_zones, zones=zones, timer=T,
                 cell_zone=cell_zone, leaves=leaves_total, geometry=geom)
 
 
@@ -4195,15 +4232,36 @@ def run(config_path, case_dir=None, log=print, check=True):
     ff = quality.FlatFaces(R["faces"]) if (check or cfg["writeFormat"] == "binary") else None
     write_polymesh(case_dir, R["points"], (ff.n, ff.v) if cfg["writeFormat"] == "binary" else R["faces"],
                    R["owner"], R["neighbour"], R["patches"],
-                   R["cell_zones"], R["face_zones"], fmt=cfg["writeFormat"])
+                   R["cell_zones"], R["face_zones"], fmt=cfg["writeFormat"], region_zones=R.get("region_zones"))
     mrf_z = [z for z in R["zones"] if not z["ami"] and z.get("kind", "rotating") == "rotating"]
     reg_z = [z for z in R["zones"] if z.get("kind") == "region"]
     if reg_z:
+        split = ("splitMeshRegions -cellZonesFileOnly regionZones" if R.get("region_zones")
+                 else "splitMeshRegions -cellZonesOnly")
         if cfg["writeRegionProperties"]:
-            write_region_properties(case_dir, cfg["defaultRegion"], reg_z, cfg["defaultRegionType"], log)
+            write_region_properties(case_dir, cfg["defaultRegion"], reg_z, cfg["defaultRegionType"], log, split)
         else:
-            log("regions: constant/regionProperties not written (writeRegionProperties false); split with"
-                " splitMeshRegions -cellZonesOnly")
+            log("regions: constant/regionProperties not written (writeRegionProperties false); split with "
+                + split)
+        from .ami import _zones_in
+        dr = cfg["defaultRegion"]
+        rp = os.path.join(case_dir, "constant", dr, "MRFProperties")
+        if R.get("region_zones") and mrf_z:
+            # the rotating zones stay cell zones of the default region after the split: its
+            # MRFProperties is where the solver of the region reads it
+            if cfg["writeMRFProperties"]:
+                found = _zones_in(rp)
+                if found is None or found[1]:
+                    write_mrf(case_dir, mrf_z, region=dr)
+                    log(f"regions: rotating zones {[z['name'] for z in mrf_z]} in {dr}: wrote"
+                        f" constant/{dr}/MRFProperties (the zones stay cell zones of {dr} after the split)")
+                else:
+                    log(f"regions: constant/{dr}/MRFProperties kept (not written by cutmesh)")
+        else:
+            found = _zones_in(rp)
+            if found is not None and found[1]:
+                os.remove(rp)
+                log(f"constant/{dr}/MRFProperties: removed (left from an earlier run; no rotating zones in {dr})")
     else:
         tidy_region_properties(case_dir, log)
     if cfg["writeMRFProperties"] and mrf_z:
@@ -4363,7 +4421,8 @@ def region_properties_names(text):
     return {n for grp in re.findall(r"\b\w+\s*\(([^()]*)\)", text) for n in grp.split()}
 
 
-def write_region_properties(case_dir, default, regions, default_type="fluid", log=print):
+def write_region_properties(case_dir, default, regions, default_type="fluid", log=print,
+                            split="splitMeshRegions -cellZonesOnly"):
     """constant/regionProperties of a multi-region case (chtMultiRegionFoam): the regions by
     type, the default region of default_type.  A file cutmesh wrote is replaced; one the
     user wrote (without cutmesh's mark) is kept, with a warning when it does not name every
@@ -4385,8 +4444,7 @@ def write_region_properties(case_dir, default, regions, default_type="fluid", lo
     rt[default] = default_type
     fluid = [n for n in names if rt[n] == "fluid"]
     solid = [n for n in names if rt[n] == "solid"]
-    log(f"regions: wrote constant/regionProperties (fluid {fluid}, solid {solid}); split with"
-        " splitMeshRegions -cellZonesOnly")
+    log(f"regions: wrote constant/regionProperties (fluid {fluid}, solid {solid}); split with {split}")
     with open(p, "w") as f:
         f.write("""FoamFile
 {
@@ -4395,7 +4453,7 @@ def write_region_properties(case_dir, default, regions, default_type="fluid", lo
     location    "constant";
     object      regionProperties;
 }
-// generated by cutmesh: the cell zones of the mesh by type (splitMeshRegions -cellZonesOnly
+// generated by cutmesh: the cell zones of the mesh by type (""" + split + """
 // makes them regions)
 
 regions
@@ -4407,15 +4465,18 @@ regions
     return True
 
 
-def write_mrf(case_dir, zones):
-    d = os.path.join(case_dir, "constant")
+def write_mrf(case_dir, zones, region=None):
+    """constant/MRFProperties (constant/<region>/MRFProperties for the region the zones lie
+    in after splitMeshRegions)"""
+    loc = "constant" + (f"/{region}" if region else "")
+    d = os.path.join(case_dir, *loc.split("/"))
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "MRFProperties"), "w") as f:
         f.write("""FoamFile
 {
     format      ascii;
     class       dictionary;
-    location    "constant";
+    location    \"""" + loc + """\";
     object      MRFProperties;
 }
 // generated by cutmesh - set omega and nonRotatingPatches for your case

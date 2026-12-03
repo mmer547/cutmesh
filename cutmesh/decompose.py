@@ -259,6 +259,7 @@ def decompose(R, n, groups=None, method="auto"):
     pn[:nI] = proc[nei]
     patches = R["patches"]
     cz = R.get("cell_zones") or {}
+    rz = R.get("region_zones") or {}
     fz = R.get("face_zones") or {}
     parts = []
     for p in range(n):
@@ -295,6 +296,7 @@ def decompose(R, n, groups=None, method="auto"):
         flipped = np.zeros(nF, bool)
         flipped[F[flip]] = True
         zc = {name: cmap[c][cmap[c] >= 0] for name, c in cz.items()}
+        zr = {name: cmap[c][cmap[c] >= 0] for name, c in rz.items()}
         zf = {}
         for name, (fl, fp) in fz.items():
             fl = np.asarray(fl, np.int64)
@@ -302,7 +304,7 @@ def decompose(R, n, groups=None, method="auto"):
             keep = fmap[fl] >= 0
             zf[name] = (fmap[fl[keep]], fp[keep] ^ flipped[fl[keep]])
         parts.append(dict(points=np.asarray(R["points"])[pts], faces=(sizes, flat_l.reshape(-1)),
-                          owner=own_l, neighbour=nei_l, patches=out_p, cell_zones=zc, face_zones=zf,
+                          owner=own_l, neighbour=nei_l, patches=out_p, cell_zones=zc, face_zones=zf, region_zones=zr,
                           cellProcAddressing=cells, pointProcAddressing=pts,
                           faceProcAddressing=np.where(flip, -(F + 1), F + 1),
                           boundaryProcAddressing=np.array(list(range(len(patches)))
@@ -317,7 +319,7 @@ def write_decomposed(case_dir, R, n, fmt="binary", groups=None, method="auto", l
     for p, m in enumerate(parts):
         d = os.path.join(case_dir, f"processor{p}")
         write_polymesh(d, m["points"], m["faces"], m["owner"], m["neighbour"], m["patches"],
-                       m["cell_zones"], m["face_zones"], fmt=fmt)
+                       m["cell_zones"], m["face_zones"], fmt=fmt, region_zones=m["region_zones"])
         pm = os.path.join(d, "constant", "polyMesh")
         for k in ("cellProcAddressing", "faceProcAddressing", "pointProcAddressing", "boundaryProcAddressing"):
             write_label_list(pm, k, m[k], fmt)
@@ -338,7 +340,7 @@ def region_groups(R, zones, default):
     reg = [z["name"] for z in zones if z.get("kind") == "region"]
     if not reg:
         return None
-    cz = R.get("cell_zones") or {}
+    cz = R.get("region_zones") or R.get("cell_zones") or {}
     return [cz[k] for k in reg + [default] if k in cz]
 
 
@@ -369,8 +371,9 @@ def main(argv=None):
               " or a mesh decomposePar wrote); remove the processor directories first", file=sys.stderr)
         return 1
     groups = None
-    if balance and M.get("cell_zones") and os.path.exists(os.path.join(case, "constant", "regionProperties")):
-        groups = list(M["cell_zones"].values())
+    regs = M.get("region_zones") or M.get("cell_zones")
+    if balance and regs and os.path.exists(os.path.join(case, "constant", "regionProperties")):
+        groups = list(regs.values())
     write_decomposed(case, M, n, fmt or M.get("format", "binary"), groups, method)
     return 0
 

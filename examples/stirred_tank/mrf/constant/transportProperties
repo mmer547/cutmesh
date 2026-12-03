@@ -1,0 +1,11 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      transportProperties;
+}
+
+// a viscous liquid: Reynolds number N D^2 / nu = 5 * 0.1^2 / 1e-3 = 50 (laminar)
+transportModel  Newtonian;
+nu              1e-3;

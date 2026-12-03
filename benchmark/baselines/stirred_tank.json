@@ -1,0 +1,238 @@
+{
+ "gap_mm": 2.0,
+ "omega": 31.416,
+ "nu": 0.001,
+ "grids": {
+  "coarse": {
+   "h0": 0.02,
+   "cells": 131941,
+   "meshSeconds": 3.1735358238220215,
+   "gap": {
+    "rays": 140,
+    "closed": 0,
+    "belowTarget": 0,
+    "cellsMin": 2,
+    "cellsMedian": 2.5,
+    "cellsMax": 3,
+    "widthRatioMin": 0.9977603684631583,
+    "widthRatioMedian": 0.9981440102307175
+   },
+   "checkMesh": {
+    "ok": false,
+    "failed": [
+     "Max skewness = 4.553677241, 2 highly skew faces detected which may impair the quality of the results"
+    ],
+    "cells": 131941,
+    "nonOrthoMax": 63.35532925,
+    "nonOrthoAvg": 12.31475126,
+    "skewMax": 4.553677241
+   },
+   "solver": {
+    "iterations": 649,
+    "residualControl": true,
+    "executionTime": 82.31,
+    "torque": 0.25997311481,
+    "torquePressure": 0.18012782373,
+    "torqueViscous": 0.079845291079,
+    "fatal": false,
+    "torqueTailVariation": 3.0276207628321373e-07,
+    "converged": true,
+    "wallSeconds": 91.44151782989502,
+    "returnCode": 0
+   }
+  },
+  "medium": {
+   "h0": 0.014142135623730949,
+   "cells": 316768,
+   "meshSeconds": 6.488905668258667,
+   "gap": {
+    "rays": 140,
+    "closed": 0,
+    "belowTarget": 0,
+    "cellsMin": 2,
+    "cellsMedian": 3.0,
+    "cellsMax": 4,
+    "widthRatioMin": 0.9982174578530619,
+    "widthRatioMedian": 0.9983982161857458
+   },
+   "checkMesh": {
+    "ok": true,
+    "failed": [],
+    "cells": 316768,
+    "nonOrthoMax": 66.30887259,
+    "nonOrthoAvg": 11.15588061,
+    "skewMax": 3.306561489
+   },
+   "solver": {
+    "iterations": 1058,
+    "residualControl": true,
+    "executionTime": 292.7,
+    "torque": 0.26308097518,
+    "torquePressure": 0.17880688535,
+    "torqueViscous": 0.084274089835,
+    "fatal": false,
+    "torqueTailVariation": 1.4088818082416043e-06,
+    "converged": true,
+    "wallSeconds": 300.35132479667664,
+    "returnCode": 0
+   }
+  },
+  "fine": {
+   "h0": 0.01,
+   "cells": 674564,
+   "meshSeconds": 13.828911781311035,
+   "gap": {
+    "rays": 140,
+    "closed": 0,
+    "belowTarget": 0,
+    "cellsMin": 3,
+    "cellsMedian": 4.0,
+    "cellsMax": 5,
+    "widthRatioMin": 0.9987157406041394,
+    "widthRatioMedian": 0.9989667124530361
+   },
+   "checkMesh": {
+    "ok": true,
+    "failed": [],
+    "cells": 674564,
+    "nonOrthoMax": 65.00985944,
+    "nonOrthoAvg": 11.06610466,
+    "skewMax": 3.585139533
+   },
+   "solver": {
+    "iterations": 1438,
+    "residualControl": true,
+    "executionTime": 853.08,
+    "torque": 0.26685309307,
+    "torquePressure": 0.18625455523,
+    "torqueViscous": 0.080598537833,
+    "fatal": false,
+    "torqueTailVariation": 4.98701358239308e-07,
+    "converged": true,
+    "wallSeconds": 870.1398124694824,
+    "returnCode": 0
+   }
+  },
+  "finer": {
+   "h0": 0.0070710678118654745,
+   "cells": 1398755,
+   "meshSeconds": 28.966693878173828,
+   "gap": {
+    "rays": 140,
+    "closed": 0,
+    "belowTarget": 0,
+    "cellsMin": 5,
+    "cellsMedian": 5.0,
+    "cellsMax": 6,
+    "widthRatioMin": 0.9990647622582882,
+    "widthRatioMedian": 0.9991056544747423
+   },
+   "checkMesh": {
+    "ok": true,
+    "failed": [],
+    "cells": 1398755,
+    "nonOrthoMax": 64.96950164,
+    "nonOrthoAvg": 10.57090883,
+    "skewMax": 3.346146477
+   },
+   "solver": {
+    "iterations": 1902,
+    "residualControl": true,
+    "executionTime": 2908.85,
+    "torque": 0.26769464662,
+    "torquePressure": 0.1874832284,
+    "torqueViscous": 0.080211418222,
+    "fatal": false,
+    "torqueTailVariation": 9.580692152549076e-07,
+    "converged": true,
+    "wallSeconds": 3049.455649614334,
+    "returnCode": 0
+   }
+  },
+  "medium_autogap": {
+   "h0": 0.014142135623730949,
+   "cells": 348552,
+   "meshSeconds": 16.117061614990234,
+   "gap": {
+    "rays": 140,
+    "closed": 0,
+    "belowTarget": 0,
+    "cellsMin": 5,
+    "cellsMedian": 5.0,
+    "cellsMax": 6,
+    "widthRatioMin": 0.9990647622582882,
+    "widthRatioMedian": 0.9991056544747423
+   },
+   "checkMesh": {
+    "ok": true,
+    "failed": [],
+    "cells": 348552,
+    "nonOrthoMax": 66.30887259,
+    "nonOrthoAvg": 11.43945888,
+    "skewMax": 3.306561489
+   },
+   "solver": {
+    "iterations": 1058,
+    "residualControl": true,
+    "executionTime": 311.16,
+    "torque": 0.26650620522,
+    "torquePressure": 0.18350546386,
+    "torqueViscous": 0.083000741361,
+    "fatal": false,
+    "torqueTailVariation": 1.4192540082704368e-06,
+    "converged": true,
+    "wallSeconds": 318.29681944847107,
+    "returnCode": 0
+   }
+  },
+  "coarse_l3": {
+   "h0": 0.02,
+   "cells": 52835,
+   "meshSeconds": 1.492781162261963,
+   "gap": {
+    "rays": 140,
+    "closed": 8,
+    "belowTarget": 19,
+    "cellsMin": 0,
+    "cellsMedian": 2.0,
+    "cellsMax": 3,
+    "widthRatioMin": 0.4304966399459298,
+    "widthRatioMedian": 0.9974704942020746
+   },
+   "checkMesh": {
+    "ok": true,
+    "failed": [],
+    "cells": 52835,
+    "nonOrthoMax": 64.87936938,
+    "nonOrthoAvg": 12.15082277,
+    "skewMax": 3.093242645
+   },
+   "solver": {
+    "iterations": 382,
+    "residualControl": true,
+    "executionTime": 16.83,
+    "torque": 0.21789013942,
+    "torquePressure": 0.17387872428,
+    "torqueViscous": 0.044011415141,
+    "fatal": false,
+    "torqueTailVariation": 8.320248014288753e-07,
+    "converged": true,
+    "wallSeconds": 18.874836444854736,
+    "returnCode": 0
+   }
+  }
+ },
+ "richardson": {
+  "coarse,medium,fine": {
+   "order": -0.5589061549791855,
+   "extrapolated": null,
+   "gciFine": null
+  },
+  "medium,fine,finer": {
+   "order": 4.328495567305016,
+   "extrapolated": 0.26793631078271807,
+   "gciFine": 0.001128450670238534
+  }
+ },
+ "_comment": "python benchmark/stirred_tank_bench.py --grids coarse,medium,fine,finer,medium_autogap,coarse_l3 (2026-12-03, 4 cores, Rust extension, OpenFOAM v2512 in docker); the rays are left out"
+}

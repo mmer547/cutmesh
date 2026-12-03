@@ -245,7 +245,8 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <li><code>domain</code> は全領域を合わせた外形です（流体と固体の両方を含む閉曲面）。</li>
   <li>領域の形は <code>stl</code>（閉曲面）、<code>cylinder</code>、<code>box</code> のどれか 1 つです。<code>type</code> は <code>solid</code>（既定）か <code>fluid</code> で、<code>regionProperties</code> に書かれます。</li>
   <li>領域名と <code>defaultRegion</code> は、英字・数字・<code>_</code>・<code>-</code> で、英字か <code>_</code> で始まる名前にします（OpenFOAM の辞書、フォルダー名、パッチ名になるため）。</li>
-  <li>領域どうしは重ねられません（入れ子も不可）。<code>rotatingZones</code> とは一緒に使えません（分割すると回転ゾーンが別の領域になるため）。</li>
+  <li>領域どうしは重ねられません（入れ子も不可）。</li>
+  <li>MRF の <code>rotatingZones</code>（<code>ami</code> なし）は、既定の領域（<code>defaultRegion</code>、<code>defaultRegionType</code> は <code>fluid</code>）の中に置けます（冷却ジャケット付きの撹拌槽など。未リリース）。このとき cutmesh は領域を <code>constant/polyMesh/regionZones</code>（回転域のセルは既定の領域に含める）に、回転域を <code>cellZones</code> に書きます。<code>splitMeshRegions -cellZonesFileOnly regionZones -overwrite</code> で分けると、回転域は流体の領域のセルゾーンとして残ります。<code>MRFProperties</code> は <code>constant/MRFProperties</code> と、流体の領域が読む <code>constant/&lt;defaultRegion&gt;/MRFProperties</code> の両方に書きます。回転域が名前付きの領域に重なるとエラーです。スライディングメッシュ（<code>ami</code>）とは一緒に使えません。</li>
   <li><code>regions</code> を外して同じケースに作り直すと、前回 cutmesh が書いた <code>regionProperties</code> は消します（自分で書いたファイルは消さずに警告します）。</li>
   <li><code>regionProperties</code> は、cutmesh が書いたものだけを更新します。自分で書いた（手直しした）ファイルはそのまま残し、領域の名前が足りなければ警告します（v1.3.1 から。それまでは上書きしていました）。書かせたくなければ <code>"writeRegionProperties": false</code> にします。</li>
   <li><code>defaultRegionType</code> は残りの領域（<code>defaultRegion</code>）の種類で、既定は <code>fluid</code> です。固体の母材に流路を通す場合は <code>"solid"</code> にし、流路を <code>"type": "fluid"</code> の領域にします（v1.3.1 から）。</li>
@@ -544,7 +545,7 @@ python benchmark/run_bench.py benchmark/suites/synthetic.json [オプション]<
   <li>STL は水密（閉じた・向きの揃った）である必要がある。開いた辺・自己交差は直さない（開いた辺は警告、自己交差は体積チェックの警告で分かることが多い）。</li>
   <li>セルより薄い形状（薄翼・バッフル板）は、その厚さ程度まで細分化が必要。</li>
   <li>二重面（同じ位置に向きの逆な三角形の対）で表した厚さゼロの仕切板は、STL の修復で取り除かれる（ログに <code>zero-thickness membranes</code> と出る。パッチにならず、両側の流体はつながる）。板は厚さを持たせて STL に入れる。厚さゼロのバッフルを別の入力として扱うことは、計画（<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>）の改修アイデアにあり、版はまだ決まっていない（<a href="https://github.com/mmer547/cutmesh/issues/83">#83</a>）。</li>
-  <li><code>fillThinGaps</code>・<code>fillThinWalls</code>・<code>thinCutCells</code> は直交格子のベースだけで働く。円筒ベースで指定すると警告を出して使わない（狭い隙間や薄い壁は <code>surfaceRefinement</code> や <code>gapRefinement</code> で細かくする。<a href="https://github.com/mmer547/cutmesh/issues/84">#84</a>）。</li>
+  <li><code>fillThinGaps</code>・<code>fillThinWalls</code>・<code>thinCutCells</code> は直交格子のベースだけで働く。円筒ベースで指定すると警告を出して使わない（狭い隙間や薄い壁は <code>surfaceRefinement</code> や <code>gapRefinement</code> で細かくする。<a href="https://github.com/mmer547/cutmesh/issues/84">#84</a>）。同軸の環状の隙間と薄い円筒の壁で測ると、円筒ベースは、その場のセル寸法 h に対して隙間が h より狭いと閉じることがあり（体積の警告が出る）、厚さ h/4 の壁は越えてつながる（リーク検査が警告する）。表面を 1 段細かくして隙間 0.6 h・壁 0.5 h 以上にすると、測った全部の組み合わせで隙間が開き、つながりもなかった。</li>
   <li>壁と別の壁が交わる入隅や円筒の縁は、セル寸法程度で面取りされることがある。凸の鋭角エッジは厳密カットで捉えるが、凹のエッジや曲面と交わる所の近くでは面取りが残ることがある。</li>
   <li>厚さ方向に 1 セルの 2D のメッシュ（前後の面を <code>empty</code>）では、<code>fillThinGaps</code>・<code>fillThinWalls</code>・<code>thinCutCells</code> を 0 にし、領域の厚さを <code>baseCellSize</code>、細分化レベルを 0 にする（分割すると厚さ方向にも点が増える）。</li>
   <li>歪度 &gt; 4 の境界面が少数残ることがある（checkMesh では 1 項目の失敗になる可能性がある）。</li>

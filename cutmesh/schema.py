@@ -350,10 +350,13 @@ def _top(D):
 
     add("regions", _p("array", (
         "名前付き領域（固体・ヒーターなど）のリスト。メッシュは領域の境界に沿い、各領域と残り（defaultRegion）"
-        "がセルゾーンになる（splitMeshRegions -cellZonesOnly で分割できる）。領域どうしは重ならないこと。v1.3.0 から",
+        "がセルゾーンになる（splitMeshRegions -cellZonesOnly で分割できる）。領域どうしは重ならないこと。"
+        "MRF の rotatingZones は既定の領域（流体）の中に置ける（領域は regionZones に書き、"
+        "splitMeshRegions -cellZonesFileOnly regionZones で分割）。v1.3.0 から",
         "List of named regions (solids, heaters). The mesh follows their surfaces; each region and the rest "
         "(defaultRegion) become cell zones, ready for splitMeshRegions -cellZonesOnly. The regions must not "
-        "overlap. Since v1.3.0",
+        "overlap. MRF rotatingZones may lie in the default region (a fluid): the regions then go to "
+        "regionZones, split with splitMeshRegions -cellZonesFileOnly regionZones. Since v1.3.0",
     ), D["regions"], group="zones", doc="regions",
         items={"type": "object", "required": ["name"], "additionalProperties": False,
                "properties": {

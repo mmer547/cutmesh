@@ -993,6 +993,16 @@ def _add_layers(mesh, spec=None, log=print):
         start += int(nb_new[k])
     newid = np.empty(len(order), np.int64); newid[order] = np.arange(len(order))
     out_cz = {zn: np.nonzero(cz == zi)[0] for zi, zn in enumerate(zone_names)}
+    out_rz = None
+    if mesh.get("region_zones"):
+        # the regions of a mesh with rotating zones (regionZones): a layer cell in the region
+        # of the cell it grew from
+        par = np.concatenate([np.arange(nC), np.repeat(own[fa], N)])
+        out_rz = {}
+        for zn, c in mesh["region_zones"].items():
+            inr = np.zeros(nC, bool)
+            inr[np.asarray(c, np.int64)] = True
+            out_rz[zn] = np.nonzero(inr[par])[0]
     out_fz = {}
     oldmap = np.full(nF, -1, np.int64)
     has_old = old_all >= 0
@@ -1016,7 +1026,7 @@ def _add_layers(mesh, spec=None, log=print):
     if nbad:
         log(f"addLayers: WARNING {nbad} invalid cells remain")
     return dict(mesh, points=P, faces=(new_n, new_v), owner=new_own, neighbour=new_nei,
-                patches=out_p, cell_zones=out_cz, face_zones=out_fz, layer_relaxed=n_relaxed,
+                patches=out_p, cell_zones=out_cz, face_zones=out_fz, region_zones=out_rz, layer_relaxed=n_relaxed,
                 layer_thickness=dict(points=W, T=T, X=P0[W]))
 
 
@@ -1055,7 +1065,7 @@ def main(argv=None):
     m = read_mesh(case)
     L = add_layers(m, spec)
     write_polymesh(out or case, L["points"], L["faces"], L["owner"], L["neighbour"], L["patches"],
-                   L["cell_zones"], L["face_zones"], fmt=fmt or m["format"])
+                   L["cell_zones"], L["face_zones"], fmt=fmt or m["format"], region_zones=L.get("region_zones"))
     if check:
         quality.check(L["points"], L["faces"], L["owner"], L["neighbour"])
     return 0

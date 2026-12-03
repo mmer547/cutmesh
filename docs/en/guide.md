@@ -56,7 +56,7 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `exactFeatureCut` | Cut cells near sharp convex edges directly with STL planes to keep off-grid edges straight. Works with `featureCaps` set to `"domain"` or `"both"`. See step 4 of [Algorithm](#algorithm). | true |
 | `patchTypes` | Patch name → type (`wall`, `patch`, etc.) | All `wall` |
 | `rotatingZones` | List of [rotating zones](#rotating-zones-rotatingzones-optional). Omit for a mesh without zones. | `[]` |
-| `regions` | Named regions (solids, heaters) `[{"name", "stl" / "cylinder" / "box", "type": "solid" / "fluid", "surfaceLevel", "volumeLevel"}]`. The mesh follows their surfaces; each region and the rest (`defaultRegion`) become cell zones, the interfaces the face zones `name_interface`, and `constant/regionProperties` is written (split with `splitMeshRegions -cellZonesOnly`). Not with `rotatingZones`. Since v1.3.0 | `[]` |
+| `regions` | Named regions (solids, heaters) `[{"name", "stl" / "cylinder" / "box", "type": "solid" / "fluid", "surfaceLevel", "volumeLevel"}]`. The mesh follows their surfaces; each region and the rest (`defaultRegion`) become cell zones, the interfaces the face zones `name_interface`, and `constant/regionProperties` is written (split with `splitMeshRegions -cellZonesOnly`). MRF `rotatingZones` may lie in the default region (a fluid): the regions are then written to `constant/polyMesh/regionZones` and split with `splitMeshRegions -cellZonesFileOnly regionZones`, and a rotating zone stays a cell zone of the fluid (unreleased). Not with AMI. Since v1.3.0 | `[]` |
 | `defaultRegion` | With `regions`: the cell zone name of the cells outside every region (a fluid) | `fluid` |
 | `defaultRegionType` | The type of `defaultRegion` in `regionProperties` (`solid` for a solid body with channels; since v1.3.1) | `fluid` |
 | `writeRegionProperties` | With `regions`: write `constant/regionProperties`. Only a file cutmesh wrote is updated; one written by hand is kept (since v1.3.1) | `true` |
@@ -528,6 +528,10 @@ orientation is inconsistent.
 
 - A zero-thickness partition written as coincident triangles of opposite orientation is removed by the STL repair (`zero-thickness membranes`; no patch, the fluid on both sides joins). Give the plate a thickness. Zero-thickness baffles are an idea in the plan ([#68](https://github.com/mmer547/cutmesh/issues/68)), not yet assigned to a version ([#83](https://github.com/mmer547/cutmesh/issues/83)).
 - `fillThinGaps`, `fillThinWalls` and `thinCutCells` work on a Cartesian base only; set with the cylindrical base they are reported by a warning and not used ([#84](https://github.com/mmer547/cutmesh/issues/84)).
+  Measured on a coaxial annular gap and a thin cylindrical wall: on the cylindrical base, a gap narrower than the
+  local cell size h can close (a volume warning is given) and a wall h/4 thick is crossed (the leak check warns).
+  With the surfaces refined one level, so that the gap is at least 0.6 h and the wall at least 0.5 h, every
+  combination measured kept the gap open and the two sides apart.
 - STLs must be watertight and consistently oriented. Zero-area and duplicate triangles are removed on input and logged as
   `REPAIR:`. Open edges and self-intersections require source fixes. Open edges generate warnings and self-intersections
   often show up in the volume check.
@@ -537,8 +541,12 @@ orientation is inconsistent.
   too close to a wall to reach the center are snapped as usual. `fillThinGaps` is available for Cartesian grids.
 - To preserve sub-cell walls, `fillThinWalls` refines cells with no corner in the solid. If snapping solid-side
   vertices to both faces would leave a cell with no solid corners, move the vertex to the middle of the wall thickness.
-  Cells with solid corners are split too where a thin wall meets another wall (a plate under a ceiling) and separates two
-  of their fluid corners. Remaining connections through the wall generate `checkLeaks` warnings. Run
+  Cells with solid corners are split too where a wall separates two of their fluid corners: a thin wall meeting another
+  wall (a plate under a ceiling), or a curved thin wall crossing the cell with fluid corners on both sides. A cell with
+  every vertex on the STL (lying in a wall exactly one cell thick) is dropped when its centre is in the solid
+  ([#91](https://github.com/mmer547/cutmesh/issues/91)). Even on a Cartesian base, a curved wall about h/2 thick among
+  unrefined (base-level) cells can still vanish where finer cells are next to it: its vertices snap to the far face of
+  the wall. Remaining connections through the wall generate `checkLeaks` warnings. Run
   `python -m cutmesh.diagnose meshDict.json [CASE]` for an existing mesh. A line next to the free end of a wall (a sharp
   edge where the solid juts into the fluid) within the cell's reach does not count: around that end the fluid meets within
   one cell anyway. Re-entrant corners where walls meet can remain chamfered.

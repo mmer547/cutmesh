@@ -12,8 +12,11 @@ cd "${0%/*}" || exit 1
 N=$(ls -d processor[0-9]* 2>/dev/null | wc -l)
 [ "$N" -gt 0 ] || { echo "no processor directories: mesh with \"decompose\" in the meshDict"; exit 1; }
 
-# the regions split in each part (constant/<region>/polyMesh of every processor directory)
-mpirun -np "$N" splitMeshRegions -cellZonesOnly -overwrite -parallel > log.splitMeshRegions 2>&1 || {
+# the regions split in each part (constant/<region>/polyMesh of every processor directory);
+# by constant/polyMesh/regionZones when the fluid holds rotating zones (MRF)
+ZONES=-cellZonesOnly
+[ -f processor0/constant/polyMesh/regionZones ] && ZONES="-cellZonesFileOnly regionZones"
+mpirun -np "$N" splitMeshRegions $ZONES -overwrite -parallel > log.splitMeshRegions 2>&1 || {
     echo "splitMeshRegions failed: see log.splitMeshRegions"; exit 1; }
 
 # the initial fields of every part (the fields set the processor patches with
