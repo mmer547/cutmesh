@@ -221,5 +221,84 @@ class WarningCodes(unittest.TestCase):
         self.assertEqual(report.warnings_of(["no warning here"]), [])
 
 
+class AllOptionsExample(unittest.TestCase):
+    """examples/all_options: every key of the meshDict, with complete examples of the features
+    that are off by default"""
+    DIR = os.path.join(ROOT, "examples", "all_options")
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, cls.DIR)
+        import make_meshdict
+        cls.mk = make_meshdict
+
+    def test_files_are_up_to_date(self):
+        # rerun python examples/all_options/make_meshdict.py after changing the schema
+        for name, text in self.mk.files().items():
+            with open(os.path.join(self.DIR, name), encoding="utf-8") as f:
+                self.assertEqual(f.read(), text, name)
+
+    def test_every_key_is_written(self):
+        from cutmesh.schema import meshdict_schema
+        props = meshdict_schema("en")["properties"]
+        for name in ("meshDict.json", "meshDict.en.json"):
+            with open(os.path.join(self.DIR, name), encoding="utf-8") as f:
+                md = json.load(f)
+            self.assertEqual([k for k in md if not k.startswith("//")], list(props), name)
+        ex = dict(self.mk.EXAMPLES)
+
+        def keys(v):
+            out = set()
+            for x in (v if isinstance(v, list) else [v]):
+                out |= set(x) if isinstance(x, dict) else set()
+            return out
+
+        def sub(p):
+            for alt in p.get("anyOf", []) + p.get("oneOf", []) + [p]:
+                if "properties" in alt:
+                    return set(alt["properties"])
+                if "properties" in alt.get("items", {}):
+                    return set(alt["items"]["properties"])
+            return set()
+        for key, v in ex.items():
+            want = sub(props[key])
+            got = keys(v) | keys(self.mk.EXAMPLES_2.get(key, {}))
+            with self.subTest(key=key):
+                self.assertEqual(want - got, set())          # every sub-key in an example
+
+    def test_meshes_and_examples_are_valid(self):
+        from cutmesh.config import validate_config
+        from cutmesh.mesher import load_config
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("meshDict.json", "model.stl"):
+                with open(os.path.join(self.DIR, name), "rb") as f, open(os.path.join(d, name), "wb") as g:
+                    g.write(f.read())
+            for name in ("body.stl", "rotor2.stl", "block.stl"):      # the STLs the examples name
+                write_stl_ascii(os.path.join(d, name), [("walls", box((0.7, 0.05, 0.05), (0.9, 0.15, 0.15)))])
+            p = os.path.join(d, "meshDict.json")
+            with open(p, encoding="utf-8") as f:
+                base = json.load(f)
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                rc = cli(["mesh", p, "--json"])
+            rep = json.loads(out.getvalue())
+            self.assertEqual(rc, 0, err.getvalue())
+            self.assertEqual(rep["warnings"], [])
+            self.assertGreater(rep["mesh"]["cells"], 1000)
+            for exkey in [k for k in base if k.startswith("//") and (k.endswith(" (例)") or k.endswith(" (例 2)"))]:
+                key = exkey[2:].rsplit(" (", 1)[0]
+                md = {k: v for k, v in base.items() if not k.startswith("//")}
+                md[key] = base[exkey]
+                if key == "externalFlow":
+                    md.pop("domain")
+                with self.subTest(example=exkey):
+                    q = os.path.join(d, "x.json")
+                    with open(q, "w", encoding="utf-8") as f:
+                        json.dump(md, f)
+                    warns = []
+                    validate_config(load_config(q), warns.append)
+                    self.assertEqual(warns, [])
+
+
 if __name__ == "__main__":
     unittest.main()

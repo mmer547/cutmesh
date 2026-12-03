@@ -1475,6 +1475,812 @@ window.MESHDICT_SCHEMA = {
  ]
 };
 window.MESHDICT_EXAMPLES = {
+ "all_options/meshDict.en.json": {
+  "//": "Every key of a cutmesh meshDict (examples/all_options). The values are the defaults, except a few such as domain and baseCellSize set for this example's duct. Change the STL and the cell size and it is ready to use. Features that are off by default (null or []) have a complete example with every sub-key under \"//key (example)\": copy its value into the key to turn the feature on. Keys starting with // are comments and can be removed. See the meshDict reference in the manual. Mesh with python -m cutmesh meshDict.en.json; check without meshing with cutmesh validate meshDict.en.json.",
+  "//domain": "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch names. The path is relative to meshDict.json. Either domain or externalFlow is required.",
+  "domain": "model.stl",
+  "//externalFlow": "External-flow domain: the outer box with the bodies taken out, given instead of domain (since v1.2.0; needs manifold3d). (to use it, copy the value of \"//externalFlow (example)\" here)",
+  "externalFlow": null,
+  "//externalFlow (example)": {
+   "box": {
+    "min": [
+     -1.0,
+     -1.0,
+     0.0
+    ],
+    "max": [
+     3.0,
+     1.0,
+     1.0
+    ]
+   },
+   "bodies": [
+    "body.stl"
+   ],
+   "names": {
+    "xmin": "inlet",
+    "xmax": "outlet",
+    "ymin": "sides",
+    "ymax": "sides",
+    "zmin": "ground",
+    "zmax": "top"
+   },
+   "seed": [
+    -0.9,
+    0.0,
+    0.5
+   ]
+  },
+  "//baseCellSize": "Level 0 cell edge length. The size at level L is baseCellSize / 2^L.",
+  "baseCellSize": 0.02,
+  "//case": "Output case directory",
+  "case": "case",
+  "//patchTypes": "Patch name → type (such as wall or patch). Omitted patches are treated as wall.",
+  "patchTypes": {
+   "inlet": "patch",
+   "outlet": "patch",
+   "walls": "wall"
+  },
+  "//padding": "Number of base cells to add around the STL bounding box",
+  "padding": 1,
+  "//surfaceRefinement": "Solid name → refinement level. Set default for all remaining solids.",
+  "surfaceRefinement": {
+   "default": 1,
+   "walls": 1
+  },
+  "//featureLevel": "Refinement level near sharp feature edges (null uses the maximum surface level)",
+  "featureLevel": null,
+  "//featureRefinement": "Refinement level per feature line: \"solid\" for the sharp edges within that solid, \"solidA/solidB\" for the line between two solids, default for the other feature lines (featureLevel when left out). Since v1.4.0 (to use it, copy the value of \"//featureRefinement (example)\" here)",
+  "featureRefinement": {},
+  "//featureRefinement (example)": {
+   "default": 1,
+   "walls": 2,
+   "inlet/walls": 2
+  },
+  "//featureAngle": "Angle threshold for detecting feature edges",
+  "featureAngle": 30.0,
+  "//refinementRegions": "Volume refinement regions. Refine inside each cylinder or box to its specified level (both, if both are given). (to use it, copy the value of \"//refinementRegions (example)\" here)",
+  "refinementRegions": [],
+  "//refinementRegions (example)": [
+   {
+    "box": {
+     "min": [
+      0.3,
+      0.05,
+      0.05
+     ],
+     "max": [
+      0.6,
+      0.15,
+      0.15
+     ]
+    },
+    "level": 1
+   },
+   {
+    "cylinder": {
+     "point1": [
+      0.8,
+      0.1,
+      0.0
+     ],
+     "point2": [
+      0.8,
+      0.1,
+      0.2
+     ],
+     "radius": 0.05
+    },
+    "level": 2
+   }
+  ],
+  "//distanceRefinement": "Refinement in distance bands around patches: within each distance of the patches, refine to its level (levels: [distance, level] pairs; since v1.2.0) (to use it, copy the value of \"//distanceRefinement (example)\" here)",
+  "distanceRefinement": [],
+  "//distanceRefinement (example)": [
+   {
+    "patches": [
+     "walls"
+    ],
+    "levels": [
+     [
+      0.01,
+      2
+     ],
+     [
+      0.03,
+      1
+     ]
+    ]
+   }
+  ],
+  "//bufferLayers": "Number of buffer cells at each level transition. Set to 1 to reduce the cell count.",
+  "bufferLayers": 2,
+  "//gapRefinement": "Refine walls to level where the fluid is thinner than thickness (for example, at slot tips or in narrow channels). (to use it, copy the value of \"//gapRefinement (example)\" here)",
+  "gapRefinement": null,
+  "//gapRefinement (example)": {
+   "thickness": 0.03,
+   "level": 2
+  },
+  "//autoGapRefinement": "Refine walls until cellsAcross cells fit in the gap to the opposing wall, up to maxLevel. Set to true to use the defaults. (to use it, copy the value of \"//autoGapRefinement (example)\" here)",
+  "autoGapRefinement": null,
+  "//autoGapRefinement (example)": {
+   "cellsAcross": 3,
+   "maxLevel": 3
+  },
+  "//autoGapRefinement (example 2)": true,
+  "//rotatingZones": "List of rotating zones for MRF or sliding meshes. The zones must not overlap. (to use it, copy the value of \"//rotatingZones (example)\" here)",
+  "rotatingZones": [],
+  "//rotatingZones (example)": [
+   {
+    "name": "rotor",
+    "cylinder": {
+     "point1": [
+      0.5,
+      0.1,
+      0.02
+     ],
+     "point2": [
+      0.5,
+      0.1,
+      0.18
+     ],
+     "radius": 0.06,
+     "origin": [
+      0.5,
+      0.1,
+      0.1
+     ]
+    },
+    "surfaceLevel": 2,
+    "volumeLevel": 1,
+    "omega": 31.416,
+    "nonRotatingPatches": [],
+    "wallProximity": {
+     "distance": 0.01,
+     "level": 3,
+     "bufferLayers": 1
+    },
+    "ami": false,
+    "conforming": true
+   },
+   {
+    "name": "rotor2",
+    "stl": "rotor2.stl",
+    "origin": [
+     0.8,
+     0.1,
+     0.1
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "surfaceLevel": 2,
+    "volumeLevel": 1,
+    "omega": -31.416,
+    "nonRotatingPatches": [],
+    "wallProximity": null,
+    "ami": false,
+    "conforming": true
+   }
+  ],
+  "//regions": "List of named regions (solids, heaters). The mesh follows their surfaces; each region and the rest (defaultRegion) become cell zones, ready for splitMeshRegions -cellZonesOnly. The regions must not overlap. MRF rotatingZones may lie in the default region (a fluid): the regions then go to regionZones, split with splitMeshRegions -cellZonesFileOnly regionZones. Since v1.3.0 (to use it, copy the value of \"//regions (example)\" here)",
+  "regions": [],
+  "//regions (example)": [
+   {
+    "name": "heater",
+    "box": {
+     "min": [
+      0.3,
+      0.06,
+      0.06
+     ],
+     "max": [
+      0.5,
+      0.14,
+      0.14
+     ]
+    },
+    "type": "solid",
+    "surfaceLevel": 2,
+    "volumeLevel": 0
+   },
+   {
+    "name": "rod",
+    "cylinder": {
+     "point1": [
+      0.7,
+      0.1,
+      0.03
+     ],
+     "point2": [
+      0.7,
+      0.1,
+      0.17
+     ],
+     "radius": 0.03
+    },
+    "type": "solid",
+    "surfaceLevel": 2,
+    "volumeLevel": 0
+   },
+   {
+    "name": "block",
+    "stl": "block.stl",
+    "type": "solid",
+    "surfaceLevel": 1,
+    "volumeLevel": 0
+   }
+  ],
+  "//defaultRegion": "With regions: the cell zone name of the cells outside every region (a fluid)",
+  "defaultRegion": "fluid",
+  "//defaultRegionType": "With regions: the type of defaultRegion in constant/regionProperties (solid for a solid body with channels in it)",
+  "defaultRegionType": "fluid",
+  "//writeRegionProperties": "With regions: write constant/regionProperties. A file cutmesh wrote is updated; one written by hand is kept.",
+  "writeRegionProperties": true,
+  "//snapTolerance": "Distance for snapping vertices to surfaces, as a fraction of the cell edge length. Helps prevent sliver cells. Use 0.2 to 0.45 (outside it, faces skewed over 4 are likely).",
+  "snapTolerance": 0.3,
+  "//featureSnapTolerance": "Distance for snapping to sharp STL edges and cylinder rims, as a fraction of the cell edge length",
+  "featureSnapTolerance": 0.5,
+  "//featureSnapMax": "Experimental. Snap to feature edges within this distance and undo snaps that invalidate octree cells.",
+  "featureSnapMax": 0.5,
+  "//concaveSnapMax": "Distance for snapping vertices on the solid side to sharp concave edges",
+  "concaveSnapMax": 0.75,
+  "//mergeRatio": "Merge cut cells below this fraction of the original hexahedron volume into a neighboring cell.",
+  "mergeRatio": 0.25,
+  "//mergeMaxNonOrtho": "Maximum non-orthogonality angle after merging",
+  "mergeMaxNonOrtho": 65.0,
+  "//hangingSnap": "Treatment of hanging vertices that do not reach the surface. free projects them directly onto it. constrained leaves them in place.",
+  "hangingSnap": "free",
+  "//featureCaps": "Align cut faces with sharp convex feature edges (domain / zone / both / false).",
+  "featureCaps": "domain",
+  "//exactFeatureCut": "Cut cells near sharp convex edges directly with STL planes. Works when featureCaps is domain or both.",
+  "exactFeatureCut": true,
+  "//mergeWallFaces": "Combine nearly coplanar wall-face fragments of a cell into a single face.",
+  "mergeWallFaces": true,
+  "//fillThinGaps": "Number of splits for cells with fluid inside but no corners in the fluid. Set to 0 to disable (Cartesian only).",
+  "fillThinGaps": 2,
+  "//fillThinWalls": "Number of splits for cells with a thin solid wall inside but no corners in the solid (Cartesian only)",
+  "fillThinWalls": 3,
+  "//thinCutCells": "Number of splits for cut cells with little remaining fluid and an adjacent finer cell (Cartesian only)",
+  "thinCutCells": 2,
+  "//thinCutFraction": "Fluid fraction threshold for thinCutCells",
+  "thinCutFraction": 0.35,
+  "//minRegionVolume": "Remove disconnected fluid regions below this fraction of the total fluid volume.",
+  "minRegionVolume": 0.001,
+  "//checkLeaks": "Check whether fluid cells are connected across a solid wall.",
+  "checkLeaks": true,
+  "//strictInput": "Stop with an error if the STL has open or non-manifold edges.",
+  "strictInput": false,
+  "//volumeCheckTolerance": "Warn if the volume difference between the mesh and STL exceeds this fraction.",
+  "volumeCheckTolerance": 0.05,
+  "//writeFormat": "polyMesh format",
+  "writeFormat": "binary",
+  "//meshQuality": "Quality criteria of the case: maxNonOrtho (non-orthogonality limit) and maxSkewness (skewness limit). They go to the boundary layers and the merging of cells, and the faces breaking them are reported at the end. relaxed: looser criteria the boundary layers use when thinning them is not enough. onViolation: warn or error. Since v1.4.0 (to use it, copy the value of \"//meshQuality (example)\" here)",
+  "meshQuality": null,
+  "//meshQuality (example)": {
+   "maxNonOrtho": 65,
+   "maxSkewness": 4,
+   "relaxed": {
+    "maxNonOrtho": 75,
+    "maxSkewness": 6
+   },
+   "onViolation": "warn"
+  },
+  "//decompose": "Write a decomposed case: n processor directories (processor patches, zones, the addressing decomposePar writes, system/decomposeParDict). method: how the cells are cut (auto, rcb, hilbert); balanceRegions: cut each region evenly. Since v1.5.0 (to use it, copy the value of \"//decompose (example)\" here)",
+  "decompose": null,
+  "//decompose (example)": {
+   "n": 4,
+   "method": "auto",
+   "balanceRegions": true
+  },
+  "//writeMRFProperties": "Write a constant/MRFProperties template when rotating zones are present.",
+  "writeMRFProperties": true,
+  "//openfoam": "Sliding-mesh dialect. Use com for openfoam.com / ESI or org10, org11, or org12 for openfoam.org.",
+  "openfoam": "com",
+  "//writeDynamicMeshDict": "Write constant/dynamicMeshDict when an ami zone is present.",
+  "writeDynamicMeshDict": true,
+  "//amiExactRims": "Make the ami interface follow the zone rims exactly.",
+  "amiExactRims": true,
+  "//baseMesh": "Base mesh. The default is Cartesian. Use cylindrical for concentric blocks around the rotation axis. (to use it, copy the value of \"//baseMesh (example)\" here)",
+  "baseMesh": null,
+  "//baseMesh (example)": {
+   "type": "cylindrical",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "zRange": [
+    0.0,
+    0.2
+   ],
+   "dz": 0.02,
+   "rOuter": 0.12,
+   "cellSize": 0.02,
+   "maxSizeRatio": 2.5
+  },
+  "//baseMesh (example 2)": {
+   "type": "cylindrical",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "nz": 10,
+   "core": {
+    "halfWidth": 0.04,
+    "n": 4
+   },
+   "blocks": [
+    {
+     "rOuter": 0.08,
+     "nr": 3,
+     "nTheta": 16
+    },
+    {
+     "rOuter": 0.12,
+     "nr": 2,
+     "nTheta": 32,
+     "radii": [
+      0.08,
+      0.1,
+      0.12
+     ]
+    }
+   ]
+  },
+  "//addLayers": "Add prismatic boundary layers to wall patches. Use {} for defaults or null to omit layers. (to use it, copy the value of \"//addLayers (example)\" here)",
+  "addLayers": null,
+  "//addLayers (example)": {
+   "patches": [
+    "walls"
+   ],
+   "nLayers": 3,
+   "expansionRatio": 1.2,
+   "finalLayerThickness": 0.3,
+   "firstLayerThickness": null,
+   "patchLayers": {
+    "walls": {
+     "nLayers": 3,
+     "expansionRatio": 1.2
+    }
+   },
+   "relativeSizes": true,
+   "minThickness": 0.05,
+   "maxNonOrtho": 65.0,
+   "relaxed": {
+    "maxNonOrtho": 75,
+    "maxSkewness": 6
+   },
+   "maxSkewness": 4.0,
+   "maxGapFraction": 0.3,
+   "maxThicknessSlope": 0.5,
+   "minNormalCos": 0.25,
+   "wallNonOrthMargin": null,
+   "cornerStretch": true,
+   "mergeWallPoints": 0.1,
+   "concaveSlide": 0.5,
+   "nRings": 6,
+   "nSmooth": 60,
+   "nIter": 8,
+   "nCollapseIter": 60
+  }
+ },
+ "all_options/meshDict.json": {
+  "//": "cutmesh の meshDict の全項目（examples/all_options）。値は既定値（domain・baseCellSize などこの例のダクトに合わせた数項目を除く）。STL とセル寸法を書き換えればそのまま使えます。既定で使わない機能（null や []）は「//キー (例)」に全部の項目を書いた例があり、その値をキーに写すと有効になります。// で始まるキーはコメントで、消してもかまいません。詳しくはマニュアルの meshDict リファレンス。python -m cutmesh meshDict.json でメッシュを作り、cutmesh validate meshDict.json で作らずに検査できます。",
+  "//domain": "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス。domain か externalFlow のどちらかが要る",
+  "domain": "model.stl",
+  "//externalFlow": "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から、manifold3d が要る）（使うときは「//externalFlow (例)」の値をここに写す）",
+  "externalFlow": null,
+  "//externalFlow (例)": {
+   "box": {
+    "min": [
+     -1.0,
+     -1.0,
+     0.0
+    ],
+    "max": [
+     3.0,
+     1.0,
+     1.0
+    ]
+   },
+   "bodies": [
+    "body.stl"
+   ],
+   "names": {
+    "xmin": "inlet",
+    "xmax": "outlet",
+    "ymin": "sides",
+    "ymax": "sides",
+    "zmin": "ground",
+    "zmax": "top"
+   },
+   "seed": [
+    -0.9,
+    0.0,
+    0.5
+   ]
+  },
+  "//baseCellSize": "レベル 0 のセルの辺長。レベル L のセルは baseCellSize / 2^L",
+  "baseCellSize": 0.02,
+  "//case": "出力先のケースディレクトリ",
+  "case": "case",
+  "//patchTypes": "パッチ名 → タイプ（wall, patch など）。書かないパッチは wall",
+  "patchTypes": {
+   "inlet": "patch",
+   "outlet": "patch",
+   "walls": "wall"
+  },
+  "//padding": "STL の外接箱の周りに足すベースセルの数",
+  "padding": 1,
+  "//surfaceRefinement": "solid 名 → 細分化レベル。default で残りの solid の既定値",
+  "surfaceRefinement": {
+   "default": 1,
+   "walls": 1
+  },
+  "//featureLevel": "特徴線（鋭角エッジ）の近くの細分化レベル（null = 表面の最大レベル）",
+  "featureLevel": null,
+  "//featureRefinement": "特徴線ごとの細分化レベル。\"solid 名\" はその solid の中の鋭い稜線、\"solidA/solidB\" は 2 つの solid の境目の線、default は残りの特徴線（省くと featureLevel）。v1.4.0 から（使うときは「//featureRefinement (例)」の値をここに写す）",
+  "featureRefinement": {},
+  "//featureRefinement (例)": {
+   "default": 1,
+   "walls": 2,
+   "inlet/walls": 2
+  },
+  "//featureAngle": "特徴線を抽出する角度",
+  "featureAngle": 30.0,
+  "//refinementRegions": "体積の細分化領域（円筒 cylinder または直方体 box の中をレベル level まで細かくする。両方を書くと両方）（使うときは「//refinementRegions (例)」の値をここに写す）",
+  "refinementRegions": [],
+  "//refinementRegions (例)": [
+   {
+    "box": {
+     "min": [
+      0.3,
+      0.05,
+      0.05
+     ],
+     "max": [
+      0.6,
+      0.15,
+      0.15
+     ]
+    },
+    "level": 1
+   },
+   {
+    "cylinder": {
+     "point1": [
+      0.8,
+      0.1,
+      0.0
+     ],
+     "point2": [
+      0.8,
+      0.1,
+      0.2
+     ],
+     "radius": 0.05
+    },
+    "level": 2
+   }
+  ],
+  "//distanceRefinement": "パッチからの距離帯別の細分化：patches から距離 distance 以内をレベル level まで細かくする（levels は [distance, level] の組。v1.2.0 から）（使うときは「//distanceRefinement (例)」の値をここに写す）",
+  "distanceRefinement": [],
+  "//distanceRefinement (例)": [
+   {
+    "patches": [
+     "walls"
+    ],
+    "levels": [
+     [
+      0.01,
+      2
+     ],
+     [
+      0.03,
+      1
+     ]
+    ]
+   }
+  ],
+  "//bufferLayers": "レベルの遷移ごとのバッファセルの数。1 にするとセル数が減る",
+  "bufferLayers": 2,
+  "//gapRefinement": "流体の厚みが thickness 未満の所（スロットの先端、狭い流路）の壁を level まで細分化する（使うときは「//gapRefinement (例)」の値をここに写す）",
+  "gapRefinement": null,
+  "//gapRefinement (例)": {
+   "thickness": 0.03,
+   "level": 2
+  },
+  "//autoGapRefinement": "壁から向かいの壁までの隙間に cellsAcross 個のセルが入るレベル（上限 maxLevel）まで壁を細分化する。true で既定値（使うときは「//autoGapRefinement (例)」の値をここに写す）",
+  "autoGapRefinement": null,
+  "//autoGapRefinement (例)": {
+   "cellsAcross": 3,
+   "maxLevel": 3
+  },
+  "//autoGapRefinement (例 2)": true,
+  "//rotatingZones": "回転ゾーン（MRF・スライディングメッシュ）のリスト。ゾーンどうしは重ならないこと（使うときは「//rotatingZones (例)」の値をここに写す）",
+  "rotatingZones": [],
+  "//rotatingZones (例)": [
+   {
+    "name": "rotor",
+    "cylinder": {
+     "point1": [
+      0.5,
+      0.1,
+      0.02
+     ],
+     "point2": [
+      0.5,
+      0.1,
+      0.18
+     ],
+     "radius": 0.06,
+     "origin": [
+      0.5,
+      0.1,
+      0.1
+     ]
+    },
+    "surfaceLevel": 2,
+    "volumeLevel": 1,
+    "omega": 31.416,
+    "nonRotatingPatches": [],
+    "wallProximity": {
+     "distance": 0.01,
+     "level": 3,
+     "bufferLayers": 1
+    },
+    "ami": false,
+    "conforming": true
+   },
+   {
+    "name": "rotor2",
+    "stl": "rotor2.stl",
+    "origin": [
+     0.8,
+     0.1,
+     0.1
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "surfaceLevel": 2,
+    "volumeLevel": 1,
+    "omega": -31.416,
+    "nonRotatingPatches": [],
+    "wallProximity": null,
+    "ami": false,
+    "conforming": true
+   }
+  ],
+  "//regions": "名前付き領域（固体・ヒーターなど）のリスト。メッシュは領域の境界に沿い、各領域と残り（defaultRegion）がセルゾーンになる（splitMeshRegions -cellZonesOnly で分割できる）。領域どうしは重ならないこと。MRF の rotatingZones は既定の領域（流体）の中に置ける（領域は regionZones に書き、splitMeshRegions -cellZonesFileOnly regionZones で分割）。v1.3.0 から（使うときは「//regions (例)」の値をここに写す）",
+  "regions": [],
+  "//regions (例)": [
+   {
+    "name": "heater",
+    "box": {
+     "min": [
+      0.3,
+      0.06,
+      0.06
+     ],
+     "max": [
+      0.5,
+      0.14,
+      0.14
+     ]
+    },
+    "type": "solid",
+    "surfaceLevel": 2,
+    "volumeLevel": 0
+   },
+   {
+    "name": "rod",
+    "cylinder": {
+     "point1": [
+      0.7,
+      0.1,
+      0.03
+     ],
+     "point2": [
+      0.7,
+      0.1,
+      0.17
+     ],
+     "radius": 0.03
+    },
+    "type": "solid",
+    "surfaceLevel": 2,
+    "volumeLevel": 0
+   },
+   {
+    "name": "block",
+    "stl": "block.stl",
+    "type": "solid",
+    "surfaceLevel": 1,
+    "volumeLevel": 0
+   }
+  ],
+  "//defaultRegion": "regions があるとき、どの領域にも入らないセルのセルゾーン名（流体）",
+  "defaultRegion": "fluid",
+  "//defaultRegionType": "regions があるとき、defaultRegion の種類（constant/regionProperties に書く。固体の母材に流路を通すなら solid）",
+  "defaultRegionType": "fluid",
+  "//writeRegionProperties": "regions があるとき constant/regionProperties を書く。cutmesh が書いたファイルは更新し、手で書いたファイルは残す",
+  "writeRegionProperties": true,
+  "//snapTolerance": "節点を表面へ寄せる距離（セル辺長比）。スライバーセルを防ぐ。0.2〜0.45 の範囲で使う（範囲外では歪度 4 超の面が出やすい）",
+  "snapTolerance": 0.3,
+  "//featureSnapTolerance": "特徴線（STL の鋭角エッジ・円筒の縁）へ寄せる距離（セル辺長比）",
+  "featureSnapTolerance": 0.5,
+  "//featureSnapMax": "実験的: この距離まで特徴線へ寄せ、八分木セルが壊れる所だけ取り消す",
+  "featureSnapMax": 0.5,
+  "//concaveSnapMax": "凹の鋭角エッジで、固体側の節点をこの距離までエッジ上へ寄せる",
+  "concaveSnapMax": 0.75,
+  "//mergeRatio": "元の六面体の体積比でこれ未満のカットセルを隣のセルに統合する",
+  "mergeRatio": 0.25,
+  "//mergeMaxNonOrtho": "統合後の非直交角の上限",
+  "mergeMaxNonOrtho": 65.0,
+  "//hangingSnap": "表面へ届かないぶら下がり節点の扱い（free: 表面へ直接投影、constrained: 動かさない）",
+  "hangingSnap": "free",
+  "//featureCaps": "凸の鋭角部でカット面を特徴線に沿わせる（domain / zone / both / false）",
+  "featureCaps": "domain",
+  "//exactFeatureCut": "凸の鋭角エッジの近くのセルを STL の平面で直接切る（featureCaps が domain か both のときだけ働く）",
+  "exactFeatureCut": true,
+  "//mergeWallFaces": "1 つのセルの、ほぼ同一平面の壁面の断片を 1 つの面にまとめる",
+  "mergeWallFaces": true,
+  "//fillThinGaps": "中に流体があるのに角の頂点がどれも流体にないセルを分割する回数。0 で無効（直交格子のみ）",
+  "fillThinGaps": 2,
+  "//fillThinWalls": "中に固体の薄い壁があるのに角の頂点がどれも固体にないセルを分割する回数（直交格子のみ）",
+  "fillThinWalls": 3,
+  "//thinCutCells": "壁で切られて流体が少ししか残らず、隣に細かいセルがあるセルを分割する回数（直交格子のみ）",
+  "thinCutCells": 2,
+  "//thinCutFraction": "thinCutCells の対象にする流体の割合",
+  "thinCutFraction": 0.35,
+  "//minRegionVolume": "流体の本体とつながっていない領域のうち、体積が全体のこの割合未満のものを削除する",
+  "minRegionVolume": 0.001,
+  "//checkLeaks": "流体が固体の壁を越えてつながっていないかを検査する",
+  "checkLeaks": true,
+  "//strictInput": "STL に開いた辺・非多様体の辺があるとき、警告ではなくエラーで止める",
+  "strictInput": false,
+  "//volumeCheckTolerance": "メッシュと STL の体積の差がこの割合を超えたら警告する",
+  "volumeCheckTolerance": 0.05,
+  "//writeFormat": "polyMesh の形式",
+  "writeFormat": "binary",
+  "//meshQuality": "ケースの品質基準：maxNonOrtho（非直交角の上限）と maxSkewness（歪度の上限）。境界層とセルの統合に渡し、最後に違反した面を報告する。relaxed は境界層が層を薄くしても満たせないときに使う緩い基準、onViolation は違反したときの扱い（warn か error）。v1.4.0 から（使うときは「//meshQuality (例)」の値をここに写す）",
+  "meshQuality": null,
+  "//meshQuality (例)": {
+   "maxNonOrtho": 65,
+   "maxSkewness": 4,
+   "relaxed": {
+    "maxNonOrtho": 75,
+    "maxSkewness": 6
+   },
+   "onViolation": "warn"
+  },
+  "//decompose": "分割済みケースを書く：n 個の processor0..（processor パッチ、ゾーン、decomposePar と同じ対応表、system/decomposeParDict）。method は分割の方法（auto・rcb・hilbert）、balanceRegions は領域ごとに均等に分けるか。v1.5.0 から（使うときは「//decompose (例)」の値をここに写す）",
+  "decompose": null,
+  "//decompose (例)": {
+   "n": 4,
+   "method": "auto",
+   "balanceRegions": true
+  },
+  "//writeMRFProperties": "回転ゾーンがあるとき constant/MRFProperties の雛形を書く",
+  "writeMRFProperties": true,
+  "//openfoam": "スライディングメッシュの書き方: com（openfoam.com / ESI）、org10・org11・org12（openfoam.org）",
+  "openfoam": "com",
+  "//writeDynamicMeshDict": "ami のゾーンがあるとき constant/dynamicMeshDict を書く",
+  "writeDynamicMeshDict": true,
+  "//amiExactRims": "ami のゾーンの界面を、ゾーンの縁にぴったり沿わせる",
+  "amiExactRims": true,
+  "//baseMesh": "ベースメッシュ。省略時は直交格子。cylindrical で回転軸まわりの同心ブロック（使うときは「//baseMesh (例)」の値をここに写す）",
+  "baseMesh": null,
+  "//baseMesh (例)": {
+   "type": "cylindrical",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "zRange": [
+    0.0,
+    0.2
+   ],
+   "dz": 0.02,
+   "rOuter": 0.12,
+   "cellSize": 0.02,
+   "maxSizeRatio": 2.5
+  },
+  "//baseMesh (例 2)": {
+   "type": "cylindrical",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "nz": 10,
+   "core": {
+    "halfWidth": 0.04,
+    "n": 4
+   },
+   "blocks": [
+    {
+     "rOuter": 0.08,
+     "nr": 3,
+     "nTheta": 16
+    },
+    {
+     "rOuter": 0.12,
+     "nr": 2,
+     "nTheta": 32,
+     "radii": [
+      0.08,
+      0.1,
+      0.12
+     ]
+    }
+   ]
+  },
+  "//addLayers": "境界層（壁パッチにプリズム層を追加）。{} で既定値、null で付けない（使うときは「//addLayers (例)」の値をここに写す）",
+  "addLayers": null,
+  "//addLayers (例)": {
+   "patches": [
+    "walls"
+   ],
+   "nLayers": 3,
+   "expansionRatio": 1.2,
+   "finalLayerThickness": 0.3,
+   "firstLayerThickness": null,
+   "patchLayers": {
+    "walls": {
+     "nLayers": 3,
+     "expansionRatio": 1.2
+    }
+   },
+   "relativeSizes": true,
+   "minThickness": 0.05,
+   "maxNonOrtho": 65.0,
+   "relaxed": {
+    "maxNonOrtho": 75,
+    "maxSkewness": 6
+   },
+   "maxSkewness": 4.0,
+   "maxGapFraction": 0.3,
+   "maxThicknessSlope": 0.5,
+   "minNormalCos": 0.25,
+   "wallNonOrthMargin": null,
+   "cornerStretch": true,
+   "mergeWallPoints": 0.1,
+   "concaveSlide": 0.5,
+   "nRings": 6,
+   "nSmooth": 60,
+   "nIter": 8,
+   "nCollapseIter": 60
+  }
+ },
  "buildings/meshDict.json": {
   "_comment": "Wind around two buildings (externalFlow, v1.2.0): python -m cutmesh meshDict.json. Needs manifold3d. buildings.stl: python make_geometry.py",
   "externalFlow": {

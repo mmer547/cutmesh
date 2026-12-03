@@ -67,6 +67,8 @@ cutmesh check meshDict.json                     # 書き出したメッシュを
 }
 ```
 
+全項目を書いたひな形は [`examples/all_options/meshDict.json`](examples/all_options/)（既定で使わない機能にも全部の項目の例付き）です。
+
 `case/constant/polyMesh` が書き出され、続けて品質チェックの結果がログに出ます（`-noCheck` で省略）。
 セル数・品質・警告（コード付き）・エラーは `case/cutmesh_report.json` にも書かれ、`--json` を付けると同じ JSON が標準出力に出ます（スクリプトや AI エージェント向け。終了コードは 0 成功・1 入力の誤り・2 品質の基準・3 その他）。
 

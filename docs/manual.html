@@ -93,6 +93,7 @@ cutmesh check meshDict.json                     # 書き出したメッシュを
   <tr><td><code>-noCheck</code></td><td>生成後の品質チェックを省く（大きなメッシュで約 1 割速くなる）</td></tr>
   <tr><td><code>--json</code></td><td>結果（セル数・品質・警告・エラー）を JSON で標準出力に出す。同じ内容を <code>CASE/cutmesh_report.json</code> にも書く（<a href="#cmd-cutmesh">コマンドとオプション</a>）</td></tr>
 </table></div>
+<p>全項目を書いたひな形は <a href="https://github.com/mmer547/cutmesh/tree/main/examples/all_options"><code>examples/all_options/meshDict.json</code></a> です。値は既定値で、各キーに説明のコメントがあります。既定で使わない機能（<code>addLayers</code>・<code>rotatingZones</code>・<code>regions</code> など）には、全部の項目を書いた例が付いています。STL とセル寸法を書き換えればそのまま使えます。</p>
 <p>最小限の <code>meshDict.json</code>（STL の内部だけのメッシュ）:</p>
 <pre><code>{
   "domain": "model.stl",

@@ -93,6 +93,7 @@ cutmesh check meshDict.json                     # check the written mesh</code><
   <tr><td><code>-noCheck</code></td><td>Skip the final quality check (about 10% faster on large meshes)</td></tr>
   <tr><td><code>--json</code></td><td>Print the result (cell counts, quality, warnings, errors) as JSON on stdout. The same is written to <code>CASE/cutmesh_report.json</code> (<a href="#cmd-cutmesh">Commands and options</a>).</td></tr>
 </table></div>
+<p>A template with every key written out is <a href="https://github.com/mmer547/cutmesh/tree/main/examples/all_options"><code>examples/all_options/meshDict.en.json</code></a>. The values are the defaults, each key has a comment describing it, and the features that are off by default (<code>addLayers</code>, <code>rotatingZones</code>, <code>regions</code> and more) come with a complete example of every sub-key. Change the STL and the cell size and it is ready to use.</p>
 <p>A minimal <code>meshDict.json</code> for meshing the inside of an STL follows.</p>
 <pre><code>{
   "domain": "model.stl",
