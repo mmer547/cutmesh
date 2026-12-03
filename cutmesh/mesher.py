@@ -2113,8 +2113,10 @@ def _thin_wall_cells(dom, c, h, cache=None):
       entered and left again with opposite normals (the two faces of a wall; a convex
       edge of the solid, poking into the cell, has its face normals at 90 degrees or less
       and does not count), or
-    - some corners in the solid, but two fluid corners joined by fluid cell edges have
-      such a wall between them (a thin wall meeting another wall: a fin under a ceiling).
+    - some corners in the solid, but two fluid corners have such a wall between them:
+      joined by fluid cell edges (a thin wall meeting another wall: a fin under a ceiling),
+      or apart, on the two sides of a wall with solid corners in it (a curved wall about a
+      cell thick: the cut keeps one cell, which spans the wall and joins the two sides, #91).
     cache: dom.point_cache() for the corner distances"""
     D = np.array([d for d in itertools.product((-1, 0, 1), repeat=3)
                   if any(d) and next(x for x in d if x) > 0], float)            # 13
@@ -2150,21 +2152,15 @@ def _thin_wall_cells(dom, c, h, cache=None):
         B = (c[idx][:, None, :] + 0.5 * h[idx][:, None, None] * D[None]).reshape(-1, 3)
         hit = np.nonzero(_through_wall_segments(dom, A, B))[0] // len(D)
         out[idx[hit]] = True
-    # corners in the solid, but two fluid corners joined by fluid cell edges (the cut
-    # keeps them in one cell) with a wall between them
+    # corners in the solid, but two fluid corners with a wall between them: the cut keeps
+    # the fluid of the cell in one cell, whether the two corners are joined by fluid cell
+    # edges or apart with solid corners between them
     idx = np.flatnonzero(near & solid.any(1) & (fluid.sum(1) >= 2))
     if not len(idx):
         return out
     fl = fluid[idx]
-    lab = np.where(fl, np.arange(8)[None], 8)
-    for _ in range(4):                                   # components over the 12 cube edges
-        for a, b in _CUBE_EDGES:
-            j = fl[:, a] & fl[:, b]
-            m = np.minimum(lab[j, a], lab[j, b])
-            lab[j, a] = m
-            lab[j, b] = m
     ci, cj = _CORNER_PAIRS[:, 0], _CORNER_PAIRS[:, 1]
-    sel = fl[:, ci] & fl[:, cj] & (lab[:, ci] == lab[:, cj])
+    sel = fl[:, ci] & fl[:, cj]
     cell, pr = np.nonzero(sel)
     if not len(cell):
         return out
@@ -2383,6 +2379,22 @@ def _thin_gap_py(dom, p, into, tg, eps, max_steps=512):
 
 
 @paused_gc
+def _all_zero_leaves(dom, cls, neg, vptr, pts, fverts):
+    """(leaves classified fluid with every vertex on the STL, which of them have the centre in
+    the solid).  phi is 0 at every vertex of a leaf lying in a wall exactly a cell thick whose
+    two faces pass through its vertices (a curved wall touching the vertex planes):
+    classify_leaves keeps it as fluid (no vertex > 0), and in the wall it joins the fluid on
+    the two sides (#91).  Such a leaf is solid when its centre is.  neg: per leaf, some
+    vertex with phi < 0; vptr, fverts: the leaves' vertices (CSR into pts)"""
+    allz = np.flatnonzero((cls < 0) & ~neg)
+    if not len(allz):
+        return allz, np.zeros(0, bool)
+    k = vptr[allz + 1] - vptr[allz]
+    occ = np.repeat(vptr[allz], k) + (np.arange(k.sum()) - np.repeat(np.cumsum(k) - k, k))
+    cen = np.add.reduceat(pts[fverts[occ]], np.r_[0, np.cumsum(k)[:-1]]) / k[:, None]
+    return allz, ~dom.inside(cen)
+
+
 def generate(cfg, log=print):
     T = Timer(log)
     log(f"cutmesh {__version__}")
@@ -3188,6 +3200,12 @@ def generate(cfg, log=print):
     # Uncut leaves stay in flat arrays ("bulk"); only cut cells become python pieces.
     signs_d = face_signs(phi_d)
     cls = classify_leaves(phi_d, np.arange(nleaf), signs_d)
+    # a leaf with every vertex on the STL is fluid or solid by its centre (#91)
+    allz, in_wall = _all_zero_leaves(dom, cls, cell_any(signs_d[0] > 0), leaf_vptr_full, pts, fverts)
+    if in_wall.any():
+        cls[allz[in_wall]] = 1
+        log(f"cells with every vertex on the STL: {int(in_wall.sum())} with the centre in the solid dropped"
+            f" (a wall a cell thick), {int((~in_wall).sum())} kept")
     face_fluid, nre = faces_on_plane(dom, dom_feat, pts, phi_d, signs_d, fptr, fverts, f_key, f_cell, cls, csize,
                                      cptr)
     if face_fluid:
@@ -4136,7 +4154,7 @@ def generate(cfg, log=print):
             log(f"leak check: {lst['atWallEnds']} lines through a wall next to its free end not counted"
                 " (the fluid meets around the end within the cell)")
         if nw:
-            log(f"WARNING: leak check: {nw} cell-to-face lines cross a solid wall (fluid on both"
+            log(f"WARNING: leak check: {nw} lines within cells cross a solid wall (fluid on both"
                 f" sides joined; refine there), e.g. at " + ", ".join(
                     "(" + " ".join(f"{v:.6g}" for v in x) + ")" for x in Xw[:5]))
             if walls_last_pass:

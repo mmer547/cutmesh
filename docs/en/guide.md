@@ -541,8 +541,12 @@ orientation is inconsistent.
   too close to a wall to reach the center are snapped as usual. `fillThinGaps` is available for Cartesian grids.
 - To preserve sub-cell walls, `fillThinWalls` refines cells with no corner in the solid. If snapping solid-side
   vertices to both faces would leave a cell with no solid corners, move the vertex to the middle of the wall thickness.
-  Cells with solid corners are split too where a thin wall meets another wall (a plate under a ceiling) and separates two
-  of their fluid corners. Remaining connections through the wall generate `checkLeaks` warnings. Run
+  Cells with solid corners are split too where a wall separates two of their fluid corners: a thin wall meeting another
+  wall (a plate under a ceiling), or a curved thin wall crossing the cell with fluid corners on both sides. A cell with
+  every vertex on the STL (lying in a wall exactly one cell thick) is dropped when its centre is in the solid
+  ([#91](https://github.com/mmer547/cutmesh/issues/91)). Even on a Cartesian base, a curved wall about h/2 thick among
+  unrefined (base-level) cells can still vanish where finer cells are next to it: its vertices snap to the far face of
+  the wall. Remaining connections through the wall generate `checkLeaks` warnings. Run
   `python -m cutmesh.diagnose meshDict.json [CASE]` for an existing mesh. A line next to the free end of a wall (a sharp
   edge where the solid juts into the fluid) within the cell's reach does not count: around that end the fluid meets within
   one cell anyway. Re-entrant corners where walls meet can remain chamfered.
