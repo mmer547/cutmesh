@@ -2,7 +2,7 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
-## 未リリース
+## v1.5.1 (2026-12-03)
 
 **名前付き領域と MRF の回転域の併用。** `regions` と MRF の `rotatingZones` を一緒に使えるようにしました（冷却ジャケット付きの撹拌槽など。[#81](https://github.com/mmer547/cutmesh/issues/81)）。回転域は既定の領域（流体）の中に置きます。cutmesh は領域を `constant/polyMesh/regionZones` に（回転域のセルは既定の領域に含めて）、回転域を `cellZones` に書き、`splitMeshRegions -cellZonesFileOnly regionZones -overwrite` で分けると回転域は流体の領域のセルゾーンとして残ります。`MRFProperties` は流体の領域が読む `constant/<defaultRegion>/` にも書きます。分割済みケース（`decompose`）と境界層でも領域は保たれます。加熱ダクトの `Allrun`・`Allrun.parallel` は `regionZones` があればそれで分け、`benchmark/check_cht.py --rotor` で回転域を加えた共役熱伝達を確かめます（直列・4 並列とも熱収支 9/9 合格）。回転域が名前付きの領域に重なる場合、回転域が領域（`defaultRegion` を含む）と同じ名前の場合、スライディングメッシュ（`ami`）との併用はエラーです。回転域のないメッシュは変わりません。
 

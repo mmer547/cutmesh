@@ -2,7 +2,7 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
-## Unreleased
+## v1.5.1 (2026-12-03)
 
 **Named regions with MRF rotating zones.** `regions` and MRF `rotatingZones` can be used together, as in a stirred tank with a cooling jacket ([#81](https://github.com/mmer547/cutmesh/issues/81)). A rotating zone lies in the default region (a fluid). cutmesh writes the regions to `constant/polyMesh/regionZones` (the rotating cells in the default region) and the rotating zones to `cellZones`; split with `splitMeshRegions -cellZonesFileOnly regionZones -overwrite`, a rotating zone stays a cell zone of the fluid region. `MRFProperties` is also written to `constant/<defaultRegion>/`, where the fluid region reads it. The regions are kept in the decomposed case (`decompose`) and through boundary layers. The heated duct's `Allrun` and `Allrun.parallel` split by `regionZones` when it is there, and `benchmark/check_cht.py --rotor` checks conjugate heat transfer with a rotating zone added (heat balance 9/9 serial and on 4 processes). A rotating zone overlapping a named region or sharing a name with a region (or `defaultRegion`), and sliding meshes (`ami`) with regions, are errors. Meshes without rotating zones do not change.
 
