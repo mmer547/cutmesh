@@ -435,9 +435,18 @@ def validate_config(cfg, log=None, layer_keys=None):
         dflt = "fluid"
     rg = cfg.get("regions", [])
     if c.list_(rg, "regions"):
-        if rg and cfg.get("rotatingZones"):
-            c.err("regions and rotatingZones together are not supported (a rotating zone would become a"
-                  " region of its own when the mesh is split)")
+        rz = cfg.get("rotatingZones") or []
+        if rg and rz:
+            # MRF zones in the default region (#81): the regions are written to regionZones
+            # and the rotating zones stay cell zones of the default region after the split
+            ami_z = [z.get("name", f"rotatingZones[{i}]") for i, z in enumerate(rz)
+                     if isinstance(z, dict) and z.get("ami")]
+            if ami_z:
+                c.err(f"regions and sliding-mesh rotating zones (ami) together are not supported ({ami_z});"
+                      " with regions a rotating zone must be MRF (ami false)")
+            if cfg.get("defaultRegionType", "fluid") != "fluid":
+                c.err("regions with rotatingZones: the rotating zones lie in the default region, which must"
+                      " be a fluid (defaultRegionType \"fluid\")")
         seen = {dflt}
         for i, r in enumerate(rg):
             nm = f"regions[{i}]"

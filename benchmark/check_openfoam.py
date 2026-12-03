@@ -142,14 +142,21 @@ def regions_of(case):
     return [n for grp in re.findall(r"(?:fluid|solid)\s*\(([^)]*)\)", txt) for n in grp.split()]
 
 
+def split_zones(case):
+    """the splitMeshRegions option that splits the case into its regions"""
+    rz = os.path.join(case, "constant", "polyMesh", "regionZones")
+    return "-cellZonesFileOnly regionZones" if os.path.isfile(rz) else "-cellZonesOnly"
+
+
 def check_mesh(case, docker, image):
     """run checkMesh on the case -> (output, return code).  A case with regions is split into
     them first (splitMeshRegions -cellZonesOnly -overwrite) and every region is checked
-    (checkMesh -allRegions)"""
+    (checkMesh -allRegions); by constant/polyMesh/regionZones when the mesh also has rotating
+    zones (splitMeshRegions -cellZonesFileOnly regionZones)"""
     case = os.path.abspath(case)
     split = bool(regions_of(case))
     # the case path is the script's $1 (one argument whatever it holds: spaces, $, quotes)
-    run = ('splitMeshRegions -cellZonesOnly -overwrite -case "$1" && checkMesh -allRegions -case "$1"'
+    run = (f'splitMeshRegions {split_zones(case)} -overwrite -case "$1" && checkMesh -allRegions -case "$1"'
            if split else 'checkMesh -case "$1"')
     if docker:
         uid = f"{os.getuid()}:{os.getgid()}" if hasattr(os, "getuid") else None
@@ -183,7 +190,7 @@ def check_decomposed(case, n, docker, image):
     if p.returncode:
         return "cutmesh.decompose failed\n" + p.stdout + p.stderr, p.returncode
     mpi = f"mpirun -np {n}"
-    run = (f'{mpi} splitMeshRegions -cellZonesOnly -overwrite -parallel -case "$1" && '
+    run = (f'{mpi} splitMeshRegions {split_zones(case)} -overwrite -parallel -case "$1" && '
            f'{mpi} checkMesh -allRegions -parallel -case "$1"' if regions_of(case)
            else f'{mpi} checkMesh -parallel -case "$1"')
     if docker:

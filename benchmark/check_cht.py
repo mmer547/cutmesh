@@ -4,7 +4,7 @@ rod) with this checkout, runs chtMultiRegionSimpleFoam of OpenFOAM on it with th
 examples/heated_duct/cht, and checks the heat flows at the end of the run.
 
     python benchmark/check_cht.py [--out DIR] [--docker IMAGE | --native | --wsl DISTRO]
-                                  [--tol FRACTION] [--parallel N]
+                                  [--tol FRACTION] [--parallel N] [--rotor]
 
 --docker IMAGE (default opencfd/openfoam-default:2512): OpenFOAM in that image (docker run, the
 case folder mounted); --native: the OpenFOAM on PATH (its environment sourced); --wsl DISTRO:
@@ -21,6 +21,13 @@ flows of every region (wallHeatFlux) and the mass and enthalpy flows of the inle
 added to the example's meshDict), and Allrun.parallel splits the regions in parallel
 (splitMeshRegions -cellZonesOnly -overwrite -parallel) and runs chtMultiRegionSimpleFoam
 -parallel on it: the same checks.
+
+--rotor (#81): an MRF rotating zone in the fluid (a cylinder between the block and the rod,
+turning about its axis) is added to the example's meshDict: cutmesh writes the regions to
+constant/polyMesh/regionZones, Allrun splits by them (splitMeshRegions -cellZonesFileOnly
+regionZones), the rotor stays a cell zone of the fluid and constant/fluid/MRFProperties turns
+it.  Also checked: the rotor's cells in the split fluid mesh are the cells cutmesh wrote, and
+the solver created the MRF zone.
 
 Checks (relative to the heat generated, --tol, default 0.02):
   - each interface: the heat flow on the fluid side and on the solid side are equal and opposite
@@ -52,18 +59,26 @@ DEFAULT_IMAGE = "opencfd/openfoam-default:2512"
 BASHRC = 'for f in /usr/lib/openfoam/openfoam*/etc/bashrc; do . "$f"; done; '
 
 
-def mesh(case, parallel=0):
+# --rotor: an MRF zone in the fluid, between the heated block and the rod
+ROTOR = {"name": "rotor", "cylinder": {"point1": [0.78, 0.2, 0.1], "point2": [0.78, 0.2, 0.3], "radius": 0.1},
+         "surfaceLevel": 2, "omega": 10}
+
+
+def mesh(case, parallel=0, rotor=False):
     """mesh examples/heated_duct into case with this checkout (decomposed into `parallel`
-    parts if > 0) -> (ok, output)"""
+    parts if > 0, with an MRF rotor in the fluid if rotor) -> (ok, output)"""
     env = dict(os.environ, PYTHONPATH=ROOT)
     md = "meshDict.json"
-    if parallel:
-        # the example's meshDict with decompose, beside the case (paths made absolute)
+    if parallel or rotor:
+        # the example's meshDict with decompose / the rotor, beside the case (paths made absolute)
         with open(os.path.join(EXAMPLE, md), encoding="utf-8") as f:
             d = json.load(f)
         d["domain"] = os.path.join(EXAMPLE, d["domain"])
-        d["decompose"] = {"n": parallel}
-        md = os.path.join(os.path.dirname(os.path.abspath(case)), "meshDict.decompose.json")
+        if parallel:
+            d["decompose"] = {"n": parallel}
+        if rotor:
+            d["rotatingZones"] = [ROTOR]
+        md = os.path.join(os.path.dirname(os.path.abspath(case)), "meshDict.variant.json")
         with open(md, "w", encoding="utf-8") as f:
             json.dump(d, f, indent=2)
     p = subprocess.run([sys.executable, "-m", "cutmesh", md, "-case", case], cwd=EXAMPLE, env=env,
@@ -212,6 +227,26 @@ def checks(case, tol):
     return rows, notes
 
 
+def rotor_checks(case, slog):
+    """--rotor: the rotor's cells in the split fluid mesh (all parts) are the cells cutmesh
+    wrote, and the solver made the MRF zone of them"""
+    sys.path.insert(0, ROOT)
+    from cutmesh.readfoam import read_cell_zone_file
+    parts = sorted(glob.glob(os.path.join(case, "processor[0-9]*"))) or [case]
+    fluid = regions(case)["fluid"][0]
+
+    def cells(sub):
+        return sum(len(read_cell_zone_file(os.path.join(p, "constant", *sub, "cellZones")).get(ROTOR["name"], []))
+                   for p in parts)
+    want, got = cells(["polyMesh"]), cells([fluid, "polyMesh"])
+    rows = [(f"rotor cells in the {fluid} region = cells cutmesh wrote", f"{got}", f"{want}",
+             0.0 if got == want and want > 0 else 1.0, None, got == want and want > 0)]
+    mrf = bool(re.search(r"creating MRF zone: MRF_" + ROTOR["name"] + r"\b", slog))
+    rows.append(("MRF zone created by the solver (creating MRF zone: MRF_rotor)", "yes" if mrf else "no", "yes",
+                 0.0 if mrf else 1.0, None, mrf))
+    return rows
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", help="output folder: new or empty (default: a new folder "
@@ -223,6 +258,8 @@ def main(argv=None):
     ap.add_argument("--tol", type=float, default=0.02, help="relative tolerance (default 0.02)")
     ap.add_argument("--parallel", type=int, default=0, metavar="N",
                     help="mesh decomposed into N parts (cutmesh) and run in parallel")
+    ap.add_argument("--rotor", action="store_true",
+                    help="an MRF rotating zone in the fluid (regions with rotatingZones, #81)")
     args = ap.parse_args(argv)
     runner, image = ("native", None) if args.native else ("wsl", args.wsl) if args.wsl else ("docker", args.docker)
     if args.out:
@@ -242,7 +279,8 @@ def main(argv=None):
     print(f"output: {out}")
     case = os.path.join(out, "case")
     md = ["# Conjugate heat transfer on examples/heated_duct"
-          + (f" (decomposed by cutmesh, {args.parallel} processes)" if args.parallel else ""), "",
+          + (f" (decomposed by cutmesh, {args.parallel} processes)" if args.parallel else "")
+          + (" with an MRF rotor in the fluid" if args.rotor else ""), "",
           f"OpenFOAM: {runner}{' ' + image if image else ''}", ""]
 
     def fail(msg, log=""):
@@ -255,7 +293,7 @@ def main(argv=None):
         return 1
 
     t0 = time.time()
-    ok, log = mesh(case, args.parallel)
+    ok, log = mesh(case, args.parallel, args.rotor)
     with open(os.path.join(out, "cutmesh.log"), "w", encoding="utf-8") as f:
         f.write(log)
     print(f"mesh examples/heated_duct {'ok' if ok else 'FAILED'} {time.time() - t0:.1f} s", flush=True)
@@ -280,6 +318,8 @@ def main(argv=None):
     converged = "converged in" in slog or "reached convergence" in slog
     try:
         rows, notes = checks(case, args.tol)
+        if args.rotor:
+            rows += rotor_checks(case, slog)
     except (OSError, ValueError, IndexError) as e:
         return fail(f"cannot read the results: {e}")
     md += [f"chtMultiRegionSimpleFoam: {len(iters)} iterations"

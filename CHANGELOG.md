@@ -2,6 +2,12 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## 未リリース
+
+**名前付き領域と MRF の回転域の併用。** `regions` と MRF の `rotatingZones` を一緒に使えるようにしました（冷却ジャケット付きの撹拌槽など。[#81](https://github.com/mmer547/cutmesh/issues/81)）。回転域は既定の領域（流体）の中に置きます。cutmesh は領域を `constant/polyMesh/regionZones` に（回転域のセルは既定の領域に含めて）、回転域を `cellZones` に書き、`splitMeshRegions -cellZonesFileOnly regionZones -overwrite` で分けると回転域は流体の領域のセルゾーンとして残ります。`MRFProperties` は流体の領域が読む `constant/<defaultRegion>/` にも書きます。分割済みケース（`decompose`）と境界層でも領域は保たれます。加熱ダクトの `Allrun`・`Allrun.parallel` は `regionZones` があればそれで分け、`benchmark/check_cht.py --rotor` で回転域を加えた共役熱伝達を確かめます（直列・4 並列とも熱収支 9/9 合格）。回転域が名前付きの領域に重なる場合と、スライディングメッシュ（`ami`）との併用はエラーです。回転域のないメッシュは変わりません。
+
+**OpenFOAM が書いたゾーンのファイルを読む。** ヘッダーに `meta { ... }` を持つ `cellZones`（`splitMeshRegions` が書く）を `cutmesh.readfoam` が読めるようにしました。
+
 ## v1.5.0 (2026-12-03)
 
 **分割済みケースの書き出し。** `"decompose": {"n": 4}` で、OpenFOAM の分割済みケース `processor0`〜 も書きます（[#68](https://github.com/mmer547/cutmesh/issues/68)）。`decomposePar` を使わずに、そのまま並列で計算を始められます。各部分には、processor パッチ、セルゾーン・フェイスゾーンの分割、`decomposePar` と同じ対応表を書くので、`reconstructPar` で結果を 1 つに戻せます。分け方は `rcb`・`hilbert`・`auto`（境の面が少ない方）で、`regions` があると領域ごとに等分します。既存のケースは `python -m cutmesh.decompose CASE -n N` で分けられます。加熱ダクトの例に並列の手順 `Allrun.parallel` を加え、CI で並列の熱収支と、全部の例の `checkMesh -parallel` を毎回確かめます。メッシュは 1 台で作ります（MPI による分散メッシングは計画の改修アイデアに移しました）。ベンチマークの 3 ケース（パイプの曲がり・風洞内の物体・約 93 万セルの撹拌槽の MRF）で simpleFoam を 4 並列で回すと、圧損・抗力係数・トルクが直列および `decomposePar`（scotch）と一致し（圧損は 6 桁、他は反復の振れの範囲内）、1 反復の時間は scotch と同等以下でした。新しいキーを省いた meshDict のメッシュは変わりません。

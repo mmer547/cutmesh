@@ -345,11 +345,16 @@ def check_zone_overlap(zones, spacing):
                     p = p[d > tol]
                 if len(p):
                     q = p[0]
-                    probs.append(f"rotating zones {x['name']!r} and {y['name']!r} overlap"
-                                 f" (e.g. at ({q[0]:.6g} {q[1]:.6g} {q[2]:.6g}))")
+                    kinds = {x.get("kind", "rotating"), y.get("kind", "rotating")}
+                    what = ("regions" if kinds == {"region"} else "rotating zones" if kinds == {"rotating"}
+                            else "rotating zone and region")
+                    probs.append(f"{what} {x['name']!r} and {y['name']!r} overlap"
+                                 f" (e.g. at ({q[0]:.6g} {q[1]:.6g} {q[2]:.6g}))"
+                                 + (" - a rotating zone must lie in the default region (defaultRegion),"
+                                    " outside the regions" if len(kinds) == 2 else ""))
                     break
     if probs:
-        raise ConfigError("meshDict: " + "; ".join(probs) + " - rotating zones must not overlap")
+        raise ConfigError("meshDict: " + "; ".join(probs) + " - rotating zones and regions must not overlap")
 
 
 def _newell(P):
@@ -4089,11 +4094,25 @@ def generate(cfg, log=print):
         zn = cell_zone[i_nei] == zi
         fz = np.nonzero(zo != zn)[0]
         face_zones[z["name"] + "_interface"] = (fz, ~zo[fz])   # flip: normal points into zone
+    region_zones = None
     if any(z.get("kind") == "region" for z in zones):
         # every cell in a region's zone (splitMeshRegions -cellZonesOnly): the rest is the
         # default region
-        cell_zones[cfg["defaultRegion"]] = np.nonzero(cell_zone < 0)[0]
-        log("regions: " + ", ".join(f"{n} {len(c)} cells" for n, c in cell_zones.items()))
+        rot = [zi for zi, z in enumerate(zones) if z.get("kind") == "rotating"]
+        if rot:
+            # rotating zones (MRF) in the default region (#81): the regions go to a file of
+            # their own (regionZones, the rotating cells in the default region) and cellZones
+            # keeps the rotating zones, which splitMeshRegions -cellZonesFileOnly regionZones
+            # carries into the region meshes
+            dflt = (cell_zone < 0) | np.isin(cell_zone, rot)
+            region_zones = {z["name"]: cell_zones.pop(z["name"]) for z in zones if z.get("kind") == "region"}
+            region_zones[cfg["defaultRegion"]] = np.nonzero(dflt)[0]
+            log("regions: " + ", ".join(f"{n} {len(c)} cells" for n, c in region_zones.items())
+                + "; rotating zones in " + cfg["defaultRegion"] + ": "
+                + ", ".join(f"{n} {len(c)} cells" for n, c in cell_zones.items()))
+        else:
+            cell_zones[cfg["defaultRegion"]] = np.nonzero(cell_zone < 0)[0]
+            log("regions: " + ", ".join(f"{n} {len(c)} cells" for n, c in cell_zones.items()))
 
     T.mark("zones")
     # ------------------------------------------------------------ compact points
@@ -4131,7 +4150,7 @@ def generate(cfg, log=print):
     else:
         geom = None
     return dict(points=Pout, faces=faces, owner=owner, neighbour=neighbour, patches=patches,
-                cell_zones=cell_zones, face_zones=face_zones, zones=zones, timer=T,
+                cell_zones=cell_zones, face_zones=face_zones, region_zones=region_zones, zones=zones, timer=T,
                 cell_zone=cell_zone, leaves=leaves_total, geometry=geom)
 
 
@@ -4195,15 +4214,36 @@ def run(config_path, case_dir=None, log=print, check=True):
     ff = quality.FlatFaces(R["faces"]) if (check or cfg["writeFormat"] == "binary") else None
     write_polymesh(case_dir, R["points"], (ff.n, ff.v) if cfg["writeFormat"] == "binary" else R["faces"],
                    R["owner"], R["neighbour"], R["patches"],
-                   R["cell_zones"], R["face_zones"], fmt=cfg["writeFormat"])
+                   R["cell_zones"], R["face_zones"], fmt=cfg["writeFormat"], region_zones=R.get("region_zones"))
     mrf_z = [z for z in R["zones"] if not z["ami"] and z.get("kind", "rotating") == "rotating"]
     reg_z = [z for z in R["zones"] if z.get("kind") == "region"]
     if reg_z:
+        split = ("splitMeshRegions -cellZonesFileOnly regionZones" if R.get("region_zones")
+                 else "splitMeshRegions -cellZonesOnly")
         if cfg["writeRegionProperties"]:
-            write_region_properties(case_dir, cfg["defaultRegion"], reg_z, cfg["defaultRegionType"], log)
+            write_region_properties(case_dir, cfg["defaultRegion"], reg_z, cfg["defaultRegionType"], log, split)
         else:
-            log("regions: constant/regionProperties not written (writeRegionProperties false); split with"
-                " splitMeshRegions -cellZonesOnly")
+            log("regions: constant/regionProperties not written (writeRegionProperties false); split with "
+                + split)
+        from .ami import _zones_in
+        dr = cfg["defaultRegion"]
+        rp = os.path.join(case_dir, "constant", dr, "MRFProperties")
+        if R.get("region_zones") and mrf_z:
+            # the rotating zones stay cell zones of the default region after the split: its
+            # MRFProperties is where the solver of the region reads it
+            if cfg["writeMRFProperties"]:
+                found = _zones_in(rp)
+                if found is None or found[1]:
+                    write_mrf(case_dir, mrf_z, region=dr)
+                    log(f"regions: rotating zones {[z['name'] for z in mrf_z]} in {dr}: wrote"
+                        f" constant/{dr}/MRFProperties (the zones stay cell zones of {dr} after the split)")
+                else:
+                    log(f"regions: constant/{dr}/MRFProperties kept (not written by cutmesh)")
+        else:
+            found = _zones_in(rp)
+            if found is not None and found[1]:
+                os.remove(rp)
+                log(f"constant/{dr}/MRFProperties: removed (left from an earlier run; no rotating zones in {dr})")
     else:
         tidy_region_properties(case_dir, log)
     if cfg["writeMRFProperties"] and mrf_z:
@@ -4363,7 +4403,8 @@ def region_properties_names(text):
     return {n for grp in re.findall(r"\b\w+\s*\(([^()]*)\)", text) for n in grp.split()}
 
 
-def write_region_properties(case_dir, default, regions, default_type="fluid", log=print):
+def write_region_properties(case_dir, default, regions, default_type="fluid", log=print,
+                            split="splitMeshRegions -cellZonesOnly"):
     """constant/regionProperties of a multi-region case (chtMultiRegionFoam): the regions by
     type, the default region of default_type.  A file cutmesh wrote is replaced; one the
     user wrote (without cutmesh's mark) is kept, with a warning when it does not name every
@@ -4385,8 +4426,7 @@ def write_region_properties(case_dir, default, regions, default_type="fluid", lo
     rt[default] = default_type
     fluid = [n for n in names if rt[n] == "fluid"]
     solid = [n for n in names if rt[n] == "solid"]
-    log(f"regions: wrote constant/regionProperties (fluid {fluid}, solid {solid}); split with"
-        " splitMeshRegions -cellZonesOnly")
+    log(f"regions: wrote constant/regionProperties (fluid {fluid}, solid {solid}); split with {split}")
     with open(p, "w") as f:
         f.write("""FoamFile
 {
@@ -4395,7 +4435,7 @@ def write_region_properties(case_dir, default, regions, default_type="fluid", lo
     location    "constant";
     object      regionProperties;
 }
-// generated by cutmesh: the cell zones of the mesh by type (splitMeshRegions -cellZonesOnly
+// generated by cutmesh: the cell zones of the mesh by type (""" + split + """
 // makes them regions)
 
 regions
@@ -4407,15 +4447,18 @@ regions
     return True
 
 
-def write_mrf(case_dir, zones):
-    d = os.path.join(case_dir, "constant")
+def write_mrf(case_dir, zones, region=None):
+    """constant/MRFProperties (constant/<region>/MRFProperties for the region the zones lie
+    in after splitMeshRegions)"""
+    loc = "constant" + (f"/{region}" if region else "")
+    d = os.path.join(case_dir, *loc.split("/"))
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "MRFProperties"), "w") as f:
         f.write("""FoamFile
 {
     format      ascii;
     class       dictionary;
-    location    "constant";
+    location    \"""" + loc + """\";
     object      MRFProperties;
 }
 // generated by cutmesh - set omega and nonRotatingPatches for your case

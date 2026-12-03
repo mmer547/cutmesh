@@ -12,8 +12,12 @@
 cd "${0%/*}" || exit 1
 
 # one mesh per region (constant/fluid/polyMesh, ...) with the interfaces as mapped walls
-# (fluid_to_heater, heater_to_fluid, ...)
-splitMeshRegions -cellZonesOnly -overwrite > log.splitMeshRegions 2>&1 || {
+# (fluid_to_heater, heater_to_fluid, ...).  With rotating zones (MRF) in the fluid, cutmesh
+# writes the regions to constant/polyMesh/regionZones and the rotating zones stay cell zones
+# of the fluid (MRFProperties in constant/fluid)
+ZONES=-cellZonesOnly
+[ -f constant/polyMesh/regionZones ] && ZONES="-cellZonesFileOnly regionZones"
+splitMeshRegions $ZONES -overwrite > log.splitMeshRegions 2>&1 || {
     echo "splitMeshRegions failed: see log.splitMeshRegions"; exit 1; }
 
 # the initial fields after the split (splitMeshRegions maps the fields of 0/ into the regions)

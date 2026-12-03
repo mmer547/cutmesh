@@ -173,13 +173,108 @@ class Regions(unittest.TestCase):
                     ({"regions": [{"name": "1st", "box": BLOCK}]}, "letters, digits"),
                     ({"regions": [{"name": "h", "box": BLOCK}], "defaultRegion": "air;#include \"x\""},
                      "letters, digits"),
+                    # MRF zones with regions are allowed (#81); a sliding mesh is not, and the
+                    # default region holding the rotating zones must be a fluid
                     ({"regions": [{"name": "h", "box": BLOCK}],
-                      "rotatingZones": [{"name": "r", "cylinder": ROD}]}, "not supported"),
+                      "rotatingZones": [{"name": "r", "cylinder": ROD, "ami": True}]}, "not supported"),
+                    ({"regions": [{"name": "h", "box": BLOCK}], "defaultRegionType": "solid",
+                      "rotatingZones": [{"name": "r", "cylinder": ROD}]}, "must be a fluid"),
                     ({"defaultRegionType": "gas"}, "defaultRegionType"),
                     ({"writeRegionProperties": "no"}, "writeRegionProperties")):
                 with self.assertRaises(ConfigError) as cm:
                     validate_config(dict(base, **extra), None)
                 self.assertIn(msg, str(cm.exception))
+
+
+# a rotor (MRF) in the fluid between the heater block and the rod
+ROTOR = {"point1": [0.78, 0.2, 0.1], "point2": [0.78, 0.2, 0.3], "radius": 0.1}
+
+
+class RegionsWithMRF(unittest.TestCase):
+    """regions and MRF rotating zones together (#81): the regions go to regionZones (the
+    rotating cells in the default region), cellZones keeps the rotating zones, so that
+    splitMeshRegions -cellZonesFileOnly regionZones leaves the rotor a cell zone of the fluid"""
+
+    @classmethod
+    def setUpClass(cls):
+        from cutmesh.readfoam import read_mesh, read_cell_zone_file
+        cls.tmp = tempfile.TemporaryDirectory()
+        d = cls.tmp.name
+        cls.msgs = []
+        md = write_case(d, case="case", rotatingZones=[{"name": "rotor", "cylinder": ROTOR, "surfaceLevel": 1,
+                                                        "omega": 10}],
+                        decompose={"n": 3})
+        run(md, check=False, log=cls.msgs.append)
+        cls.case = os.path.join(d, "case")
+        cls.M = read_mesh(cls.case)
+        cls.parts = [read_mesh(os.path.join(cls.case, f"processor{p}")) for p in range(3)]
+        cls.read_cell_zone_file = staticmethod(read_cell_zone_file)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_zone_files(self):
+        cz, rz = self.M["cell_zones"], self.M["region_zones"]
+        self.assertEqual(set(cz), {"rotor"})
+        self.assertEqual(set(rz), {"fluid", "heater", "rod"})
+        nC = int(max(self.M["owner"].max(), self.M["neighbour"].max())) + 1
+        allc = np.concatenate(list(rz.values()))
+        self.assertEqual(sorted(allc.tolist()), list(range(nC)))           # every cell in one region
+        self.assertTrue(np.isin(cz["rotor"], rz["fluid"]).all())            # the rotor in the fluid
+        self.assertGreater(len(cz["rotor"]), 100)
+        for f in (("MRFProperties",), ("fluid", "MRFProperties")):     # also where the fluid reads it
+            txt = open(os.path.join(self.case, "constant", *f)).read()
+            self.assertIn("cellZone    rotor;", txt)
+        self.assertIn("fluid       (fluid)", open(os.path.join(self.case, "constant", "regionProperties")).read())
+        self.assertTrue(any("-cellZonesFileOnly regionZones" in m for m in self.msgs))
+
+    def test_decomposed(self):
+        rz = self.M["region_zones"]
+        for name in rz:
+            per = [len(m["region_zones"][name]) for m in self.parts]
+            self.assertEqual(sum(per), len(rz[name]))
+            self.assertLessEqual(max(per) - min(per), 1, (name, per))      # each region cut evenly
+        self.assertEqual(sum(len(m["cell_zones"]["rotor"]) for m in self.parts), len(self.M["cell_zones"]["rotor"]))
+
+    def test_decompose_cli_reads_region_zones(self):
+        # python -m cutmesh.decompose on the serial case: the regions from regionZones
+        import shutil
+        from cutmesh import decompose as dcm
+        from cutmesh.readfoam import read_mesh
+        with tempfile.TemporaryDirectory() as d:
+            c = os.path.join(d, "c")
+            os.makedirs(os.path.join(c, "constant"))
+            shutil.copytree(os.path.join(self.case, "constant", "polyMesh"), os.path.join(c, "constant", "polyMesh"))
+            shutil.copy(os.path.join(self.case, "constant", "regionProperties"), os.path.join(c, "constant"))
+            self.assertEqual(dcm.main([c, "-n", "2"]), 0)
+            parts = [read_mesh(os.path.join(c, f"processor{p}")) for p in range(2)]
+            for name, cells in self.M["region_zones"].items():
+                per = [len(m["region_zones"][name]) for m in parts]
+                self.assertEqual(sum(per), len(cells))
+                self.assertLessEqual(max(per) - min(per), 1, (name, per))
+
+    def test_zone_file_with_meta_header(self):
+        # splitMeshRegions writes cellZones with a meta {names (...);} block in the header
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "cellZones")
+            with open(p, "w") as f:
+                f.write('FoamFile\n{\n    version 2.0;\n    format ascii;\n    arch "LSB;label=32;scalar=64";\n'
+                        '    class regIOobject;\n    object cellZones;\n    meta\n    {\n        names ( rotor );\n'
+                        '    }\n}\n// * * * //\n\n1\n(\nrotor\n{\n    type cellZone;\n'
+                        '    cellLabels List<label> 3(4 5 6);\n}\n)\n')
+            z = self.read_cell_zone_file(p)
+            self.assertEqual(list(z), ["rotor"])
+            self.assertEqual(z["rotor"].tolist(), [4, 5, 6])
+
+    def test_rotor_in_a_region_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            md = write_case(d, rotatingZones=[{"name": "rotor", "cylinder": {"point1": [0.45, 0.2, 0.17],
+                                                                              "point2": [0.45, 0.2, 0.23],
+                                                                              "radius": 0.03}}])
+            with self.assertRaises(ConfigError) as cm:
+                run(md, check=False, log=lambda s: None)
+            self.assertIn("must lie in the default region", str(cm.exception))
 
 
 if __name__ == "__main__":

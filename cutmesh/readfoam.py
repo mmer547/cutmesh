@@ -27,6 +27,26 @@ def _skip(b, i):
     return i
 
 
+def _close_brace(b, j):
+    """index of the brace closing the one at j (nested braces, as in the meta {...} block
+    OpenFOAM writes in the header of zone files; quoted strings skipped)"""
+    depth, k, n = 0, j, len(b)
+    while k < n:
+        c = b[k:k + 1]
+        if c == b'"':
+            e = b.find(b'"', k + 1)
+            k = n if e < 0 else e + 1
+            continue
+        if c == b"{":
+            depth += 1
+        elif c == b"}":
+            depth -= 1
+            if depth == 0:
+                return k
+        k += 1
+    raise ValueError("unbalanced braces in the FoamFile header")
+
+
 def _read_file(path):
     """(header dict, raw bytes, index just after the FoamFile header)"""
     with open(path, "rb") as f:
@@ -35,9 +55,11 @@ def _read_file(path):
     hdr = {}
     if b.startswith(b"FoamFile", i):
         j = b.index(b"{", i)
-        k = b.index(b"}", j)
-        # a quoted value may hold ';' (arch "LSB;label=32;scalar=64";)
-        for m in re.finditer(rb'(\w+)\s+("[^"]*"|[^;"]*);', b[j + 1:k]):
+        k = _close_brace(b, j)
+        # a quoted value may hold ';' (arch "LSB;label=32;scalar=64";); the entries of a
+        # nested block (meta {...}) are not header entries
+        top = re.sub(rb"\{[^{}]*\}", b"", b[j + 1:k])
+        for m in re.finditer(rb'(\w+)\s+("[^"]*"|[^;"]*);', top):
             hdr[m.group(1).decode()] = m.group(2).decode().strip().strip('"')
         i = k + 1
     return hdr, b, i
@@ -158,7 +180,10 @@ def _strip_header(path):
     t = open(path).read()
     t = re.sub(r"/\*.*?\*/", "", t, flags=re.S)
     t = re.sub(r"//[^\n]*", "", t)
-    t = re.sub(r"FoamFile\s*\{.*?\}", "", t, count=1, flags=re.S)
+    m = re.search(r"FoamFile\s*\{", t)
+    if m:
+        k = _close_brace(t.encode(), m.end() - 1)   # ASCII text: byte and character index agree
+        t = t[:m.start()] + t[k + 1:]
     return t
 
 
@@ -241,14 +266,20 @@ def _zone_entries(path):
     return zones
 
 
-def read_zones(case):
-    """(cell_zones {name: cells}, face_zones {name: (faces, flip)}) - empty if absent"""
-    d = os.path.join(case, "constant", "polyMesh")
-    cz, fz = {}, {}
-    p = os.path.join(d, "cellZones")
+def read_cell_zone_file(p):
+    """{name: cells} of a file of cell zones (cellZones, or the regionZones cutmesh writes
+    when a mesh has both regions and rotating zones) - empty if absent"""
+    cz = {}
     if os.path.isfile(p):
         for name, e in _zone_entries(p):
             cz[name] = np.asarray(e.get("cellLabels", np.zeros(0)), np.int64)
+    return cz
+
+
+def read_zones(case):
+    """(cell_zones {name: cells}, face_zones {name: (faces, flip)}) - empty if absent"""
+    d = os.path.join(case, "constant", "polyMesh")
+    cz, fz = read_cell_zone_file(os.path.join(d, "cellZones")), {}
     p = os.path.join(d, "faceZones")
     if os.path.isfile(p):
         for name, e in _zone_entries(p):
@@ -262,8 +293,10 @@ def read_zones(case):
 
 def read_mesh(case):
     """everything as the dict used by cutmesh (points, faces, owner, neighbour, patches,
-    cell_zones, face_zones, format)"""
+    cell_zones, face_zones, region_zones, format); region_zones: the regionZones file ({} if
+    absent)"""
     pts, faces, owner, nei, fmt = read_polymesh(case, with_format=True)
     cz, fz = read_zones(case)
+    rz = read_cell_zone_file(os.path.join(case, "constant", "polyMesh", "regionZones"))
     return dict(points=pts, faces=faces, owner=owner, neighbour=nei, patches=read_boundary(case),
-                cell_zones=cz, face_zones=fz, format=fmt)
+                cell_zones=cz, face_zones=fz, region_zones=rz, format=fmt)
