@@ -604,7 +604,7 @@ window.MESHDICT_SCHEMA = {
   },
   "regions": {
    "type": "array",
-   "description": "名前付き領域（固体・ヒーターなど）のリスト。メッシュは領域の境界に沿い、各領域と残り（defaultRegion）がセルゾーンになる（splitMeshRegions -cellZonesOnly で分割できる）。領域どうしは重ならないこと。v1.3.0 から",
+   "description": "名前付き領域（固体・ヒーターなど）のリスト。メッシュは領域の境界に沿い、各領域と残り（defaultRegion）がセルゾーンになる（splitMeshRegions -cellZonesOnly で分割できる）。領域どうしは重ならないこと。MRF の rotatingZones は既定の領域（流体）の中に置ける（領域は regionZones に書き、splitMeshRegions -cellZonesFileOnly regionZones で分割）。v1.3.0 から",
    "default": [],
    "items": {
     "type": "object",
