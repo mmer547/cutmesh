@@ -3,7 +3,9 @@
 For points sampled along the STL feature edges and along the rims of cylindrical
 rotating zones, report the distance to the nearest mesh edge on the boundary (STL)
 or on the zone interface faceZone.  A captured edge gives ~0; a chamfered one
-gives a fraction of the local cell size.
+gives a fraction of the local cell size.  The STL feature edges are also reported line
+by line (the sharp edges within each solid, the line between each pair of solids, as
+featureRefinement names them), relative to the cell size of the line's level.
 
 python tools/edge_check.py meshDict.json [-case DIR]
 """
@@ -41,6 +43,29 @@ def report(label, d, h, pts=None, worst=5):
     return r
 
 
+def feature_lines(cfg, names, seg, reg):
+    """the feature segments by line: [(name, level, segments)], name the solid ("wing", its
+    sharp edges) or the pair ("wing/fuselage", the line between them), the level as the
+    mesher gives it (featureRefinement, else featureLevel, else the largest surface level)"""
+    sr = cfg.get("surfaceRefinement") or {}
+    dflt = cfg.get("featureLevel")
+    if dflt is None:
+        dflt = max([int(sr.get(n, sr.get("default", 0))) for n in names] + [0])
+    fr = cfg.get("featureRefinement") or {}
+    dflt = int(fr.get("default", dflt))
+    out = []
+    rr = np.sort(reg, axis=1)
+    for a, b in sorted(set(map(tuple, rr.tolist()))):
+        if a < 0:
+            name = names[b] + " (open edges)"
+            lev = dflt
+        else:
+            name = names[a] if a == b else f"{names[a]}/{names[b]}"
+            lev = int(fr.get(name, fr.get(f"{names[b]}/{names[a]}", dflt)))
+        out.append((name, lev, seg[(rr[:, 0] == a) & (rr[:, 1] == b)]))
+    return out
+
+
 def main(argv):
     case = None
     if "-case" in argv:
@@ -63,6 +88,7 @@ def main(argv):
     lv += [max(z.get("surfaceLevel", 0), z.get("volumeLevel", 0)) for z in cfg["rotatingZones"]]
     if cfg.get("featureLevel") is not None:
         lv.append(int(cfg["featureLevel"]))
+    lv += [int(v) for v in (cfg.get("featureRefinement") or {}).values()]
     hmin = h0 / 2 ** max(lv + [0])
     nC = int(max(R["owner"].max(), R["neighbour"].max())) + 1
     print(f"{nC} cells, hmin {hmin * 1e3:g} mm")
@@ -70,11 +96,17 @@ def main(argv):
     from cutmesh.external import domain_solids
     dom = Surface(domain_solids(cfg)[0], log=print, what="domain STL")
     dom.build_search(2 * hmin)
-    seg = dom.feature_edges(cfg.get("featureAngle", 30.0))
+    seg, reg = dom.feature_edges(cfg.get("featureAngle", 30.0), with_regions=True)
     fs = sample_segments(seg, hmin / 4)
     be = edge_samples(P, nn, vv, range(nI, nF), hmin / 16)
-    d, _ = cKDTree(be).query(fs)
+    tree = cKDTree(be)
+    d, _ = tree.query(fs)
     report("STL feature edges", d, hmin, fs)
+    for name, lev, s in feature_lines(cfg, dom.names, seg, reg):
+        h = h0 / 2 ** lev
+        q = sample_segments(s, min(h, hmin) / 4)
+        d, _ = tree.query(q)
+        report(f"feature line {name!r} (level {lev}, h {h * 1e3:g} mm)", d, h, q)
 
     for z in cfg["rotatingZones"]:
         if "cylinder" not in z:
