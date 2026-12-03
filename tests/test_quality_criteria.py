@@ -84,6 +84,23 @@ class RelaxedLayers(unittest.TestCase):
         self.assertEqual(A["layer_relaxed"], 0)
         self.assertTrue(any("relaxed criteria (maxNonOrtho 80" in m for m in relaxed_msgs))
 
+    def test_relaxed_count_over_patch_groups(self):
+        # with patchLayers the groups get their layers one after the other: the count is
+        # that of all groups, not of the last one (the wall split into two patches)
+        M = tcl.ConcaveCorner().mesh()
+        p = M["patches"][0]
+        h = p["nFaces"] // 2
+        M = dict(M, patches=[dict(p, name="a", nFaces=h),
+                             dict(p, name="b", startFace=p["startFace"] + h, nFaces=p["nFaces"] - h)])
+        spec = {"maxNonOrtho": 20, "nIter": 2, "nCollapseIter": 3, "relaxed": {"maxNonOrtho": 80},
+                "patchLayers": {"a": {"nLayers": 2}}}
+        msgs = []
+        R = add_layers(M, spec, log=msgs.append)
+        per = [int(m.split(" halvings: ")[1].split(" cells")[0]) for m in msgs if " halvings: " in m]
+        self.assertEqual(len(per), 2)
+        self.assertTrue(all(n > 0 for n in per))
+        self.assertEqual(R["layer_relaxed"], sum(per))
+
 
 if __name__ == "__main__":
     unittest.main()

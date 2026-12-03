@@ -104,6 +104,11 @@ class FeatureRefinement(unittest.TestCase):
         self.assertTrue(np.all(s[self.near(C, 0, 1)] <= self.h / 4 * (1 + 1e-6)))       # top edge: level 2
         np.testing.assert_allclose(s[self.near(C, 0, 0)], self.h, rtol=1e-6)            # bottom edge: level 0
 
+    def test_comment_keys_ignored(self):
+        # keys starting with _ or // are comments, as elsewhere in the meshDict
+        C, s, _ = mesh([], featureRefinement={"_note": "refine the floor", "default": 0, "floor/walls": 2})
+        self.assertTrue(np.all(s[self.near(C, 0, 0)] <= self.h / 4 * (1 + 1e-6)))
+
     def test_default_is_feature_level(self):
         # without featureRefinement the lines get featureLevel, as before
         C, s, _ = mesh([], featureLevel=1)

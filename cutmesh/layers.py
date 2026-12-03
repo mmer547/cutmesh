@@ -501,6 +501,7 @@ def add_layers(mesh, spec=None, log=print):
         res = _add_layers(out, e, log)
         if res is out:
             continue                      # no faces on these patches (unknown names): nothing done
+        res["layer_relaxed"] = res.get("layer_relaxed", 0) + out.get("layer_relaxed", 0)  # earlier groups too
         out = res
         passes.append(out["layer_thickness"])
         # the layers made so far keep their shape: their points stay out of the interior

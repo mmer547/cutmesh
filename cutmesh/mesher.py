@@ -2398,7 +2398,8 @@ def generate(cfg, log=print):
     flevel = cfg["featureLevel"]
     if flevel is None:
         flevel = int(region_level.max())
-    frf = cfg["featureRefinement"] or {}
+    frf = {k: v for k, v in (cfg["featureRefinement"] or {}).items()   # comment keys ("_note") left out
+           if not (k.startswith("_") or k.startswith("//"))}
     flevel = int(frf.get("default", flevel))          # the lines featureRefinement does not name
     regions = []
     for r in cfg["refinementRegions"]:
