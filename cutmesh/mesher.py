@@ -44,6 +44,7 @@ DEFAULTS = {
     "thinCutFraction": 0.35,
     "mergeMaxNonOrtho": 65.0,   # [deg] a merge may not make a face more non-orthogonal than this
     "meshQuality": None,        # {maxNonOrtho, maxSkewness, relaxed: {...}, onViolation}: criteria of the case
+    "decompose": None,          # {n, method, balanceRegions}: write processor0..n-1 (a decomposed case)
     "mergeWallFaces": True,     # join coplanar wall pieces of one cell into one face
     "featureCaps": "domain",    # bend the cut along convex feature edges: "domain", "zone", "both" or false
     "exactFeatureCut": True,    # cut the cells at convex feature edges by clipping with the STL planes (featclip)
@@ -4144,6 +4145,13 @@ def run(config_path, case_dir=None, log=print, check=True):
     case_dir = case_dir or _rel(cfg, cfg.get("case", "."))
     if os.path.exists(case_dir) and not os.path.isdir(case_dir):
         raise ConfigError(f"the case must be a directory, but {case_dir} is a file")
+    if cfg.get("decompose"):
+        from .decompose import blocking_processor_dirs
+        bad = blocking_processor_dirs(case_dir)
+        if bad:          # before meshing: results of a parallel run are not written over
+            raise ConfigError(f"decompose: {bad[0]} holds more than a mesh cutmesh wrote (results or fields of a"
+                              " parallel run, or a mesh decomposePar wrote); remove the processor directories"
+                              " to write the decomposed mesh")
     R = generate(cfg, log)
     T = R["timer"]
     if cfg.get("addLayers") is not None:             # {} = layers with the default settings
@@ -4217,6 +4225,16 @@ def run(config_path, case_dir=None, log=print, check=True):
         if hint:
             log(f"sliding mesh (openfoam.org): after reading the mesh run {hint}")
     T("write polyMesh")
+    from . import decompose as dcm
+    dc = cfg.get("decompose")
+    if dc:
+        groups = dcm.region_groups(R, R["zones"], cfg["defaultRegion"]) if dc.get("balanceRegions", True) else None
+        R["decomposition"] = dcm.write_decomposed(case_dir, dict(R, faces=ff if ff is not None else R["faces"]),
+                                                  int(dc["n"]), cfg["writeFormat"], groups,
+                                                  dc.get("method", "auto"), log)
+        T("decompose")
+    else:
+        dcm.tidy_processor_dirs(case_dir, log)
     if check or cfg.get("meshQuality"):
         # the leak check's face and cell geometry, if the mesh is still the one it saw
         g = R.get("geometry")

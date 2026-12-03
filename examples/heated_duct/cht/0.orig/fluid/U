@@ -17,6 +17,9 @@ internalField   uniform (0.05 0 0);
 
 boundaryField
 {
+    // the processor patches of a decomposed case (Allrun.parallel)
+    #includeEtc "caseDicts/setConstraintTypes"
+
     inlet
     {
         type            fixedValue;

@@ -993,6 +993,35 @@
    "x-widget": "json",
    "x-doc": "md-check"
   },
+  "decompose": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "分割済みケースを書く：n 個の processor0..（processor パッチ、ゾーン、decomposePar と同じ対応表、system/decomposeParDict）。method は分割の方法（auto・rcb・hilbert）、balanceRegions は領域ごとに均等に分けるか。v1.5.0 から",
+   "default": null,
+   "additionalProperties": false,
+   "properties": {
+    "n": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "method": {
+     "type": "string",
+     "enum": [
+      "auto",
+      "rcb",
+      "hilbert"
+     ]
+    },
+    "balanceRegions": {
+     "type": "boolean"
+    }
+   },
+   "x-group": "check",
+   "x-widget": "json",
+   "x-doc": "decompose"
+  },
   "writeMRFProperties": {
    "type": "boolean",
    "description": "回転ゾーンがあるとき constant/MRFProperties の雛形を書く",

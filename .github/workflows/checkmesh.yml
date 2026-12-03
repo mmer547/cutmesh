@@ -5,6 +5,9 @@
 # run on the multi-region example (benchmark/check_cht.py: chtMultiRegionSimpleFoam on
 # examples/heated_duct); fails when the heat balance at the interfaces, of the heat generated and
 # of the enthalpy flow out of the duct is off by more than 2%.
+# v1.5.0: each mesh that passes is also decomposed by cutmesh (4 parts) and checked with
+# checkMesh -parallel, and the heat-transfer run is repeated in parallel on the case cutmesh
+# writes decomposed ("decompose": {"n": 4}).
 name: checkMesh
 
 on:
@@ -46,17 +49,22 @@ jobs:
         run: docker pull -q opencfd/openfoam-default:2512
 
       - name: Mesh the examples and run checkMesh
-        run: python benchmark/check_openfoam.py --docker opencfd/openfoam-default:2512 --out checkmesh_out
+        run: python benchmark/check_openfoam.py --docker opencfd/openfoam-default:2512 --out checkmesh_out --decompose 4
 
       - name: Conjugate heat transfer on examples/heated_duct (heat balance)
         if: ${{ !cancelled() }}
         run: python benchmark/check_cht.py --docker opencfd/openfoam-default:2512 --out cht_out
+
+      - name: The same in parallel on the decomposed case cutmesh writes (4 processes)
+        if: ${{ !cancelled() }}
+        run: python benchmark/check_cht.py --docker opencfd/openfoam-default:2512 --out cht_par_out --parallel 4
 
       - name: Summary
         if: always()
         run: |
           cat checkmesh_out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
           cat cht_out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          cat cht_par_out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Keep the logs
         if: always()
@@ -68,5 +76,8 @@ jobs:
             checkmesh_out/summary.md
             cht_out/*.log
             cht_out/summary.md
+            cht_par_out/*.log
+            cht_par_out/summary.md
+            cht_par_out/case/log.*
             cht_out/case/log.*
           if-no-files-found: ignore

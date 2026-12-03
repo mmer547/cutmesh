@@ -4,7 +4,7 @@ rod) with this checkout, runs chtMultiRegionSimpleFoam of OpenFOAM on it with th
 examples/heated_duct/cht, and checks the heat flows at the end of the run.
 
     python benchmark/check_cht.py [--out DIR] [--docker IMAGE | --native | --wsl DISTRO]
-                                  [--tol FRACTION]
+                                  [--tol FRACTION] [--parallel N]
 
 --docker IMAGE (default opencfd/openfoam-default:2512): OpenFOAM in that image (docker run, the
 case folder mounted); --native: the OpenFOAM on PATH (its environment sourced); --wsl DISTRO:
@@ -16,6 +16,11 @@ is kept); the case's Allrun splits the mesh into its regions (splitMeshRegions -
 -overwrite) and runs chtMultiRegionSimpleFoam, whose function objects write the wall heat
 flows of every region (wallHeatFlux) and the mass and enthalpy flows of the inlet and the outlet
 (surfaceFieldValue) to postProcessing/.
+
+--parallel N (v1.5.0): cutmesh writes the case decomposed into N parts ("decompose": {"n": N}
+added to the example's meshDict), and Allrun.parallel splits the regions in parallel
+(splitMeshRegions -cellZonesOnly -overwrite -parallel) and runs chtMultiRegionSimpleFoam
+-parallel on it: the same checks.
 
 Checks (relative to the heat generated, --tol, default 0.02):
   - each interface: the heat flow on the fluid side and on the solid side are equal and opposite
@@ -32,6 +37,7 @@ writes to a new folder benchmark/results/cht/<date-time>.  Exit code 2 for an --
 """
 import argparse
 import glob
+import json
 import os
 import re
 import shutil
@@ -46,10 +52,21 @@ DEFAULT_IMAGE = "opencfd/openfoam-default:2512"
 BASHRC = 'for f in /usr/lib/openfoam/openfoam*/etc/bashrc; do . "$f"; done; '
 
 
-def mesh(case):
-    """mesh examples/heated_duct into case with this checkout -> (ok, output)"""
+def mesh(case, parallel=0):
+    """mesh examples/heated_duct into case with this checkout (decomposed into `parallel`
+    parts if > 0) -> (ok, output)"""
     env = dict(os.environ, PYTHONPATH=ROOT)
-    p = subprocess.run([sys.executable, "-m", "cutmesh", "meshDict.json", "-case", case], cwd=EXAMPLE, env=env,
+    md = "meshDict.json"
+    if parallel:
+        # the example's meshDict with decompose, beside the case (paths made absolute)
+        with open(os.path.join(EXAMPLE, md), encoding="utf-8") as f:
+            d = json.load(f)
+        d["domain"] = os.path.join(EXAMPLE, d["domain"])
+        d["decompose"] = {"n": parallel}
+        md = os.path.join(os.path.dirname(os.path.abspath(case)), "meshDict.decompose.json")
+        with open(md, "w", encoding="utf-8") as f:
+            json.dump(d, f, indent=2)
+    p = subprocess.run([sys.executable, "-m", "cutmesh", md, "-case", case], cwd=EXAMPLE, env=env,
                        capture_output=True, text=True)
     return p.returncode == 0, p.stdout + p.stderr
 
@@ -61,18 +78,22 @@ def wsl_path(path):
     return "/mnt/" + drive.rstrip(":").lower() + rest.replace("\\", "/")
 
 
-def run_openfoam(case, runner, image):
-    """run the case's Allrun -> (return code, output)"""
+def run_openfoam(case, runner, image, script="Allrun"):
+    """run the case's Allrun (or Allrun.parallel) -> (return code, output)"""
     case = os.path.abspath(case)
     if runner == "docker":
-        cmd = ["docker", "run", "--rm", "-v", f"{case}:/case", "-w", "/case", "--entrypoint", "bash"]
+        # more processes than cores on a small runner; mpirun as root where the uid is 0
+        cmd = ["docker", "run", "--rm", "-v", f"{case}:/case", "-w", "/case", "--entrypoint", "bash",
+               "-e", "OMPI_MCA_rmaps_base_oversubscribe=1",
+               "-e", "OMPI_ALLOW_RUN_AS_ROOT=1", "-e", "OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1"]
         if hasattr(os, "getuid"):
             cmd += ["-u", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
-        cmd += [image, "-c", BASHRC + "sh ./Allrun"]
+        cmd += [image, "-c", BASHRC + f"sh ./{script}"]
     elif runner == "native":
-        cmd = ["bash", "-c", "sh ./Allrun"]
+        cmd = ["bash", "-c", f"sh ./{script}"]
     else:  # wsl: --exec, so that no shell of WSL expands the command line before bash -c
-        cmd = ["wsl", "-d", image, "--exec", "bash", "-c", BASHRC + 'cd "$1" && sh ./Allrun', "bash", wsl_path(case)]
+        cmd = ["wsl", "-d", image, "--exec", "bash", "-c", BASHRC + f'cd "$1" && sh ./{script}', "bash",
+               wsl_path(case)]
     p = subprocess.run(cmd, cwd=case, capture_output=True, text=True)
     return p.returncode, p.stdout + p.stderr
 
@@ -200,6 +221,8 @@ def main(argv=None):
     g.add_argument("--native", action="store_true", help="the OpenFOAM on PATH")
     g.add_argument("--wsl", metavar="DISTRO", help="the OpenFOAM of a WSL distribution")
     ap.add_argument("--tol", type=float, default=0.02, help="relative tolerance (default 0.02)")
+    ap.add_argument("--parallel", type=int, default=0, metavar="N",
+                    help="mesh decomposed into N parts (cutmesh) and run in parallel")
     args = ap.parse_args(argv)
     runner, image = ("native", None) if args.native else ("wsl", args.wsl) if args.wsl else ("docker", args.docker)
     if args.out:
@@ -218,7 +241,8 @@ def main(argv=None):
     os.makedirs(out, exist_ok=True)
     print(f"output: {out}")
     case = os.path.join(out, "case")
-    md = ["# Conjugate heat transfer on examples/heated_duct", "",
+    md = ["# Conjugate heat transfer on examples/heated_duct"
+          + (f" (decomposed by cutmesh, {args.parallel} processes)" if args.parallel else ""), "",
           f"OpenFOAM: {runner}{' ' + image if image else ''}", ""]
 
     def fail(msg, log=""):
@@ -231,7 +255,7 @@ def main(argv=None):
         return 1
 
     t0 = time.time()
-    ok, log = mesh(case)
+    ok, log = mesh(case, args.parallel)
     with open(os.path.join(out, "cutmesh.log"), "w", encoding="utf-8") as f:
         f.write(log)
     print(f"mesh examples/heated_duct {'ok' if ok else 'FAILED'} {time.time() - t0:.1f} s", flush=True)
@@ -243,7 +267,7 @@ def main(argv=None):
         return fail("examples/heated_duct/cht must not hold constant/regionProperties (cutmesh writes it)")
     shutil.copytree(src, case, dirs_exist_ok=True)
     t0 = time.time()
-    rc, log = run_openfoam(case, runner, image)
+    rc, log = run_openfoam(case, runner, image, "Allrun.parallel" if args.parallel else "Allrun")
     elapsed = time.time() - t0
     with open(os.path.join(out, "Allrun.log"), "w", encoding="utf-8") as f:
         f.write(log)

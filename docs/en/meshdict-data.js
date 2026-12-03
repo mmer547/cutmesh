@@ -994,6 +994,35 @@ window.MESHDICT_SCHEMA = {
    "x-widget": "json",
    "x-doc": "md-check"
   },
+  "decompose": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "Write a decomposed case: n processor directories (processor patches, zones, the addressing decomposePar writes, system/decomposeParDict). method: how the cells are cut (auto, rcb, hilbert); balanceRegions: cut each region evenly. Since v1.5.0",
+   "default": null,
+   "additionalProperties": false,
+   "properties": {
+    "n": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "method": {
+     "type": "string",
+     "enum": [
+      "auto",
+      "rcb",
+      "hilbert"
+     ]
+    },
+    "balanceRegions": {
+     "type": "boolean"
+    }
+   },
+   "x-group": "check",
+   "x-widget": "json",
+   "x-doc": "decompose"
+  },
   "writeMRFProperties": {
    "type": "boolean",
    "description": "Write a constant/MRFProperties template when rotating zones are present.",

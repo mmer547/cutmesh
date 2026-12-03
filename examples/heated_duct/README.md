@@ -42,6 +42,14 @@ files do not hold one. `Allrun` splits the mesh, copies `0.orig` to `0` and runs
 every region (`wallHeatFlux`) and the mass and enthalpy flows of the inlet and the outlet
 (`surfaceFieldValue`) to `postProcessing/`.
 
+In parallel (v1.5.0): add `"decompose": {"n": 4}` to the meshDict, and cutmesh writes the case
+decomposed (`processor0` .. `processor3`); `./Allrun.parallel` instead of `./Allrun` splits the
+regions in each part (`splitMeshRegions -cellZonesOnly -overwrite -parallel`), copies `0.orig`
+into every `processor*/0` (the fields set the processor patches with
+`caseDicts/setConstraintTypes`) and runs `chtMultiRegionSimpleFoam -parallel`.
+`python benchmark/check_cht.py --parallel 4` checks it the same way (the CI runs it too): the
+balances close as in the serial run (the enthalpy flow is off by 2.1e-7 of the heat generated).
+
 `python benchmark/check_cht.py` does all of this (with docker, `--native` or `--wsl DISTRO`) and
 checks the heat balance; the checkMesh CI runs it. Each run writes to a new folder
 `benchmark/results/cht/<date-time>`; an `--out` folder must be new or empty (nothing is deleted). Result (OpenFOAM v2606, 1500 iterations, 61 s):
@@ -77,6 +85,13 @@ OpenFOAM.com v2512）。
 残ります。`Allrun` が分割、`0.orig` から `0` への写し、計算（1500 反復、約 1 分）を行います。
 各領域の壁を通る熱流量（`wallHeatFlux`）と、入口・出口の質量流量とエンタルピー流量
 （`surfaceFieldValue`）が `postProcessing/` に書かれます。
+
+並列で回すとき（v1.5.0）は、meshDict に `"decompose": {"n": 4}` を足すと、cutmesh が分割済みの
+ケース（`processor0`〜`processor3`）を書きます。`./Allrun` の代わりに `./Allrun.parallel` が、各部分の
+中での領域の分割（`splitMeshRegions -cellZonesOnly -overwrite -parallel`）、`0.orig` から各
+`processor*/0` への写し（場は `caseDicts/setConstraintTypes` で processor パッチの条件を決める）、
+`chtMultiRegionSimpleFoam -parallel` を行います。`python benchmark/check_cht.py --parallel 4` が同じ
+確認を行い（CI でも回す）、収支は直列と同じく閉じます（エンタルピー流量の誤差は発熱の 2.1e-7）。
 
 `python benchmark/check_cht.py` がこの手順と熱収支の確認をまとめて行います（docker、`--native`、
 `--wsl ディストリビューション`）。checkMesh の CI でも回します。出力は毎回新しいフォルダー

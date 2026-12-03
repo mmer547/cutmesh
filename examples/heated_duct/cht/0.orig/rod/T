@@ -17,6 +17,9 @@ internalField   uniform 300;
 
 boundaryField
 {
+    // the processor patches of a decomposed case (Allrun.parallel)
+    #includeEtc "caseDicts/setConstraintTypes"
+
     rod_to_fluid
     {
         type            compressible::turbulentTemperatureCoupledBaffleMixed;

@@ -42,6 +42,7 @@
     <li><a href="#cylbase">Cylindrical base mesh</a></li>
     <li><a href="#layers">Boundary layers</a></li>
     <li><a href="#format">Export format</a></li>
+    <li><a href="#decompose">Decomposed case (parallel runs)</a></li>
     <li><a href="#rust">Rust acceleration</a></li>
     <li><a href="#checks">Configuration and input checks</a></li>
     <li><a href="#compat">meshDict compatibility</a></li>
@@ -50,6 +51,7 @@
         <li><a href="#cmd-cutmesh">cutmesh</a></li>
         <li><a href="#cmd-layers">Adding boundary layers</a></li>
         <li><a href="#cmd-ami">Converting to a sliding mesh</a></li>
+        <li><a href="#cmd-decompose">Writing a decomposed case</a></li>
         <li><a href="#cmd-check">Mesh inspection</a></li>
         <li><a href="#cmd-bench">Benchmarks</a></li>
         <li><a href="#cmd-misc">Other tools</a></li>
@@ -194,6 +196,7 @@ python run.py                         # Also plot cross-sections → slice_z.png
   <tr><td><code>volumeCheckTolerance</code></td><td>Warn if the volume difference between the mesh and STL exceeds this fraction.</td><td>0.05</td></tr>
   <tr><td><code>meshQuality</code></td><td>Quality criteria of the case, <code>{"maxNonOrtho": 65, "maxSkewness": 4, "relaxed": {"maxNonOrtho": 75}, "onViolation": "warn"}</code>. Merging (<code>mergeMaxNonOrtho</code>) and boundary layers (<code>maxNonOrtho</code>, <code>maxSkewness</code>, <code>relaxed</code>) use these where they do not set their own. At the end, log the number of faces over each criterion and the values and positions of the worst 3. With <code>onViolation</code> <code>"error"</code>, stop with an error after writing the mesh if any face is over the relaxed criterion (the strict one if none). Since v1.4.0.</td><td>None</td></tr>
   <tr><td><code>writeFormat</code></td><td><a href="#format">polyMesh export format</a>, <code>"binary"</code> or <code>"ascii"</code></td><td><code>"binary"</code></td></tr>
+  <tr><td><code>decompose</code></td><td>Also write a <a href="#decompose">decomposed case</a>, <code>processor0</code> ..., e.g. <code>{"n": 4}</code>. Since v1.5.0.</td><td>None</td></tr>
   <tr><td><code>writeMRFProperties</code></td><td>Write a <code>constant/MRFProperties</code> template for rotating zones, excluding those with <code>"ami": true</code>.</td><td>true</td></tr>
   <tr><td><code>openfoam</code></td><td><a href="#ami">Sliding-mesh dialect</a>. Use <code>"com"</code> for openfoam.com / ESI, or <code>"org10"</code>, <code>"org11"</code>, or <code>"org12"</code> for openfoam.org.</td><td><code>"com"</code></td></tr>
   <tr><td><code>writeDynamicMeshDict</code></td><td>Write <code>constant/dynamicMeshDict</code> when a zone has <code>"ami": true</code>.</td><td>true</td></tr>
@@ -375,6 +378,42 @@ Set <code>"writeFormat": "ascii"</code> to inspect the files by hand or use them
   If another version cannot read it, set <code>"writeFormat": "ascii"</code> or convert using OpenFOAM's <code>foamFormatConvert</code>.</p>
 </div>
 
+<h2 id="decompose">Decomposed case (<code>decompose</code>, parallel runs)</h2>
+<p>With <code>"decompose": {"n": 4}</code>, cutmesh writes the OpenFOAM decomposed case <code>processor0</code> to <code>processor3</code>
+in addition to <code>constant/polyMesh</code>. A parallel run starts at once, without <code>decomposePar</code> (no time or memory spent on it for a large mesh).
+Since v1.5.0. The mesh is still made on one machine (no MPI).</p>
+<pre><code>cutmesh meshDict.json                       # "decompose": {"n": 4}
+mpirun -np 4 simpleFoam -parallel           # initial fields: copy 0/ into processor*/0 (below)</code></pre>
+<div class="table-wrap"><table>
+  <tr><th>Key</th><th>Description</th><th>Default</th></tr>
+  <tr><td><code>n</code></td><td>Number of parts (processor directories). Required.</td><td>—</td></tr>
+  <tr><td><code>method</code></td><td>How the cells are cut. <code>"rcb"</code> halves them again and again across the longest side of their bounding box at the median of the cell centres (straight cuts: few faces between parts in box-like domains). <code>"hilbert"</code> orders them along a Hilbert curve and cuts it into n runs. <code>"auto"</code> makes both and keeps the one with fewer faces between parts.</td><td><code>"auto"</code></td></tr>
+  <tr><td><code>balanceRegions</code></td><td>With <code>regions</code>, cut each region into n equal parts (chtMultiRegionFoam solves the regions one after the other, so every region is spread over all processes).</td><td>true</td></tr>
+</table></div>
+<ul>
+  <li>Each processor directory holds its part of the mesh, the <code>processor</code> patches to its neighbours (<code>procBoundary0to1</code> and so on), its share of the cell and face zones,
+  and the addressing <code>decomposePar</code> writes (<code>cellProcAddressing</code>, <code>faceProcAddressing</code>, <code>pointProcAddressing</code>, <code>boundaryProcAddressing</code>),
+  so <code>reconstructPar</code> puts the results back together. cutmesh also writes <code>system/decomposeParDict</code> (<code>numberOfSubdomains</code>), keeping one you wrote.</li>
+  <li>The parts have the same number of cells, to one cell.</li>
+  <li>Initial fields: <code>decomposePar -fields</code> does not work on a case decomposed this way, so copy <code>0/</code> (or <code>0.orig/</code>) into every <code>processor*/0</code>.
+  With <code>#includeEtc "caseDicts/setConstraintTypes"</code> in the <code>boundaryField</code> of each field, the processor patches get their conditions automatically (as with OpenFOAM's <code>restore0Dir -processor</code>).</li>
+  <li>Named regions (conjugate heat transfer): <code>mpirun -np 4 splitMeshRegions -cellZonesOnly -overwrite -parallel</code> splits the regions within each part.
+  The example <code>examples/heated_duct/cht/Allrun.parallel</code> runs <code>chtMultiRegionSimpleFoam -parallel</code> this way, and the CI checks every time that the heat balance closes as in the serial run.</li>
+  <li>Sliding meshes (<code>"ami": true</code>): AMI faces across part boundaries run in parallel as they are (on the stirred tank, the AMI weights and the continuity errors match the serial run).</li>
+  <li>Processor directories cutmesh wrote before (a mesh only) are removed when the mesh is written again, and when <code>decompose</code> is removed.
+  Processor directories with results or fields, or written by <code>decomposePar</code>, are never removed: with <code>decompose</code>, cutmesh stops with an error before meshing.</li>
+</ul>
+<p>Faces between parts on the public examples (4 parts), compared with <code>decomposePar</code> (scotch):</p>
+<div class="table-wrap"><table>
+  <tr><th>Example</th><th class="num">Cells</th><th>cutmesh (method chosen)</th><th class="num">scotch</th></tr>
+  <tr><td>stirred_tank</td><td class="num">102,429</td><td>5,039 (hilbert)</td><td class="num">5,648</td></tr>
+  <tr><td>stirred_tank (AMI)</td><td class="num">102,543</td><td>5,054 (hilbert)</td><td class="num">2,480</td></tr>
+  <tr><td>buildings</td><td class="num">50,352</td><td>2,702 (rcb)</td><td class="num">1,887</td></tr>
+  <tr><td>heated_duct (each region cut evenly)</td><td class="num">17,645</td><td>4,168 (rcb)</td><td class="num">1,530 (regions not balanced)</td></tr>
+</table></div>
+<p>That is 0.9 to 2 times as many faces between parts as scotch (heated_duct is not comparable: each region is cut evenly). The parts are more even with cutmesh.
+For fewer faces between parts, leave <code>decompose</code> out and decompose with <code>decomposePar</code> (scotch).</p>
+
 <h2 id="rust">Rust acceleration</h2>
 <p>The Rust extension covers nearly every meshing stage: geometry queries (nearest points, inside/outside tests, and signed distances), octree refinement and balancing, vertex snapping, STL and rotating-zone cuts, merging, assembly, leak and quality checks, and boundary-layer smoothing. It uses BVH acceleration and Rayon for parallelism.
 With the Rust toolchain (cargo) installed, the build below installs <code>cutmesh/_core</code>. The Python/NumPy fallback produces the same result.</p>
@@ -455,6 +494,11 @@ CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Force the Python path for 
   <tr><td><code>-noDynamicMeshDict</code></td><td>Skip writing <code>dynamicMeshDict</code>. Rotation settings are read from <code>constant/MRFProperties</code> and entries for converted zones are removed from <code>MRFProperties</code>.</td></tr>
   <tr><td><code>-ascii</code> / <code>-binary</code></td><td>Export format (defaults to the input format)</td></tr>
 </table></div>
+
+<h3 id="cmd-decompose">Writing a decomposed case: <code>python -m cutmesh.decompose</code></h3>
+<pre><code>python -m cutmesh.decompose CASE -n N [-method auto|rcb|hilbert] [-noBalanceRegions] [-ascii | -binary]</code></pre>
+<p>Writes <code>constant/polyMesh</code> of an existing case as <code>processor0</code> ..., as <a href="#decompose"><code>decompose</code></a> does (after adding layers or converting to a sliding mesh with the commands, for example).
+With <code>constant/regionProperties</code>, each region is cut evenly (<code>-noBalanceRegions</code> turns this off).</p>
 
 <h3 id="cmd-check">Mesh inspection</h3>
 <div class="table-wrap"><table>
