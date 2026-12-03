@@ -40,6 +40,9 @@
 
 <h2 id="news">News</h2>
 <ul class="news">
+  <li><time datetime="2026-12-03">2026-12-03</time><span class="ver">v1.4.0</span>
+    <p><strong>Refinement per feature line; quality criteria per case.</strong> <code>featureRefinement</code> sets the refinement level of each feature line cutmesh finds in the STL (the sharp edges within a solid, the line between two solids) (<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>).
+    <code>meshQuality</code> states the quality criteria of a case (non-orthogonality, skewness, relaxed criteria) in one place: merging and boundary layers use them, and the number of faces over them and where the worst 3 are is logged at the end (<code>onViolation: "error"</code> makes it an error). The boundary layers' <code>relaxed</code> keeps thinner layers where the strict criteria would remove them. A meshDict without the new keys gives the same mesh.</p></li>
   <li><time datetime="2026-12-03">2026-12-03</time><span class="ver">v1.3.1</span>
     <p><strong><code>regionProperties</code> kept; logs and warnings.</strong> Remeshing with <code>regions</code> keeps a hand-written <code>constant/regionProperties</code> (<a href="https://github.com/mmer547/cutmesh/issues/82">#82</a>). New keys: <code>defaultRegionType</code> (the type of the default region) and <code>writeRegionProperties</code> (write none).
     Each fluid region removed by <code>minRegionVolume</code> is logged with its volume, centre and extent (<a href="https://github.com/mmer547/cutmesh/issues/80">#80</a>), and Cartesian-only options set with the cylindrical base give a warning (<a href="https://github.com/mmer547/cutmesh/issues/84">#84</a>). The known limitations say that a partition of coincident triangles is removed by the STL repair (<a href="https://github.com/mmer547/cutmesh/issues/83">#83</a>). Meshes do not change.</p></li>

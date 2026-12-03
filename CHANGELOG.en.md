@@ -2,7 +2,7 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
-## Unreleased (planned for v1.4.0)
+## v1.4.0 (2026-12-03)
 
 **Refinement per feature line.** `featureRefinement` sets the refinement level of each feature line cutmesh finds in the STL ([#68](https://github.com/mmer547/cutmesh/issues/68)): `"solid"` for the sharp edges within that solid, `"solidA/solidB"` for the line between two solids (a wing root, for example), `default` for the other feature lines. A meshDict without the new key refines every feature line to `featureLevel` as before, and its mesh does not change. `tools/edge_check.py` reports the length and the defects of each feature line (per solid and pair of solids).
 
