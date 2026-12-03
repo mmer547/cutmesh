@@ -87,9 +87,12 @@ def cell_centres(points, ff, owner, neighbour, n_cells):
 
 
 def _rcb(C, idx, n, out, base):
-    """recursive coordinate bisection of the cells idx into parts base .. base+n-1"""
+    """recursive coordinate bisection of the cells idx into parts base .. base+n-1 (a group
+    of fewer cells than parts leaves some parts without any of its cells)"""
     if n == 1:
         out[idx] = base
+        return
+    if not len(idx):
         return
     n1 = n // 2
     X = C[idx]

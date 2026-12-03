@@ -54,6 +54,17 @@ class Hilbert(unittest.TestCase):
         self.assertTrue(np.all(np.abs(np.diff(P, axis=0)).sum(1) == 1))
 
 
+class SmallGroups(unittest.TestCase):
+    def test_group_smaller_than_the_parts(self):
+        # a region of fewer cells than processors: its cells somewhere, every cell in a part
+        C = np.random.default_rng(1).random((100, 3))
+        for method in ("rcb", "hilbert"):
+            for g in ([5], [5, 17], [5, 17, 40]):
+                proc = dcm.partition(C, 4, [np.array(g)], method)
+                self.assertTrue(np.all((proc >= 0) & (proc < 4)), (method, g))
+                self.assertEqual(np.bincount(proc, minlength=4).sum(), 100)
+
+
 class Decomposed(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
