@@ -1,0 +1,35 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+// laminar MRF run of the stirred tank (benchmark/stirred_tank_bench.py): the impeller and the shaft
+// turn at 31.416 rad/s about the z axis.  MRFProperties (written by cutmesh) turns the cells of the
+// rotor zone and sets the velocity of the walls inside it (impeller: fixedValue, set by MRF).
+// rotatingWallVelocity removes the velocity normal to the wall, right only for a wall of revolution:
+// the shaft (also above the rotor zone), not the blades, whose faces push the liquid.
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (0 0 0);
+boundaryField
+{
+    ".*"
+    {
+        type            noSlip;
+    }
+    impeller
+    {
+        type            fixedValue;
+        value           uniform (0 0 0);
+    }
+    shaft
+    {
+        type            rotatingWallVelocity;
+        origin          (0 0 0);
+        axis            (0 0 1);
+        omega           31.416;
+        value           uniform (0 0 0);
+    }
+}

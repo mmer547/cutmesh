@@ -1,0 +1,14 @@
+#!/bin/sh
+# run after cutmesh has written constant/polyMesh and constant/MRFProperties into this folder
+# (benchmark/stirred_tank_bench.py does both); NP processes (default: numberOfSubdomains)
+cd "${0%/*}" || exit 1
+checkMesh > log.checkMesh 2>&1
+NP=${NP:-$(foamDictionary -entry numberOfSubdomains -value system/decomposeParDict)}
+if [ "$NP" -gt 1 ]; then
+    foamDictionary -entry numberOfSubdomains -set "$NP" system/decomposeParDict > /dev/null
+    decomposePar -force > log.decomposePar 2>&1 || exit 1
+    mpirun -np "$NP" simpleFoam -parallel > log.simpleFoam 2>&1 || exit 1
+    reconstructPar -latestTime > log.reconstructPar 2>&1
+else
+    simpleFoam > log.simpleFoam 2>&1 || exit 1
+fi

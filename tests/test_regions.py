@@ -267,6 +267,25 @@ class RegionsWithMRF(unittest.TestCase):
             self.assertEqual(list(z), ["rotor"])
             self.assertEqual(z["rotor"].tolist(), [4, 5, 6])
 
+    def test_zone_file_without_list_type(self):
+        # foamFormatConvert writes an ASCII zone file with bare lists: `cellLabels 3 ( 4 5 6 );`
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "cellZones")
+            with open(p, "w") as f:
+                f.write('FoamFile\n{\n    version 2.0;\n    format ascii;\n    class regIOobject;\n'
+                        '    object cellZones;\n}\n\n1\n(\n    rotor\n    {\n        type            cellZone;\n'
+                        '        cellLabels      3 ( 4 5 6 );\n    }\n)\n')
+            self.assertEqual(self.read_cell_zone_file(p)["rotor"].tolist(), [4, 5, 6])
+            from cutmesh.readfoam import _zone_entries
+            p = os.path.join(d, "faceZones")
+            with open(p, "w") as f:
+                f.write('FoamFile\n{\n    version 2.0;\n    format ascii;\n    class regIOobject;\n'
+                        '    object faceZones;\n}\n\n1\n(\n    itf\n    {\n        type            faceZone;\n'
+                        '        faceLabels      2 ( 7 9 );\n        flipMap         2 ( 1 0 );\n    }\n)\n')
+            (name, e), = _zone_entries(p)
+            self.assertEqual(e["faceLabels"].tolist(), [7, 9])
+            self.assertEqual(e["flipMap"].tolist(), [True, False])
+
     def test_rotor_in_a_region_refused(self):
         with tempfile.TemporaryDirectory() as d:
             md = write_case(d, rotatingZones=[{"name": "rotor", "cylinder": {"point1": [0.45, 0.2, 0.17],

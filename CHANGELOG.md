@@ -8,7 +8,7 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 
 **円筒ベースの狭い隙間と薄い壁の目安。** 同軸の環状の隙間と薄い円筒の壁で、直交格子と円筒のベースを同じセル寸法で比べ、円筒ベースで必要な細分化の目安をマニュアルとガイドに書きました（[#84](https://github.com/mmer547/cutmesh/issues/84)）。円筒ベースでは `fillThinGaps`・`fillThinWalls` は働かず（v1.3.1 からの警告どおり）、隙間がセルより狭いと閉じることがあり、厚さ 1/4 セルの壁は越えてつながりますが、表面を 1 段細かくすると測った全部の組み合わせで隙間が開き、つながりもありませんでした。
 
-**OpenFOAM が書いたゾーンのファイルを読む。** ヘッダーに `meta { ... }` を持つ `cellZones`（`splitMeshRegions` が書く）を `cutmesh.readfoam` が読めるようにしました。
+**OpenFOAM が書いたゾーンのファイルを読む。** ヘッダーに `meta { ... }` を持つ `cellZones`（`splitMeshRegions` が書く）と、`List<label>` を付けずに書いたリスト（`foamFormatConvert` で ASCII にしたファイルの `cellLabels 3 ( 4 5 6 );`）を `cutmesh.readfoam` が読めるようにしました。
 
 ## v1.5.0 (2026-12-03)
 

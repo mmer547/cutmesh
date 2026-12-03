@@ -207,6 +207,7 @@ def read_boundary(case):
 
 _WORD = re.compile(rb"[^\s{}();]+")
 _TYPES = {b"label": "label", b"bool": "bool", b"scalar": "scalar"}
+_KEY_TYPES = {"cellLabels": "label", "faceLabels": "label", "pointLabels": "label", "flipMap": "bool"}
 
 
 def _zone_entries(path):
@@ -230,9 +231,12 @@ def _zone_entries(path):
             m = _WORD.match(b, i)
             key = m.group(0).decode(); i = _skip(b, m.end())
             m = re.compile(rb"List<(\w+)>").match(b, i)
-            if m and m.group(1) in _TYPES:
-                t = _TYPES[m.group(1)]
-                i = _skip(b, m.end())
+            # OpenFOAM writes a list without List<type> too (`cellLabels 3 ( 0 1 2 );`, an
+            # ASCII file of foamFormatConvert): the type then follows from the key
+            bare = not m and key in _KEY_TYPES and b[i:i + 1].isdigit()
+            if bare or (m and m.group(1) in _TYPES):
+                t = _KEY_TYPES[key] if bare else _TYPES[m.group(1)]
+                i = i if bare else _skip(b, m.end())
                 cnt, i = _int(b, i)
                 j = _skip(b, i)
                 if b[j:j + 1] == b"{":                         # uniform list: N{v}

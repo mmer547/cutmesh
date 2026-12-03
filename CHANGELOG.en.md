@@ -8,7 +8,7 @@ Changes in each version of cutmesh, the same as the News on the documentation si
 
 **Narrow gaps and thin walls on the cylindrical base.** A coaxial annular gap and a thin cylindrical wall, meshed on the Cartesian and the cylindrical base at the same cell size, give the refinement the cylindrical base needs, now in the manual and the guide ([#84](https://github.com/mmer547/cutmesh/issues/84)). On the cylindrical base `fillThinGaps` and `fillThinWalls` do nothing (as the warning since v1.3.1 says), a gap narrower than a cell can close and a wall a quarter of a cell thick is crossed; with the surfaces refined one level, every combination measured kept the gap open and the two sides apart.
 
-**Zone files written by OpenFOAM.** `cutmesh.readfoam` reads `cellZones` with a `meta { ... }` block in the header (as `splitMeshRegions` writes them).
+**Zone files written by OpenFOAM.** `cutmesh.readfoam` reads `cellZones` with a `meta { ... }` block in the header (as `splitMeshRegions` writes them) and lists written without `List<label>` (`cellLabels 3 ( 4 5 6 );`, a file made ASCII by `foamFormatConvert`).
 
 ## v1.5.0 (2026-12-03)
 
