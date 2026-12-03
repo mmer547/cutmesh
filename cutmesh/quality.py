@@ -212,7 +212,7 @@ def check(points, faces, owner, neighbour, log=print, geom=None):
         nBadTetDecomp=nBadTet,
         minFaceArea=float(magSf.min()),
     )
-    res["_C"] = C; res["_V"] = V; res["_nonorth"] = nonorth; res["_skew"] = skew
+    res["_C"] = C; res["_V"] = V; res["_nonorth"] = nonorth; res["_skew"] = skew; res["_skew_b"] = skew_b
     res["_ff"] = ff; res["_Cf"] = Cf; res["_Sf"] = Sf
     if log:
         log("  checkMesh-style report")

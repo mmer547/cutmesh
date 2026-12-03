@@ -1,6 +1,7 @@
 """refinementRegions with a box (v1.1.0): the cells inside the box are refined to its level,
 those well outside stay at the base size; a box and a cylinder in one region refine both.
 distanceRefinement (v1.2.0): the bands around a patch get their levels.
+featureRefinement (v1.4.0): the feature lines get the level of their solid or pair of solids.
 
 python -m unittest discover -s tests
 """
@@ -79,6 +80,48 @@ class DistanceRefinement(unittest.TestCase):
         np.testing.assert_allclose(s[z > 0.3 + 2 * self.h / 2 + self.h], self.h, rtol=1e-6)
         self.assertEqual(q["nNegVol"], 0)
         self.assertAlmostEqual(q["totalVol"], 2.0, places=9)
+
+
+
+class FeatureRefinement(unittest.TestCase):
+    """the channel 2 x 1 x 1 with its floor a solid of its own: the lines between floor and
+    walls (the bottom edges) and the sharp edges within the walls (the top and vertical
+    edges) get their own levels"""
+    h = 0.1
+
+    def near(self, C, y, z):
+        """cells with the centre within 0.03 of the line along x at (y, z), away from the ends"""
+        return (np.hypot(C[:, 1] - y, C[:, 2] - z) < 0.03) & (C[:, 0] > 0.6) & (C[:, 0] < 1.4)
+
+    def test_line_between_solids(self):
+        C, s, q = mesh([], featureRefinement={"default": 0, "floor/walls": 2})
+        self.assertTrue(np.all(s[self.near(C, 0, 0)] <= self.h / 4 * (1 + 1e-6)))       # bottom edge: level 2
+        np.testing.assert_allclose(s[self.near(C, 0, 1)], self.h, rtol=1e-6)            # top edge: level 0
+        self.assertEqual(q["nNegVol"], 0)
+
+    def test_edges_within_a_solid(self):
+        C, s, _ = mesh([], featureRefinement={"default": 0, "walls": 2})
+        self.assertTrue(np.all(s[self.near(C, 0, 1)] <= self.h / 4 * (1 + 1e-6)))       # top edge: level 2
+        np.testing.assert_allclose(s[self.near(C, 0, 0)], self.h, rtol=1e-6)            # bottom edge: level 0
+
+    def test_comment_keys_ignored(self):
+        # keys starting with _ or // are comments, as elsewhere in the meshDict
+        fr = {"_note": "refine the floor", "//": "x", "default": 0, "floor/walls": 2}
+        C, s, _ = mesh([], featureRefinement=fr)
+        self.assertTrue(np.all(s[self.near(C, 0, 0)] <= self.h / 4 * (1 + 1e-6)))
+        # tools/edge_check.py reads the levels the same way
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+        from edge_check import feature_lines
+        seg = np.zeros((2, 2, 3))
+        lines = feature_lines({"featureRefinement": fr, "surfaceRefinement": {}}, ["walls", "floor"], seg,
+                              np.array([[0, 1], [0, 0]]))
+        self.assertEqual(sorted((n, lv) for n, lv, _ in lines), [("walls", 0), ("walls/floor", 2)])
+
+    def test_default_is_feature_level(self):
+        # without featureRefinement the lines get featureLevel, as before
+        C, s, _ = mesh([], featureLevel=1)
+        self.assertTrue(np.all(s[self.near(C, 0, 0)] <= self.h / 2 * (1 + 1e-6)))
+        self.assertTrue(np.all(s[self.near(C, 0, 1)] <= self.h / 2 * (1 + 1e-6)))
 
 
 if __name__ == "__main__":

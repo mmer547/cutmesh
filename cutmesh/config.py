@@ -346,6 +346,16 @@ def validate_config(cfg, log=None, layer_keys=None):
         for k, v in sr.items():
             if not _is_comment(k):
                 c.int_(v, f"surfaceRefinement.{k}")
+    mq = cfg.get("meshQuality")
+    if mq is not None:
+        c.by_schema(mq, _schema()["properties"]["meshQuality"], "meshQuality")
+    fr = cfg["featureRefinement"]
+    if c.dict_(fr, "featureRefinement"):
+        for k, v in fr.items():
+            if not _is_comment(k):
+                c.int_(v, f"featureRefinement.{k}")
+                if k != "default" and (k.count("/") > 1 or any(not p for p in k.split("/"))):
+                    c.err(f"featureRefinement: {k!r} must be a solid name or two names as \"solidA/solidB\"")
     pt = cfg["patchTypes"]
     if c.dict_(pt, "patchTypes"):
         for k, v in pt.items():
@@ -568,6 +578,11 @@ def check_names(cfg, names, log):
     for k in cfg["surfaceRefinement"]:
         if k != "default" and k not in have and not _is_comment(k):
             warn("surfaceRefinement", k)
+    for k in cfg.get("featureRefinement") or {}:
+        if k != "default" and not _is_comment(k):
+            for p in k.split("/"):
+                if p and p not in have:
+                    warn("featureRefinement", p)
     for k in cfg["patchTypes"]:
         if k not in have and not _is_comment(k):
             warn("patchTypes", k)

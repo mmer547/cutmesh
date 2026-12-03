@@ -29,6 +29,7 @@
 | `baseCellSize` | レベル0セルの辺長 [m] | 必須 |
 | `surfaceRefinement` | solid名→細分化レベル。`default` で既定値 | `{}` |
 | `featureLevel` | 特徴線近傍の細分化レベル（`null`=表面最大レベル） | `null` |
+| `featureRefinement` | 特徴線ごとの細分化レベル。`"solid 名"` はその solid の中の鋭い稜線、`"solidA/solidB"` は 2 つの solid の境目の線、`default` は残り（省くと `featureLevel`）。v1.4.0 から | `{}` |
 | `gapRefinement` | `{"thickness": t, "level": L}`: 流体の厚みが `t` 未満の所（スロットの鋭い先端、狭い流路）の壁を `L` まで細分化。セルより薄い部分が切り落とされるのを抑える。まず `2t` の間隔で全部の壁を下見し（`3t` 未満の隙間を数える）、見つかった三角形とその隣だけをレベル `L` の間隔で調べる | なし |
 | `autoGapRefinement` | `{"cellsAcross": n, "maxLevel": L}`（`true` で既定値）: STL の各所で流体側の隙間の幅 w を測り（壁から法線方向に向かいの壁まで）、隙間に `n` 個のセルが入るレベル（`baseCellSize / 2^level ≤ w / n`、上限 `L`）まで壁を細分化する。溝・スリット・狭い隙間が閉じたりつぶれたりするのを、厚さを指定せずに防ぐ。その面の表面レベルですでに `n` 個入る所は対象外。上限でも足りない所の数をログに出す。各壁をまずその壁のセル寸法の半分の間隔で調べ、狭い隙間がある三角形だけを最も細かい間隔で測り直す | なし（`n` = 3、`L` = 表面レベルの最大 + 2）|
 | `featureAngle` | 特徴線抽出の角度 [deg] | 30 |
@@ -67,6 +68,7 @@
 | `case` | 出力先ケースディレクトリ | `.` |
 | `padding` | STL の外接箱の周りに足すベースセルの数 | 1 |
 | `addLayers` | 境界層の設定（下記「境界層」）。省略時は層なし | なし |
+| `meshQuality` | ケースの品質基準 `{"maxNonOrtho": 65, "maxSkewness": 4, "relaxed": {"maxNonOrtho": 75, "maxSkewness": 6}, "onViolation": "warn"}`。自分の値を書いていない段階（統合の `mergeMaxNonOrtho`、境界層の `maxNonOrtho`・`maxSkewness`・`relaxed`）がこの値を使う。最後に基準を超える面の数・緩和基準も超える数・悪い順の 3 面の値と位置をログに出す。`onViolation` が `"error"` なら、緩和基準（無ければ基準）を超える面があるとメッシュを書いたあとエラーで止める（終了コード 1）。v1.4.0 から | なし |
 | `baseMesh` | ベースメッシュ（下記「円筒ベースメッシュ」）。省略時は直交格子 | 直交格子 |
 
 ## 回転ゾーン（`rotatingZones`、任意）
@@ -230,6 +232,7 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
 | `concaveSlide` | 凹の角で、もう一方の壁の層に食い込む節点を自分の壁に沿って滑らせる。元の距離 s0 の所にある節点を、もう一方の壁の層厚 c に対して c + k·s0 まで離す（k がこの値。`null` で無効） | 0.5 |
 | `nRings` / `nSmooth` | 内部節点を押し込む範囲（壁からの辺数）とラプラス平滑化の回数 | 6 / 60 |
 | `nIter` / `nCollapseIter` | 不正セルの所の厚さを半減する反復回数 / その後に層を止める反復回数 | 8 / 60 |
+| `relaxed` | 緩和基準 `{"maxNonOrtho": 75, "maxSkewness": 6}`。半減を `nIter` の半分まで繰り返しても不正なセルが残るとき、以降はこの基準で判定する（層を止める前に、薄くした層を残す）。緩和基準でだけ残ったセルの数をログに出す。省くと `meshQuality.relaxed`。v1.4.0 から | なし |
 
 `"addLayers": {}` は既定値で層を追加します。狭い隙間（壁間が壁セル寸法程度）がある形状では、既定の
 `finalLayerThickness` 0.3（総厚は壁セルの約0.76倍）だと層が薄められがちです。0.15（約0.38倍）程度にすると

@@ -27,6 +27,7 @@ DEFAULTS = {
     "padding": 1,               # base cells around the STL bounding box
     "featureAngle": 30.0,
     "featureLevel": None,       # None -> max surface level
+    "featureRefinement": {},    # level per feature line: {"solid": n, "solidA/solidB": n, "default": n}
     "snapTolerance": 0.3,       # snap vertices within this fraction of h onto surfaces
     "featureSnapTolerance": 0.5,  # snap vertices within this fraction of h onto feature edges
     "featureSnapMax": 0.5,      # experimental: up to this fraction where the octree cells stay valid
@@ -42,6 +43,7 @@ DEFAULTS = {
     "thinCutCells": 2,          # passes splitting cut cells keeping < thinCutFraction fluid next to finer cells (Cartesian base; 0 = off)
     "thinCutFraction": 0.35,
     "mergeMaxNonOrtho": 65.0,   # [deg] a merge may not make a face more non-orthogonal than this
+    "meshQuality": None,        # {maxNonOrtho, maxSkewness, relaxed: {...}, onViolation}: criteria of the case
     "mergeWallFaces": True,     # join coplanar wall pieces of one cell into one face
     "featureCaps": "domain",    # bend the cut along convex feature edges: "domain", "zone", "both" or false
     "exactFeatureCut": True,    # cut the cells at convex feature edges by clipping with the STL planes (featclip)
@@ -2396,6 +2398,8 @@ def generate(cfg, log=print):
     flevel = cfg["featureLevel"]
     if flevel is None:
         flevel = int(region_level.max())
+    frf = feature_refinement(cfg)
+    flevel = int(frf.get("default", flevel))          # the lines featureRefinement does not name
     regions = []
     for r in cfg["refinementRegions"]:
         if "cylinder" in r:
@@ -2404,7 +2408,7 @@ def generate(cfg, log=print):
         if "box" in r:
             regions.append((Box(r["box"]["min"], r["box"]["max"]), int(r["level"])))
     dist_levels = [int(lv) for dr in cfg["distanceRefinement"] for _, lv in dr["levels"]]
-    Lmax = int(max([region_level.max(), flevel] + dist_levels
+    Lmax = int(max([region_level.max(), flevel] + dist_levels + [int(v) for v in frf.values()]
                    + [max(z["surfaceLevel"], z["volumeLevel"]) for z in zones]
                    + [int(z["wallProximity"]["level"]) for z in zones if z["wallProximity"]]
                    + ([int(cfg["gapRefinement"]["level"])] if cfg.get("gapRefinement") else [])
@@ -2496,7 +2500,7 @@ def generate(cfg, log=print):
             ssrc.append((_points_kd(p), lg, nbuf))
         log(f"gap refinement: {len(p)} wall samples where the fluid is thinner than {tg:g} -> level {lg}")
     T.mark("gap refinement")
-    seg = dom.feature_edges(cfg["featureAngle"])
+    seg, seg_reg = dom.feature_edges(cfg["featureAngle"], with_regions=True)
     dom_feat = FeatureSet(seg, L=dom.L)
     # Concave edges (the solid juts into the fluid) are chamfered by the cut, unlike convex
     # ones (the chord / cap hooks bend the cut through them, which would make the cell
@@ -2504,14 +2508,34 @@ def generate(cfg, log=print):
     # from farther, as long as the octree cells stay valid.
     dom_ccv = FeatureSet(dom.feature_edges(cfg["featureAngle"], concave_only=True), L=dom.L) \
         if float(cfg["concaveSnapMax"]) > float(cfg["featureSnapMax"]) else None
-    if flevel > 0:
-        if len(seg):
+    if len(seg):
+        # the level of each line: featureRefinement by its solid ("wing": the sharp edges
+        # within it) or its pair of solids ("wing/fuselage": the line between them), else
+        # its default (featureLevel)
+        seg_lv = np.full(len(seg), flevel, np.int64)
+        if frf:
+            names = list(dom.names)
+            key_lv = {}
+            for k, lv in frf.items():
+                if k == "default":
+                    continue
+                parts = k.split("/")
+                if len(parts) == 1 and parts[0] in names:
+                    key_lv[(names.index(parts[0]),) * 2] = int(lv)
+                elif len(parts) == 2 and all(p in names for p in parts):
+                    a, b = sorted(names.index(p) for p in parts)
+                    key_lv[(a, b)] = int(lv)
+            rr = np.sort(seg_reg, axis=1)
+            for (a, b), lv in key_lv.items():
+                seg_lv[(rr[:, 0] == a) & (rr[:, 1] == b)] = lv
+        for lv in sorted(set(seg_lv.tolist()) - {0}):
+            s_ = seg[seg_lv == lv]
             if exact_src:
-                src = _NearSource(_core.SegSet(np.ascontiguousarray(seg, float)).distance_below)
+                src = _NearSource(_core.SegSet(np.ascontiguousarray(s_, float)).distance_below)
             else:
-                src = _points_kd(sample_segments(seg, h0 / 2 ** flevel / 2))
-            ssrc.append((src, int(flevel), nbuf))
-            log(f"feature edges: {len(seg)} segments -> level {flevel}")
+                src = _points_kd(sample_segments(s_, h0 / 2 ** lv / 2))
+            ssrc.append((src, int(lv), nbuf))
+            log(f"feature edges: {len(s_)} segments -> level {lv}")
     for z in zones:
         if z["surfaceLevel"] > 0:
             if exact_src:
@@ -3708,7 +3732,7 @@ def generate(cfg, log=print):
             c = gcache[r] = cc
         return c
 
-    max_no = float(cfg["mergeMaxNonOrtho"])
+    max_no = float(quality_limit(cfg, "maxNonOrtho", "mergeMaxNonOrtho"))
     cos_lim = np.cos(np.radians(max_no))
 
     def merge_score(fa, r_small, r_target, hcell):
@@ -4128,7 +4152,7 @@ def run(config_path, case_dir=None, log=print, check=True):
         # surface: it must not constrain the layers; its faceZone is rebuilt afterwards
         nc = [z["name"] for z in R["zones"] if not z["conforming"]]
         fz = {k: v for k, v in R["face_zones"].items() if k[:-len("_interface")] not in nc}
-        R = add_layers(dict(R, face_zones=fz), cfg["addLayers"], log=log)
+        R = add_layers(dict(R, face_zones=fz), layer_spec(cfg), log=log)
         if nc:
             nC = _n_cells(R)
             nI = len(R["neighbour"])
@@ -4193,17 +4217,102 @@ def run(config_path, case_dir=None, log=print, check=True):
         if hint:
             log(f"sliding mesh (openfoam.org): after reading the mesh run {hint}")
     T("write polyMesh")
-    if check:
+    if check or cfg.get("meshQuality"):
         # the leak check's face and cell geometry, if the mesh is still the one it saw
         g = R.get("geometry")
         same = g is not None and "C" in g and all(R[k] is g[k] for k in ("points", "faces", "owner", "neighbour"))
-        R["quality"] = quality.check(R["points"], ff, R["owner"], R["neighbour"], log=log,
+        if ff is None:
+            ff = quality.FlatFaces(R["faces"])
+        R["quality"] = quality.check(R["points"], ff, R["owner"], R["neighbour"], log=log if check else (lambda s: None),
                                      geom=(g["Cf"], g["Sf"], g["C"], g["V"]) if same else None)
         T("quality check")
+        if cfg.get("meshQuality"):
+            R["quality_report"] = quality_report(cfg, R, log)
     R.pop("geometry", None)              # (memory)
     nC = _n_cells(R)
     log(f"total {time.time() - T.t0:.1f}s, {nC} cells")
     return R
+
+
+def feature_refinement(cfg):
+    """featureRefinement without its comment keys ("_note", "//...")"""
+    return {k: v for k, v in (cfg.get("featureRefinement") or {}).items()
+            if not (k.startswith("_") or k.startswith("//"))}
+
+
+class MeshQualityError(Exception):
+    """the mesh breaks the case's quality criteria (meshQuality with onViolation "error")"""
+
+
+def quality_limit(cfg, key, own_key=None, spec=None):
+    """the value of a quality criterion for one stage: the stage's own setting where the
+    meshDict gives it (own_key at the top level, or key in spec), else meshQuality's, else
+    the stage's default"""
+    mq = cfg.get("meshQuality") or {}
+    if spec is not None:
+        if key in spec:
+            return spec[key]
+        return mq.get(key, spec.get(key))
+    if own_key in cfg.get("_given", ()) or key not in mq:
+        return cfg[own_key]
+    return mq[key]
+
+
+def layer_spec(cfg):
+    """addLayers with meshQuality's criteria where addLayers leaves them out"""
+    spec = dict(cfg["addLayers"] or {})
+    mq = cfg.get("meshQuality") or {}
+    for k in ("maxNonOrtho", "maxSkewness"):
+        if k not in spec and k in mq:
+            spec[k] = mq[k]
+    if "relaxed" not in spec and mq.get("relaxed"):
+        spec["relaxed"] = dict(mq["relaxed"])
+    return spec
+
+
+def quality_report(cfg, R, log=print, worst=3):
+    """the faces breaking meshQuality: per criterion the count over the strict limit, of
+    those the count over the relaxed one, the worst values and where they are (the owner
+    cell centre), and the relaxation the boundary layers applied.  onViolation "error" raises
+    MeshQualityError when a face breaks the relaxed limit (the strict one without relaxed) or
+    a cell has no positive volume.  Returns the report as a dict."""
+    mq = cfg["meshQuality"]
+    q = R["quality"]
+    rx = mq.get("relaxed") or {}
+    own = np.asarray(R["owner"])
+    nI = len(R["neighbour"])
+    C = q["_C"]
+    vals = {"maxNonOrtho": (q["_nonorth"], own[:nI]),
+            "maxSkewness": (np.concatenate([q["_skew"], q["_skew_b"]]), own)}
+    rep = {"criteria": {}, "relaxed": dict(rx), "nNegVol": int(q["nNegVol"]),
+           "layerCellsRelaxed": R.get("layer_relaxed")}
+    fail = q["nNegVol"] > 0
+    for key, (v, oc) in vals.items():
+        if key not in mq:
+            continue
+        lim, rlim = float(mq[key]), float(rx.get(key, mq[key]))
+        over = np.flatnonzero(v > lim)
+        n_rx = int((v > rlim).sum())
+        top = over[np.argsort(-v[over])][:worst]
+        where = [(float(v[i]), [round(float(x), 6) for x in C[oc[i]]]) for i in top]
+        rep["criteria"][key] = {"limit": lim, "relaxedLimit": rlim, "over": int(len(over)), "overRelaxed": n_rx,
+                                "worst": where}
+        if len(over):
+            log(f"meshQuality: {len(over)} faces over {key} {lim:g}"
+                + (f", {n_rx} of them over the relaxed {rlim:g}" if rlim != lim else "")
+                + "; worst " + ", ".join(f"{x:.3g} at ({c[0]:.4g} {c[1]:.4g} {c[2]:.4g})" for x, c in where))
+        else:
+            log(f"meshQuality: no face over {key} {lim:g}")
+        fail |= n_rx > 0
+    if R.get("layer_relaxed"):
+        log(f"meshQuality: the boundary layers kept {R['layer_relaxed']} cells under the relaxed criteria")
+    rep["passed"] = not fail
+    if fail and mq.get("onViolation", "warn") == "error":
+        raise MeshQualityError("the mesh breaks meshQuality (see the meshQuality lines of the log); it was written"
+                               " for inspection")
+    if fail:
+        log("WARNING: meshQuality: the mesh breaks the criteria (onViolation \"error\" would stop here)")
+    return rep
 
 
 REGION_PROPERTIES_MARK = "// generated by cutmesh: the cell zones of the mesh by type"

@@ -60,6 +60,7 @@ DEFAULTS = {
     "maxNonOrtho": 65.0,         # [deg] cells at faces above this (original faces: above their value + 2) are bad
     "maxSkewness": 4.0,          # cells at faces more skewed than this (original faces: their value + 0.2) are bad
     "wallNonOrthMargin": None,   # [deg] wall faces may get this much worse than their value as boundary faces
+    "relaxed": None,             # {maxNonOrtho, maxSkewness} used after the nIter halvings, before collapsing
     "cornerStretch": True,       # move corner points by T / cos so the layers keep thickness T
     "maxGapFraction": 0.3,       # total thickness at most this fraction of the distance to a facing wall
     "mergeWallPoints": 0.1,      # first merge wall points closer than this x the local wall edge length (0 = off)
@@ -500,6 +501,7 @@ def add_layers(mesh, spec=None, log=print):
         res = _add_layers(out, e, log)
         if res is out:
             continue                      # no faces on these patches (unknown names): nothing done
+        res["layer_relaxed"] = res.get("layer_relaxed", 0) + out.get("layer_relaxed", 0)  # earlier groups too
         out = res
         passes.append(out["layer_thickness"])
         # the layers made so far keep their shape: their points stay out of the interior
@@ -808,6 +810,11 @@ def _add_layers(mesh, spec=None, log=print):
 
     n_half = int(s["nIter"])
     n_tot = n_half + int(s["nCollapseIter"])
+    rx = s.get("relaxed") or {}
+    rx_no = float(rx.get("maxNonOrtho", s["maxNonOrtho"]))
+    rx_sk = rx.get("maxSkewness", skmax)
+    rx_sk = None if rx_sk is None else float(rx_sk)
+    n_relaxed = 0                       # cells kept under the relaxed criteria only
     for it in range(n_tot + 1):
         T[T < tmin] = 0.0
         T = taper(T)
@@ -923,14 +930,25 @@ def _add_layers(mesh, spec=None, log=print):
         if skmax is not None:
             max_sk = (np.arange(len(n_d)), np.where(old_d >= 0, sk0[np.maximum(old_d, 0)], float(skmax)))
         fixed = (np.concatenate([~dyn, np.zeros(nCn - nC, bool)]), fixed_c[:nCn])
-        bad = _cells_bad(P, n_d, v_d, o_d, ne_d, nCn, max_no, max_sk, fixed)
+        relax_now = bool(rx) and it >= n_half       # after the halvings: the relaxed criteria
+        if relax_now:
+            r_no = np.maximum(max_no, rx_no)
+            r_sk = None if max_sk is None or rx_sk is None else (max_sk[0], np.maximum(max_sk[1], rx_sk))
+            bad = _cells_bad(P, n_d, v_d, o_d, ne_d, nCn, r_no, r_sk, fixed)
+        else:
+            bad = _cells_bad(P, n_d, v_d, o_d, ne_d, nCn, max_no, max_sk, fixed)
         bad[:nC] |= bad_fixed
-        del n_d, v_d, o_d, ne_d, old_d, fixed
         nbad = int(bad.sum())
         log(f"  iteration {it}: {ne}/{nW} points extruded, {nA} faces with layers,"
-            f" {nbad} invalid cells")
+            f" {nbad} invalid cells" + (" (relaxed criteria)" if relax_now else ""))
         if nbad == 0 or it == n_tot:
+            if relax_now:
+                strict = _cells_bad(P, n_d, v_d, o_d, ne_d, nCn, max_no, max_sk, fixed)
+                strict[:nC] |= bad_fixed
+                n_relaxed = int((strict & ~bad).sum())
+            del n_d, v_d, o_d, ne_d, old_d, fixed
             break
+        del n_d, v_d, o_d, ne_d, old_d, fixed
         # ------------------------------------------------------------ shrink at bad cells
         hit = np.zeros(nW, bool)
         bl = np.nonzero(bad[nC:])[0] // N              # active face index of bad layer cells
@@ -991,10 +1009,14 @@ def _add_layers(mesh, spec=None, log=print):
     log(f"addLayers: {nA * N} layer cells, total {nCn} cells; wall points with full thickness"
         f" {100 * full.mean():.1f}%, reduced {100 * ((T > 0) & ~full).mean():.1f}%,"
         f" none {100 * (T <= 0).mean():.1f}% ({time.time() - t0:.1f}s)")
+    if rx:
+        log(f"addLayers: relaxed criteria (maxNonOrtho {rx_no:g}" + (f", maxSkewness {rx_sk:g}" if rx_sk else "")
+            + f") after {n_half} halvings: {n_relaxed} cells kept that the strict criteria (maxNonOrtho"
+            f" {float(s['maxNonOrtho']):g}" + (f", maxSkewness {float(skmax):g}" if skmax else "") + ") reject")
     if nbad:
         log(f"addLayers: WARNING {nbad} invalid cells remain")
     return dict(mesh, points=P, faces=(new_n, new_v), owner=new_own, neighbour=new_nei,
-                patches=out_p, cell_zones=out_cz, face_zones=out_fz,
+                patches=out_p, cell_zones=out_cz, face_zones=out_fz, layer_relaxed=n_relaxed,
                 layer_thickness=dict(points=W, T=T, X=P0[W]))
 
 

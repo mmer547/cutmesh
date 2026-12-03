@@ -40,6 +40,9 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-03">2026-12-03</time><span class="ver">v1.4.0</span>
+    <p><strong>特徴線ごとの細分化、ケースごとの品質基準。</strong><code>featureRefinement</code> で、cutmesh が STL から取り出す特徴線ごとに細分化のレベルを決められます（solid の中の鋭い稜線、2 つの solid の境目の線）（<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>）。
+    <code>meshQuality</code> にケースの品質基準（非直交角・歪度・緩和基準）を一か所に書くと、統合と境界層がその値を使い、最後に基準を超える面の数と悪い順の 3 面の位置をログに出します（<code>onViolation: "error"</code> でエラーにもできます）。境界層の <code>relaxed</code> は、厳しい基準では層が消える所に、緩和基準で薄い層を残します。新しいキーを省いた meshDict のメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-03">2026-12-03</time><span class="ver">v1.3.1</span>
     <p><strong><code>regionProperties</code> を上書きしない、ログと警告。</strong><code>regions</code> で作り直したとき、手で書いた <code>constant/regionProperties</code> を残すようにしました（<a href="https://github.com/mmer547/cutmesh/issues/82">#82</a>）。既定の領域の種類 <code>defaultRegionType</code> と、ファイルを書かない設定 <code>writeRegionProperties</code> を加えました。
     <code>minRegionVolume</code> で削除した流体の領域ごとに体積・中心・範囲をログに出し（<a href="https://github.com/mmer547/cutmesh/issues/80">#80</a>）、円筒ベースで直交格子専用の設定を指定すると警告します（<a href="https://github.com/mmer547/cutmesh/issues/84">#84</a>）。二重面の仕切板が STL の修復で消えることを既知の制約に書きました（<a href="https://github.com/mmer547/cutmesh/issues/83">#83</a>）。メッシュは変わりません。</p></li>

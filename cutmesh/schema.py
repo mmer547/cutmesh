@@ -179,6 +179,13 @@ def _top(D):
         "Refinement level near sharp feature edges (null uses the maximum surface level)",
     ), D["featureLevel"], group="refine",
                            minimum=0, doc="md-refine"))
+    add("featureRefinement", _p("object", (
+        "特徴線ごとの細分化レベル。\"solid 名\" はその solid の中の鋭い稜線、\"solidA/solidB\" は 2 つの solid の境目の線、"
+        "default は残りの特徴線（省くと featureLevel）。v1.4.0 から",
+        "Refinement level per feature line: \"solid\" for the sharp edges within that solid, \"solidA/solidB\" for the "
+        "line between two solids, default for the other feature lines (featureLevel when left out). Since v1.4.0",
+    ), D["featureRefinement"], group="refine", widget="solidLevels",
+        additionalProperties={"type": "integer", "minimum": 0}, doc="md-refine"))
     add("featureAngle", _p("number", (
         "特徴線を抽出する角度",
         "Angle threshold for detecting feature edges",
@@ -492,6 +499,22 @@ def _top(D):
                                    minimum=0, doc="md-check"))
     add("writeFormat", _p("string", ("polyMesh の形式", "polyMesh format"), D["writeFormat"], group="check",
                           enum=["binary", "ascii"], doc="format"))
+    add("meshQuality", _p(["object", "null"], (
+        "ケースの品質基準：maxNonOrtho（非直交角の上限）と maxSkewness（歪度の上限）。境界層とセルの統合に渡し、"
+        "最後に違反した面を報告する。relaxed は境界層が層を薄くしても満たせないときに使う緩い基準、"
+        "onViolation は違反したときの扱い（warn か error）。v1.4.0 から",
+        "Quality criteria of the case: maxNonOrtho (non-orthogonality limit) and maxSkewness (skewness limit). "
+        "They go to the boundary layers and the merging of cells, and the faces breaking them are reported at "
+        "the end. relaxed: looser criteria the boundary layers use when thinning them is not enough. "
+        "onViolation: warn or error. Since v1.4.0",
+    ), D["meshQuality"], group="check", doc="md-check", widget="json", additionalProperties=False,
+        properties={
+            "maxNonOrtho": {"type": "number", "exclusiveMinimum": 0, "maximum": 90},
+            "maxSkewness": {"type": "number", "exclusiveMinimum": 0},
+            "relaxed": {"type": "object", "additionalProperties": False, "properties": {
+              "maxNonOrtho": {"type": "number", "exclusiveMinimum": 0, "maximum": 90},
+              "maxSkewness": {"type": "number", "exclusiveMinimum": 0}}},
+            "onViolation": {"type": "string", "enum": ["warn", "error"]}}))
     add("writeMRFProperties", _p("boolean", (
         "回転ゾーンがあるとき constant/MRFProperties の雛形を書く",
         "Write a constant/MRFProperties template when rotating zones are present.",
@@ -646,6 +669,13 @@ def _layers(LD):
             "Treat cells above this non-orthogonality angle as invalid and reduce layer thickness there.",
         ),
           unit="deg", exclusiveMinimum=0, maximum=90),
+        p("relaxed", ["object", "null"], (
+            "層を nIter 回薄くしても基準を満たせないとき、層をつぶす前に使う緩い基準 {maxNonOrtho, maxSkewness}（v1.4.0 から）",
+            "Looser criteria {maxNonOrtho, maxSkewness} used after the nIter halvings, before layers are collapsed "
+            "(since v1.4.0)",
+        ), widget="json", additionalProperties=False, properties={
+              "maxNonOrtho": {"type": "number", "exclusiveMinimum": 0, "maximum": 90},
+              "maxSkewness": {"type": "number", "exclusiveMinimum": 0}}),
         p("maxSkewness", ["number", "null"], (
             "歪度がこれを超える面のセルは不正とみなす（null で無効）",
             "Treat cells adjacent to faces above this skewness limit as invalid. null disables the check.",

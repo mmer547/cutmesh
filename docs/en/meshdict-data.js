@@ -173,6 +173,18 @@ window.MESHDICT_SCHEMA = {
    "x-group": "refine",
    "x-doc": "md-refine"
   },
+  "featureRefinement": {
+   "type": "object",
+   "description": "Refinement level per feature line: \"solid\" for the sharp edges within that solid, \"solidA/solidB\" for the line between two solids, default for the other feature lines (featureLevel when left out). Since v1.4.0",
+   "default": {},
+   "additionalProperties": {
+    "type": "integer",
+    "minimum": 0
+   },
+   "x-group": "refine",
+   "x-widget": "solidLevels",
+   "x-doc": "md-refine"
+  },
   "featureAngle": {
    "type": "number",
    "description": "Angle threshold for detecting feature edges",
@@ -937,6 +949,51 @@ window.MESHDICT_SCHEMA = {
    "x-group": "check",
    "x-doc": "format"
   },
+  "meshQuality": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "Quality criteria of the case: maxNonOrtho (non-orthogonality limit) and maxSkewness (skewness limit). They go to the boundary layers and the merging of cells, and the faces breaking them are reported at the end. relaxed: looser criteria the boundary layers use when thinning them is not enough. onViolation: warn or error. Since v1.4.0",
+   "default": null,
+   "additionalProperties": false,
+   "properties": {
+    "maxNonOrtho": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 90
+    },
+    "maxSkewness": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "relaxed": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "maxNonOrtho": {
+       "type": "number",
+       "exclusiveMinimum": 0,
+       "maximum": 90
+      },
+      "maxSkewness": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     }
+    },
+    "onViolation": {
+     "type": "string",
+     "enum": [
+      "warn",
+      "error"
+     ]
+    }
+   },
+   "x-group": "check",
+   "x-widget": "json",
+   "x-doc": "md-check"
+  },
   "writeMRFProperties": {
    "type": "boolean",
    "description": "Write a constant/MRFProperties template when rotating zones are present.",
@@ -1217,6 +1274,27 @@ window.MESHDICT_SCHEMA = {
      "exclusiveMinimum": 0,
      "maximum": 90,
      "x-unit": "deg"
+    },
+    "relaxed": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "Looser criteria {maxNonOrtho, maxSkewness} used after the nIter halvings, before layers are collapsed (since v1.4.0)",
+     "default": null,
+     "additionalProperties": false,
+     "properties": {
+      "maxNonOrtho": {
+       "type": "number",
+       "exclusiveMinimum": 0,
+       "maximum": 90
+      },
+      "maxSkewness": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     },
+     "x-widget": "json"
     },
     "maxSkewness": {
      "type": [
