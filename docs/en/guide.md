@@ -68,6 +68,7 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `case` | Output case directory | `.` |
 | `padding` | Number of base cells added around the STL bounding box | 1 |
 | `addLayers` | [Boundary-layer settings](#boundary-layers-cutmeshlayerspy). Omit for a mesh without layers. | None |
+| `meshQuality` | Quality criteria of the case: `{"maxNonOrtho": 65, "maxSkewness": 4, "relaxed": {"maxNonOrtho": 75, "maxSkewness": 6}, "onViolation": "warn"}`. Stages that do not set their own value (merging: `mergeMaxNonOrtho`; boundary layers: `maxNonOrtho`, `maxSkewness`, `relaxed`) use these. At the end, log the number of faces over each criterion, how many of them are also over the relaxed one, and the values and positions of the worst 3. With `onViolation` `"error"`, stop with an error (exit code 1) after writing the mesh if any face is over the relaxed criterion (the strict one if none). Since v1.4.0. | None |
 | `baseMesh` | [Base mesh settings](#cylindrical-base-mesh-cutmeshcylbasepy). Omit for a Cartesian grid. | Cartesian grid |
 
 ## Rotating zones (`rotatingZones`, optional)
@@ -237,6 +238,7 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
 | `concaveSlide` | At concave corners, slide vertices that would intersect the opposite wall's layers along their own wall. A vertex at distance s0 from the other wall moves to c + k·s0, where c is the other wall's layer thickness and k is this setting. `null` disables it. | 0.5 |
 | `nRings` / `nSmooth` | Number of edges from the wall over which interior vertices are displaced and number of Laplacian smoothing iterations | 6 / 60 |
 | `nIter` / `nCollapseIter` | Iterations that halve thickness at invalid cells and subsequent iterations that suppress layers | 8 / 60 |
+| `relaxed` | Relaxed criteria `{"maxNonOrtho": 75, "maxSkewness": 6}`. If invalid cells remain after half of the `nIter` halvings, judge by these from then on, so thinned layers are kept before layers are suppressed. Log the number of cells kept only by the relaxed criteria. Defaults to `meshQuality.relaxed`. Since v1.4.0. | None |
 
 Use `"addLayers": {}` to add layers with defaults. When a gap is about as wide as a wall cell, the default `finalLayerThickness`
 of 0.3 (total thickness about 0.76 times the wall cell size) often results in thinner layers. A value around 0.15

@@ -4,7 +4,9 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 
 ## 未リリース（v1.4.0 に入れる予定）
 
-**特徴線ごとの細分化。** `featureRefinement` で、cutmesh が STL から取り出す特徴線ごとに細分化のレベルを決められます（[#68](https://github.com/mmer547/cutmesh/issues/68)）。`"solid 名"` はその solid の中の鋭い稜線、`"solidA/solidB"` は 2 つの solid の境目の線（翼の付け根など）、`default` は残りの特徴線です。新しいキーを省いた meshDict は、これまでどおり全部の特徴線が `featureLevel` になり、メッシュは変わりません。
+**特徴線ごとの細分化。** `featureRefinement` で、cutmesh が STL から取り出す特徴線ごとに細分化のレベルを決められます（[#68](https://github.com/mmer547/cutmesh/issues/68)）。`"solid 名"` はその solid の中の鋭い稜線、`"solidA/solidB"` は 2 つの solid の境目の線（翼の付け根など）、`default` は残りの特徴線です。新しいキーを省いた meshDict は、これまでどおり全部の特徴線が `featureLevel` になり、メッシュは変わりません。`tools/edge_check.py` は特徴線ごと（solid・solid の組ごと）の長さと崩れを出します。
+
+**ケースごとの品質基準と緩和基準。** `meshQuality`（`maxNonOrtho`・`maxSkewness`・`relaxed`・`onViolation`）でケースの品質基準を一か所に書けます（[#68](https://github.com/mmer547/cutmesh/issues/68)）。自分の値を書いていない段階（統合の `mergeMaxNonOrtho`、境界層の `maxNonOrtho`・`maxSkewness`）がこの値を使い、最後に基準を超える面の数と悪い順の 3 面の値・位置をログに出します。`onViolation: "error"` なら、緩和基準を超える面があるとメッシュを書いたあとエラーで止めます。境界層には `relaxed`（緩和基準）を加えました。厚さの半減を `nIter` の半分まで繰り返しても不正なセルが残る所では、層を止める前に緩和基準で判定して薄い層を残し、そのセル数をログに出します。新しいキーを省いた meshDict のメッシュは変わりません。
 
 ## v1.3.1 (2026-12-03)
 

@@ -3,7 +3,7 @@ cutmesh --version
 (or python -m cutmesh ...; `pip install -e .` once makes both work from any folder)"""
 import sys
 from . import __version__
-from .mesher import run
+from .mesher import run, MeshQualityError
 from .config import ConfigError
 from .geometry import STLError
 
@@ -39,7 +39,7 @@ def main(argv=None):
                             f"one meshDict.json expected, got {len(files)}: {' '.join(files)}")
     try:
         run(files[0], case, check=check)
-    except (ConfigError, STLError, FileNotFoundError) as e:
+    except (ConfigError, STLError, FileNotFoundError, MeshQualityError) as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
     return 0

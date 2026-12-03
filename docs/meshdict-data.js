@@ -949,6 +949,51 @@ window.MESHDICT_SCHEMA = {
    "x-group": "check",
    "x-doc": "format"
   },
+  "meshQuality": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "ケースの品質基準：maxNonOrtho（非直交角の上限）と maxSkewness（歪度の上限）。境界層とセルの統合に渡し、最後に違反した面を報告する。relaxed は境界層が層を薄くしても満たせないときに使う緩い基準、onViolation は違反したときの扱い（warn か error）。v1.4.0 から",
+   "default": null,
+   "additionalProperties": false,
+   "properties": {
+    "maxNonOrtho": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 90
+    },
+    "maxSkewness": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "relaxed": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "maxNonOrtho": {
+       "type": "number",
+       "exclusiveMinimum": 0,
+       "maximum": 90
+      },
+      "maxSkewness": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     }
+    },
+    "onViolation": {
+     "type": "string",
+     "enum": [
+      "warn",
+      "error"
+     ]
+    }
+   },
+   "x-group": "check",
+   "x-widget": "json",
+   "x-doc": "md-check"
+  },
   "writeMRFProperties": {
    "type": "boolean",
    "description": "回転ゾーンがあるとき constant/MRFProperties の雛形を書く",
@@ -1229,6 +1274,27 @@ window.MESHDICT_SCHEMA = {
      "exclusiveMinimum": 0,
      "maximum": 90,
      "x-unit": "deg"
+    },
+    "relaxed": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "層を nIter 回薄くしても基準を満たせないとき、層をつぶす前に使う緩い基準 {maxNonOrtho, maxSkewness}（v1.4.0 から）",
+     "default": null,
+     "additionalProperties": false,
+     "properties": {
+      "maxNonOrtho": {
+       "type": "number",
+       "exclusiveMinimum": 0,
+       "maximum": 90
+      },
+      "maxSkewness": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     },
+     "x-widget": "json"
     },
     "maxSkewness": {
      "type": [

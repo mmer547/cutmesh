@@ -68,6 +68,7 @@
 | `case` | 出力先ケースディレクトリ | `.` |
 | `padding` | STL の外接箱の周りに足すベースセルの数 | 1 |
 | `addLayers` | 境界層の設定（下記「境界層」）。省略時は層なし | なし |
+| `meshQuality` | ケースの品質基準 `{"maxNonOrtho": 65, "maxSkewness": 4, "relaxed": {"maxNonOrtho": 75, "maxSkewness": 6}, "onViolation": "warn"}`。自分の値を書いていない段階（統合の `mergeMaxNonOrtho`、境界層の `maxNonOrtho`・`maxSkewness`・`relaxed`）がこの値を使う。最後に基準を超える面の数・緩和基準も超える数・悪い順の 3 面の値と位置をログに出す。`onViolation` が `"error"` なら、緩和基準（無ければ基準）を超える面があるとメッシュを書いたあとエラーで止める（終了コード 1）。v1.4.0 から | なし |
 | `baseMesh` | ベースメッシュ（下記「円筒ベースメッシュ」）。省略時は直交格子 | 直交格子 |
 
 ## 回転ゾーン（`rotatingZones`、任意）
@@ -231,6 +232,7 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
 | `concaveSlide` | 凹の角で、もう一方の壁の層に食い込む節点を自分の壁に沿って滑らせる。元の距離 s0 の所にある節点を、もう一方の壁の層厚 c に対して c + k·s0 まで離す（k がこの値。`null` で無効） | 0.5 |
 | `nRings` / `nSmooth` | 内部節点を押し込む範囲（壁からの辺数）とラプラス平滑化の回数 | 6 / 60 |
 | `nIter` / `nCollapseIter` | 不正セルの所の厚さを半減する反復回数 / その後に層を止める反復回数 | 8 / 60 |
+| `relaxed` | 緩和基準 `{"maxNonOrtho": 75, "maxSkewness": 6}`。半減を `nIter` の半分まで繰り返しても不正なセルが残るとき、以降はこの基準で判定する（層を止める前に、薄くした層を残す）。緩和基準でだけ残ったセルの数をログに出す。省くと `meshQuality.relaxed`。v1.4.0 から | なし |
 
 `"addLayers": {}` は既定値で層を追加します。狭い隙間（壁間が壁セル寸法程度）がある形状では、既定の
 `finalLayerThickness` 0.3（総厚は壁セルの約0.76倍）だと層が薄められがちです。0.15（約0.38倍）程度にすると

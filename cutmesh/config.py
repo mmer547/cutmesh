@@ -346,6 +346,9 @@ def validate_config(cfg, log=None, layer_keys=None):
         for k, v in sr.items():
             if not _is_comment(k):
                 c.int_(v, f"surfaceRefinement.{k}")
+    mq = cfg.get("meshQuality")
+    if mq is not None:
+        c.by_schema(mq, _schema()["properties"]["meshQuality"], "meshQuality")
     fr = cfg["featureRefinement"]
     if c.dict_(fr, "featureRefinement"):
         for k, v in fr.items():
