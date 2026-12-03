@@ -69,7 +69,7 @@
 | `case` | 出力先ケースディレクトリ | `.` |
 | `padding` | STL の外接箱の周りに足すベースセルの数 | 1 |
 | `addLayers` | 境界層の設定（下記「境界層」）。省略時は層なし | なし |
-| `meshQuality` | ケースの品質基準 `{"maxNonOrtho": 65, "maxSkewness": 4, "relaxed": {"maxNonOrtho": 75, "maxSkewness": 6}, "onViolation": "warn"}`。自分の値を書いていない段階（統合の `mergeMaxNonOrtho`、境界層の `maxNonOrtho`・`maxSkewness`・`relaxed`）がこの値を使う。最後に基準を超える面の数・緩和基準も超える数・悪い順の 3 面の値と位置をログに出す。`onViolation` が `"error"` なら、緩和基準（無ければ基準）を超える面があるとメッシュを書いたあとエラーで止める（終了コード 1）。v1.4.0 から | なし |
+| `meshQuality` | ケースの品質基準 `{"maxNonOrtho": 65, "maxSkewness": 4, "relaxed": {"maxNonOrtho": 75, "maxSkewness": 6}, "onViolation": "warn"}`。自分の値を書いていない段階（統合の `mergeMaxNonOrtho`、境界層の `maxNonOrtho`・`maxSkewness`・`relaxed`）がこの値を使う。最後に基準を超える面の数・緩和基準も超える数・悪い順の 3 面の値と位置をログに出す。`onViolation` が `"error"` なら、緩和基準（無ければ基準）を超える面があるとメッシュを書いたあとエラーで止める（v2.0.0 から終了コード 2、1.x では 1）。v1.4.0 から | なし |
 | `baseMesh` | ベースメッシュ（下記「円筒ベースメッシュ」）。省略時は直交格子 | 直交格子 |
 
 ## 回転ゾーン（`rotatingZones`、任意）
@@ -463,7 +463,9 @@ buildings 2,702 対 1,887）。各部分のセル数は 1 セル以内でそろ�
 
 STL が空・途中で切れている・頂点の行が壊れている・三角形がない・座標が NaN のときは、ファイル名（ASCII では行番号）と
 内容を示すエラーで止まります。`cutmesh` コマンドはこれらのエラーをトレースバックなしで `ERROR: ...` と表示し、
-終了コード 1 を返します（不明なオプションや引数の誤りは終了コード 2）。
+終了コード 1 を返します（不明なオプションや引数の誤りも v2.0.0 から 1。1.x では 2）。`cutmesh validate meshDict.json` は、
+メッシュを作らずにこれらの検査（STL の読み込みと修復、名前、セル数の見積もりまで）だけを行います。`--json` を付けると、
+エラーは meshDict のキーの位置（`path`）付きの JSON で出ます（マニュアルの「コマンドとオプション」）。
 
 ## meshDict の互換性
 

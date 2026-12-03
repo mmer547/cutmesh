@@ -2,6 +2,12 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## 未リリース（v2.0.0）
+
+**サブコマンドと JSON の結果。** `cutmesh mesh`・`validate`・`check`・`schema` のサブコマンドを加えました（[#68](https://github.com/mmer547/cutmesh/issues/68)）。`validate` はメッシュを作らずに meshDict・STL（読み込みと修復）・名前・細分化のレベルを検査し、セル数の下限を見積もります。`check` は書き出したメッシュを検査します（checkMesh と同様の値、meshDict を渡すと `meshQuality` の基準とリーク検査も）。`schema` は meshDict の JSON スキーマを出します。`--json` を付けると、結果（セル数・パッチ・ゾーン・品質・リーク検査・体積・警告・エラー・段階ごとの時間）を 1 つの JSON として標準出力に出し、ログは標準エラー出力に回します。`cutmesh mesh` は同じ内容を `CASE/cutmesh_report.json` にも書きます（`--no-report` で書かない）。警告には文面が変わっても変わらないコード（`leak.throughWall` など 25 種）と対処のヒントを付け、meshDict のエラーにはキーの位置（`surfaceRefinement.default` など）を付けます。スクリプトや AI エージェントが結果を読んで直すための入口です。これまでの `cutmesh meshDict.json` は `cutmesh mesh meshDict.json` と同じ意味で使えます。
+
+**終了コードの変更。** 0 = 成功、1 = 入力の誤り（meshDict・STL・ファイル・コマンドの引数）、2 = メッシュが品質の基準を満たさない（`meshQuality` の `onViolation: "error"`。メッシュは書く）、3 = その他の失敗、にそろえました。1.x では引数の誤りが 2、品質の基準によるエラーが 1 でした。終了コードで分岐しているスクリプトは見直してください。meshDict のキーとメッシュは変わりません。
+
 ## v1.5.1 (2026-12-03)
 
 **名前付き領域と MRF の回転域の併用。** `regions` と MRF の `rotatingZones` を一緒に使えるようにしました（冷却ジャケット付きの撹拌槽など。[#81](https://github.com/mmer547/cutmesh/issues/81)）。回転域は既定の領域（流体）の中に置きます。cutmesh は領域を `constant/polyMesh/regionZones` に（回転域のセルは既定の領域に含めて）、回転域を `cellZones` に書き、`splitMeshRegions -cellZonesFileOnly regionZones -overwrite` で分けると回転域は流体の領域のセルゾーンとして残ります。`MRFProperties` は流体の領域が読む `constant/<defaultRegion>/` にも書きます。分割済みケース（`decompose`）と境界層でも領域は保たれます。加熱ダクトの `Allrun`・`Allrun.parallel` は `regionZones` があればそれで分け、`benchmark/check_cht.py --rotor` で回転域を加えた共役熱伝達を確かめます（直列・4 並列とも熱収支 9/9 合格）。回転域が名前付きの領域に重なる場合、回転域が領域（`defaultRegion` を含む）と同じ名前の場合、スライディングメッシュ（`ami`）との併用はエラーです。回転域のないメッシュは変わりません。

@@ -22,7 +22,12 @@ from .schema import REGION_NAME
 
 
 class ConfigError(ValueError):
-    """meshDict settings that cannot be used (all problems found, one per line)."""
+    """meshDict settings that cannot be used (all problems found, one per line).
+    problems: the problems one by one (for the JSON report), when known."""
+
+    def __init__(self, msg, problems=None):
+        super().__init__(msg)
+        self.problems = list(problems) if problems else [msg]
 
 
 # Top-level meshDict keys renamed or retired, with the version that did it:
@@ -577,7 +582,7 @@ def validate_config(cfg, log=None, layer_keys=None):
 
     if c.errors:
         raise ConfigError("meshDict: " + str(len(c.errors)) + " problem(s):\n  "
-                          + "\n  ".join(c.errors))
+                          + "\n  ".join(c.errors), c.errors)
     # counts given as 3.0 (valid JSON schema integers) are used as int
     props = _schema()["properties"]
     for k in list(cfg):

@@ -1,0 +1,280 @@
+"""The JSON report of a run: what `cutmesh ... --json` prints and run() writes to
+CASE/cutmesh_report.json, for scripts and AI agents.
+
+    {"cutmesh": "2.0.0", "reportVersion": 1, "command": "mesh", "status": "ok" | "warn" | "error",
+     "exitCode": 0, "case": ..., "mesh": {cells, faces, points, patches, cellZones, faceZones},
+     "quality": {...}, "checks": {leak, volume, fluidRegions, boundaryDistance},
+     "warnings": [{code, message, hint}], "errors": [{code, path, message, hint}],
+     "timings": {stage: seconds}, "seconds": total}
+
+REPORT_SCHEMA is the JSON schema of the report (`cutmesh schema --report`).  Every WARNING
+line of the log gets a stable code from WARNING_CODES (the message text may change between
+versions, the code does not) and a hint how to act on it; the table is also the list in
+AGENTS.md.  Exit codes: EXIT_OK 0, EXIT_INPUT 1 (the meshDict, an STL or a file is wrong),
+EXIT_QUALITY 2 (meshQuality onViolation "error"), EXIT_FAILED 3 (anything else)."""
+import json
+import os
+import re
+
+from . import __version__
+
+REPORT_VERSION = 1
+REPORT_FILE = "cutmesh_report.json"
+EXIT_OK, EXIT_INPUT, EXIT_QUALITY, EXIT_FAILED = 0, 1, 2, 3
+
+# (code, regular expression searched in the WARNING line, hint)
+WARNING_CODES = [
+    ("meshDict.unknownKey", r"meshDict: unknown key",
+     "The key is ignored: fix its spelling (the message names the closest known key) or remove it."),
+    ("meshDict.deprecated", r"meshDict: .* is deprecated",
+     "Use the key the message names instead; the old one goes in the next major version."),
+    ("meshDict.snapTolerance", r"meshDict: snapTolerance",
+     "Keep snapTolerance within 0.2 to 0.45 (default 0.3)."),
+    ("meshDict.unknownSolid", r"not a solid of the domain STL",
+     "Use the solid names of the domain STL (the log line 'domain: ... regions [...]' lists them)."),
+    ("stl.openEdges", r"open edges",
+     "Close the STL (watertight surface); inside/outside may be wrong near the holes. strictInput true stops here."),
+    ("stl.nonManifoldEdges", r"non-manifold edges",
+     "Repair the STL so that each edge has two triangles; strictInput true stops here."),
+    ("stl.inconsistentOrientation", r"disagree on orientation",
+     "Orient all triangles of the STL consistently (normals out of the fluid); the volume check is skipped."),
+    ("size.memory", r"the settings ask for at least",
+     "Lower the refinement levels or raise baseCellSize, or mesh on a machine with more memory."),
+    ("cylindricalBase.cartesianOnly", r"work on a Cartesian base only",
+     "Remove fillThinGaps / fillThinWalls / thinCutCells, or refine the surfaces one level more (see the manual)."),
+    ("cylindricalBase.stlClipped", r"baseMesh: outer radius",
+     "Raise baseMesh.rOuter (or the outer block radius) to cover the STL."),
+    ("distanceRefinement.noPatch", r"distanceRefinement: none of the patches",
+     "Name patches (solids) of the domain STL in distanceRefinement.patches."),
+    ("mesh.facesSharedByMoreThanTwoCells", r"faces shared by more than two cells",
+     "Internal error of the cut: report it with the STL and the meshDict."),
+    ("externalFlow.seedOutside", r"the seed point is in no cell",
+     "Move externalFlow.seed into the fluid (outside the bodies, inside the box)."),
+    ("fluid.separateRegions", r"the fluid has \d+ separate regions",
+     "Check for gaps closed by the mesh: refine there (gapRefinement, autoGapRefinement) or check the STL."),
+    ("volume.mismatch", r"mesh volume differs from the STL volume",
+     "Check that the STL is closed and not self-intersecting, or refine where fluid thinner than the cells was lost."),
+    ("boundary.farFromSTL", r"boundary faces far from the STL",
+     "The STL is probably not watertight: close it."),
+    ("leak.throughWall", r"leak check: \d+ lines within cells cross a solid wall",
+     "Fluid on both sides of a solid wall is joined: refine at the positions given (surfaceRefinement of that solid,"
+     " refinementRegions) or raise fillThinWalls."),
+    ("leak.fillThinWallsExhausted", r"fillThinWalls \(\d+\) used all its passes",
+     "Raise fillThinWalls, or refine the thin walls."),
+    ("zone.notRevolution", r"is not a surface of revolution",
+     "Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them)."),
+    ("zone.foreignDictionary", r"\(not written by this run\) names cellZone",
+     "A dictionary written by hand names a zone this mesh does not have: update or remove it."),
+    ("quality.criteria", r"meshQuality: the mesh breaks the criteria",
+     "Faces break meshQuality: refine where the log lists the worst faces, or relax the criteria."),
+    ("regions.regionPropertiesStale", r"constant/regionProperties \(not written by cutmesh\) is in the case",
+     "Update or remove the hand-written constant/regionProperties."),
+    ("regions.regionPropertiesMissing", r"does not name the regions",
+     "Add the regions the message lists to the hand-written constant/regionProperties."),
+    ("decompose.staleProcessors", r"processor directories .* hold an older mesh",
+     "Remove the processor directories left from an earlier mesh or run."),
+    ("layers.invalidCells", r"addLayers: WARNING",
+     "Lower the layer thickness or the number of layers, or relax meshQuality."),
+]
+_COMPILED = [(c, re.compile(p), h) for c, p, h in WARNING_CODES]
+
+
+def is_warning(line):
+    return "WARNING" in line
+
+
+def classify(line):
+    """(code, hint) of a WARNING line; ("other", None) if no entry matches"""
+    for code, rx, hint in _COMPILED:
+        if rx.search(line):
+            return code, hint
+    return "other", None
+
+
+def warnings_of(lines):
+    out = []
+    for s in lines:
+        if is_warning(s):
+            code, hint = classify(s)
+            msg = re.sub(r"^\s*(?:addLayers: )?WARNING:?\s*", "", s)
+            out.append({"code": code, "message": msg, "hint": hint})
+    return out
+
+
+_PATH = re.compile(r"([A-Za-z_]\w*(?:\[\d+\])?(?:\.[A-Za-z_]\w*(?:\[\d+\])?)*)")
+
+
+def errors_of(exc):
+    """the error entries of an exception: one per meshDict problem for a ConfigError"""
+    from .config import ConfigError
+    from .geometry import STLError
+    if isinstance(exc, ConfigError):
+        out = []
+        for p in exc.problems:
+            m = _PATH.match(p)
+            path = m.group(1) if m and m.group(1) != "meshDict" else None
+            if "did you mean" in p:
+                hint = p[p.index("did you mean"):].strip(" ()?") + "?"
+            else:
+                hint = ("Fix the setting the path names; `cutmesh schema` gives the keys and the values"
+                        " they take.")
+            out.append({"code": "meshDict.invalid", "path": path, "message": p, "hint": hint})
+        return out
+    if isinstance(exc, STLError):
+        return [{"code": "stl.invalid", "path": None, "message": str(exc),
+                 "hint": "Check the STL file: it must be a closed surface of triangles (ASCII or binary)."}]
+    if isinstance(exc, FileNotFoundError):
+        return [{"code": "file.notFound", "path": None, "message": str(exc),
+                 "hint": "Check the path; relative paths are read from the meshDict's folder."}]
+    from .mesher import MeshQualityError
+    if isinstance(exc, MeshQualityError):
+        return [{"code": "quality.criteria", "path": "meshQuality", "message": str(exc),
+                 "hint": "The mesh was written for inspection: refine where the worst faces are, or relax"
+                         " meshQuality."}]
+    return [{"code": "failed", "path": None, "message": f"{type(exc).__name__}: {exc}",
+             "hint": "Unexpected failure: report it with the STL and the meshDict."}]
+
+
+def exit_code(exc):
+    from .config import ConfigError
+    from .geometry import STLError
+    from .mesher import MeshQualityError
+    if exc is None:
+        return EXIT_OK
+    if isinstance(exc, MeshQualityError):
+        return EXIT_QUALITY
+    if isinstance(exc, (ConfigError, STLError, FileNotFoundError)):
+        return EXIT_INPUT
+    return EXIT_FAILED
+
+
+def _plain(v):
+    import numpy as np
+    if isinstance(v, (bool, np.bool_)):
+        return bool(v)
+    if isinstance(v, (int, np.integer)):
+        return int(v)
+    if isinstance(v, (float, np.floating)):
+        return float(v)
+    return v
+
+
+def quality_of(R):
+    q = R.get("quality")
+    if not q:
+        return None
+    out = {k: _plain(v) for k, v in q.items() if not k.startswith("_")}
+    if R.get("quality_report") is not None:
+        out["criteria"] = R["quality_report"]
+    return out
+
+
+def mesh_of(R):
+    nei = R["neighbour"]
+    nC = int(max(R["owner"].max(), nei.max() if len(nei) else 0)) + 1
+    return {"cells": nC, "faces": int(len(R["owner"])), "internalFaces": int(len(nei)),
+            "points": int(len(R["points"])),
+            "patches": [{"name": p["name"], "type": p.get("type", "patch"), "faces": int(p["nFaces"])}
+                        for p in R["patches"]],
+            "cellZones": {k: int(len(v)) for k, v in (R.get("cell_zones") or {}).items()},
+            "faceZones": {k: int(len(v[0])) for k, v in (R.get("face_zones") or {}).items()},
+            "regionZones": {k: int(len(v)) for k, v in (R.get("region_zones") or {}).items()} or None}
+
+
+def build(command, lines, *, R=None, case=None, exc=None, seconds=None, extra=None):
+    """the report of a command: R the mesh (mesher.run's result) if there is one, lines the
+    log lines, exc the exception that stopped it"""
+    warns = warnings_of(lines)
+    errs = errors_of(exc) if exc is not None else []
+    code = exit_code(exc)
+    status = "error" if exc is not None else ("warn" if warns else "ok")
+    rep = {"cutmesh": __version__, "reportVersion": REPORT_VERSION, "command": command, "status": status,
+           "exitCode": code, "case": os.path.abspath(case) if case else None}
+    if R is not None and "owner" in R:
+        rep["mesh"] = mesh_of(R)
+        rep["quality"] = quality_of(R)
+        rep["checks"] = R.get("checks") or {}
+        T = R.get("timer")
+        if T is not None and getattr(T, "steps", None):
+            tm = {}
+            for k, v in T.steps:
+                tm[k] = round(tm.get(k, 0.0) + float(v), 3)
+            rep["timings"] = tm
+    rep["warnings"] = warns
+    rep["errors"] = errs
+    if seconds is not None:
+        rep["seconds"] = round(float(seconds), 3)
+    if extra:
+        rep.update(extra)
+    return rep
+
+
+def dumps(rep, ascii=False):
+    """ascii True: non-ASCII characters escaped (stdout on a console that cannot print them)"""
+    return json.dumps(rep, indent=1, ensure_ascii=ascii, default=_default) + "\n"
+
+
+def _default(o):
+    import numpy as np
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, np.floating):
+        return float(o)
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    raise TypeError(f"not JSON serializable: {type(o).__name__}")
+
+
+def write(case_dir, rep):
+    path = os.path.join(case_dir, REPORT_FILE)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(dumps(rep))
+    return path
+
+
+_ENTRY = {"type": "object", "required": ["code", "message"],
+          "properties": {"code": {"type": "string"}, "message": {"type": "string"},
+                         "hint": {"type": ["string", "null"]}, "path": {"type": ["string", "null"]}}}
+REPORT_SCHEMA = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "cutmesh report",
+    "description": "What `cutmesh <command> --json` prints and `cutmesh mesh` writes to CASE/cutmesh_report.json.",
+    "type": "object",
+    "required": ["cutmesh", "reportVersion", "command", "status", "exitCode", "warnings", "errors"],
+    "properties": {
+        "cutmesh": {"type": "string", "description": "version of cutmesh"},
+        "reportVersion": {"const": REPORT_VERSION},
+        "command": {"enum": ["mesh", "validate", "check"]},
+        "status": {"enum": ["ok", "warn", "error"]},
+        "exitCode": {"enum": [EXIT_OK, EXIT_INPUT, EXIT_QUALITY, EXIT_FAILED],
+                     "description": "0 ok, 1 input error, 2 meshQuality error (mesh written), 3 failure"},
+        "case": {"type": ["string", "null"]},
+        "mesh": {"type": "object", "required": ["cells", "faces", "points", "patches"],
+                 "properties": {"cells": {"type": "integer"}, "faces": {"type": "integer"},
+                                "internalFaces": {"type": "integer"}, "points": {"type": "integer"},
+                                "patches": {"type": "array", "items": {
+                                    "type": "object", "required": ["name", "type", "faces"],
+                                    "properties": {"name": {"type": "string"}, "type": {"type": "string"},
+                                                   "faces": {"type": "integer"}}}},
+                                "cellZones": {"type": "object", "additionalProperties": {"type": "integer"}},
+                                "faceZones": {"type": "object", "additionalProperties": {"type": "integer"}},
+                                "regionZones": {"type": ["object", "null"],
+                                                "additionalProperties": {"type": "integer"}}}},
+        "quality": {"type": ["object", "null"], "description": "the checkMesh-like figures (maxNonOrth,"
+                    " maxSkewness, nNegVol, ...) and with meshQuality the faces over its criteria"},
+        "checks": {"type": "object", "properties": {
+            "leak": {"type": "object", "properties": {"lines": {"type": "integer"},
+                                                      "at": {"type": "array"},
+                                                      "atWallEnds": {"type": "integer"}}},
+            "volume": {"type": "object", "properties": {"mesh": {"type": "number"},
+                                                        "stl": {"type": ["number", "null"]},
+                                                        "difference": {"type": ["number", "null"]}}},
+            "fluidRegions": {"type": "integer"},
+            "boundaryDistance": {"type": "object"}}},
+        "input": {"type": "object", "description": "validate: what the input gives (STL, levels, cells)"},
+        "warnings": {"type": "array", "items": _ENTRY},
+        "errors": {"type": "array", "items": _ENTRY},
+        "timings": {"type": "object", "additionalProperties": {"type": "number"}},
+        "seconds": {"type": "number"},
+    },
+}

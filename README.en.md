@@ -49,7 +49,9 @@ extension, cutmesh falls back to slower Python/NumPy code.
 ## Usage
 
 ```bash
-cutmesh meshDict.json [-case DIR] [-noCheck]    # python -m cutmesh also works
+cutmesh meshDict.json [-case DIR] [-noCheck]    # python -m cutmesh also works (the same as cutmesh mesh)
+cutmesh validate meshDict.json                  # check the input without meshing
+cutmesh check meshDict.json                     # check the written mesh
 ```
 
 A minimal `meshDict.json` for meshing the inside of an STL follows.
@@ -65,6 +67,7 @@ A minimal `meshDict.json` for meshing the inside of an STL follows.
 ```
 
 cutmesh writes `case/constant/polyMesh` and then logs the quality checks. Use `-noCheck` to skip them.
+The cell counts, quality, warnings (with codes) and errors also go to `case/cutmesh_report.json`; with `--json` the same JSON is printed on stdout (for scripts and AI agents; exit codes 0 success, 1 input error, 2 quality criteria, 3 other failure).
 
 ### Example (stirred tank)
 

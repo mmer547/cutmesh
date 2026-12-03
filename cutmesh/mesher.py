@@ -2394,10 +2394,10 @@ def _all_zero_leaves(dom, cls, neg, vptr, pts, fverts):
     return allz, ~dom.inside(cen)
 
 
-@paused_gc
-def generate(cfg, log=print):
-    T = Timer(log)
-    log(f"cutmesh {__version__}")
+def read_input(cfg, log=print):
+    """the input checked and read: the meshDict validated, the domain STL read and repaired, the
+    names checked, the zones built, the refinement levels and a lower bound of the cell count
+    (stops with ConfigError / STLError where generate would; `cutmesh validate`)"""
     validate_config(cfg, log)
     solids, dom_types = domain_solids(cfg, log)
     dom = Surface(solids, log=log, what="domain STL")
@@ -2408,7 +2408,6 @@ def generate(cfg, log=print):
         raise STLError(f"strictInput: the domain STL has {rp['openEdges']} open and "
                          f"{rp['nonManifoldEdges']} non-manifold edges (see the log)")
     zones = build_zones(cfg, log)
-    T.mark("read and check the input")
     h0 = float(cfg["baseCellSize"])
     sref = cfg["surfaceRefinement"]
     default_level = int(sref.get("default", 0))
@@ -2435,8 +2434,24 @@ def generate(cfg, log=print):
     hmin = h0 / 2 ** Lmax
     log(f"domain: {len(dom.tris)} triangles, regions {dom.names}")
     log(f"base cell {h0:g}, max level {Lmax} (smallest cell {hmin:g})")
-    _check_size(_min_cells(cfg, dom, zones, regions, h0, region_level,
-                           cartesian=(cfg.get("baseMesh") or {}).get("type", "cartesian") != "cylindrical"), log)
+    n_min = _min_cells(cfg, dom, zones, regions, h0, region_level,
+                       cartesian=(cfg.get("baseMesh") or {}).get("type", "cartesian") != "cylindrical")
+    _check_size(n_min, log)
+    return dict(dom=dom, dom_types=dom_types, zones=zones, h0=h0, sref=sref, region_level=region_level,
+                flevel=flevel, frf=frf, regions=regions, Lmax=Lmax, hmin=hmin, n_min=n_min)
+
+
+@paused_gc
+def generate(cfg, log=print):
+    T = Timer(log)
+    log(f"cutmesh {__version__}")
+    checks = {}                          # results of the checks, for the JSON report (report.py)
+    I = read_input(cfg, log)
+    T.mark("read and check the input")
+    dom, dom_types, zones, h0, sref = I["dom"], I["dom_types"], I["zones"], I["h0"], I["sref"]
+    region_level, flevel, frf, regions = I["region_level"], I["flevel"], I["frf"], I["regions"]
+    Lmax, hmin = I["Lmax"], I["hmin"]
+    del I
     bm = cfg.get("baseMesh") or {}
     cyl = None
     if bm.get("type", "cartesian") == "cylindrical":
@@ -3992,6 +4007,7 @@ def generate(cfg, log=print):
     ncomp, lab = connected_components(coo_matrix((np.ones(len(i_own)), (i_own, i_nei)), shape=(nC, nC)),
                                       directed=False)
     seed = (cfg.get("externalFlow") or {}).get("seed")
+    checks["fluidRegions"] = int(ncomp)
     if ncomp > 1:
         ann, avv = gather(np.concatenate([i_occ, b_occ]))
         Cf_, Sf_ = diagnose._face_geometry(P, (ann, avv))
@@ -4039,6 +4055,7 @@ def generate(cfg, log=print):
                 f" volume {vol[drop].sum():.3g} = {vol[drop].sum() / vol.sum():.2e} of the total); a channel of"
                 " its own that should stay: set minRegionVolume to 0 (or a seed point with externalFlow)")
             nC = int(kc.sum())
+        checks["fluidRegions"] = int((~drop).sum())
         if (~drop).sum() > 1:
             big = np.sort(vol[~drop])[::-1]
             log(f"WARNING: the fluid has {len(big)} separate regions (volumes {', '.join(f'{v:.3g}' for v in big[:6])})"
@@ -4056,8 +4073,10 @@ def generate(cfg, log=print):
     vstl = abs(dom.repair["volume"])
     if dom.repair["inconsistentEdges"] or vstl <= 0:
         log(f"volume check: skipped (STL orientation inconsistent); mesh volume {vmesh:.6g}")
+        checks["volume"] = {"mesh": vmesh, "stl": None, "difference": None}
     else:
         dv = vmesh / vstl - 1.0
+        checks["volume"] = {"mesh": vmesh, "stl": vstl, "difference": dv}
         log(f"volume check: mesh {vmesh:.6g}, STL {vstl:.6g} ({dv:+.2%})")
         if abs(dv) > float(cfg["volumeCheckTolerance"]):
             log(f"WARNING: mesh volume differs from the STL volume by {dv:+.1%} - the STL may be open or"
@@ -4067,6 +4086,7 @@ def generate(cfg, log=print):
     reg = dom.region[tid]
     log(f"boundary faces: max distance of face centre from STL {dd.max():.3g}"
         f" ({dd.max() / hmin:.2f} x smallest cell)")
+    checks["boundaryDistance"] = {"max": float(dd.max()), "smallestCells": float(dd.max() / hmin)}
     if dd.max() > 0.75 * h0:
         log("WARNING: boundary faces far from the STL - check that the STL is watertight")
     ptypes = cfg["patchTypes"]
@@ -4150,6 +4170,8 @@ def generate(cfg, log=print):
         lst = {}
         nw, Xw = diagnose.through_wall(dom, Pout, faces, owner, neighbour, geom=geom, mark=T.mark,
                                        ends=diagnose.wall_ends(dom, cfg["featureAngle"]), stats=lst)
+        checks["leak"] = {"lines": int(nw), "at": [[float(v) for v in x] for x in np.asarray(Xw)[:5]],
+                          "atWallEnds": int(lst.get("atWallEnds", 0))}
         if lst.get("atWallEnds"):
             log(f"leak check: {lst['atWallEnds']} lines through a wall next to its free end not counted"
                 " (the fluid meets around the end within the cell)")
@@ -4169,7 +4191,7 @@ def generate(cfg, log=print):
         geom = None
     return dict(points=Pout, faces=faces, owner=owner, neighbour=neighbour, patches=patches,
                 cell_zones=cell_zones, face_zones=face_zones, region_zones=region_zones, zones=zones, timer=T,
-                cell_zone=cell_zone, leaves=leaves_total, geometry=geom)
+                cell_zone=cell_zone, leaves=leaves_total, geometry=geom, checks=checks)
 
 
 def _n_cells(R):
@@ -4177,9 +4199,40 @@ def _n_cells(R):
     return int(max(R["owner"].max(), nei.max() if len(nei) else 0)) + 1
 
 
-def run(config_path, case_dir=None, log=print, check=True):
+def run(config_path, case_dir=None, log=print, check=True, report=True):
+    """mesh the case of a meshDict: generate, layers, sliding interfaces, write, decompose, check.
+    Also builds the JSON report of the run (report.py): R["report"], or the .report of the
+    exception that stopped it (a MeshQualityError also carries the mesh as .result); report True
+    writes it to CASE/cutmesh_report.json when the case directory is known"""
+    from . import report as rpt
+    lines, ctx, t0 = [], {"case": case_dir}, time.time()
+
+    def log_all(s):
+        lines.append(str(s))
+        log(s)
+    try:
+        R = _run(config_path, case_dir, log_all, check, ctx)
+    except Exception as e:
+        R = ctx.get("R")
+        if isinstance(e, MeshQualityError):
+            e.result = R
+        e.report = rpt.build("mesh", lines, R=R, case=ctx["case"], exc=e, seconds=time.time() - t0)
+        if report and ctx["case"] and os.path.isdir(ctx["case"]):
+            try:
+                rpt.write(ctx["case"], e.report)
+            except OSError:
+                pass
+        raise
+    R["report"] = rpt.build("mesh", lines, R=R, case=ctx["case"], seconds=time.time() - t0)
+    if report:
+        rpt.write(ctx["case"], R["report"])
+    return R
+
+
+def _run(config_path, case_dir, log, check, ctx):
     cfg = load_config(config_path)
     case_dir = case_dir or _rel(cfg, cfg.get("case", "."))
+    ctx["case"] = case_dir
     if os.path.exists(case_dir) and not os.path.isdir(case_dir):
         raise ConfigError(f"the case must be a directory, but {case_dir} is a file")
     if cfg.get("decompose"):
@@ -4283,6 +4336,7 @@ def run(config_path, case_dir=None, log=print, check=True):
         if hint:
             log(f"sliding mesh (openfoam.org): after reading the mesh run {hint}")
     T("write polyMesh")
+    ctx["R"] = R                         # written: the report of a later failure shows it
     from . import decompose as dcm
     dc = cfg.get("decompose")
     if dc:
@@ -4383,6 +4437,7 @@ def quality_report(cfg, R, log=print, worst=3):
     if R.get("layer_relaxed"):
         log(f"meshQuality: the boundary layers kept {R['layer_relaxed']} cells under the relaxed criteria")
     rep["passed"] = not fail
+    R["quality_report"] = rep            # also when it raises (the JSON report)
     if fail and mq.get("onViolation", "warn") == "error":
         raise MeshQualityError("the mesh breaks meshQuality (see the meshQuality lines of the log); it was written"
                                " for inspection")
