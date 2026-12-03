@@ -98,7 +98,7 @@ def _patch_of_face(R):
     return names
 
 
-def _section(R, axis, value, keep_r=(0.044, 0.06)):
+def _section(R, axis, value, keep_r):
     """plane section of the mesh: 2D segments (in the two other axes) and their face ids, only
     the part between radii keep_r (for a horizontal section) / |x or y| in keep_r (vertical)"""
     from cutmesh.viz import slice_segments
@@ -139,7 +139,8 @@ def gap_rays(R, gap, nz=7, ny=5):
     # positions across the blade, inside its end face (|y| < HALF_W), off the symmetric middle
     ys = np.linspace(-0.8 * tank.HALF_W, 0.8 * tank.HALF_W, ny) + 1.234e-5
     for z in zs:
-        seg2, fid = _section(R, 2, z)
+        # the segments the rays can cross (radius at least s0 and at most about s1 + |y|)
+        seg2, fid = _section(R, 2, z, keep_r=(tank.R_BLADE - 0.006, r_ring + 0.006))
         for k in range(tank.NBLADE):
             ph = 2 * np.pi * k / tank.NBLADE
             u = np.array([np.cos(ph), np.sin(ph)])
@@ -185,10 +186,12 @@ def gap_figure(R, rays, gap, path, title):
     from matplotlib.collections import LineCollection
     nI = len(R["neighbour"])
     zmid = 0.5 * (tank.Z0 + tank.Z1) + 1.234e-5
+    r_ring = tank.R_TIP + gap
+    xlim = (0.045, max(0.057, r_ring + 0.005))           # the blade end and the ring
     fig, ax = plt.subplots(1, 2, figsize=(12, 6.2), gridspec_kw={"width_ratios": [1, 1]})
-    for a, (axis, value, lim) in zip(ax, ((2, zmid, ((0.045, 0.057), (-0.006, 0.006))),
-                                         (1, 1.234e-5, ((0.045, 0.057), (0.072, 0.09))))):
-        seg2, fid = _section(R, axis, value, keep_r=(0.04, 0.065))
+    for a, (axis, value, lim) in zip(ax, ((2, zmid, (xlim, (-0.006, 0.006))),
+                                         (1, 1.234e-5, (xlim, (0.072, 0.09))))):
+        seg2, fid = _section(R, axis, value, keep_r=(0.04, max(0.065, r_ring + 0.013)))
         bnd = fid >= nI
         a.add_collection(LineCollection(seg2[~bnd], colors="#9ca3af", linewidths=0.5))
         a.add_collection(LineCollection(seg2[bnd], colors="#111827", linewidths=1.4))
@@ -337,7 +340,7 @@ def torque_figure(hist, path):
     ax[1].set_title("convergence of the torque", fontsize=10)
     for a in ax:
         a.grid(alpha=0.3); a.legend(fontsize=8)
-    if hist:
+    if any(len(T) for _, T in hist.values()):            # not when every run failed early
         lo = min(np.min(T[len(T) // 4:]) for _, T in hist.values() if len(T))
         hi = max(np.max(T[len(T) // 4:]) for _, T in hist.values() if len(T))
         pad = 0.15 * (hi - lo + 1e-9)
