@@ -478,7 +478,7 @@ orientation is inconsistent.
 
 ## Known limitations
 
-- A zero-thickness partition written as coincident triangles of opposite orientation is removed by the STL repair (`zero-thickness membranes`; no patch, the fluid on both sides joins). Give the plate a thickness. Zero-thickness baffles are planned for v1.5.0 ([#83](https://github.com/mmer547/cutmesh/issues/83)).
+- A zero-thickness partition written as coincident triangles of opposite orientation is removed by the STL repair (`zero-thickness membranes`; no patch, the fluid on both sides joins). Give the plate a thickness. Zero-thickness baffles are an idea in the plan ([#68](https://github.com/mmer547/cutmesh/issues/68)), not yet assigned to a version ([#83](https://github.com/mmer547/cutmesh/issues/83)).
 - `fillThinGaps`, `fillThinWalls` and `thinCutCells` work on a Cartesian base only; set with the cylindrical base they are reported by a warning and not used ([#84](https://github.com/mmer547/cutmesh/issues/84)).
 - STLs must be watertight and consistently oriented. Zero-area and duplicate triangles are removed on input and logged as
   `REPAIR:`. Open edges and self-intersections require source fixes. Open edges generate warnings and self-intersections

@@ -459,7 +459,7 @@ REPAIR: domain STL: removed 20 zero-area triangles, 50 duplicated triangles (one
 
 ## 既知の制約
 
-- 二重面（同じ位置に向きの逆な三角形の対）で表した厚さゼロの仕切板は、STL の修復で取り除かれる（`zero-thickness membranes`。パッチにならず、両側の流体はつながる）。板は厚さを持たせる。厚さゼロのバッフルは v1.5.0 で予定（[#83](https://github.com/mmer547/cutmesh/issues/83)）
+- 二重面（同じ位置に向きの逆な三角形の対）で表した厚さゼロの仕切板は、STL の修復で取り除かれる（`zero-thickness membranes`。パッチにならず、両側の流体はつながる）。板は厚さを持たせる。厚さゼロのバッフルは、計画（[#68](https://github.com/mmer547/cutmesh/issues/68)）の改修アイデアにあり、版はまだ決まっていない（[#83](https://github.com/mmer547/cutmesh/issues/83)）
 - `fillThinGaps`・`fillThinWalls`・`thinCutCells` は直交格子のベースのみ。円筒ベースで指定すると警告を出して使わない（[#84](https://github.com/mmer547/cutmesh/issues/84)）
 - STLは水密（閉じた・向きの揃った）である必要あり。面積 0 や重複した三角形は読み込み時に除くが（ログに `REPAIR:`）、開いた辺・自己交差は直さない（開いた辺は警告、自己交差は体積チェックの警告で分かることが多い）
 - セルより薄い形状（薄翼・バッフル板）は、その厚さ程度まで細分化が必要
