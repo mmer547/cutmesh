@@ -18,7 +18,7 @@ from scipy.spatial import cKDTree
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 
-from cutmesh.mesher import load_config, generate                            # noqa: E402
+from cutmesh.mesher import load_config, generate, feature_refinement        # noqa: E402
 from cutmesh.geometry import Surface, Cylinder, sample_segments, cylinder_features  # noqa: E402
 
 
@@ -51,7 +51,7 @@ def feature_lines(cfg, names, seg, reg):
     dflt = cfg.get("featureLevel")
     if dflt is None:
         dflt = max([int(sr.get(n, sr.get("default", 0))) for n in names] + [0])
-    fr = cfg.get("featureRefinement") or {}
+    fr = feature_refinement(cfg)
     dflt = int(fr.get("default", dflt))
     out = []
     rr = np.sort(reg, axis=1)
@@ -83,12 +83,12 @@ def main(argv):
     nI = len(R["neighbour"])
     nF = len(nn)
     h0 = float(cfg["baseCellSize"])
-    lv = [int(v) for v in cfg.get("surfaceRefinement", {}).values()]
+    lv = [int(v) for k, v in cfg.get("surfaceRefinement", {}).items() if not k.startswith(("_", "//"))]
     lv += [int(r["level"]) for r in cfg.get("refinementRegions", [])]
     lv += [max(z.get("surfaceLevel", 0), z.get("volumeLevel", 0)) for z in cfg["rotatingZones"]]
     if cfg.get("featureLevel") is not None:
         lv.append(int(cfg["featureLevel"]))
-    lv += [int(v) for v in (cfg.get("featureRefinement") or {}).values()]
+    lv += [int(v) for v in feature_refinement(cfg).values()]
     hmin = h0 / 2 ** max(lv + [0])
     nC = int(max(R["owner"].max(), R["neighbour"].max())) + 1
     print(f"{nC} cells, hmin {hmin * 1e3:g} mm")

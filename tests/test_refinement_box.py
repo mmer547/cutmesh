@@ -106,8 +106,16 @@ class FeatureRefinement(unittest.TestCase):
 
     def test_comment_keys_ignored(self):
         # keys starting with _ or // are comments, as elsewhere in the meshDict
-        C, s, _ = mesh([], featureRefinement={"_note": "refine the floor", "default": 0, "floor/walls": 2})
+        fr = {"_note": "refine the floor", "//": "x", "default": 0, "floor/walls": 2}
+        C, s, _ = mesh([], featureRefinement=fr)
         self.assertTrue(np.all(s[self.near(C, 0, 0)] <= self.h / 4 * (1 + 1e-6)))
+        # tools/edge_check.py reads the levels the same way
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+        from edge_check import feature_lines
+        seg = np.zeros((2, 2, 3))
+        lines = feature_lines({"featureRefinement": fr, "surfaceRefinement": {}}, ["walls", "floor"], seg,
+                              np.array([[0, 1], [0, 0]]))
+        self.assertEqual(sorted((n, lv) for n, lv, _ in lines), [("walls", 0), ("walls/floor", 2)])
 
     def test_default_is_feature_level(self):
         # without featureRefinement the lines get featureLevel, as before

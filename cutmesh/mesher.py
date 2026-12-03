@@ -2398,8 +2398,7 @@ def generate(cfg, log=print):
     flevel = cfg["featureLevel"]
     if flevel is None:
         flevel = int(region_level.max())
-    frf = {k: v for k, v in (cfg["featureRefinement"] or {}).items()   # comment keys ("_note") left out
-           if not (k.startswith("_") or k.startswith("//"))}
+    frf = feature_refinement(cfg)
     flevel = int(frf.get("default", flevel))          # the lines featureRefinement does not name
     regions = []
     for r in cfg["refinementRegions"]:
@@ -4233,6 +4232,12 @@ def run(config_path, case_dir=None, log=print, check=True):
     nC = _n_cells(R)
     log(f"total {time.time() - T.t0:.1f}s, {nC} cells")
     return R
+
+
+def feature_refinement(cfg):
+    """featureRefinement without its comment keys ("_note", "//...")"""
+    return {k: v for k, v in (cfg.get("featureRefinement") or {}).items()
+            if not (k.startswith("_") or k.startswith("//"))}
 
 
 class MeshQualityError(Exception):
