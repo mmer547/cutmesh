@@ -179,6 +179,12 @@ class Regions(unittest.TestCase):
                       "rotatingZones": [{"name": "r", "cylinder": ROD, "ami": True}]}, "not supported"),
                     ({"regions": [{"name": "h", "box": BLOCK}], "defaultRegionType": "solid",
                       "rotatingZones": [{"name": "r", "cylinder": ROD}]}, "must be a fluid"),
+                    # a rotating zone named as a region (or the default region) would lose
+                    # its cell zone to the region
+                    ({"regions": [{"name": "h", "box": BLOCK}],
+                      "rotatingZones": [{"name": "h", "cylinder": ROD}]}, "also the name of a region"),
+                    ({"regions": [{"name": "h", "box": BLOCK}],
+                      "rotatingZones": [{"name": "fluid", "cylinder": ROD}]}, "also the name of a region"),
                     ({"defaultRegionType": "gas"}, "defaultRegionType"),
                     ({"writeRegionProperties": "no"}, "writeRegionProperties")):
                 with self.assertRaises(ConfigError) as cm:
