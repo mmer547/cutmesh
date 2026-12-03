@@ -27,6 +27,7 @@ DEFAULTS = {
     "padding": 1,               # base cells around the STL bounding box
     "featureAngle": 30.0,
     "featureLevel": None,       # None -> max surface level
+    "featureRefinement": {},    # level per feature line: {"solid": n, "solidA/solidB": n, "default": n}
     "snapTolerance": 0.3,       # snap vertices within this fraction of h onto surfaces
     "featureSnapTolerance": 0.5,  # snap vertices within this fraction of h onto feature edges
     "featureSnapMax": 0.5,      # experimental: up to this fraction where the octree cells stay valid
@@ -2396,6 +2397,8 @@ def generate(cfg, log=print):
     flevel = cfg["featureLevel"]
     if flevel is None:
         flevel = int(region_level.max())
+    frf = cfg["featureRefinement"] or {}
+    flevel = int(frf.get("default", flevel))          # the lines featureRefinement does not name
     regions = []
     for r in cfg["refinementRegions"]:
         if "cylinder" in r:
@@ -2404,7 +2407,7 @@ def generate(cfg, log=print):
         if "box" in r:
             regions.append((Box(r["box"]["min"], r["box"]["max"]), int(r["level"])))
     dist_levels = [int(lv) for dr in cfg["distanceRefinement"] for _, lv in dr["levels"]]
-    Lmax = int(max([region_level.max(), flevel] + dist_levels
+    Lmax = int(max([region_level.max(), flevel] + dist_levels + [int(v) for v in frf.values()]
                    + [max(z["surfaceLevel"], z["volumeLevel"]) for z in zones]
                    + [int(z["wallProximity"]["level"]) for z in zones if z["wallProximity"]]
                    + ([int(cfg["gapRefinement"]["level"])] if cfg.get("gapRefinement") else [])
@@ -2496,7 +2499,7 @@ def generate(cfg, log=print):
             ssrc.append((_points_kd(p), lg, nbuf))
         log(f"gap refinement: {len(p)} wall samples where the fluid is thinner than {tg:g} -> level {lg}")
     T.mark("gap refinement")
-    seg = dom.feature_edges(cfg["featureAngle"])
+    seg, seg_reg = dom.feature_edges(cfg["featureAngle"], with_regions=True)
     dom_feat = FeatureSet(seg, L=dom.L)
     # Concave edges (the solid juts into the fluid) are chamfered by the cut, unlike convex
     # ones (the chord / cap hooks bend the cut through them, which would make the cell
@@ -2504,14 +2507,34 @@ def generate(cfg, log=print):
     # from farther, as long as the octree cells stay valid.
     dom_ccv = FeatureSet(dom.feature_edges(cfg["featureAngle"], concave_only=True), L=dom.L) \
         if float(cfg["concaveSnapMax"]) > float(cfg["featureSnapMax"]) else None
-    if flevel > 0:
-        if len(seg):
+    if len(seg):
+        # the level of each line: featureRefinement by its solid ("wing": the sharp edges
+        # within it) or its pair of solids ("wing/fuselage": the line between them), else
+        # its default (featureLevel)
+        seg_lv = np.full(len(seg), flevel, np.int64)
+        if frf:
+            names = list(dom.names)
+            key_lv = {}
+            for k, lv in frf.items():
+                if k == "default":
+                    continue
+                parts = k.split("/")
+                if len(parts) == 1 and parts[0] in names:
+                    key_lv[(names.index(parts[0]),) * 2] = int(lv)
+                elif len(parts) == 2 and all(p in names for p in parts):
+                    a, b = sorted(names.index(p) for p in parts)
+                    key_lv[(a, b)] = int(lv)
+            rr = np.sort(seg_reg, axis=1)
+            for (a, b), lv in key_lv.items():
+                seg_lv[(rr[:, 0] == a) & (rr[:, 1] == b)] = lv
+        for lv in sorted(set(seg_lv.tolist()) - {0}):
+            s_ = seg[seg_lv == lv]
             if exact_src:
-                src = _NearSource(_core.SegSet(np.ascontiguousarray(seg, float)).distance_below)
+                src = _NearSource(_core.SegSet(np.ascontiguousarray(s_, float)).distance_below)
             else:
-                src = _points_kd(sample_segments(seg, h0 / 2 ** flevel / 2))
-            ssrc.append((src, int(flevel), nbuf))
-            log(f"feature edges: {len(seg)} segments -> level {flevel}")
+                src = _points_kd(sample_segments(s_, h0 / 2 ** lv / 2))
+            ssrc.append((src, int(lv), nbuf))
+            log(f"feature edges: {len(s_)} segments -> level {lv}")
     for z in zones:
         if z["surfaceLevel"] > 0:
             if exact_src:

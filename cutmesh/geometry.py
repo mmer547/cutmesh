@@ -731,12 +731,13 @@ class Surface:
             d[exact_mask] = dd
         return sign * d
 
-    def feature_edges(self, angle_deg, concave_only=False):
+    def feature_edges(self, angle_deg, concave_only=False, with_regions=False):
         """Feature edges (dihedral angle > angle, open edges, region boundaries) as segments.
         concave_only: only the sharp manifold edges where the solid juts into the domain (the
         surface is concave seen from inside: a re-entrant edge of the fluid).
         Independent of the triangle winding: the angle is taken between the two triangles'
-        in-plane directions away from the edge, and the side of the solid by inside()."""
+        in-plane directions away from the edge, and the side of the solid by inside().
+        with_regions: also the regions of the two triangles at each edge, (segments, [n, 2])."""
         tol = 1e-9 * self.L
         v = self.tris.reshape(-1, 3)
         key = np.round(v / tol).astype(np.int64)
@@ -793,10 +794,17 @@ class Surface:
         else:
             feat[g[sharp | (self.region[t1] != self.region[t2])]] = True
         if not feat.any():
-            return np.zeros((0, 2, 3))
+            return (np.zeros((0, 2, 3)), np.zeros((0, 2), np.int64)) if with_regions else np.zeros((0, 2, 3))
         vpos = np.zeros((vid.max() + 1, 3))
         vpos[vid.ravel()] = v
-        return vpos[e[sel[feat]]]
+        segs = vpos[e[sel[feat]]]
+        if not with_regions:
+            return segs
+        # the regions (solids) of the two triangles at each edge (-1: an open edge)
+        u = np.flatnonzero(feat)
+        r1 = self.region[et[o[starts[u]]]]
+        r2 = np.where(cnt[u] >= 2, self.region[et[o[np.minimum(starts[u] + 1, len(o) - 1)]]], -1)
+        return segs, np.stack([r1, r2], 1).astype(np.int64)
 
 
 # ----------------------------------------------------------------------------

@@ -29,6 +29,7 @@
 | `baseCellSize` | レベル0セルの辺長 [m] | 必須 |
 | `surfaceRefinement` | solid名→細分化レベル。`default` で既定値 | `{}` |
 | `featureLevel` | 特徴線近傍の細分化レベル（`null`=表面最大レベル） | `null` |
+| `featureRefinement` | 特徴線ごとの細分化レベル。`"solid 名"` はその solid の中の鋭い稜線、`"solidA/solidB"` は 2 つの solid の境目の線、`default` は残り（省くと `featureLevel`）。v1.4.0 から | `{}` |
 | `gapRefinement` | `{"thickness": t, "level": L}`: 流体の厚みが `t` 未満の所（スロットの鋭い先端、狭い流路）の壁を `L` まで細分化。セルより薄い部分が切り落とされるのを抑える。まず `2t` の間隔で全部の壁を下見し（`3t` 未満の隙間を数える）、見つかった三角形とその隣だけをレベル `L` の間隔で調べる | なし |
 | `autoGapRefinement` | `{"cellsAcross": n, "maxLevel": L}`（`true` で既定値）: STL の各所で流体側の隙間の幅 w を測り（壁から法線方向に向かいの壁まで）、隙間に `n` 個のセルが入るレベル（`baseCellSize / 2^level ≤ w / n`、上限 `L`）まで壁を細分化する。溝・スリット・狭い隙間が閉じたりつぶれたりするのを、厚さを指定せずに防ぐ。その面の表面レベルですでに `n` 個入る所は対象外。上限でも足りない所の数をログに出す。各壁をまずその壁のセル寸法の半分の間隔で調べ、狭い隙間がある三角形だけを最も細かい間隔で測り直す | なし（`n` = 3、`L` = 表面レベルの最大 + 2）|
 | `featureAngle` | 特徴線抽出の角度 [deg] | 30 |

@@ -152,6 +152,7 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <tr><th>キー</th><th>意味</th><th>既定値</th></tr>
   <tr><td><code>surfaceRefinement</code></td><td>solid 名 → 細分化レベル。<code>default</code> で既定値</td><td><code>{}</code></td></tr>
   <tr><td><code>featureLevel</code></td><td>特徴線（鋭角エッジ）の近くの細分化レベル（<code>null</code> = 表面の最大レベル）</td><td><code>null</code></td></tr>
+  <tr><td><code>featureRefinement</code></td><td>特徴線ごとの細分化レベル <code>{"wing": 5, "wing/fuselage": 6, "default": 3}</code>。<code>"solid 名"</code> はその solid の中の鋭い稜線（<code>featureAngle</code> で取り出したもの）、<code>"solidA/solidB"</code> は 2 つの solid の境目の線、<code>default</code> は残りの特徴線（省くと <code>featureLevel</code>）。v1.4.0 から</td><td><code>{}</code></td></tr>
   <tr><td><code>featureAngle</code></td><td>特徴線を抽出する角度 [deg]</td><td>30</td></tr>
   <tr><td><code>refinementRegions</code></td><td>体積の細分化領域 <code>[{"cylinder": {...}, "level": n}]</code> または <code>[{"box": {"min": [x, y, z], "max": [x, y, z]}, "level": n}]</code>（座標軸に沿う直方体。後流の領域など。v1.1.0 から）</td><td><code>[]</code></td></tr>
   <tr><td><code>distanceRefinement</code></td><td>パッチからの距離帯別の細分化 <code>[{"patches": ["car"], "levels": [[0.05, 5], [0.2, 4], [1.0, 3]]}]</code>：パッチの面から各距離以内をそのレベルまで細かくする。v1.2.0 から</td><td><code>[]</code></td></tr>

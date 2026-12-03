@@ -179,6 +179,13 @@ def _top(D):
         "Refinement level near sharp feature edges (null uses the maximum surface level)",
     ), D["featureLevel"], group="refine",
                            minimum=0, doc="md-refine"))
+    add("featureRefinement", _p("object", (
+        "特徴線ごとの細分化レベル。\"solid 名\" はその solid の中の鋭い稜線、\"solidA/solidB\" は 2 つの solid の境目の線、"
+        "default は残りの特徴線（省くと featureLevel）。v1.4.0 から",
+        "Refinement level per feature line: \"solid\" for the sharp edges within that solid, \"solidA/solidB\" for the "
+        "line between two solids, default for the other feature lines (featureLevel when left out). Since v1.4.0",
+    ), D["featureRefinement"], group="refine", widget="solidLevels",
+        additionalProperties={"type": "integer", "minimum": 0}, doc="md-refine"))
     add("featureAngle", _p("number", (
         "特徴線を抽出する角度",
         "Angle threshold for detecting feature edges",

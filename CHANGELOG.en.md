@@ -2,6 +2,10 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## Unreleased (planned for v1.4.0)
+
+**Refinement per feature line.** `featureRefinement` sets the refinement level of each feature line cutmesh finds in the STL ([#68](https://github.com/mmer547/cutmesh/issues/68)): `"solid"` for the sharp edges within that solid, `"solidA/solidB"` for the line between two solids (a wing root, for example), `default` for the other feature lines. A meshDict without the new key refines every feature line to `featureLevel` as before, and its mesh does not change.
+
 ## v1.3.1 (2026-12-03)
 
 **`regionProperties` is not overwritten.** Remeshing with `regions` overwrote even a `constant/regionProperties` written (or edited) by hand ([#82](https://github.com/mmer547/cutmesh/issues/82)). Only a file cutmesh wrote is updated now; one you wrote is kept (with a warning when it lacks region names). New keys: `defaultRegionType` (the type of the remaining region: `solid` for a solid body with channels in it, `fluid` by default) and `writeRegionProperties` (default `true`; `false` writes none). A meshDict without the new keys behaves as before except that a hand-written file is kept, and its mesh does not change.

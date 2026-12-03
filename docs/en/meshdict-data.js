@@ -173,6 +173,18 @@ window.MESHDICT_SCHEMA = {
    "x-group": "refine",
    "x-doc": "md-refine"
   },
+  "featureRefinement": {
+   "type": "object",
+   "description": "Refinement level per feature line: \"solid\" for the sharp edges within that solid, \"solidA/solidB\" for the line between two solids, default for the other feature lines (featureLevel when left out). Since v1.4.0",
+   "default": {},
+   "additionalProperties": {
+    "type": "integer",
+    "minimum": 0
+   },
+   "x-group": "refine",
+   "x-widget": "solidLevels",
+   "x-doc": "md-refine"
+  },
   "featureAngle": {
    "type": "number",
    "description": "Angle threshold for detecting feature edges",

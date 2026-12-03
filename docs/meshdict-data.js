@@ -173,6 +173,18 @@ window.MESHDICT_SCHEMA = {
    "x-group": "refine",
    "x-doc": "md-refine"
   },
+  "featureRefinement": {
+   "type": "object",
+   "description": "特徴線ごとの細分化レベル。\"solid 名\" はその solid の中の鋭い稜線、\"solidA/solidB\" は 2 つの solid の境目の線、default は残りの特徴線（省くと featureLevel）。v1.4.0 から",
+   "default": {},
+   "additionalProperties": {
+    "type": "integer",
+    "minimum": 0
+   },
+   "x-group": "refine",
+   "x-widget": "solidLevels",
+   "x-doc": "md-refine"
+  },
   "featureAngle": {
    "type": "number",
    "description": "特徴線を抽出する角度",
