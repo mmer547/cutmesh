@@ -64,6 +64,29 @@ class SmallGroups(unittest.TestCase):
                 self.assertTrue(np.all((proc >= 0) & (proc < 4)), (method, g))
                 self.assertEqual(np.bincount(proc, minlength=4).sum(), 100)
 
+    def test_no_empty_part(self):
+        # every group smaller than the parts (two regions of 2 cells and one of 1 on 4
+        # processors): still no processor without cells
+        C = np.random.default_rng(2).random((5, 3))
+        for method in ("rcb", "hilbert"):
+            proc = dcm.partition(C, 4, [np.array([0, 1]), np.array([2, 3]), np.array([4])], method)
+            self.assertTrue(np.all(np.bincount(proc, minlength=4) >= 1), (method, proc))
+
+    def test_tiny_region_in_a_mesh(self):
+        # a case with a region of one cell, decomposed on 4 processors and written
+        with tempfile.TemporaryDirectory() as d:
+            md = write_case(d, decompose={"n": 4}, baseCellSize=0.1)
+            m = json.load(open(md))
+            m["regions"][0]["box"] = {"min": [0.3, 0.1, 0.1], "max": [0.4, 0.2, 0.2]}
+            m["regions"][0]["surfaceLevel"] = 0
+            json.dump(m, open(md, "w"))
+            run(md, check=False, log=lambda s: None)
+            nz = len(read_mesh(os.path.join(d, "case"))["cell_zones"]["heater"])
+            self.assertLess(nz, 4)
+            parts = [read_mesh(os.path.join(d, "case", f"processor{p}")) for p in range(4)]
+            self.assertTrue(all(len(pm["owner"]) for pm in parts))
+            self.assertEqual(sum(len(pm["cell_zones"].get("heater", [])) for pm in parts), nz)
+
 
 class Decomposed(unittest.TestCase):
     @classmethod

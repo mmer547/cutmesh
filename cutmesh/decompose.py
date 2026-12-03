@@ -118,14 +118,20 @@ def partition(C, n, groups=None, method="rcb"):
         for g in gs:
             seen[g] = True
         rest = np.flatnonzero(~seen)                      # cells in no group: a group of their own
+    load = np.zeros(n, np.int64)
     for g in gs + ([rest] if rest is not None and len(rest) else []):
         if not len(g):
             continue
-        if method == "hilbert":
+        if len(g) < n:
+            # fewer cells than parts: one cell each on the parts with the fewest cells so
+            # far, so that no part is left empty when the mesh has enough cells
+            proc[g] = np.argsort(load, kind="stable")[:len(g)]
+        elif method == "hilbert":
             order = g[np.argsort(key[g], kind="stable")]
             proc[order] = np.arange(len(g)) * n // len(g)
         else:
             _rcb(C, g, n, proc, 0)
+        load += np.bincount(proc[g], minlength=n)
     return proc
 
 
