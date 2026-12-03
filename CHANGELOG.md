@@ -6,6 +6,8 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 
 **名前付き領域と MRF の回転域の併用。** `regions` と MRF の `rotatingZones` を一緒に使えるようにしました（冷却ジャケット付きの撹拌槽など。[#81](https://github.com/mmer547/cutmesh/issues/81)）。回転域は既定の領域（流体）の中に置きます。cutmesh は領域を `constant/polyMesh/regionZones` に（回転域のセルは既定の領域に含めて）、回転域を `cellZones` に書き、`splitMeshRegions -cellZonesFileOnly regionZones -overwrite` で分けると回転域は流体の領域のセルゾーンとして残ります。`MRFProperties` は流体の領域が読む `constant/<defaultRegion>/` にも書きます。分割済みケース（`decompose`）と境界層でも領域は保たれます。加熱ダクトの `Allrun`・`Allrun.parallel` は `regionZones` があればそれで分け、`benchmark/check_cht.py --rotor` で回転域を加えた共役熱伝達を確かめます（直列・4 並列とも熱収支 9/9 合格）。回転域が名前付きの領域に重なる場合と、スライディングメッシュ（`ami`）との併用はエラーです。回転域のないメッシュは変わりません。
 
+**円筒ベースの狭い隙間と薄い壁の目安。** 同軸の環状の隙間と薄い円筒の壁で、直交格子と円筒のベースを同じセル寸法で比べ、円筒ベースで必要な細分化の目安をマニュアルとガイドに書きました（[#84](https://github.com/mmer547/cutmesh/issues/84)）。円筒ベースでは `fillThinGaps`・`fillThinWalls` は働かず（v1.3.1 からの警告どおり）、隙間がセルより狭いと閉じることがあり、厚さ 1/4 セルの壁は越えてつながりますが、表面を 1 段細かくすると測った全部の組み合わせで隙間が開き、つながりもありませんでした。
+
 **OpenFOAM が書いたゾーンのファイルを読む。** ヘッダーに `meta { ... }` を持つ `cellZones`（`splitMeshRegions` が書く）を `cutmesh.readfoam` が読めるようにしました。
 
 ## v1.5.0 (2026-12-03)
