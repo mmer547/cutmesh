@@ -11,6 +11,7 @@ of the gap.  The grids:
 
   coarse / medium / fine   the same refinement levels on base cells of 20 / 14.14 / 10 mm (each
                            grid has sqrt(2) finer cells everywhere, gap included)
+  finer                    7.07 mm (about 1.9 million cells; not run by default)
   medium_autogap           medium with autoGapRefinement (cellsAcross 3): the same geometry and
                            base cells, the gap refined until 3 cells cross it
   coarse_l3                coarse with the impeller and the ring's inner face one level coarser
@@ -63,10 +64,12 @@ GRIDS = {
     "coarse": dict(h0=0.02),
     "medium": dict(h0=0.02 / math.sqrt(2)),
     "fine": dict(h0=0.01),
+    "finer": dict(h0=0.01 / math.sqrt(2)),
     "medium_autogap": dict(h0=0.02 / math.sqrt(2), autoGap={"cellsAcross": 3, "maxLevel": 6}),
     "coarse_l3": dict(h0=0.02, levels={"impeller": 3, "statorInner": 3}),
 }
-STUDY = ("coarse", "medium", "fine")
+STUDY = ("coarse", "medium", "fine", "finer")
+DEFAULT_GRIDS = ("coarse", "medium", "fine", "medium_autogap", "coarse_l3")
 TARGET_CELLS = 2          # rays crossed by fewer cells are marked
 
 
@@ -299,9 +302,24 @@ def richardson(f1, f2, f3, r):
     if e32 == 0 or e21 == 0 or e32 / e21 <= 0:
         return None, None, None
     p = math.log(abs(e21 / e32)) / math.log(r)
+    if p <= 0:                      # the changes do not shrink: not in the asymptotic range
+        return p, None, None
     fx = f3 + e32 / (r ** p - 1)
     gci = 1.25 * abs(e32 / f3) / (r ** p - 1)
     return p, fx, gci
+
+
+def study(res):
+    """Richardson for each run of three consecutive grids of STUDY with a torque:
+    {"coarse,medium,fine": {order, extrapolated, gciFine}}"""
+    T = [(n, res["grids"].get(n, {}).get("solver", {}).get("torque")) for n in STUDY]
+    out = {}
+    for k in range(len(T) - 2):
+        (n1, f1), (n2, f2), (n3, f3) = T[k:k + 3]
+        if f1 and f2 and f3:
+            p, fx, gci = richardson(f1, f2, f3, math.sqrt(2))
+            out[f"{n1},{n2},{n3}"] = {"order": p, "extrapolated": fx, "gciFine": gci}
+    return out
 
 
 def torque_figure(hist, path):
@@ -348,21 +366,26 @@ def summary_md(res, gap, runner):
                  f"{fmt(c.get('nonOrthoMax'), '{:.1f}')} | {fmt(c.get('skewMax'), '{:.2f}')} |")
     runs = {n: r["solver"] for n, r in res["grids"].items() if r.get("solver")}
     if runs:
+        ref = "finer" if runs.get("finer", {}).get("torque") else "fine"
+        fine = runs.get(ref, {}).get("torque")
         L += ["", f"Laminar MRF (simpleFoam, {runner}), nu = 1e-3 m2/s, omega = {OMEGA} rad/s:", "",
-              "| grid | iterations | converged | torque [N m] | pressure / viscous | change vs fine | solver [s] |",
+              f"| grid | iterations | converged | torque [N m] | pressure / viscous | change vs {ref} | solver [s] |",
               "|---|---|---|---|---|---|---|"]
-        fine = runs.get("fine", {}).get("torque")
         for n, s in runs.items():
             ch = "–" if not (fine and s["torque"]) else f"{100 * (s['torque'] - fine) / fine:+.2f}%"
             L.append(f"| {n} | {s['iterations']} | {'yes' if s['converged'] else 'NO'} | "
                      f"{fmt(s['torque'], '{:.5f}')} | {fmt(s['torquePressure'], '{:.4f}')} / "
                      f"{fmt(s['torqueViscous'], '{:.4f}')} | {ch} | {fmt(s['executionTime'], '{:.0f}')} |")
-        rr = res.get("richardson")
-        if rr and rr.get("order") is not None:
-            L += ["", f"Observed order {rr['order']:.2f}, extrapolated torque {rr['extrapolated']:.5f} N m, "
-                  f"GCI (fine) {100 * rr['gciFine']:.2f}% (refinement ratio sqrt(2))."]
-        elif rr:
-            L += ["", "The torque does not change monotonically over the three grids: no extrapolation."]
+        for key, rr in (res.get("richardson") or {}).items():
+            g = key.replace(",", " / ")
+            if rr.get("extrapolated") is not None:
+                L += ["", f"{g}: observed order {rr['order']:.2f}, extrapolated torque {rr['extrapolated']:.5f} N m, "
+                      f"GCI of the finest {100 * rr['gciFine']:.2f}% (refinement ratio sqrt(2))."]
+            elif rr.get("order") is not None:
+                L += ["", f"{g}: the second change is not smaller than the first (observed order {rr['order']:.2f}): "
+                      "not in the asymptotic range, no extrapolation."]
+            else:
+                L += ["", f"{g}: the torque does not change monotonically: no extrapolation."]
     return "\n".join(L) + "\n"
 
 
@@ -370,7 +393,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default=None)
     ap.add_argument("--gap", type=float, default=2.0, help="tip gap [mm] (default 2)")
-    ap.add_argument("--grids", default=",".join(GRIDS), help="grids to run (default: all)")
+    ap.add_argument("--grids", default=",".join(DEFAULT_GRIDS),
+                    help=f"grids to run (default {','.join(DEFAULT_GRIDS)}; also: finer)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--docker", default=DEFAULT_IMAGE, metavar="IMAGE")
     g.add_argument("--native", action="store_true")
@@ -438,10 +462,8 @@ def main(argv=None):
                 if d.startswith("processor"):
                     shutil.rmtree(os.path.join(case, d))
         res["grids"][name] = r
-    if runner and all(n in res["grids"] and res["grids"][n].get("solver", {}).get("torque") for n in STUDY):
-        f1, f2, f3 = (res["grids"][n]["solver"]["torque"] for n in STUDY)
-        p, fx, gci = richardson(f1, f2, f3, math.sqrt(2))
-        res["richardson"] = {"order": p, "extrapolated": fx, "gciFine": gci}
+    if runner:
+        res["richardson"] = study(res)
     if hist:
         torque_figure(hist, os.path.join(out, "torque_history.png"))
     with open(os.path.join(out, "results.json"), "w", encoding="utf-8") as f:
