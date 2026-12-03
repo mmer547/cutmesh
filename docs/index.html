@@ -40,6 +40,9 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-03">2026-12-03</time><span class="ver">v1.5.1</span>
+    <p><strong>薄い壁の漏れの修正、領域と MRF の併用。</strong>直交格子で、厚さが半セル程度以下の曲がった壁を越えて両側の流体がつながり、表面を 1 段細かくした場合はリーク検査も警告しないことがあったのを直しました（<a href="https://github.com/mmer547/cutmesh/issues/91">#91</a>）。頂点がすべて STL 上にあるセルは中心で流体・固体を決め、壁の両側に流体の角があるセルは <code>fillThinWalls</code> で分割し、リーク検査は壁を埋めたセルをまたぐ線も調べます。合成形状と例のメッシュは変わりません。
+    <code>regions</code> と MRF の <code>rotatingZones</code> を一緒に使えるようにしました（<a href="https://github.com/mmer547/cutmesh/issues/81">#81</a>。領域は <code>regionZones</code> に書き、<code>splitMeshRegions -cellZonesFileOnly regionZones</code> で分けると回転域は流体の領域のセルゾーンとして残ります）。円筒ベースで必要な細分化の目安をマニュアルに書き（<a href="https://github.com/mmer547/cutmesh/issues/84">#84</a>）、攪拌槽の翼端隙間と軸トルクのベンチマーク <code>benchmark/stirred_tank_bench.py</code> を加えました（最も細かい格子とのトルクの差 −2.9%・−1.7%・−0.3%）。回転域と領域を一緒に使わない meshDict のメッシュは、#91 の修正を除いて変わりません。</p></li>
   <li><time datetime="2026-12-03">2026-12-03</time><span class="ver">v1.5.0</span>
     <p><strong>分割済みケースの書き出し。</strong><code>"decompose": {"n": 4}</code> で、OpenFOAM の分割済みケース <code>processor0</code>〜 も書きます（<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>）。<code>decomposePar</code> を使わずにそのまま並列で計算を始められ、<code>reconstructPar</code> で結果を 1 つに戻せます。分け方は <code>rcb</code>・<code>hilbert</code>・<code>auto</code> で、<code>regions</code> があると領域ごとに等分します。既存のケースは <code>python -m cutmesh.decompose CASE -n N</code> で分けられます。
     CI で全部の例の <code>checkMesh -parallel</code> と、加熱ダクトの並列の熱収支を確かめます。新しいキーを省いた meshDict のメッシュは変わりません。</p></li>
