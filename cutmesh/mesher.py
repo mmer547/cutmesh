@@ -2378,7 +2378,6 @@ def _thin_gap_py(dom, p, into, tg, eps, max_steps=512):
     return thin, len(act)
 
 
-@paused_gc
 def _all_zero_leaves(dom, cls, neg, vptr, pts, fverts):
     """(leaves classified fluid with every vertex on the STL, which of them have the centre in
     the solid).  phi is 0 at every vertex of a leaf lying in a wall exactly a cell thick whose
@@ -2395,6 +2394,7 @@ def _all_zero_leaves(dom, cls, neg, vptr, pts, fverts):
     return allz, ~dom.inside(cen)
 
 
+@paused_gc
 def generate(cfg, log=print):
     T = Timer(log)
     log(f"cutmesh {__version__}")

@@ -39,6 +39,22 @@ def open_edges_brute(faces, owner, neighbour):
     return sum(1 for c, a, b in edges if (c, b, a) not in have)
 
 
+class PausedGC(unittest.TestCase):
+    def test_generate_runs_with_gc_paused(self):
+        # the cyclic GC rescans the millions of face lists of a mesh (geometry.paused_gc);
+        # a helper inserted above generate() once took the decorator from it
+        import gc
+        seen = []
+        cfg = {"domain": "none.stl"}
+        def timer(log):                                   # the first call in generate()
+            seen.append(gc.isenabled())
+            raise RuntimeError("stop")
+        with mock.patch.object(mesher, "Timer", side_effect=timer):
+            with self.assertRaises(RuntimeError):
+                mesher.generate(cfg, log=lambda s: None)
+        self.assertEqual(seen, [False])
+
+
 class OpenCellEdges(unittest.TestCase):
     def run_check(self, P, faces, own, nei):
         with contextlib.redirect_stdout(io.StringIO()):
