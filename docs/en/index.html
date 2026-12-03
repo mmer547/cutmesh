@@ -40,6 +40,9 @@
 
 <h2 id="news">News</h2>
 <ul class="news">
+  <li><time datetime="2026-12-03">2026-12-03</time><span class="ver">v1.5.0</span>
+    <p><strong>Decomposed case.</strong> With <code>"decompose": {"n": 4}</code>, cutmesh also writes the OpenFOAM decomposed case <code>processor0</code> ... (<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>): a parallel run starts at once, without <code>decomposePar</code>, and <code>reconstructPar</code> puts the results back together. The cells are cut by <code>rcb</code>, <code>hilbert</code> or <code>auto</code>, each region evenly when there are <code>regions</code>. <code>python -m cutmesh.decompose CASE -n N</code> cuts an existing case.
+    The CI checks <code>checkMesh -parallel</code> on all the examples and the parallel heat balance of the heated duct. A meshDict without the new key gives the same mesh.</p></li>
   <li><time datetime="2026-12-03">2026-12-03</time><span class="ver">v1.4.0</span>
     <p><strong>Refinement per feature line; quality criteria per case.</strong> <code>featureRefinement</code> sets the refinement level of each feature line cutmesh finds in the STL (the sharp edges within a solid, the line between two solids) (<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>).
     <code>meshQuality</code> states the quality criteria of a case (non-orthogonality, skewness, relaxed criteria) in one place: merging and boundary layers use them, and the number of faces over them and where the worst 3 are is logged at the end (<code>onViolation: "error"</code> makes it an error). The boundary layers' <code>relaxed</code> keeps thinner layers where the strict criteria would remove them. A meshDict without the new keys gives the same mesh.</p></li>
