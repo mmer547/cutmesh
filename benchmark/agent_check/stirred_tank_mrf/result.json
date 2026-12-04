@@ -1,0 +1,24 @@
+{
+ "meshRuns": 1,
+ "cells": 186466,
+ "maxNonOrth": 63.67,
+ "maxSkewness": 3.07,
+ "nNegVol": 0,
+ "leakLines": 0,
+ "fluidRegions": 1,
+ "warnings": [],
+ "status": "ok",
+ "steps": [
+  "Wrote the starting meshDict with the mrf template (cutmesh init --template mrf) and ran validate on it. The STL is closed and consistently oriented, with solids tankWall, bottom, top, impeller and shaft.",
+  "Measured the STL geometry to size the mesh. The tank has D = 0.3 m and H = 0.3 m. The impeller has a hub of r = 15 mm and 4 flat blades reaching r = 0.05 m, 6 mm thick, between z = 0.08 and 0.12 m. The shaft has r = 8 mm and runs from z = 0.12 m to the top at 0.3 m.",
+  "Set baseCellSize to 0.0125 m, which gives 24 cells across the tank diameter.",
+  "Set surfaceRefinement to default 1, impeller 4 and shaft 2. Level 4 makes 0.78 mm cells, which is about 8 cells across the 6 mm blade thickness and about 51 cells along the blade height, so the blades are well resolved. Level 2 puts about 10 cells across the shaft diameter.",
+  "Set featureRefinement to default 1, impeller 4 and impeller/shaft 4. This keeps the blade edges at level 4 without carrying level 4 to the tank rim circles, which would add cells for no benefit.",
+  "Kept the template's rotor cylinder: z from 0.06 to 0.14 m, radius 0.07 m, axis +z, surfaceLevel 2, volumeLevel 2. It encloses the impeller with a clearance of 20 mm (about 6 to 7 level-2 cells) and stays 80 mm from the tank wall and 60 mm from the bottom, so it cuts no wall. Set omega to 31.416 rad/s, which is 300 rpm.",
+  "Listed all patches as wall in patchTypes, top included, as the task asks.",
+  "Set meshQuality to maxNonOrtho 65 and maxSkewness 4, with onViolation warn.",
+  "Ran validate again: no errors or warnings, and a lower bound of about 66k cells.",
+  "Ran mesh once. The result passed every criterion (status ok, no warnings), so no further changes were needed."
+ ],
+ "notes": "The mesh has one cellZone 'rotor' with 138,812 cells and one faceZone 'rotor_interface'. cutmesh wrote constant/MRFProperties with origin (0 0 0.06), axis (0 0 1), omega 31.416 rad/s and no nonRotatingPatches. The task did not give a direction of rotation, so it is positive (counter-clockwise) about +z; flip the sign of omega if the impeller turns the other way. The shaft goes through the rotor zone up to the top wall. Its part above z = 0.14 m lies outside the zone, so set the shaft patch to rotatingWallVelocity (origin (0 0 0), axis (0 0 1), omega 31.416). The impeller can be a plain no-slip wall, because MRF handles walls inside the zone. All patches are walls: tankWall, bottom, top, impeller and shaft. The mesh volume is 0.04% below the STL volume. The worst boundary-face distance from the STL is 0.68 of the smallest cell. The face-pyramid test passes, but the stricter face-triangle tet test finds 11 faces that fail it. This does not matter for a standard finite-volume solver. The run log is in run1.log and the report in case/cutmesh_report.json."
+}

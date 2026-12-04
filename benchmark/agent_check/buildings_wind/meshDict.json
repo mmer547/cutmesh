@@ -1,0 +1,135 @@
+{
+  "//": "Wind around two buildings (tower 8x8x30 m, block 16x12x12 m), wind along +x. H = 30 m (tallest). Domain per COST 732 / AIJ guidelines: 5H upstream, 15H downstream, 5H to the sides and above the tallest building.",
+  "externalFlow": {
+    "box": {
+      "min": [
+        -152.0,
+        -152.0,
+        0.0
+      ],
+      "max": [
+        488.0,
+        160.0,
+        184.0
+      ]
+    },
+    "bodies": [
+      "buildings.stl"
+    ],
+    "names": {
+      "xmin": "inlet",
+      "xmax": "outlet",
+      "ymin": "sides",
+      "ymax": "sides",
+      "zmin": "ground",
+      "zmax": "top"
+    },
+    "seed": [
+      -140.0,
+      0.0,
+      90.0
+    ]
+  },
+  "baseCellSize": 8.0,
+  "patchTypes": {
+    "inlet": "patch",
+    "outlet": "patch",
+    "sides": "symmetry",
+    "top": "symmetry",
+    "ground": "wall",
+    "tower": "wall",
+    "block": "wall"
+  },
+  "surfaceRefinement": {
+    "default": 0,
+    "tower": 4,
+    "block": 4
+  },
+  "distanceRefinement": [
+    {
+      "patches": [
+        "tower",
+        "block"
+      ],
+      "levels": [
+        [
+          1.5,
+          4
+        ],
+        [
+          5.0,
+          3
+        ]
+      ]
+    },
+    {
+      "patches": [
+        "ground"
+      ],
+      "levels": [
+        [
+          3.0,
+          2
+        ],
+        [
+          10.0,
+          1
+        ]
+      ]
+    }
+  ],
+  "refinementRegions": [
+    {
+      "box": {
+        "min": [
+          -60.0,
+          -70.0,
+          0.0
+        ],
+        "max": [
+          320.0,
+          80.0,
+          100.0
+        ]
+      },
+      "level": 1
+    },
+    {
+      "box": {
+        "min": [
+          -30.0,
+          -40.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          50.0,
+          70.0
+        ]
+      },
+      "level": 2
+    },
+    {
+      "box": {
+        "min": [
+          -12.0,
+          -20.0,
+          0.0
+        ],
+        "max": [
+          100.0,
+          30.0,
+          42.0
+        ]
+      },
+      "level": 3
+    }
+  ],
+  "meshQuality": {
+    "maxNonOrtho": 65,
+    "maxSkewness": 4,
+    "onViolation": "warn"
+  },
+  "case": "case",
+  "//distanceRefinement": "Buildings: 0.5 m cells within 1.5 m, 1 m within 5 m. Ground: 2 m cells within 3 m and 4 m within 10 m over the whole fetch, so the approach ABL profile is carried from inlet to buildings."
+}

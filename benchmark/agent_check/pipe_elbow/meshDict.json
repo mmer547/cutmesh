@@ -1,0 +1,11 @@
+{
+  "//": "90 deg pipe bend, D = 0.2 (r = 0.1). Steady RANS with wall functions: prism layers on walls.",
+  "domain": "pipe_elbow.stl",
+  "baseCellSize": 0.01,
+  "patchTypes": {"inlet": "patch", "outlet": "patch", "walls": "wall"},
+  "surfaceRefinement": {"default": 1},
+  "addLayers": {"patches": ["walls"], "nLayers": 3, "expansionRatio": 1.2, "finalLayerThickness": 0.3},
+  "meshQuality": {"maxNonOrtho": 65, "maxSkewness": 4, "relaxed": {"maxNonOrtho": 70, "maxSkewness": 4},
+                  "onViolation": "warn"},
+  "case": "case"
+}

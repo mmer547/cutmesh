@@ -92,7 +92,7 @@ cutmesh templates                                   # ひな形の一覧（内�
 cutmesh init --template mrf -o mycase/meshDict.json # ひな形から meshDict を作る
 ```
 
-AI エージェント向けに、手順と警告の直し方をまとめた [`AGENTS.md`](AGENTS.md)、Agent Skill の [`skills/cutmesh/SKILL.md`](skills/cutmesh/SKILL.md)、ドキュメントサイトの [`llms.txt`](https://mmer547.github.io/cutmesh/llms.txt) があります（マニュアルの「ひな形と AI エージェント」）。
+AI エージェント向けに、手順と警告の直し方をまとめた [`AGENTS.md`](AGENTS.md)、Agent Skill の [`skills/cutmesh/SKILL.md`](skills/cutmesh/SKILL.md)、ドキュメントサイトの [`llms.txt`](https://mmer547.github.io/cutmesh/llms.txt) があります（マニュアルの「ひな形と AI エージェント」）。攪拌槽・加熱ダクト・建物などの 5 ケースで、エージェントがこれらだけを読んで品質基準を満たすメッシュまで進めた記録が [`benchmark/agent_check/`](benchmark/agent_check/README.md) にあります。
 
 ## ドキュメント
 

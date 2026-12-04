@@ -1,0 +1,21 @@
+{
+ "meshRuns": 1,
+ "cells": 270419,
+ "maxNonOrth": 64.31,
+ "maxSkewness": 2.45,
+ "nNegVol": 0,
+ "leakLines": 0,
+ "fluidRegions": 1,
+ "warnings": [],
+ "status": "ok",
+ "steps": [
+  "Looked at the STL first: solids inlet, outlet and walls; the pipe diameter is 0.2 (radius 0.1); the bounding box runs from (-0.6,-0.1,-0.1) to (0.4,1.1,0.1).",
+  "Started from the boundary_layers template (internal flow with prism layers), because the task asks for wall layers for wall functions.",
+  "Set domain to pipe_elbow.stl and kept baseCellSize at 0.01, which is D/20, with surfaceRefinement level 1. That gives 0.005 cells at the wall, about 40 across the diameter.",
+  "Set patchTypes: inlet and outlet are patch, walls is wall. addLayers puts 3 layers on walls, with expansionRatio 1.2 and finalLayerThickness 0.3 relative to the local cell.",
+  "Set meshQuality to maxNonOrtho 65 and maxSkewness 4. I narrowed the relaxed limits from the template's 75/6 to 70/4, so that even relaxed layer cells stay inside the target limits (non-orthogonality under 70, skewness under 4).",
+  "Ran validate: no errors and no warnings. The STL is closed and consistently oriented, and the lower bound of the cell count is about 79k.",
+  "Ran mesh once: status ok and no warnings. Every criterion passed, so no further changes were needed."
+ ],
+ "notes": "The mesh is in case/constant/polyMesh, and the report is in case/cutmesh_report.json. Layers have full thickness at 99.4% of wall points, reduced thickness at 0.5% and none at 0.1%. A few points near concave corners were thinned to stay within the quality limits. The first layer is about 1.0e-3 thick (about 0.005 D) and the total layer stack is about 3.8e-3. Check y+ against your Reynolds number after the first solve. If y+ is outside the wall-function range (about 30 to 300), change finalLayerThickness or use firstLayerThickness. The mesh volume is within 0.05% of the STL volume. checkMesh-style figures: nBadTetDecomp is 18, which is not one of the criteria and is harmless for standard finite-volume solvers. The STL units are arbitrary and were kept as given. Scale with transformPoints if you need SI units. Boundary conditions and solver settings are not set up."
+}

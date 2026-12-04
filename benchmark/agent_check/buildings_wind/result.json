@@ -1,0 +1,25 @@
+{
+ "meshRuns": 2,
+ "cells": 908834,
+ "maxNonOrth": 26.57,
+ "maxSkewness": 0.616,
+ "nNegVol": 0,
+ "leakLines": 0,
+ "fluidRegions": 1,
+ "warnings": [],
+ "status": "ok",
+ "steps": [
+  "Measured buildings.stl. It has two solids: tower (x 0-8, y 0-8, z -1 to 30) and block (x 20-36, y -4 to 8, z -1 to 12). Both go down to z = -1, so the ground plane cuts them cleanly. Tallest height H = 30 m.",
+  "Started from the external_flow template because this is bodies in a box (manifold3d is installed).",
+  "Set the domain from the COST 732 / AIJ urban wind guidelines: 5H upstream, 15H downstream of the block, about 5H to each side, and 5H above the tower. The box is x -152 to 488, y -152 to 160, z 0 to 184, rounded to multiples of the 8 m base cell. The seed point is upstream at (-140, 0, 90).",
+  "Set the patch types: inlet and outlet as patch, sides (ymin and ymax) and top as symmetry, ground plus the tower and block patches as wall.",
+  "Set baseCellSize to 8 m. Both buildings get surface level 4 (0.5 m cells), which puts 16 cells across the tower and 24 to 32 across the block. A distance band refines to level 4 within 1.5 m of the buildings and level 3 within 5 m.",
+  "Added three nested wake boxes: level 1 (4 m) over x -60 to 320, level 2 (2 m) over x -30 to 200 and z up to 70, level 3 (1 m) over x -12 to 100 and z up to 42. This resolves the flow around the buildings, between them and in the wake.",
+  "Added meshQuality (maxNonOrtho 65, maxSkewness 4, onViolation warn).",
+  "Validated: no errors and no warnings, with an estimate of at least 285k cells.",
+  "Mesh run 1: 745,720 cells, status ok, no warnings, maxNonOrth 26.6, maxSkewness 0.62, no leak, 1 fluid region, volume difference 0.",
+  "Added a distance band on the ground over the whole domain: 2 m cells within 3 m and 4 m cells within 10 m. Without it the ground cells far upstream were 8 m, which is too coarse to carry the approach wind profile from the inlet to the buildings.",
+  "Mesh run 2 (final): 908,834 cells, status ok, no warnings, all quality criteria passed."
+ ],
+ "notes": "No warnings were raised and no criteria had to be relaxed. Patches are inlet (patch), outlet (patch), sides (symmetry, both y faces), top (symmetry), ground (wall), tower (wall) and block (wall). Smallest cells are 0.5 m at the building walls. There are no prism layers, so the mesh is meant for wall functions: about 0.25 m from the building walls to the first cell centre and about 0.5 m at the ground near the buildings. If you need a different y+ (for example rough-wall ABL wall functions with a given z0), add addLayers or change the levels. Inlet ABL profiles and boundary conditions are not set up; cutmesh does not do that. The logs and reports for the two runs (run1.json/.log, run2.json/.log) are in the working directory next to meshDict.json."
+}

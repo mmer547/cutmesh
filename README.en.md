@@ -91,7 +91,7 @@ cutmesh templates                                   # list the templates (intern
 cutmesh init --template mrf -o mycase/meshDict.json # write a meshDict from one
 ```
 
-For AI agents there are [`AGENTS.md`](AGENTS.md) (the workflow and what to do about each warning), the Agent Skill [`skills/cutmesh/SKILL.md`](skills/cutmesh/SKILL.md) and the documentation site's [`llms.txt`](https://mmer547.github.io/cutmesh/llms.txt) (see "Templates and AI agents" in the manual).
+For AI agents there are [`AGENTS.md`](AGENTS.md) (the workflow and what to do about each warning), the Agent Skill [`skills/cutmesh/SKILL.md`](skills/cutmesh/SKILL.md) and the documentation site's [`llms.txt`](https://mmer547.github.io/cutmesh/llms.txt) (see "Templates and AI agents" in the manual). [`benchmark/agent_check/`](benchmark/agent_check/README.md) records five cases (stirred tank, heated duct, buildings and two more) in which an agent read only these and reached a mesh that meets the quality criteria.
 
 ## Documentation
 

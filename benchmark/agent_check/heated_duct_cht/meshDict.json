@@ -1,0 +1,15 @@
+{
+  "//template": "regions_cht: air (fluid) in a square duct with two solid heaters, for chtMultiRegionSimpleFoam.",
+  "domain": "duct.stl",
+  "baseCellSize": 0.02,
+  "patchTypes": {"inlet": "patch", "outlet": "patch", "walls": "wall"},
+  "surfaceRefinement": {"default": 1},
+  "regions": [
+    {"name": "block", "box": {"min": [0.32, 0.12, 0.13], "max": [0.58, 0.29, 0.27]}, "type": "solid", "surfaceLevel": 2},
+    {"name": "rod", "cylinder": {"point1": [1.0, 0.2, 0.06], "point2": [1.0, 0.2, 0.34], "radius": 0.05}, "type": "solid", "surfaceLevel": 2}
+  ],
+  "defaultRegion": "air",
+  "defaultRegionType": "fluid",
+  "meshQuality": {"maxNonOrtho": 65, "maxSkewness": 4, "onViolation": "warn"},
+  "case": "case"
+}
