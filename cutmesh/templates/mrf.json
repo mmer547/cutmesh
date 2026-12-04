@@ -1,0 +1,14 @@
+{
+  "//template": "mrf: a rotating part in a vessel (stirred tank, pump, fan) solved in a rotating frame (MRF). The zone becomes cellZone rotor and constant/MRFProperties is written.",
+  "//files": "tank.stl: closed STL of the fluid with the rotating part cut out; solids such as walls, impeller, shaft.",
+  "//edit": "domain, baseCellSize, the solid names; rotatingZones[0].cylinder (a cylinder around the impeller, clear of the walls and the baffles), omega (rad/s).",
+  "domain": "tank.stl",
+  "baseCellSize": 0.0125,
+  "surfaceRefinement": {"default": 1, "impeller": 3},
+  "rotatingZones": [
+    {"name": "rotor", "cylinder": {"point1": [0, 0, 0.06], "point2": [0, 0, 0.14], "radius": 0.07},
+     "surfaceLevel": 2, "volumeLevel": 2, "omega": 31.416}
+  ],
+  "meshQuality": {"maxNonOrtho": 65, "maxSkewness": 4, "onViolation": "warn"},
+  "case": "case"
+}

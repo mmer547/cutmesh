@@ -1,0 +1,130 @@
+# cutmesh for AI agents
+
+cutmesh makes OpenFOAM meshes (`constant/polyMesh`) from closed STL surfaces: an octree of hexahedra
+cut by the surface into polyhedra. One JSON file, the meshDict, holds every setting. This file tells an
+agent how to go from a goal ("mesh this STL for an MRF run") to a mesh that meets its quality criteria,
+without a person in the loop. The manual is at https://mmer547.github.io/cutmesh/en/manual.html, and the
+meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
+
+## What cutmesh does and does not do
+
+- It meshes the inside of a closed (watertight) STL (`domain`), or a box with closed bodies taken out
+  (`externalFlow`, which needs `pip install manifold3d`). Each STL solid becomes a patch.
+- Refinement: per surface (`surfaceRefinement`), feature edges (`featureLevel`, `featureRefinement`),
+  boxes and cylinders (`refinementRegions`), distance bands from patches (`distanceRefinement`) and
+  narrow gaps (`gapRefinement`, `autoGapRefinement`).
+- Rotating zones cut into the mesh: MRF (cellZone + `MRFProperties`) or a sliding mesh (`"ami": true`:
+  two cyclicAMI patches + `dynamicMeshDict`). It also does named regions for conjugate heat transfer
+  (`regions`), a cylindrical base mesh (`baseMesh`), prism layers (`addLayers`) and a decomposed case
+  (`decompose`).
+- It does not repair badly broken STLs (holes, self-intersections). Fix those in a CAD or STL tool first.
+  It does not set up boundary conditions or solver settings, write 2D or pure tetrahedral meshes, or
+  read OBJ or blockMesh input.
+
+## Workflow
+
+1. **Pick a template.** `cutmesh templates` lists them, and `cutmesh templates --json` also gives the
+   files each one reads and what to edit. `cutmesh init --template NAME -o CASEDIR/meshDict.json` writes one.
+   - `internal_flow`: flow inside a closed STL (pipe, duct, valve).
+   - `boundary_layers`: the same, with prism layers on the walls.
+   - `external_flow`: bodies in a box (vehicle, building).
+   - `mrf`: a rotating part, solved in a rotating frame.
+   - `ami`: a rotating part on a sliding mesh.
+   - `cylindrical_base`: a round vessel on a cylindrical base mesh.
+   - `regions_cht`: fluid and solids for conjugate heat transfer.
+
+   For every key with its default, see `examples/all_options/meshDict.en.json`. For the JSON schema,
+   run `cutmesh schema --lang en`.
+2. **Edit the meshDict.**
+   - Set `domain` (or `externalFlow`) to the STL path, relative to the meshDict.
+   - The STL solid names are the patch names. Use them in `patchTypes` (default `wall`),
+     `surfaceRefinement` and the other per-patch keys.
+   - `baseCellSize` is the level-0 cell edge. A cell of level L is `baseCellSize / 2^L`. Start with about
+     1/20 of the passage width or body size, and refine the surfaces 1 to 3 levels.
+   - Keys starting with `_` or `//` are comments.
+3. **Validate.** `cutmesh validate meshDict.json --json` reads the meshDict and the STLs without meshing.
+   - It reports `errors`, each with the key `path` (such as `rotatingZones[0].cylinder.radius`) and a `hint`.
+   - It also reports `warnings`, each with a stable `code`.
+   - `input` gives the STL solids, repairs, maximum level, smallest cell and a lower bound of the cell
+     count (the mesh has 1.3 to 30 times as many cells).
+
+   Fix every error. Fix the warnings unless you have a reason to keep them.
+4. **Mesh.** `cutmesh mesh meshDict.json --json` writes `CASE/constant/polyMesh` and
+   `CASE/cutmesh_report.json`. It prints the same report on stdout, and the log goes to stderr. Read these
+   fields:
+   - `status` (`ok`, `warn`, `error`) and `exitCode`.
+   - `mesh.cells` and `mesh.patches`.
+   - `quality`: `maxNonOrth`, `maxSkewness`, `nNegVol`, and `quality.criteria` with `meshQuality`.
+   - `checks.leak.lines`: lines through a solid wall, and where (`checks.leak.at`).
+   - `checks.volume`: the mesh and STL volume, and their difference.
+   - `checks.fluidRegions`.
+5. **Check and fix.**
+   - Act on each entry of `warnings` by its code (table below), and mesh again.
+   - Before handing the mesh to a solver, aim for:
+     - no warnings
+     - `nNegVol` 0
+     - `maxNonOrth` under 70 and `maxSkewness` under 4 (OpenFOAM's checkMesh limits)
+     - `checks.leak.lines` 0
+     - `checks.fluidRegions` as expected
+   - Put the case's limits in `meshQuality` (`"onViolation": "error"` makes a breach exit 2).
+   - To check a written mesh again, run `cutmesh check meshDict.json --json` (or `cutmesh check -case DIR`).
+6. **Report** the cell count, the quality figures and any warning you kept, with the reason.
+
+## Exit codes
+
+0 ok, 1 the input is wrong (meshDict, STL, files, command line), 2 the mesh breaks its quality criteria
+(the mesh is written for inspection), 3 any other failure (report it with the STL and the meshDict).
+
+## Tips
+
+- Cell count grows about 4x for each extra surface level and 8x for each extra volume level. Refine
+  locally (`refinementRegions`, `distanceRefinement`) instead of everywhere.
+- Narrow gaps that close in the mesh (`fluid.separateRegions`) need about 3 cells across. Use
+  `autoGapRefinement` or a local level.
+- Thin solid walls need cells smaller than the wall on both sides, or fluid leaks across
+  (`leak.throughWall`). Refine that solid or raise `fillThinWalls`.
+- A rotating zone's cylinder must not cut the walls or the baffles. Keep a gap of a few cells.
+- With `regions`, split the mesh with `splitMeshRegions -cellZonesOnly -overwrite` (the log gives the
+  command).
+- Large meshes: `validate` first, since its cell estimate stops runs that cannot fit in memory.
+
+## Warning codes
+
+Each WARNING line of the log, and each entry of `warnings` in the report, has a code that does not change
+between versions, even when the log text does.
+
+<!-- warning codes: generated from cutmesh/report.py WARNING_CODES (tests keep them equal) -->
+| Code | What to do |
+|---|---|
+| `meshDict.unknownKey` | The key is ignored: fix its spelling (the message names the closest known key) or remove it. |
+| `meshDict.deprecated` | Use the key the message names instead; the old one goes in the next major version. |
+| `meshDict.snapTolerance` | Keep snapTolerance within 0.2 to 0.45 (default 0.3). |
+| `meshDict.unknownSolid` | Use the solid names of the domain STL (the log line 'domain: ... regions [...]' lists them). |
+| `stl.openEdges` | Close the STL (watertight surface); inside/outside may be wrong near the holes. strictInput true stops here. |
+| `stl.nonManifoldEdges` | Repair the STL so that each edge has two triangles; strictInput true stops here. |
+| `stl.inconsistentOrientation` | Orient all triangles of the STL consistently (normals out of the fluid); the volume check is skipped. |
+| `size.memory` | Lower the refinement levels or raise baseCellSize, or mesh on a machine with more memory. |
+| `cylindricalBase.cartesianOnly` | Remove fillThinGaps / fillThinWalls / thinCutCells, or refine the surfaces one level more (see the manual). |
+| `cylindricalBase.stlClipped` | Raise baseMesh.rOuter (or the outer block radius) to cover the STL. |
+| `distanceRefinement.noPatch` | Name patches (solids) of the domain STL in distanceRefinement.patches. |
+| `mesh.facesSharedByMoreThanTwoCells` | Internal error of the cut: report it with the STL and the meshDict. |
+| `externalFlow.seedOutside` | Move externalFlow.seed into the fluid (outside the bodies, inside the box). |
+| `fluid.separateRegions` | Check for gaps closed by the mesh: refine there (gapRefinement, autoGapRefinement) or check the STL. |
+| `volume.mismatch` | Check that the STL is closed and not self-intersecting, or refine where fluid thinner than the cells was lost. |
+| `boundary.farFromSTL` | The STL is probably not watertight: close it. |
+| `leak.throughWall` | Fluid on both sides of a solid wall is joined: refine at the positions given (surfaceRefinement of that solid, refinementRegions) or raise fillThinWalls. |
+| `leak.fillThinWallsExhausted` | Raise fillThinWalls, or refine the thin walls. |
+| `zone.notRevolution` | Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them). |
+| `zone.foreignDictionary` | A dictionary written by hand names a zone this mesh does not have: update or remove it. |
+| `quality.criteria` | Faces break meshQuality: refine where the log lists the worst faces, or relax the criteria. |
+| `regions.regionPropertiesStale` | Update or remove the hand-written constant/regionProperties. |
+| `regions.regionPropertiesMissing` | Add the regions the message lists to the hand-written constant/regionProperties. |
+| `decompose.staleProcessors` | Remove the processor directories left from an earlier mesh or run. |
+| `layers.invalidCells` | Lower the layer thickness or the number of layers, or relax meshQuality. |
+<!-- end of warning codes -->
+
+## Working on cutmesh itself
+
+Tests: `python -m unittest discover -s tests` (build the Rust extension first with
+`python tools/build_rust.py`). Meshes must not change unless a change means to change them:
+`python benchmark/same_mesh.py BASE_TREE HEAD_TREE` compares two checkouts. See `docs/guide.md`.

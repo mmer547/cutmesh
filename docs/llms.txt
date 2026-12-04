@@ -1,0 +1,25 @@
+# cutmesh
+
+> cutmesh is an octree cut-cell mesher for OpenFOAM. It turns closed STL surfaces into polyhedral meshes (constant/polyMesh) from one JSON settings file, the meshDict. Rotating zones (MRF or sliding mesh), named regions for conjugate heat transfer, cylindrical base meshes, prism layers and decomposed cases are supported. It is written in Python with a Rust extension and uses the MIT license.
+
+The command line has the subcommands `cutmesh templates`, `init --template NAME`, `validate`, `mesh`, `check` and `schema`. With `--json`, each prints one JSON report on stdout (status, cell counts, quality, leak and volume checks, warnings with stable codes and hints, errors with the meshDict key path), and `cutmesh mesh` also writes it to CASE/cutmesh_report.json. Exit codes: 0 ok, 1 input error, 2 quality criteria broken, 3 other failure. The pages below have English versions under /en/ and Japanese versions at the site root.
+
+## Docs
+
+- [Guide for AI agents (AGENTS.md)](https://github.com/mmer547/cutmesh/blob/main/AGENTS.md): the workflow from a goal to a checked mesh, the templates, and every warning code with what to do
+- [Manual](https://mmer547.github.io/cutmesh/en/manual.html): installation, usage, every feature, commands and options, the JSON report, known limits
+- [meshDict reference and editor](https://mmer547.github.io/cutmesh/en/meshdict.html): every key with its type, default and description
+- [meshDict JSON schema](https://mmer547.github.io/cutmesh/en/meshdict.schema.json): the machine-readable form of the reference (also `cutmesh schema --lang en`)
+- [Examples](https://mmer547.github.io/cutmesh/en/examples.html): stirred tank (MRF, AMI, cylindrical base, layers), heated duct (regions), buildings (external flow), benchmark showcase
+
+## Templates and examples
+
+- [All options template](https://github.com/mmer547/cutmesh/blob/main/examples/all_options/meshDict.en.json): every meshDict key with its default, and complete examples of the optional features
+- [Built-in templates](https://github.com/mmer547/cutmesh/tree/main/cutmesh/templates): internal_flow, boundary_layers, external_flow, mrf, ami, cylindrical_base, regions_cht (`cutmesh templates`)
+- [Agent Skill](https://github.com/mmer547/cutmesh/blob/main/skills/cutmesh/SKILL.md): the same workflow as a skill for Claude Code and other agents
+
+## Optional
+
+- [Detailed guide (Markdown)](https://github.com/mmer547/cutmesh/blob/main/docs/en/guide.md): algorithms, verification, tools
+- [Changelog](https://github.com/mmer547/cutmesh/blob/main/CHANGELOG.en.md)
+- [Source](https://github.com/mmer547/cutmesh)

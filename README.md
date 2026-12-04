@@ -85,6 +85,15 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
 
 `rotatingZones` を消せば、同じ形状で回転ゾーンのないメッシュになります。ほかの例（スライディングメッシュ、円筒ベースメッシュ、境界層、ローター・ステーター）の一覧は[詳細ガイド](docs/guide.md#例題のファイル)にあります。
 
+### ひな形と AI エージェント
+
+```bash
+cutmesh templates                                   # ひな形の一覧（内部流れ・外部流れ・MRF・AMI・領域・円筒ベース・境界層）
+cutmesh init --template mrf -o mycase/meshDict.json # ひな形から meshDict を作る
+```
+
+AI エージェント向けに、手順と警告の直し方をまとめた [`AGENTS.md`](AGENTS.md)、Agent Skill の [`skills/cutmesh/SKILL.md`](skills/cutmesh/SKILL.md)、ドキュメントサイトの [`llms.txt`](https://mmer547.github.io/cutmesh/llms.txt) があります（マニュアルの「ひな形と AI エージェント」）。
+
 ## ドキュメント
 
 | 内容 | 場所 |

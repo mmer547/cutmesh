@@ -1,0 +1,13 @@
+{
+  "//template": "internal_flow: flow inside a closed STL (pipe, duct, manifold, valve).",
+  "//files": "model.stl: closed STL of the fluid; one solid per patch (here inlet, outlet, walls).",
+  "//edit": "domain, baseCellSize (about 1/20 to 1/50 of the passage width), the solid names in patchTypes and surfaceRefinement.",
+  "domain": "model.stl",
+  "baseCellSize": 0.01,
+  "patchTypes": {"inlet": "patch", "outlet": "patch", "walls": "wall"},
+  "surfaceRefinement": {"default": 1},
+  "featureAngle": 30,
+  "autoGapRefinement": {"cellsAcross": 3},
+  "meshQuality": {"maxNonOrtho": 65, "maxSkewness": 4, "onViolation": "warn"},
+  "case": "case"
+}

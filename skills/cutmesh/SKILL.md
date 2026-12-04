@@ -1,0 +1,85 @@
+---
+name: cutmesh
+description: Make OpenFOAM meshes (constant/polyMesh) from closed STL files with cutmesh, an octree cut-cell mesher. Use when the user wants a mesh for OpenFOAM from an STL, a meshDict.json written or fixed, an MRF or sliding-mesh (AMI) rotor zone, prism layers, named regions for conjugate heat transfer, or a cutmesh warning or error explained.
+---
+
+# Meshing with cutmesh
+
+cutmesh (https://github.com/mmer547/cutmesh) reads one JSON settings file, the meshDict, and one or
+more closed STL files, and writes an OpenFOAM case. Each STL solid becomes a patch. Install it with
+`pip install cutmesh-*.whl` from the GitHub release, or with `pip install -e .` in a clone, and check
+that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip install manifold3d`.
+
+## Steps
+
+1. **Template.** Choose from `cutmesh templates --json` (internal_flow, boundary_layers, external_flow,
+   mrf, ami, cylindrical_base, regions_cht), then run
+   `cutmesh init --template NAME -o CASEDIR/meshDict.json`. The output says which STL files and solids
+   the template expects and what to edit.
+2. **Edit.**
+   - `domain` (or `externalFlow`) is the STL path, relative to the meshDict.
+   - Use the STL's solid names in `patchTypes` and `surfaceRefinement`. If you do not know the names,
+     `cutmesh validate` lists them in `input.domain.solids`.
+   - `baseCellSize` is the level-0 cell. Level L is `baseCellSize / 2^L`. Start from about 1/20 of the
+     passage or body size, with surfaces 1 to 3 levels finer.
+   - `examples/all_options/meshDict.en.json` in the repository shows every key, and
+     `cutmesh schema --lang en` gives the JSON schema.
+3. **Validate.** Run `cutmesh validate CASEDIR/meshDict.json --json`. Fix every entry of `errors`:
+   its `path` names the key and its `hint` says what to change. Check `input.minCells`, a lower bound
+   of the cell count.
+4. **Mesh.** Run `cutmesh mesh CASEDIR/meshDict.json --json`. The report goes to stdout and to
+   `CASE/cutmesh_report.json`, and the log goes to stderr. The exit code is:
+   - 0 ok
+   - 1 input error
+   - 2 quality criteria broken (the mesh is written)
+   - 3 failure
+5. **Check.** Aim for:
+   - `warnings` empty
+   - `quality.nNegVol` 0, `quality.maxNonOrth` under 70 and `quality.maxSkewness` under 4
+   - `checks.leak.lines` 0
+   - `checks.fluidRegions` as expected
+
+   Act on each warning by its `code` (table below), change the meshDict and mesh again. To check a
+   written mesh, run `cutmesh check CASEDIR/meshDict.json --json`.
+6. **Tell the user** the cell count, the quality figures, any warning left and why, and the next
+   OpenFOAM steps the log names, such as `splitMeshRegions` for regions.
+
+## Rules of thumb
+
+- Each extra surface level gives about 4x the cells near that surface, and each extra volume level
+  about 8x in that volume. Refine locally with `refinementRegions` and `distanceRefinement`.
+- Gaps need about 3 cells across. Use `autoGapRefinement` or `gapRefinement`.
+- Thin walls need cells thinner than the wall, or fluid joins across them (`leak.throughWall`).
+- Keep rotating-zone cylinders a few cells away from walls and baffles.
+- Do not repair a broken STL by changing mesh settings: report open edges, non-manifold edges or a wrong
+  volume to the user.
+
+## Warning codes
+
+| Code | What to do |
+|---|---|
+| `meshDict.unknownKey` | The key is ignored: fix its spelling (the message names the closest known key) or remove it. |
+| `meshDict.deprecated` | Use the key the message names instead; the old one goes in the next major version. |
+| `meshDict.snapTolerance` | Keep snapTolerance within 0.2 to 0.45 (default 0.3). |
+| `meshDict.unknownSolid` | Use the solid names of the domain STL (the log line 'domain: ... regions [...]' lists them). |
+| `stl.openEdges` | Close the STL (watertight surface); inside/outside may be wrong near the holes. strictInput true stops here. |
+| `stl.nonManifoldEdges` | Repair the STL so that each edge has two triangles; strictInput true stops here. |
+| `stl.inconsistentOrientation` | Orient all triangles of the STL consistently (normals out of the fluid); the volume check is skipped. |
+| `size.memory` | Lower the refinement levels or raise baseCellSize, or mesh on a machine with more memory. |
+| `cylindricalBase.cartesianOnly` | Remove fillThinGaps / fillThinWalls / thinCutCells, or refine the surfaces one level more (see the manual). |
+| `cylindricalBase.stlClipped` | Raise baseMesh.rOuter (or the outer block radius) to cover the STL. |
+| `distanceRefinement.noPatch` | Name patches (solids) of the domain STL in distanceRefinement.patches. |
+| `mesh.facesSharedByMoreThanTwoCells` | Internal error of the cut: report it with the STL and the meshDict. |
+| `externalFlow.seedOutside` | Move externalFlow.seed into the fluid (outside the bodies, inside the box). |
+| `fluid.separateRegions` | Check for gaps closed by the mesh: refine there (gapRefinement, autoGapRefinement) or check the STL. |
+| `volume.mismatch` | Check that the STL is closed and not self-intersecting, or refine where fluid thinner than the cells was lost. |
+| `boundary.farFromSTL` | The STL is probably not watertight: close it. |
+| `leak.throughWall` | Fluid on both sides of a solid wall is joined: refine at the positions given (surfaceRefinement of that solid, refinementRegions) or raise fillThinWalls. |
+| `leak.fillThinWallsExhausted` | Raise fillThinWalls, or refine the thin walls. |
+| `zone.notRevolution` | Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them). |
+| `zone.foreignDictionary` | A dictionary written by hand names a zone this mesh does not have: update or remove it. |
+| `quality.criteria` | Faces break meshQuality: refine where the log lists the worst faces, or relax the criteria. |
+| `regions.regionPropertiesStale` | Update or remove the hand-written constant/regionProperties. |
+| `regions.regionPropertiesMissing` | Add the regions the message lists to the hand-written constant/regionProperties. |
+| `decompose.staleProcessors` | Remove the processor directories left from an earlier mesh or run. |
+| `layers.invalidCells` | Lower the layer thickness or the number of layers, or relax meshQuality. |

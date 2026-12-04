@@ -46,6 +46,7 @@
     <li><a href="#rust">Rust acceleration</a></li>
     <li><a href="#checks">Configuration and input checks</a></li>
     <li><a href="#compat">meshDict compatibility</a></li>
+    <li><a href="#agents">Templates and AI agents</a></li>
     <li><a href="#tools">Commands and options</a>
       <ol>
         <li><a href="#cmd-cutmesh">cutmesh</a></li>
@@ -463,6 +464,30 @@ CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Force the Python path for 
   <li>Before 1.0 (0.x), keys may still change.</li>
 </ul>
 
+<h2 id="agents">Templates and AI agents</h2>
+<p><code>cutmesh templates</code> lists the templates (ready-to-use meshDicts), and <code>cutmesh init --template NAME -o meshDict.json</code> writes a meshDict from one (since v2.0.0). Each template names the STL files it reads, their solids and the keys to edit in comments (<code>"//files"</code>, <code>"//edit"</code>), and <code>init</code> prints them. A template with every key is <a href="https://github.com/mmer547/cutmesh/tree/main/examples/all_options"><code>examples/all_options</code></a>.</p>
+<div class="table-wrap"><table>
+  <tr><th>Template</th><th>Use</th><th>Reads</th></tr>
+  <tr><td><code>internal_flow</code></td><td>flow inside a closed STL (pipe, duct, manifold, valve).</td><td>model.stl</td></tr>
+  <tr><td><code>boundary_layers</code></td><td>internal flow with prism layers on the walls (wall functions or resolved near-wall flow).</td><td>model.stl</td></tr>
+  <tr><td><code>external_flow</code></td><td>flow around bodies in a box (vehicle, building, wing); the box faces become patches. Needs manifold3d (pip install manifold3d).</td><td>body.stl</td></tr>
+  <tr><td><code>mrf</code></td><td>a rotating part in a vessel (stirred tank, pump, fan) solved in a rotating frame (MRF). The zone becomes cellZone rotor and constant/MRFProperties is written.</td><td>tank.stl</td></tr>
+  <tr><td><code>ami</code></td><td>a rotating part with a sliding mesh (cyclicAMI): the rotor turns with the mesh (transient). Writes the two AMI patches and constant/dynamicMeshDict.</td><td>tank.stl</td></tr>
+  <tr><td><code>cylindrical_base</code></td><td>a round vessel meshed on a cylindrical base mesh about its axis (cells follow the round wall), here with an MRF rotor.</td><td>tank.stl</td></tr>
+  <tr><td><code>regions_cht</code></td><td>fluid and solids in one mesh for conjugate heat transfer (chtMultiRegionFoam). Each region becomes a cell zone; split with splitMeshRegions -cellZonesOnly -overwrite.</td><td>duct.stl</td></tr>
+</table></div>
+<pre><code>cutmesh templates
+cutmesh init --template mrf -o mycase/meshDict.json
+cutmesh validate mycase/meshDict.json      # after matching the STL and the names
+cutmesh mesh mycase/meshDict.json</code></pre>
+<p><strong>Using cutmesh from AI agents.</strong> These files let an agent build a meshDict from a goal and an STL, mesh, check the result and fix it.</p>
+<ul>
+  <li><a href="https://github.com/mmer547/cutmesh/blob/main/AGENTS.md"><code>AGENTS.md</code></a> (at the repository root): what cutmesh does and does not do, the workflow (template, <code>validate</code>, <code>mesh</code>, <code>check</code>, fix), and the warning codes with what to do. Agents that open the repository read it.</li>
+  <li>The Agent Skill <a href="https://github.com/mmer547/cutmesh/blob/main/skills/cutmesh/SKILL.md"><code>skills/cutmesh/SKILL.md</code></a>: the same workflow as a skill. In Claude Code, copy the folder <code>skills/cutmesh</code> to <code>~/.claude/skills/</code> (all projects) or a project's <code>.claude/skills/</code>; it is used when you ask for a mesh from an STL.</li>
+  <li><a href="../llms.txt"><code>llms.txt</code></a> (at the root of the documentation site, in the llmstxt.org format): an overview with links to each page.</li>
+  <li>The <code>--json</code> result, <code>cutmesh_report.json</code>, the warning codes and the exit codes are under <a href="#cmd-cutmesh">Commands and options</a>.</li>
+</ul>
+
 <h2 id="tools">Commands and options</h2>
 <p>These paths are relative to the repository root. After <code>pip install -e .</code>, you can run <code>cutmesh</code> and <code>python -m cutmesh.*</code> from any directory.</p>
 
@@ -471,6 +496,8 @@ CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Force the Python path for 
 cutmesh validate meshDict.json [--json]
 cutmesh check [meshDict.json] [-case DIR] [--json]
 cutmesh schema [--lang ja|en] [--report]
+cutmesh templates [--json]
+cutmesh init --template NAME [-o meshDict.json] [--force]
 cutmesh meshDict.json ...        # the same as mesh (the 1.x form); python -m cutmesh also works</code></pre>
 <div class="table-wrap"><table>
   <tr><th>Subcommand</th><th>Description</th></tr>
@@ -478,6 +505,8 @@ cutmesh meshDict.json ...        # the same as mesh (the 1.x form); python -m cu
   <tr><td><code>validate</code></td><td>Check the input without meshing: the meshDict, reading and repairing the STL files, the names, the refinement levels and a lower bound of the cell count.</td></tr>
   <tr><td><code>check</code></td><td>Check a written mesh (the case of <code>-case</code>, or the meshDict's <code>case</code>): checkMesh-like figures, and with a meshDict also its <code>meshQuality</code> criteria and the leak check.</td></tr>
   <tr><td><code>schema</code></td><td>Print the JSON schema of the meshDict (<code>--report</code>: of the JSON result).</td></tr>
+  <tr><td><code>templates</code></td><td>List the meshDict templates (<code>--json</code>: with the files each reads and what to edit). See <a href="#agents">Templates and AI agents</a>.</td></tr>
+  <tr><td><code>init</code></td><td>Write a meshDict from a template (<code>-o</code>: the file, default <code>meshDict.json</code>; <code>--force</code>: over an existing file).</td></tr>
 </table></div>
 <div class="table-wrap"><table>
   <tr><th>Option</th><th>Description</th></tr>

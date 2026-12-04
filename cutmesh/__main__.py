@@ -2,6 +2,8 @@
 cutmesh validate meshDict.json [--json]
 cutmesh check [meshDict.json] [-case DIR] [--json]
 cutmesh schema [--lang ja|en] [--report]
+cutmesh templates [--json]
+cutmesh init --template NAME [-o meshDict.json] [--force]
 cutmesh --version
 
   mesh      mesh the case (`cutmesh meshDict.json ...` without the word means the same);
@@ -11,6 +13,9 @@ cutmesh --version
   check     check a written mesh (CASE, or the meshDict's case): the checkMesh-like figures,
             with a meshDict also its meshQuality criteria and the leak check
   schema    the JSON schema of the meshDict (--report: of the JSON report)
+  templates list the meshDict templates (internal flow, external flow, MRF, ...)
+  init      write a meshDict from a template (-o: the file, default meshDict.json;
+            --force: over an existing file)
 
   --json    print the result as one JSON object on stdout (the log goes to stderr)
 
@@ -29,12 +34,14 @@ from .config import ConfigError
 from .geometry import STLError
 from .mesher import MeshQualityError
 
-COMMANDS = ("mesh", "validate", "check", "schema")
+COMMANDS = ("mesh", "validate", "check", "schema", "templates", "init")
 _OPTIONS = {  # command: (options with a value, flags)
     "mesh": ({"-case"}, {"-noCheck", "--json", "--no-report"}),
     "validate": (set(), {"--json"}),
     "check": ({"-case"}, {"--json"}),
     "schema": ({"--lang"}, {"--report"}),
+    "templates": (set(), {"--json"}),
+    "init": ({"--template", "-o"}, {"--force"}),
 }
 
 
@@ -234,6 +241,50 @@ def cmd_schema(argv):
     return 0
 
 
+def cmd_templates(argv):
+    import json
+    from . import templates
+    opts, files = _parse("templates", argv)
+    if files:
+        raise UsageError(f"templates takes no files: {' '.join(files)}")
+    info = templates.all_info()
+    if opts.get("--json"):
+        sys.stdout.write(json.dumps({"templates": info}, indent=1) + "\n")
+        return 0
+    w = max(len(t["name"]) for t in info)
+    for t in info:
+        print(f"{t['name']:{w}s}  {t['summary']}")
+    print("\ncutmesh init --template NAME [-o meshDict.json] writes one; cutmesh templates --json gives the"
+          " files each reads and what to edit")
+    return 0
+
+
+def cmd_init(argv):
+    from . import templates
+    opts, files = _parse("init", argv)
+    name = opts.get("--template")
+    if name is None and len(files) == 1:          # cutmesh init NAME
+        name, files = files[0], []
+    if name is None or files:
+        raise UsageError("give --template NAME (cutmesh templates lists them)")
+    if name not in templates.NAMES:
+        raise UsageError(f"no template {name!r}; templates: {', '.join(templates.NAMES)}")
+    out = opts.get("-o", "meshDict.json")
+    if os.path.exists(out) and not opts.get("--force"):
+        print(f"ERROR: {out} exists (--force writes over it)", file=sys.stderr)
+        return rpt.EXIT_INPUT
+    d = os.path.dirname(os.path.abspath(out))
+    os.makedirs(d, exist_ok=True)
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(templates.text(name))
+    t = templates.info(name)
+    print(f"wrote {out} (template {name}: {t['summary']})\n"
+          f"  files: {t['files']}\n"
+          f"  edit:  {t['edit']}\n"
+          f"then: cutmesh validate {out}, cutmesh mesh {out}")
+    return 0
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] in ("-h", "--help", "help"):
@@ -247,11 +298,12 @@ def main(argv=None):
         print(__doc__)
         return 0
     try:
-        return {"mesh": cmd_mesh, "validate": cmd_validate, "check": cmd_check, "schema": cmd_schema}[cmd](rest)
+        return {"mesh": cmd_mesh, "validate": cmd_validate, "check": cmd_check, "schema": cmd_schema,
+                "templates": cmd_templates, "init": cmd_init}[cmd](rest)
     except UsageError as e:
-        print(f"cutmesh {cmd}: {e}\nusage:\n  " + "\n  ".join(__doc__.splitlines()[:4]), file=sys.stderr)
-        if "--json" in rest:
-            rep = rpt.build(cmd if cmd != "schema" else "mesh", [], exc=e)
+        print(f"cutmesh {cmd}: {e}\nusage:\n  " + "\n  ".join(__doc__.splitlines()[:6]), file=sys.stderr)
+        if "--json" in rest and cmd in ("mesh", "validate", "check"):
+            rep = rpt.build(cmd, [], exc=e)
             rep["errors"] = [{"code": "usage", "path": None, "message": str(e), "hint": "cutmesh --help"}]
             rep["exitCode"] = rpt.EXIT_INPUT
             sys.stdout.write(rpt.dumps(rep, ascii=True))

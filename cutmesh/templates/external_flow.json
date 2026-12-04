@@ -1,0 +1,18 @@
+{
+  "//template": "external_flow: flow around bodies in a box (vehicle, building, wing); the box faces become patches. Needs manifold3d (pip install manifold3d).",
+  "//files": "body.stl: closed STL of the body (solid names become its wall patches; here body).",
+  "//edit": "externalFlow.box (about 3 body lengths upstream, 6-10 downstream, 2-3 to the sides and above), bodies, seed (a point in the fluid, inside the box, outside the bodies), baseCellSize, the levels, refinementRegions (the wake).",
+  "externalFlow": {
+    "box": {"min": [-3.0, -2.0, 0.0], "max": [8.0, 2.0, 3.0]},
+    "bodies": ["body.stl"],
+    "names": {"xmin": "inlet", "xmax": "outlet", "ymin": "sides", "ymax": "sides", "zmin": "ground", "zmax": "top"},
+    "seed": [-2.9, 0.0, 2.9]
+  },
+  "baseCellSize": 0.4,
+  "patchTypes": {"inlet": "patch", "outlet": "patch", "sides": "symmetry", "top": "symmetry", "ground": "wall"},
+  "surfaceRefinement": {"default": 0, "body": 4},
+  "distanceRefinement": [{"patches": ["body"], "levels": [[0.1, 4], [0.4, 3]]}],
+  "refinementRegions": [{"box": {"min": [-0.5, -1.0, 0.0], "max": [4.0, 1.0, 1.5]}, "level": 2}],
+  "meshQuality": {"maxNonOrtho": 65, "maxSkewness": 4, "onViolation": "warn"},
+  "case": "case"
+}
