@@ -103,7 +103,7 @@ AI エージェント向けに、手順と警告の直し方をまとめた [`AG
 | 実行例とメッシュの画像 | [実行例](https://mmer547.github.io/cutmesh/examples.html) |
 | 詳しい説明（例題のファイル、meshDict の表、各機能の詳細、Rust 拡張と書き出し形式、アルゴリズム、検証結果、診断ツール、入力の検査と STL の修正、既知の制約） | [詳細ガイド](docs/guide.md) |
 | 版ごとの変更 | [CHANGELOG](CHANGELOG.md)、[Releases](https://github.com/mmer547/cutmesh/releases) |
-| meshDict の互換性（1.x のあいだキーの削除・改名・意味の変更をしない） | [マニュアルの「meshDict の互換性」](https://mmer547.github.io/cutmesh/manual.html#compat) |
+| meshDict の互換性（メジャー版のあいだキーの削除・改名・意味の変更をしない。2.0 も 1.x のキーをすべて保つ） | [マニュアルの「meshDict の互換性」](https://mmer547.github.io/cutmesh/manual.html#compat) |
 | ベンチマークと品質ゲート | [`benchmark/README.md`](benchmark/README.md) |
 | 今後の計画 | [issue #68](https://github.com/mmer547/cutmesh/issues/68) |
 

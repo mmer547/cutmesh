@@ -17,7 +17,7 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 
 **全項目のひな形。** `examples/all_options/meshDict.json`（コメント日本語）と `meshDict.en.json`（英語）に meshDict の全項目を書きました。値は既定値で、各キーの前にスキーマの説明のコメントがあります。既定で使わない機能（`addLayers`・`rotatingZones`・`regions`・`refinementRegions`・`meshQuality`・`decompose`・`baseMesh`・`externalFlow` など）には、全部の項目を書いた例が付いています。STL とセル寸法を書き換えればそのまま使え、例の値をキーに写せばその機能が有効になります。ファイルはスキーマから `make_meshdict.py` で作り、スキーマとずれていないこと・全部の例が検査を通ることをテストで確かめます。
 
-**終了コードの変更。** 0 = 成功、1 = 入力の誤り（meshDict・STL・ファイル・コマンドの引数）、2 = メッシュが品質の基準を満たさない（`meshQuality` の `onViolation: "error"`。メッシュは書く）、3 = その他の失敗、にそろえました。1.x では引数の誤りが 2、品質の基準によるエラーが 1 でした。終了コードで分岐しているスクリプトは見直してください。meshDict のキーとメッシュは変わりません。
+**終了コードの変更。** 0 = 成功、1 = 入力の誤り（meshDict・STL・ファイル・コマンドの引数）、2 = メッシュが品質の基準を満たさない（`meshQuality` の `onViolation: "error"`。メッシュは書く）、3 = その他の失敗、にそろえました。1.x では引数の誤りが 2、品質の基準によるエラーが 1 でした。終了コードで分岐しているスクリプトは見直してください。meshDict のキーとメッシュは変わりません。テストの meshDict の仕様の一覧に 2.0 のもの（`tests/data/meshdict_2.0.json`）を加え、1.0 のものと両方を確かめます。
 
 **AI エージェントでの確認。** 攪拌槽（MRF）・加熱ダクト（共役熱伝達）・建物（外部流れ）の例と、`showcase` の曲がり管（プリズム層）・ピンフィンの 5 ケースで、AI エージェントに目的・STL・`AGENTS.md` だけを渡し、人が手を入れずにメッシュを作らせました（[#68](https://github.com/mmer547/cutmesh/issues/68)）。5 ケースとも、警告なし・負の体積なし・maxNonOrth < 70・maxSkewness < 4・リークなし・`meshQuality` に合格まで進み、メッシュの実行は 4 ケースで 1 回、1 ケースで 2 回でした（13 万〜91 万セル）。指示文、エージェントの meshDict と答え、それを作り直して基準を確かめる `check.py` を `benchmark/agent_check/` に置きました。
 
