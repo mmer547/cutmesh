@@ -84,12 +84,16 @@ python tools/build_rust.py            # Rust build for running from the source t
 <p>To run from the source tree, use <code>python -m cutmesh</code> from the repository root or add the repository directory to <code>PYTHONPATH</code>. Without the Rust extension, cutmesh falls back to Python/NumPy code (about 100× slower on the stirred tank example).</p>
 
 <h2 id="usage">Usage</h2>
-<pre><code>cutmesh meshDict.json [-case DIR] [-noCheck]    # python -m cutmesh also works</code></pre>
+<pre><code>cutmesh meshDict.json [-case DIR] [-noCheck]    # python -m cutmesh also works (the same as cutmesh mesh ...)
+cutmesh validate meshDict.json                  # check the input without meshing
+cutmesh check meshDict.json                     # check the written mesh</code></pre>
 <div class="table-wrap"><table>
   <tr><th>Option</th><th>Description</th></tr>
   <tr><td><code>-case DIR</code></td><td>Output case directory (overrides <code>case</code> in the meshDict)</td></tr>
   <tr><td><code>-noCheck</code></td><td>Skip the final quality check (about 10% faster on large meshes)</td></tr>
+  <tr><td><code>--json</code></td><td>Print the result (cell counts, quality, warnings, errors) as JSON on stdout. The same is written to <code>CASE/cutmesh_report.json</code> (<a href="#cmd-cutmesh">Commands and options</a>).</td></tr>
 </table></div>
+<p>A template with every key written out is <a href="https://github.com/mmer547/cutmesh/tree/main/examples/all_options"><code>examples/all_options/meshDict.en.json</code></a>. The values are the defaults, each key has a comment describing it, and the features that are off by default (<code>addLayers</code>, <code>rotatingZones</code>, <code>regions</code> and more) come with a complete example of every sub-key. Change the STL and the cell size and it is ready to use.</p>
 <p>A minimal <code>meshDict.json</code> for meshing the inside of an STL follows.</p>
 <pre><code>{
   "domain": "model.stl",
@@ -434,7 +438,7 @@ CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Force the Python path for 
   <li><strong>Errors stop meshing.</strong> One message collects missing required keys or files, invalid types or ranges,
   duplicate zone names, zones with both or neither of <code>cylinder</code> and <code>stl</code>, overlapping zones, and invalid JSON.</li>
   <li><strong>Warnings</strong> (<code>WARNING: meshDict:</code>) report unknown keys with suggestions and names in settings such as <code>surfaceRefinement</code> that do not match an STL solid.</li>
-  <li>The <code>cutmesh</code> command prints <code>ERROR: ...</code> without a traceback and returns exit code 1. Invalid command-line arguments return 2.</li>
+  <li>The <code>cutmesh</code> command prints <code>ERROR: ...</code> without a traceback and returns exit code 1. Invalid command-line arguments also return 1 since v2.0.0 (2 in 1.x). To run only these checks without meshing, use <code>cutmesh validate meshDict.json</code>.</li>
 </ul>
 <p><strong>Automatic STL repairs</strong> always produce a log line beginning with <code>REPAIR:</code>.</p>
 <div class="table-wrap"><table>
@@ -462,16 +466,60 @@ CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Force the Python path for 
 <h2 id="tools">Commands and options</h2>
 <p>These paths are relative to the repository root. After <code>pip install -e .</code>, you can run <code>cutmesh</code> and <code>python -m cutmesh.*</code> from any directory.</p>
 
-<h3 id="cmd-cutmesh">Generating a mesh with <code>cutmesh</code></h3>
-<pre><code>cutmesh meshDict.json [-case DIR] [-noCheck]      # python -m cutmesh also works</code></pre>
+<h3 id="cmd-cutmesh">Generating and checking a mesh with <code>cutmesh</code></h3>
+<pre><code>cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report]
+cutmesh validate meshDict.json [--json]
+cutmesh check [meshDict.json] [-case DIR] [--json]
+cutmesh schema [--lang ja|en] [--report]
+cutmesh meshDict.json ...        # the same as mesh (the 1.x form); python -m cutmesh also works</code></pre>
+<div class="table-wrap"><table>
+  <tr><th>Subcommand</th><th>Description</th></tr>
+  <tr><td><code>mesh</code></td><td>Generate the mesh. Also writes the result to <code>CASE/cutmesh_report.json</code> (since v2.0.0).</td></tr>
+  <tr><td><code>validate</code></td><td>Check the input without meshing: the meshDict, reading and repairing the STL files, the names, the refinement levels and a lower bound of the cell count.</td></tr>
+  <tr><td><code>check</code></td><td>Check a written mesh (the case of <code>-case</code>, or the meshDict's <code>case</code>): checkMesh-like figures, and with a meshDict also its <code>meshQuality</code> criteria and the leak check.</td></tr>
+  <tr><td><code>schema</code></td><td>Print the JSON schema of the meshDict (<code>--report</code>: of the JSON result).</td></tr>
+</table></div>
 <div class="table-wrap"><table>
   <tr><th>Option</th><th>Description</th></tr>
-  <tr><td><code>-case DIR</code></td><td>Output case directory (overrides <code>case</code> in the meshDict)</td></tr>
+  <tr><td><code>-case DIR</code></td><td>Case directory (overrides <code>case</code> in the meshDict)</td></tr>
   <tr><td><code>-noCheck</code></td><td>Skip the final quality check.</td></tr>
+  <tr><td><code>--json</code></td><td>Print the result as one JSON object on stdout (the log goes to stderr).</td></tr>
+  <tr><td><code>--no-report</code></td><td>Do not write <code>cutmesh_report.json</code>.</td></tr>
+  <tr><td><code>--lang ja|en</code></td><td>Language of the schema's descriptions.</td></tr>
   <tr><td><code>-h</code>, <code>--help</code></td><td>Show usage.</td></tr>
   <tr><td><code>--version</code></td><td>Show the version (also the first line of the log).</td></tr>
 </table></div>
-<p>Exit code 0 means success, 1 means a configuration or STL error (printed as <code>ERROR: ...</code>), and 2 means a command-line argument error.</p>
+<p>Exit codes (since v2.0.0): 0 success; 1 the input is wrong (meshDict, STL, files or command-line arguments; printed as <code>ERROR: ...</code>); 2 the mesh breaks its quality criteria (<code>mesh</code>: <code>meshQuality</code> with <code>onViolation: "error"</code>, the mesh is written; <code>check</code>: negative volumes, <code>meshQuality</code> or the leak check); 3 any other failure. In 1.x, argument errors returned 2 and quality-criteria errors 1.</p>
+<p><strong>The JSON result</strong> (the <code>--json</code> output and <code>cutmesh_report.json</code>) is for scripts and AI agents. Main fields: <code>status</code> (<code>ok</code>, <code>warn</code>, <code>error</code>), <code>exitCode</code>, <code>mesh</code> (cell, face and point counts, patches, zones), <code>quality</code> (<code>maxNonOrth</code>, <code>maxSkewness</code>, <code>nNegVol</code> and more; with <code>meshQuality</code> the faces over its criteria), <code>checks</code> (<code>leak</code>: lines through a wall and where, <code>volume</code>: mesh and STL volume, <code>fluidRegions</code>, <code>boundaryDistance</code>), <code>warnings</code> and <code>errors</code> (<code>code</code>, <code>message</code>, <code>hint</code>; meshDict errors also have <code>path</code>), and <code>timings</code>. <code>validate</code> adds <code>input</code> (the STL solids and repairs, maximum level, smallest cell, lower bound of the cell count). <code>cutmesh schema --report</code> lists every field.</p>
+<p>Each warning has a code that stays the same when the log text changes:</p>
+<div class="table-wrap"><table>
+  <tr><th>Code</th><th>Description</th></tr>
+  <tr><td><code>meshDict.unknownKey</code></td><td>Unknown key (ignored; the closest known key is shown)</td></tr>
+  <tr><td><code>meshDict.deprecated</code></td><td>Deprecated key (read as the new key)</td></tr>
+  <tr><td><code>meshDict.snapTolerance</code></td><td>snapTolerance outside 0.2 to 0.45</td></tr>
+  <tr><td><code>meshDict.unknownSolid</code></td><td>A name that is not a solid of the domain STL</td></tr>
+  <tr><td><code>stl.openEdges</code></td><td>The STL has open edges (not closed)</td></tr>
+  <tr><td><code>stl.nonManifoldEdges</code></td><td>The STL has edges shared by more than two triangles</td></tr>
+  <tr><td><code>stl.inconsistentOrientation</code></td><td>The STL triangles are not consistently oriented</td></tr>
+  <tr><td><code>size.memory</code></td><td>The mesh may need more memory than is free</td></tr>
+  <tr><td><code>cylindricalBase.cartesianOnly</code></td><td>Cartesian-only options with the cylindrical base</td></tr>
+  <tr><td><code>cylindricalBase.stlClipped</code></td><td>The cylindrical base&#x27;s outer radius is smaller than the STL</td></tr>
+  <tr><td><code>distanceRefinement.noPatch</code></td><td>distanceRefinement names no patch of the domain</td></tr>
+  <tr><td><code>mesh.facesSharedByMoreThanTwoCells</code></td><td>Faces shared by more than two cells (internal error)</td></tr>
+  <tr><td><code>externalFlow.seedOutside</code></td><td>The external-flow seed point is in no cell</td></tr>
+  <tr><td><code>fluid.separateRegions</code></td><td>The fluid is split into separate regions</td></tr>
+  <tr><td><code>volume.mismatch</code></td><td>The mesh volume differs from the STL volume</td></tr>
+  <tr><td><code>boundary.farFromSTL</code></td><td>Boundary faces far from the STL (the STL is not closed)</td></tr>
+  <tr><td><code>leak.throughWall</code></td><td>Fluid joined through a solid wall (with positions)</td></tr>
+  <tr><td><code>leak.fillThinWallsExhausted</code></td><td>fillThinWalls used all its passes</td></tr>
+  <tr><td><code>zone.notRevolution</code></td><td>A sliding interface is not a surface of revolution</td></tr>
+  <tr><td><code>zone.foreignDictionary</code></td><td>A hand-written dictionary names a zone this mesh lacks</td></tr>
+  <tr><td><code>quality.criteria</code></td><td>The mesh breaks the meshQuality criteria</td></tr>
+  <tr><td><code>regions.regionPropertiesStale</code></td><td>A hand-written regionProperties does not match the mesh</td></tr>
+  <tr><td><code>regions.regionPropertiesMissing</code></td><td>A hand-written regionProperties lacks regions</td></tr>
+  <tr><td><code>decompose.staleProcessors</code></td><td>Old processor directories remain</td></tr>
+  <tr><td><code>layers.invalidCells</code></td><td>Invalid cells remain after the boundary layers</td></tr>
+</table></div>
 
 <h3 id="cmd-layers">Adding boundary layers with <code>python -m cutmesh.layers</code></h3>
 <pre><code>python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii | -binary]</code></pre>

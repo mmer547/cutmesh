@@ -480,12 +480,13 @@ class TestCLI(TempDir):
         return rc, err.getvalue()
 
     def test_usage_errors(self):
-        self.assertEqual(self.run_cli("m.json", "-case")[0], 2)
+        # v2.0.0: a usage error is an input error, exit code 1 (was 2)
+        self.assertEqual(self.run_cli("m.json", "-case")[0], 1)
         rc, err = self.run_cli("m.json", "-nocheck")
-        self.assertEqual(rc, 2)
+        self.assertEqual(rc, 1)
         self.assertIn("unknown option '-nocheck'", err)
-        self.assertEqual(self.run_cli("a.json", "b.json")[0], 2)
-        self.assertEqual(self.run_cli("-noCheck")[0], 2)
+        self.assertEqual(self.run_cli("a.json", "b.json")[0], 1)
+        self.assertEqual(self.run_cli("-noCheck")[0], 1)
 
     def test_config_error_is_reported_without_traceback(self):
         p = self.write("m.json", json.dumps({"domain": "none.stl", "baseCellSize": 0.1}))

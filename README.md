@@ -50,7 +50,9 @@ Rust 拡張がなくても Python/NumPy の処理で動きます（大幅に遅�
 ## 使い方
 
 ```bash
-cutmesh meshDict.json [-case DIR] [-noCheck]    # python -m cutmesh でも同じ
+cutmesh meshDict.json [-case DIR] [-noCheck]    # python -m cutmesh でも同じ（cutmesh mesh と同じ）
+cutmesh validate meshDict.json                  # メッシュを作らずに入力を検査
+cutmesh check meshDict.json                     # 書き出したメッシュを検査
 ```
 
 最小限の `meshDict.json`（STL 内部だけのメッシュ）:
@@ -65,7 +67,10 @@ cutmesh meshDict.json [-case DIR] [-noCheck]    # python -m cutmesh でも同じ
 }
 ```
 
+全項目を書いたひな形は [`examples/all_options/meshDict.json`](examples/all_options/)（既定で使わない機能にも全部の項目の例付き）です。
+
 `case/constant/polyMesh` が書き出され、続けて品質チェックの結果がログに出ます（`-noCheck` で省略）。
+セル数・品質・警告（コード付き）・エラーは `case/cutmesh_report.json` にも書かれ、`--json` を付けると同じ JSON が標準出力に出ます（スクリプトや AI エージェント向け。終了コードは 0 成功・1 入力の誤り・2 品質の基準・3 その他）。
 
 ### 例題（攪拌槽）
 

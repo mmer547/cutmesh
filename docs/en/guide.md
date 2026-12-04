@@ -69,7 +69,7 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `case` | Output case directory | `.` |
 | `padding` | Number of base cells added around the STL bounding box | 1 |
 | `addLayers` | [Boundary-layer settings](#boundary-layers-cutmeshlayerspy). Omit for a mesh without layers. | None |
-| `meshQuality` | Quality criteria of the case: `{"maxNonOrtho": 65, "maxSkewness": 4, "relaxed": {"maxNonOrtho": 75, "maxSkewness": 6}, "onViolation": "warn"}`. Stages that do not set their own value (merging: `mergeMaxNonOrtho`; boundary layers: `maxNonOrtho`, `maxSkewness`, `relaxed`) use these. At the end, log the number of faces over each criterion, how many of them are also over the relaxed one, and the values and positions of the worst 3. With `onViolation` `"error"`, stop with an error (exit code 1) after writing the mesh if any face is over the relaxed criterion (the strict one if none). Since v1.4.0. | None |
+| `meshQuality` | Quality criteria of the case: `{"maxNonOrtho": 65, "maxSkewness": 4, "relaxed": {"maxNonOrtho": 75, "maxSkewness": 6}, "onViolation": "warn"}`. Stages that do not set their own value (merging: `mergeMaxNonOrtho`; boundary layers: `maxNonOrtho`, `maxSkewness`, `relaxed`) use these. At the end, log the number of faces over each criterion, how many of them are also over the relaxed one, and the values and positions of the worst 3. With `onViolation` `"error"`, stop with an error (exit code 2 since v2.0.0, 1 in 1.x) after writing the mesh if any face is over the relaxed criterion (the strict one if none). Since v1.4.0. | None |
 | `baseMesh` | [Base mesh settings](#cylindrical-base-mesh-cutmeshcylbasepy). Omit for a Cartesian grid. | Cartesian grid |
 
 ## Rotating zones (`rotatingZones`, optional)
@@ -484,7 +484,10 @@ cutmesh validates `meshDict.json` before meshing (`cutmesh/config.py`).
 
 For an empty or truncated STL, malformed vertex lines, missing triangles, or NaN coordinates, the error identifies the
 file, the problem, and the line number for ASCII files. `cutmesh` prints `ERROR: ...` without a traceback and returns
-exit code 1. Unknown options and invalid command-line arguments return 2.
+exit code 1. Unknown options and invalid command-line arguments also return 1 since v2.0.0 (2 in 1.x).
+`cutmesh validate meshDict.json` runs only these checks (up to reading and repairing the STL, the names and the
+cell-count estimate) without meshing. With `--json`, errors come as JSON with the position of the meshDict key
+(`path`); see "Commands and options" in the manual.
 
 ## meshDict compatibility
 

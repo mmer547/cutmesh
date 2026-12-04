@@ -84,12 +84,16 @@ python tools/build_rust.py            # インストールせずにリポジト�
 <p>インストールしない場合は、リポジトリの直下から <code>python -m cutmesh</code> で実行するか、<code>PYTHONPATH</code> にリポジトリのディレクトリを通してください。Rust 拡張がなくても Python/NumPy の処理で動きます（攪拌槽の例で約 100 倍遅い）。</p>
 
 <h2 id="usage">使い方</h2>
-<pre><code>cutmesh meshDict.json [-case DIR] [-noCheck]    # python -m cutmesh でも同じ</code></pre>
+<pre><code>cutmesh meshDict.json [-case DIR] [-noCheck]    # python -m cutmesh でも同じ（cutmesh mesh ... と同じ）
+cutmesh validate meshDict.json                  # メッシュを作らずに入力を検査
+cutmesh check meshDict.json                     # 書き出したメッシュを検査</code></pre>
 <div class="table-wrap"><table>
   <tr><th>オプション</th><th>意味</th></tr>
   <tr><td><code>-case DIR</code></td><td>出力先のケースディレクトリ（meshDict の <code>case</code> より優先）</td></tr>
   <tr><td><code>-noCheck</code></td><td>生成後の品質チェックを省く（大きなメッシュで約 1 割速くなる）</td></tr>
+  <tr><td><code>--json</code></td><td>結果（セル数・品質・警告・エラー）を JSON で標準出力に出す。同じ内容を <code>CASE/cutmesh_report.json</code> にも書く（<a href="#cmd-cutmesh">コマンドとオプション</a>）</td></tr>
 </table></div>
+<p>全項目を書いたひな形は <a href="https://github.com/mmer547/cutmesh/tree/main/examples/all_options"><code>examples/all_options/meshDict.json</code></a> です。値は既定値で、各キーに説明のコメントがあります。既定で使わない機能（<code>addLayers</code>・<code>rotatingZones</code>・<code>regions</code> など）には、全部の項目を書いた例が付いています。STL とセル寸法を書き換えればそのまま使えます。</p>
 <p>最小限の <code>meshDict.json</code>（STL の内部だけのメッシュ）:</p>
 <pre><code>{
   "domain": "model.stl",
@@ -433,7 +437,7 @@ CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Python の処理を強制�
   <li><strong>エラーで止める</strong>（見つかった問題をまとめて 1 つのエラーにする）: 必須キーがない、ファイルが見つからない、値の型・範囲が不正、
   回転ゾーンの名前の重複・<code>cylinder</code> と <code>stl</code> の両方/どちらもなし、回転ゾーンどうしの重なり、JSON として読めない。</li>
   <li><strong>警告</strong>（<code>WARNING: meshDict:</code>）: 知らないキー（近いキー名を示す）、<code>surfaceRefinement</code> などにある名前が STL の solid にない。</li>
-  <li><code>cutmesh</code> コマンドはこれらのエラーをトレースバックなしで <code>ERROR: ...</code> と表示し、終了コード 1 を返します（引数の誤りは 2）。</li>
+  <li><code>cutmesh</code> コマンドはこれらのエラーをトレースバックなしで <code>ERROR: ...</code> と表示し、終了コード 1 を返します（引数の誤りも v2.0.0 から 1。1.x では 2）。メッシュを作らずにこれらの検査だけを行うには <code>cutmesh validate meshDict.json</code> を使います。</li>
 </ul>
 <p><strong>入力 STL の自動修正</strong>: cutmesh が入力を直したときは、必ずログに <code>REPAIR:</code> で始まる行を出します。黙って直すことはしません。</p>
 <div class="table-wrap"><table>
@@ -461,16 +465,60 @@ CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Python の処理を強制�
 <h2 id="tools">コマンドとオプション</h2>
 <p>パスはリポジトリの直下から実行する場合のものです。<code>pip install -e .</code> をすれば <code>cutmesh</code> と <code>python -m cutmesh.*</code> はどこからでも使えます。</p>
 
-<h3 id="cmd-cutmesh">メッシュの生成: <code>cutmesh</code></h3>
-<pre><code>cutmesh meshDict.json [-case DIR] [-noCheck]      # python -m cutmesh でも同じ</code></pre>
+<h3 id="cmd-cutmesh">メッシュの生成と検査: <code>cutmesh</code></h3>
+<pre><code>cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report]
+cutmesh validate meshDict.json [--json]
+cutmesh check [meshDict.json] [-case DIR] [--json]
+cutmesh schema [--lang ja|en] [--report]
+cutmesh meshDict.json ...        # mesh と同じ（1.x からの書き方）。python -m cutmesh でも同じ</code></pre>
+<div class="table-wrap"><table>
+  <tr><th>サブコマンド</th><th>意味</th></tr>
+  <tr><td><code>mesh</code></td><td>メッシュを作る。結果を <code>CASE/cutmesh_report.json</code> にも書く（v2.0.0 から）</td></tr>
+  <tr><td><code>validate</code></td><td>メッシュを作らずに入力を検査する: meshDict、STL の読み込みと修復、名前、細分化のレベル、セル数の下限の見積もり</td></tr>
+  <tr><td><code>check</code></td><td>書き出したメッシュ（<code>-case</code> のケース、または meshDict の <code>case</code>）を検査する: checkMesh と同様の値。meshDict を渡すと <code>meshQuality</code> の基準とリーク検査も</td></tr>
+  <tr><td><code>schema</code></td><td>meshDict の JSON スキーマを出す（<code>--report</code> で JSON の結果のスキーマ）</td></tr>
+</table></div>
 <div class="table-wrap"><table>
   <tr><th>オプション</th><th>意味</th></tr>
-  <tr><td><code>-case DIR</code></td><td>出力先のケースディレクトリ（meshDict の <code>case</code> より優先）</td></tr>
+  <tr><td><code>-case DIR</code></td><td>ケースディレクトリ（meshDict の <code>case</code> より優先）</td></tr>
   <tr><td><code>-noCheck</code></td><td>生成後の品質チェックを省く</td></tr>
+  <tr><td><code>--json</code></td><td>結果を 1 つの JSON として標準出力に出す（ログは標準エラー出力へ）</td></tr>
+  <tr><td><code>--no-report</code></td><td><code>cutmesh_report.json</code> を書かない</td></tr>
+  <tr><td><code>--lang ja|en</code></td><td>スキーマの説明の言語</td></tr>
   <tr><td><code>-h</code>, <code>--help</code></td><td>使い方を表示する</td></tr>
   <tr><td><code>--version</code></td><td>版を表示する（ログの先頭にも出る）</td></tr>
 </table></div>
-<p>終了コード: 0 = 成功、1 = 設定や STL のエラー（<code>ERROR: ...</code> と表示）、2 = 引数の誤り。</p>
+<p>終了コード（v2.0.0 から）: 0 = 成功、1 = 入力の誤り（meshDict・STL・ファイル・コマンドの引数。<code>ERROR: ...</code> と表示）、2 = メッシュが品質の基準を満たさない（<code>mesh</code> では <code>meshQuality</code> の <code>onViolation: "error"</code>。メッシュは書く。<code>check</code> では負の体積・<code>meshQuality</code>・リーク検査）、3 = その他の失敗。1.x では引数の誤りが 2、品質の基準によるエラーが 1 でした。</p>
+<p><strong>JSON の結果</strong>（<code>--json</code> の出力と <code>cutmesh_report.json</code>）は、スクリプトや AI エージェントが読むためのものです。主な項目: <code>status</code>（<code>ok</code>・<code>warn</code>・<code>error</code>）、<code>exitCode</code>、<code>mesh</code>（セル・面・点の数、パッチ、ゾーン）、<code>quality</code>（<code>maxNonOrth</code>・<code>maxSkewness</code>・<code>nNegVol</code> など。<code>meshQuality</code> があれば基準を超えた面）、<code>checks</code>（<code>leak</code>: 壁を越える線の数と位置、<code>volume</code>: メッシュと STL の体積、<code>fluidRegions</code>、<code>boundaryDistance</code>）、<code>warnings</code>・<code>errors</code>（<code>code</code>・<code>message</code>・<code>hint</code>。meshDict のエラーには <code>path</code> も）、<code>timings</code>。<code>validate</code> は <code>input</code>（STL の solid と修復、最大レベル、最小セル寸法、セル数の下限）を加えます。全項目は <code>cutmesh schema --report</code> にあります。</p>
+<p>警告にはログの文面が変わっても変わらないコードが付きます:</p>
+<div class="table-wrap"><table>
+  <tr><th>コード</th><th>意味</th></tr>
+  <tr><td><code>meshDict.unknownKey</code></td><td>知らないキー（無視される。近いキー名を示す）</td></tr>
+  <tr><td><code>meshDict.deprecated</code></td><td>廃止予定のキー（新しいキーとして読む）</td></tr>
+  <tr><td><code>meshDict.snapTolerance</code></td><td>snapTolerance が 0.2〜0.45 の外</td></tr>
+  <tr><td><code>meshDict.unknownSolid</code></td><td>名前が domain STL の solid にない</td></tr>
+  <tr><td><code>stl.openEdges</code></td><td>STL に開いた辺がある（閉じていない）</td></tr>
+  <tr><td><code>stl.nonManifoldEdges</code></td><td>STL に 3 枚以上の三角形が共有する辺がある</td></tr>
+  <tr><td><code>stl.inconsistentOrientation</code></td><td>STL の三角形の向きがそろっていない</td></tr>
+  <tr><td><code>size.memory</code></td><td>必要なメモリーが空きメモリーを超えそう</td></tr>
+  <tr><td><code>cylindricalBase.cartesianOnly</code></td><td>円筒ベースで直交格子専用のオプションを指定</td></tr>
+  <tr><td><code>cylindricalBase.stlClipped</code></td><td>円筒ベースの外半径が STL より小さい</td></tr>
+  <tr><td><code>distanceRefinement.noPatch</code></td><td>distanceRefinement のパッチが domain にない</td></tr>
+  <tr><td><code>mesh.facesSharedByMoreThanTwoCells</code></td><td>3 つ以上のセルが共有する面（内部の不具合）</td></tr>
+  <tr><td><code>externalFlow.seedOutside</code></td><td>外部流れの種点がどのセルにもない</td></tr>
+  <tr><td><code>fluid.separateRegions</code></td><td>流体が複数の領域に分かれている</td></tr>
+  <tr><td><code>volume.mismatch</code></td><td>メッシュの体積が STL の体積と違う</td></tr>
+  <tr><td><code>boundary.farFromSTL</code></td><td>STL から離れた境界面がある（STL が閉じていない）</td></tr>
+  <tr><td><code>leak.throughWall</code></td><td>固体の壁を越えて流体がつながっている（位置を示す）</td></tr>
+  <tr><td><code>leak.fillThinWallsExhausted</code></td><td>fillThinWalls の回数を使い切った</td></tr>
+  <tr><td><code>zone.notRevolution</code></td><td>スライディングの界面が回転面でない</td></tr>
+  <tr><td><code>zone.foreignDictionary</code></td><td>手で書いた辞書がこのメッシュにないゾーンを指す</td></tr>
+  <tr><td><code>quality.criteria</code></td><td>メッシュが meshQuality の基準を満たさない</td></tr>
+  <tr><td><code>regions.regionPropertiesStale</code></td><td>手で書いた regionProperties がメッシュと合わない</td></tr>
+  <tr><td><code>regions.regionPropertiesMissing</code></td><td>手で書いた regionProperties に領域が足りない</td></tr>
+  <tr><td><code>decompose.staleProcessors</code></td><td>古い processor ディレクトリが残っている</td></tr>
+  <tr><td><code>layers.invalidCells</code></td><td>境界層で不正なセルが残った</td></tr>
+</table></div>
 
 <h3 id="cmd-layers">境界層の追加: <code>python -m cutmesh.layers</code></h3>
 <pre><code>python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii | -binary]</code></pre>
