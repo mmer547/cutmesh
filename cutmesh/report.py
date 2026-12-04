@@ -79,6 +79,13 @@ WARNING_CODES = [
 _COMPILED = [(c, re.compile(p), h) for c, p, h in WARNING_CODES]
 
 
+def codes_markdown():
+    """the warning codes and hints as a Markdown table (AGENTS.md and the Agent Skill hold it;
+    a test keeps them equal)"""
+    return "\n".join(["| Code | What to do |", "|---|---|"]
+                     + [f"| `{c}` | {h} |" for c, _, h in WARNING_CODES]) + "\n"
+
+
 def is_warning(line):
     return "WARNING" in line
 

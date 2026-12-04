@@ -46,6 +46,7 @@
     <li><a href="#rust">高速化（Rust 拡張）</a></li>
     <li><a href="#checks">設定と入力の検査</a></li>
     <li><a href="#compat">meshDict の互換性</a></li>
+    <li><a href="#agents">ひな形と AI エージェント</a></li>
     <li><a href="#tools">コマンドとオプション</a>
       <ol>
         <li><a href="#cmd-cutmesh">cutmesh</a></li>
@@ -462,6 +463,30 @@ CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Python の処理を強制�
   <li>1.0 より前（0.x）は、キーが変わることがあります。</li>
 </ul>
 
+<h2 id="agents">ひな形と AI エージェント</h2>
+<p><code>cutmesh templates</code> はひな形（すぐ使える meshDict）の一覧を出し、<code>cutmesh init --template 名前 -o meshDict.json</code> はひな形から meshDict を作ります（v2.0.0 から）。各ひな形には、読む STL とその solid、書き換える項目がコメント（<code>"//files"</code>・<code>"//edit"</code>）で書いてあり、<code>init</code> も表示します。全項目を書いたひな形は <a href="https://github.com/mmer547/cutmesh/tree/main/examples/all_options"><code>examples/all_options</code></a> です。</p>
+<div class="table-wrap"><table>
+  <tr><th>ひな形</th><th>使いどころ</th><th>読む STL</th></tr>
+  <tr><td><code>internal_flow</code></td><td>内部流れ（管・ダクト・弁など、閉じた STL の内側）</td><td>model.stl（inlet・outlet・walls）</td></tr>
+  <tr><td><code>boundary_layers</code></td><td>内部流れ ＋ 壁の境界層（プリズム層）</td><td>model.stl（inlet・outlet・walls）</td></tr>
+  <tr><td><code>external_flow</code></td><td>外部流れ（箱の中の物体。箱の面がパッチになる。manifold3d が要る）</td><td>body.stl（物体）</td></tr>
+  <tr><td><code>mrf</code></td><td>回転体（撹拌槽・ポンプ・ファン）を回転座標系（MRF）で</td><td>tank.stl（walls・impeller など）</td></tr>
+  <tr><td><code>ami</code></td><td>回転体をスライディングメッシュ（cyclicAMI）で（非定常）</td><td>tank.stl（walls・impeller など）</td></tr>
+  <tr><td><code>cylindrical_base</code></td><td>丸い容器を軸まわりの円筒ベースメッシュで（MRF の回転体つき）</td><td>tank.stl（walls・impeller など）</td></tr>
+  <tr><td><code>regions_cht</code></td><td>流体と固体を 1 つのメッシュに（共役熱伝達。領域ごとにセルゾーン）</td><td>duct.stl（inlet・outlet・walls）と heater.stl</td></tr>
+</table></div>
+<pre><code>cutmesh templates
+cutmesh init --template mrf -o mycase/meshDict.json
+cutmesh validate mycase/meshDict.json      # STL と名前を合わせたら検査
+cutmesh mesh mycase/meshDict.json</code></pre>
+<p><strong>AI エージェントから使う。</strong> エージェントが目的と STL から meshDict を組み立て、メッシュを作り、結果を確かめて直すための資料を用意しています。</p>
+<ul>
+  <li><a href="https://github.com/mmer547/cutmesh/blob/main/AGENTS.md"><code>AGENTS.md</code></a>（リポジトリ直下）: できること・できないこと、手順（ひな形 → <code>validate</code> → <code>mesh</code> → <code>check</code> → 直す）、警告のコードと直し方の表。リポジトリを開いたエージェントが読みます。</li>
+  <li>Agent Skill <a href="https://github.com/mmer547/cutmesh/blob/main/skills/cutmesh/SKILL.md"><code>skills/cutmesh/SKILL.md</code></a>: 同じ手順をスキルにしたもの。Claude Code では、フォルダー <code>skills/cutmesh</code> を <code>~/.claude/skills/</code>（全プロジェクト）かプロジェクトの <code>.claude/skills/</code> に写すと、STL からメッシュを作る依頼で使われます。</li>
+  <li><a href="llms.txt"><code>llms.txt</code></a>（ドキュメントサイトの直下、llmstxt.org の形式）: 概要と各ページへの案内。</li>
+  <li><code>--json</code> の結果と <code>cutmesh_report.json</code>、警告のコード、終了コードは「<a href="#cmd-cutmesh">コマンドとオプション</a>」にあります。</li>
+</ul>
+
 <h2 id="tools">コマンドとオプション</h2>
 <p>パスはリポジトリの直下から実行する場合のものです。<code>pip install -e .</code> をすれば <code>cutmesh</code> と <code>python -m cutmesh.*</code> はどこからでも使えます。</p>
 
@@ -470,6 +495,8 @@ CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Python の処理を強制�
 cutmesh validate meshDict.json [--json]
 cutmesh check [meshDict.json] [-case DIR] [--json]
 cutmesh schema [--lang ja|en] [--report]
+cutmesh templates [--json]
+cutmesh init --template NAME [-o meshDict.json] [--force]
 cutmesh meshDict.json ...        # mesh と同じ（1.x からの書き方）。python -m cutmesh でも同じ</code></pre>
 <div class="table-wrap"><table>
   <tr><th>サブコマンド</th><th>意味</th></tr>
@@ -477,6 +504,8 @@ cutmesh meshDict.json ...        # mesh と同じ（1.x からの書き方）。
   <tr><td><code>validate</code></td><td>メッシュを作らずに入力を検査する: meshDict、STL の読み込みと修復、名前、細分化のレベル、セル数の下限の見積もり</td></tr>
   <tr><td><code>check</code></td><td>書き出したメッシュ（<code>-case</code> のケース、または meshDict の <code>case</code>）を検査する: checkMesh と同様の値。meshDict を渡すと <code>meshQuality</code> の基準とリーク検査も</td></tr>
   <tr><td><code>schema</code></td><td>meshDict の JSON スキーマを出す（<code>--report</code> で JSON の結果のスキーマ）</td></tr>
+  <tr><td><code>templates</code></td><td>meshDict のひな形の一覧（<code>--json</code> で読む STL と書き換える項目も）。<a href="#agents">ひな形と AI エージェント</a></td></tr>
+  <tr><td><code>init</code></td><td>ひな形から meshDict を書く（<code>-o</code> で出力先。既定 <code>meshDict.json</code>。<code>--force</code> で上書き）</td></tr>
 </table></div>
 <div class="table-wrap"><table>
   <tr><th>オプション</th><th>意味</th></tr>

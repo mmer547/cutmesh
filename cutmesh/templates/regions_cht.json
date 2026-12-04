@@ -1,0 +1,17 @@
+{
+  "//template": "regions_cht: fluid and solids in one mesh for conjugate heat transfer (chtMultiRegionFoam). Each region becomes a cell zone; split with splitMeshRegions -cellZonesOnly -overwrite.",
+  "//files": "duct.stl: closed STL of everything (fluid and solids) with solids inlet, outlet, walls; heater.stl: closed STL of a solid part inside it.",
+  "//edit": "domain, baseCellSize, the solid names; regions (an stl, box or cylinder each, a name and type solid or fluid), defaultRegion (the rest).",
+  "domain": "duct.stl",
+  "baseCellSize": 0.04,
+  "patchTypes": {"inlet": "patch", "outlet": "patch", "walls": "wall"},
+  "surfaceRefinement": {"default": 0},
+  "regions": [
+    {"name": "heater", "stl": "heater.stl", "type": "solid", "surfaceLevel": 2},
+    {"name": "plate", "box": {"min": [0.8, 0.0, 0.0], "max": [1.0, 0.4, 0.05]}, "type": "solid", "surfaceLevel": 2}
+  ],
+  "defaultRegion": "fluid",
+  "defaultRegionType": "fluid",
+  "meshQuality": {"maxNonOrtho": 65, "maxSkewness": 4, "onViolation": "warn"},
+  "case": "case"
+}

@@ -11,6 +11,6 @@ run/
 rust/target/
 cutmesh/_core*.pyd
 cutmesh/_core*.so
-# agent instruction files: kept local, not committed
-AGENTS.md
+# local instruction files of coding agents: not committed (AGENTS.md is the guide for agents
+# that use cutmesh, committed since v2.0.0)
 CLAUDE.md

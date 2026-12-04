@@ -84,6 +84,15 @@ python run.py                         # Also plot cross-sections → slice_z.png
 
 Remove `rotatingZones` to mesh the same geometry without a rotating zone. The other examples (sliding mesh, cylindrical base mesh, boundary layers, rotor–stator) are listed in the [detailed guide](docs/en/guide.md#example-files).
 
+### Templates and AI agents
+
+```bash
+cutmesh templates                                   # list the templates (internal/external flow, MRF, AMI, regions, cylindrical base, layers)
+cutmesh init --template mrf -o mycase/meshDict.json # write a meshDict from one
+```
+
+For AI agents there are [`AGENTS.md`](AGENTS.md) (the workflow and what to do about each warning), the Agent Skill [`skills/cutmesh/SKILL.md`](skills/cutmesh/SKILL.md) and the documentation site's [`llms.txt`](https://mmer547.github.io/cutmesh/llms.txt) (see "Templates and AI agents" in the manual).
+
 ## Documentation
 
 | Topic | Where |

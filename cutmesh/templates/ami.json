@@ -1,0 +1,15 @@
+{
+  "//template": "ami: a rotating part with a sliding mesh (cyclicAMI): the rotor turns with the mesh (transient). Writes the two AMI patches and constant/dynamicMeshDict.",
+  "//files": "tank.stl: closed STL of the fluid with the rotating part cut out; solids such as walls, impeller, shaft.",
+  "//edit": "domain, baseCellSize, the solid names; rotatingZones[0].cylinder (clear of the walls), omega (rad/s); openfoam: com (openfoam.com) or org10 / org11 / org12 (openfoam.org).",
+  "domain": "tank.stl",
+  "baseCellSize": 0.0125,
+  "surfaceRefinement": {"default": 1, "impeller": 3},
+  "rotatingZones": [
+    {"name": "rotor", "cylinder": {"point1": [0, 0, 0.06], "point2": [0, 0, 0.14], "radius": 0.07},
+     "surfaceLevel": 2, "volumeLevel": 2, "omega": 31.416, "ami": true}
+  ],
+  "openfoam": "com",
+  "meshQuality": {"maxNonOrtho": 65, "maxSkewness": 4, "onViolation": "warn"},
+  "case": "case"
+}

@@ -6,6 +6,15 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 
 **サブコマンドと JSON の結果。** `cutmesh mesh`・`validate`・`check`・`schema` のサブコマンドを加えました（[#68](https://github.com/mmer547/cutmesh/issues/68)）。`validate` はメッシュを作らずに meshDict・STL（読み込みと修復）・名前・細分化のレベルを検査し、セル数の下限を見積もります。`check` は書き出したメッシュを検査します（checkMesh と同様の値、meshDict を渡すと `meshQuality` の基準とリーク検査も）。`schema` は meshDict の JSON スキーマを出します。`--json` を付けると、結果（セル数・パッチ・ゾーン・品質・リーク検査・体積・警告・エラー・段階ごとの時間）を 1 つの JSON として標準出力に出し、ログは標準エラー出力に回します。`cutmesh mesh` は同じ内容を `CASE/cutmesh_report.json` にも書きます（`--no-report` で書かない）。警告には文面が変わっても変わらないコード（`leak.throughWall` など 25 種）と対処のヒントを付け、meshDict のエラーにはキーの位置（`surfaceRefinement.default` など）を付けます。スクリプトや AI エージェントが結果を読んで直すための入口です。これまでの `cutmesh meshDict.json` は `cutmesh mesh meshDict.json` と同じ意味で使えます。
 
+**ひな形と AI エージェント向けのファイル。** `cutmesh templates` でひな形の一覧を出し、`cutmesh init --template NAME -o meshDict.json` でひな形から meshDict を作れるようにしました（[#68](https://github.com/mmer547/cutmesh/issues/68)）。
+- ひな形は 7 種類で、パッケージに同梱しています: 内部流れ、境界層つきの内部流れ、外部流れ、MRF、スライディングメッシュ（AMI）、円筒ベース、名前付き領域（共役熱伝達）。
+- 各ひな形には、読む STL とその solid、書き換える項目を書いています。そのままでメッシュが作れること（警告なし、品質基準・リーク検査に合格）をテストで確かめます。
+- AI エージェント向けに、次の 3 つを加えました。
+  - リポジトリ直下の `AGENTS.md`: できること・できないこと、手順（ひな形 → `validate` → `mesh` → `check` → 直す）、警告のコードと直し方の表
+  - Agent Skill の `skills/cutmesh/SKILL.md`: 同じ手順をスキルにしたもの
+  - ドキュメントサイトの `llms.txt`: 概要と各ページへの案内
+- 警告のコードの表は `cutmesh/report.py` から作り、ずれないことをテストで確かめます。
+
 **全項目のひな形。** `examples/all_options/meshDict.json`（コメント日本語）と `meshDict.en.json`（英語）に meshDict の全項目を書きました。値は既定値で、各キーの前にスキーマの説明のコメントがあります。既定で使わない機能（`addLayers`・`rotatingZones`・`regions`・`refinementRegions`・`meshQuality`・`decompose`・`baseMesh`・`externalFlow` など）には、全部の項目を書いた例が付いています。STL とセル寸法を書き換えればそのまま使え、例の値をキーに写せばその機能が有効になります。ファイルはスキーマから `make_meshdict.py` で作り、スキーマとずれていないこと・全部の例が検査を通ることをテストで確かめます。
 
 **終了コードの変更。** 0 = 成功、1 = 入力の誤り（meshDict・STL・ファイル・コマンドの引数）、2 = メッシュが品質の基準を満たさない（`meshQuality` の `onViolation: "error"`。メッシュは書く）、3 = その他の失敗、にそろえました。1.x では引数の誤りが 2、品質の基準によるエラーが 1 でした。終了コードで分岐しているスクリプトは見直してください。meshDict のキーとメッシュは変わりません。

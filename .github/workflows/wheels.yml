@@ -61,6 +61,9 @@ jobs:
           fi
           cutmesh --version
           cutmesh meshDict.json -case case_wheel
+          cutmesh templates
+          cutmesh init --template mrf -o case_init/meshDict.json
+          python -c "import json; json.load(open('case_init/meshDict.json'))"
 
       - uses: actions/upload-artifact@v4
         with:

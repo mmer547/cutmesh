@@ -1,0 +1,13 @@
+{
+  "//template": "boundary_layers: internal flow with prism layers on the walls (wall functions or resolved near-wall flow).",
+  "//files": "model.stl: closed STL of the fluid; one solid per patch (here inlet, outlet, walls).",
+  "//edit": "domain, baseCellSize, the solid names; addLayers.patches, nLayers and the thickness (finalLayerThickness relative to the local cell, or firstLayerThickness).",
+  "domain": "model.stl",
+  "baseCellSize": 0.01,
+  "patchTypes": {"inlet": "patch", "outlet": "patch", "walls": "wall"},
+  "surfaceRefinement": {"default": 1},
+  "addLayers": {"patches": ["walls"], "nLayers": 3, "expansionRatio": 1.2, "finalLayerThickness": 0.3},
+  "meshQuality": {"maxNonOrtho": 65, "maxSkewness": 4, "relaxed": {"maxNonOrtho": 75, "maxSkewness": 6},
+                  "onViolation": "warn"},
+  "case": "case"
+}

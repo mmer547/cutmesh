@@ -1,0 +1,15 @@
+{
+  "//template": "cylindrical_base: a round vessel meshed on a cylindrical base mesh about its axis (cells follow the round wall), here with an MRF rotor.",
+  "//files": "tank.stl: closed STL of the fluid with the rotating part cut out; solids such as walls, impeller, shaft.",
+  "//edit": "domain, baseCellSize, the solid names; baseMesh.origin and axis (the vessel's axis), nz (cells along the axis); the rotating zone as in the mrf template.",
+  "domain": "tank.stl",
+  "baseCellSize": 0.0125,
+  "baseMesh": {"type": "cylindrical", "origin": [0, 0, 0], "axis": [0, 0, 1], "nz": 24},
+  "surfaceRefinement": {"default": 1, "impeller": 3},
+  "rotatingZones": [
+    {"name": "rotor", "cylinder": {"point1": [0, 0, 0.06], "point2": [0, 0, 0.14], "radius": 0.07},
+     "surfaceLevel": 2, "volumeLevel": 2, "omega": 31.416}
+  ],
+  "meshQuality": {"maxNonOrtho": 65, "maxSkewness": 4, "onViolation": "warn"},
+  "case": "case"
+}
