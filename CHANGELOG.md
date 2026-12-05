@@ -2,6 +2,16 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## v2.0.1 (2026-12-05)
+
+**JSON の結果の修正。** v2.0.0 の `--json` の結果と `cutmesh_report.json` の不具合を直しました。
+- meshDict のエラーのキーの位置（`errors[].path`）: 名前付きの回転域・領域や必須のキーの欠けでは、途中までしか出ていませんでした（`rotatingZones[0] ('r').cylinder: radius is required` が `rotatingZones[0]`）。今は `rotatingZones[0].cylinder.radius` のように末端のキーまで出します（`AGENTS.md` の例のとおり）。meshDict が JSON として読めない場合のファイル名や、「give domain or externalFlow, not both」の `give` のように、キーでない語を位置にしていたのも直しました（`null` にします）。
+- `externalFlow` に必要な manifold3d がない場合のエラーは、コード `dependency.missing` と、入れ方を示すヒントにしました（これまでは STL の誤りのヒントでした）。
+- 数値が NaN や無限大の場合は `null` にして、どの JSON の読み手でも読める結果にしました。
+- 結果の組み立てや書き込みに失敗しても、元のエラーを隠したり、書けたメッシュを失敗扱いにしたりしないようにしました。
+
+メッシュと meshDict のキーは変わりません。v1.5.1 と v2.0.0 のリリースの wheel で全部の例を作り、メッシュがバイト単位で同じことも確かめました。
+
 ## v2.0.0 (2026-12-04)
 
 **サブコマンドと JSON の結果。** `cutmesh mesh`・`validate`・`check`・`schema` のサブコマンドを加えました（[#68](https://github.com/mmer547/cutmesh/issues/68)）。`validate` はメッシュを作らずに meshDict・STL（読み込みと修復）・名前・細分化のレベルを検査し、セル数の下限を見積もります。`check` は書き出したメッシュを検査します（checkMesh と同様の値、meshDict を渡すと `meshQuality` の基準とリーク検査も）。`schema` は meshDict の JSON スキーマを出します。`--json` を付けると、結果（セル数・パッチ・ゾーン・品質・リーク検査・体積・警告・エラー・段階ごとの時間）を 1 つの JSON として標準出力に出し、ログは標準エラー出力に回します。`cutmesh mesh` は同じ内容を `CASE/cutmesh_report.json` にも書きます（`--no-report` で書かない）。警告には文面が変わっても変わらないコード（`leak.throughWall` など 25 種）と対処のヒントを付け、meshDict のエラーにはキーの位置（`surfaceRefinement.default` など）を付けます。スクリプトや AI エージェントが結果を読んで直すための入口です。これまでの `cutmesh meshDict.json` は `cutmesh mesh meshDict.json` と同じ意味で使えます。
@@ -85,7 +95,7 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 
 ## v1.0.1 (2026-11-28)
 
-**不具合の修正。** v1.0.0 の点検で見つかった不具合を直しました（[#68](https://github.com/mmer547/cutmesh/issues/68)）。
+**不具合の修正。** v1.0.0 の点検で見つかった不具合を直しました。
 スライディングメッシュで作ったケースを MRF の設定で作り直すと、前回の `constant/dynamicMeshDict` が残り、ゾーンがメッシュの回転と MRF の両方で回っていました。cutmesh が書いた `dynamicMeshDict` と `MRFProperties` は、そのメッシュに該当するゾーンがなければ消します（自分で書いたファイルは消さずに警告します）。
 `addLayers` の `relativeSizes: false`（厚さを絶対値で指定）では、`minThickness` の既定値 0.05 が 5 cm と読まれて層がまったく付きませんでした。省いたときは局所セル寸法の 0.05 倍にします。**このケースだけメッシュが変わります。**
 `addLayers` と `baseMesh` の値の大半を入力チェックが見ておらず、不正な値でトレースバックや無限ループ、メモリの使い果たしになっていました。スキーマ（仕様）に沿って調べ、項目名つきのエラーで止めます。スキーマが不正とする値（数値を文字列で書いたものなど）は、たまたま動いていたものもエラーになります。`baseMesh.maxSizeRatio` は 1 より大きい値にしてください（1 以下は終わりませんでした）。

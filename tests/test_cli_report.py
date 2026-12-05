@@ -106,6 +106,48 @@ class CLI(unittest.TestCase):
         self.assertEqual(self.cli("validate")[0], 1)
         self.assertEqual(self.cli("schema", "--lang", "fr")[0], 1)
 
+    def test_error_paths(self):
+        """the key a meshDict problem names (and none for a file name or a sentence)"""
+        p = self.meshdict("m3.json", rotatingZones=[{"name": "r", "cylinder": {"point1": [0, 0, 0],
+                                                                                 "point2": [0, 0, 1]}}],
+                          decompose={})
+        rc, rep, _ = self.cli_json("validate", p)
+        self.assertEqual(rc, 1)
+        self.assertEqual(sorted(e["path"] for e in rep["errors"]),
+                         ["decompose.n", "rotatingZones[0].cylinder.radius"])
+        bad = os.path.join(self.d, "bad.json")
+        with open(bad, "w") as f:
+            f.write('{"domain": "box.stl",')
+        rc, rep, _ = self.cli_json("validate", bad)
+        self.assertEqual(rc, 1)
+        self.assertEqual([e["path"] for e in rep["errors"]], [None])
+        for problem, path in (("give domain or externalFlow, not both", None),
+                              ("meshDict: 2 problem(s)", None),
+                              ("baseCellSize is required", "baseCellSize"),
+                              ("regions[1] ('heater'): name must be a name of letters", "regions[1].name"),
+                              ("refinementRegions[0]: level is required", "refinementRegions[0].level"),
+                              ("patchTypes.walls must be a patch type name", "patchTypes.walls")):
+            self.assertEqual(report.error_path(problem), path, problem)
+
+    def test_missing_package(self):
+        from cutmesh.geometry import STLError
+        e = STLError("externalFlow (a box with bodies taken out) needs the package manifold3d:"
+                     " pip install manifold3d")
+        rep = report.build("validate", [], exc=e)
+        self.assertEqual(rep["exitCode"], report.EXIT_INPUT)
+        self.assertEqual(rep["errors"][0]["code"], "dependency.missing")
+        self.assertEqual(rep["errors"][0]["hint"], "Install the package: pip install manifold3d.")
+
+    def test_report_is_strict_json(self):
+        """NaN and infinities become null: the report is JSON that every parser reads"""
+        import numpy as np
+        text = report.dumps({"a": float("nan"), "b": [np.float64("inf"), 1.5], "c": np.array([2.0, -np.inf])})
+
+        def no_constants(c):
+            raise ValueError(c)
+        self.assertEqual(json.loads(text, parse_constant=no_constants),
+                         {"a": None, "b": [None, 1.5], "c": [2.0, None]})
+
     def test_validate(self):
         p = self.meshdict(surfaceRefinement={"walls": 1})
         rc, rep, err = self.cli_json("validate", p)

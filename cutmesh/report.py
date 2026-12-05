@@ -109,6 +109,22 @@ def warnings_of(lines):
 
 
 _PATH = re.compile(r"([A-Za-z_]\w*(?:\[\d+\])?(?:\.[A-Za-z_]\w*(?:\[\d+\])?)*)")
+_REQUIRED = re.compile(r":\s+([A-Za-z_]\w*)(?: \([^)]*\))? (?:is required|must )")
+
+
+def error_path(problem):
+    """the meshDict key a problem of validate_config names, as "rotatingZones[0].cylinder.radius";
+    None when it names none (a file name, a sentence about two keys)"""
+    from .schema import meshdict_schema
+    p = re.sub(r" \('[^']*'\)", "", problem)          # rotatingZones[0] ('rotor').cylinder
+    m = _PATH.match(p)
+    if not m:
+        return None
+    path = m.group(1)
+    if re.split(r"[.\[]", path)[0] not in meshdict_schema()["properties"]:
+        return None
+    r = _REQUIRED.match(p[m.end():])                   # "...cylinder: radius is required"
+    return path + "." + r.group(1) if r else path
 
 
 def errors_of(exc):
@@ -118,8 +134,7 @@ def errors_of(exc):
     if isinstance(exc, ConfigError):
         out = []
         for p in exc.problems:
-            m = _PATH.match(p)
-            path = m.group(1) if m and m.group(1) != "meshDict" else None
+            path = error_path(p)
             if "did you mean" in p:
                 hint = p[p.index("did you mean"):].strip(" ()?") + "?"
             else:
@@ -127,6 +142,9 @@ def errors_of(exc):
                         " they take.")
             out.append({"code": "meshDict.invalid", "path": path, "message": p, "hint": hint})
         return out
+    if isinstance(exc, STLError) and "pip install" in str(exc):     # externalFlow without manifold3d
+        return [{"code": "dependency.missing", "path": None, "message": str(exc),
+                 "hint": "Install the package: " + str(exc)[str(exc).index("pip install"):].strip() + "."}]
     if isinstance(exc, STLError):
         return [{"code": "stl.invalid", "path": None, "message": str(exc),
                  "hint": "Check the STL file: it must be a closed surface of triangles (ASCII or binary)."}]
@@ -218,7 +236,22 @@ def build(command, lines, *, R=None, case=None, exc=None, seconds=None, extra=No
 
 def dumps(rep, ascii=False):
     """ascii True: non-ASCII characters escaped (stdout on a console that cannot print them)"""
-    return json.dumps(rep, indent=1, ensure_ascii=ascii, default=_default) + "\n"
+    return json.dumps(_finite(rep), indent=1, ensure_ascii=ascii, default=_default, allow_nan=False) + "\n"
+
+
+def _finite(v):
+    """NaN and infinities as null (they are not JSON)"""
+    import math
+    import numpy as np
+    if isinstance(v, dict):
+        return {k: _finite(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_finite(x) for x in v]
+    if isinstance(v, np.ndarray):
+        return _finite(v.tolist())
+    if isinstance(v, (float, np.floating)) and not math.isfinite(v):
+        return None
+    return v
 
 
 def _default(o):

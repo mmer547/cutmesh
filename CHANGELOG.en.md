@@ -2,6 +2,16 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.0.1 (2026-12-05)
+
+**JSON result fixes.** Fixes to the `--json` result and `cutmesh_report.json` of v2.0.0.
+- The position of the key in meshDict errors (`errors[].path`) stopped short for named rotating zones and regions and for missing required keys (`rotatingZones[0] ('r').cylinder: radius is required` gave `rotatingZones[0]`). It now names the key itself, such as `rotatingZones[0].cylinder.radius` (as the example in `AGENTS.md`). Words that are not keys, such as the file name of a meshDict that is not valid JSON or the `give` of "give domain or externalFlow, not both", are no longer taken as the position (it is `null`).
+- When `externalFlow` lacks the package manifold3d, the error has the code `dependency.missing` and a hint how to install it (it had the hint for a wrong STL).
+- NaN and infinite numbers are written as `null`, so that every JSON reader reads the result.
+- A failure to build or write the result no longer hides the original error, nor turns a written mesh into a failure.
+
+Meshes and meshDict keys do not change. All the examples, meshed with the release wheels of v1.5.1 and v2.0.0, give byte-identical meshes.
+
 ## v2.0.0 (2026-12-04)
 
 **Subcommands and a JSON result.** New subcommands `cutmesh mesh`, `validate`, `check` and `schema` ([#68](https://github.com/mmer547/cutmesh/issues/68)). `validate` checks the meshDict, the STL files (reading and repair), the names and the refinement levels without meshing, and estimates a lower bound of the cell count. `check` checks a written mesh (checkMesh-like figures; with a meshDict also its `meshQuality` criteria and the leak check). `schema` prints the JSON schema of the meshDict. With `--json`, the result (cell counts, patches, zones, quality, leak check, volume, warnings, errors, time per stage) is printed as one JSON object on stdout and the log goes to stderr. `cutmesh mesh` also writes it to `CASE/cutmesh_report.json` (`--no-report`: not). Warnings carry a code that does not change with the log text (25 codes such as `leak.throughWall`) and a hint how to act on them; meshDict errors carry the position of the key (such as `surfaceRefinement.default`). This is the entry point for scripts and AI agents that read the result and fix the input. The old form `cutmesh meshDict.json` means the same as `cutmesh mesh meshDict.json`.
