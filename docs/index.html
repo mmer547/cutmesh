@@ -40,6 +40,8 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-05">2026-12-05</time><span class="ver">v2.0.1</span>
+    <p><strong>JSON の結果の修正。</strong>meshDict のエラーのキーの位置（<code>errors[].path</code>）を、名前付きの回転域・領域や必須のキーの欠けでも末端のキーまで出すようにしました（<code>rotatingZones[0].cylinder.radius</code> など）。キーでない語を位置にしないこと、manifold3d がない場合のヒント、NaN・無限大を <code>null</code> にすること、結果の書き込みの失敗で元のエラーを隠さないことも直しました。メッシュと meshDict のキーは変わりません。</p></li>
   <li><time datetime="2026-12-04">2026-12-04</time><span class="ver">v2.0.0</span>
     <p><strong>AI エージェントとスクリプトのための入口。</strong><code>cutmesh mesh</code>・<code>validate</code>・<code>check</code>・<code>schema</code>・<code>templates</code>・<code>init</code> のサブコマンドを加えました（<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>）。<code>--json</code> で結果（セル数・品質・リーク検査・体積・警告・エラー）を 1 つの JSON で出し、<code>cutmesh mesh</code> は <code>CASE/cutmesh_report.json</code> にも書きます。警告には文面が変わっても変わらないコード（25 種）と対処のヒントを、meshDict のエラーにはキーの位置を付けます。ひな形 7 種（<code>cutmesh init --template NAME</code>）、全項目を書いた <code>examples/all_options</code>、エージェント向けの <code>AGENTS.md</code>・Agent Skill・<code>llms.txt</code> を加え、攪拌槽・加熱ダクト・建物と <code>showcase</code> の 5 ケースで、エージェントが人の手なしに品質基準を満たすメッシュまで進めることを確かめました（<code>benchmark/agent_check/</code>）。
     <strong>終了コードを変えました</strong>（0 成功、1 入力の誤り、2 品質の基準を満たさない、3 その他）。終了コードで分岐しているスクリプトは見直してください。meshDict のキーとメッシュは変わりません。</p></li>

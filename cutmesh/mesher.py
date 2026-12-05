@@ -4216,16 +4216,19 @@ def run(config_path, case_dir=None, log=print, check=True, report=True):
         R = ctx.get("R")
         if isinstance(e, MeshQualityError):
             e.result = R
-        e.report = rpt.build("mesh", lines, R=R, case=ctx["case"], exc=e, seconds=time.time() - t0)
-        if report and ctx["case"] and os.path.isdir(ctx["case"]):
-            try:
+        try:                             # never hide the error behind one of the report
+            e.report = rpt.build("mesh", lines, R=R, case=ctx["case"], exc=e, seconds=time.time() - t0)
+            if report and ctx["case"] and os.path.isdir(ctx["case"]):
                 rpt.write(ctx["case"], e.report)
-            except OSError:
-                pass
+        except Exception as e2:          # noqa: BLE001
+            log(f"note: the JSON report was not written ({type(e2).__name__}: {e2})")
         raise
     R["report"] = rpt.build("mesh", lines, R=R, case=ctx["case"], seconds=time.time() - t0)
     if report:
-        rpt.write(ctx["case"], R["report"])
+        try:
+            rpt.write(ctx["case"], R["report"])
+        except OSError as e:             # the mesh is written: keep it a success
+            log(f"note: {os.path.join(ctx['case'], rpt.REPORT_FILE)} was not written ({e})")
     return R
 
 
