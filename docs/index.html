@@ -40,6 +40,9 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-04">2026-12-04</time><span class="ver">v2.0.0</span>
+    <p><strong>AI エージェントとスクリプトのための入口。</strong><code>cutmesh mesh</code>・<code>validate</code>・<code>check</code>・<code>schema</code>・<code>templates</code>・<code>init</code> のサブコマンドを加えました（<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>）。<code>--json</code> で結果（セル数・品質・リーク検査・体積・警告・エラー）を 1 つの JSON で出し、<code>cutmesh mesh</code> は <code>CASE/cutmesh_report.json</code> にも書きます。警告には文面が変わっても変わらないコード（25 種）と対処のヒントを、meshDict のエラーにはキーの位置を付けます。ひな形 7 種（<code>cutmesh init --template NAME</code>）、全項目を書いた <code>examples/all_options</code>、エージェント向けの <code>AGENTS.md</code>・Agent Skill・<code>llms.txt</code> を加え、攪拌槽・加熱ダクト・建物と <code>showcase</code> の 5 ケースで、エージェントが人の手なしに品質基準を満たすメッシュまで進めることを確かめました（<code>benchmark/agent_check/</code>）。
+    <strong>終了コードを変えました</strong>（0 成功、1 入力の誤り、2 品質の基準を満たさない、3 その他）。終了コードで分岐しているスクリプトは見直してください。meshDict のキーとメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-03">2026-12-03</time><span class="ver">v1.5.1</span>
     <p><strong>薄い壁の漏れの修正、領域と MRF の併用。</strong>直交格子で、厚さが半セル程度以下の曲がった壁を越えて両側の流体がつながり、表面を 1 段細かくした場合はリーク検査も警告しないことがあったのを直しました（<a href="https://github.com/mmer547/cutmesh/issues/91">#91</a>）。頂点がすべて STL 上にあるセルは中心で流体・固体を決め、壁の両側に流体の角があるセルは <code>fillThinWalls</code> で分割し、リーク検査は壁を埋めたセルをまたぐ線も調べます。合成形状と例のメッシュは変わりません。
     <code>regions</code> と MRF の <code>rotatingZones</code> を一緒に使えるようにしました（<a href="https://github.com/mmer547/cutmesh/issues/81">#81</a>。領域は <code>regionZones</code> に書き、<code>splitMeshRegions -cellZonesFileOnly regionZones</code> で分けると回転域は流体の領域のセルゾーンとして残ります）。円筒ベースで必要な細分化の目安をマニュアルに書き（<a href="https://github.com/mmer547/cutmesh/issues/84">#84</a>）、攪拌槽の翼端隙間と軸トルクのベンチマーク <code>benchmark/stirred_tank_bench.py</code> を加えました（最も細かい格子とのトルクの差 −2.9%・−1.7%・−0.3%）。回転域と領域を一緒に使わない meshDict のメッシュは、#91 の修正を除いて変わりません。</p></li>

@@ -2,7 +2,7 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
-## 未リリース（v2.0.0）
+## v2.0.0 (2026-12-04)
 
 **サブコマンドと JSON の結果。** `cutmesh mesh`・`validate`・`check`・`schema` のサブコマンドを加えました（[#68](https://github.com/mmer547/cutmesh/issues/68)）。`validate` はメッシュを作らずに meshDict・STL（読み込みと修復）・名前・細分化のレベルを検査し、セル数の下限を見積もります。`check` は書き出したメッシュを検査します（checkMesh と同様の値、meshDict を渡すと `meshQuality` の基準とリーク検査も）。`schema` は meshDict の JSON スキーマを出します。`--json` を付けると、結果（セル数・パッチ・ゾーン・品質・リーク検査・体積・警告・エラー・段階ごとの時間）を 1 つの JSON として標準出力に出し、ログは標準エラー出力に回します。`cutmesh mesh` は同じ内容を `CASE/cutmesh_report.json` にも書きます（`--no-report` で書かない）。警告には文面が変わっても変わらないコード（`leak.throughWall` など 25 種）と対処のヒントを付け、meshDict のエラーにはキーの位置（`surfaceRefinement.default` など）を付けます。スクリプトや AI エージェントが結果を読んで直すための入口です。これまでの `cutmesh meshDict.json` は `cutmesh mesh meshDict.json` と同じ意味で使えます。
 
@@ -17,7 +17,9 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 
 **全項目のひな形。** `examples/all_options/meshDict.json`（コメント日本語）と `meshDict.en.json`（英語）に meshDict の全項目を書きました。値は既定値で、各キーの前にスキーマの説明のコメントがあります。既定で使わない機能（`addLayers`・`rotatingZones`・`regions`・`refinementRegions`・`meshQuality`・`decompose`・`baseMesh`・`externalFlow` など）には、全部の項目を書いた例が付いています。STL とセル寸法を書き換えればそのまま使え、例の値をキーに写せばその機能が有効になります。ファイルはスキーマから `make_meshdict.py` で作り、スキーマとずれていないこと・全部の例が検査を通ることをテストで確かめます。
 
-**終了コードの変更。** 0 = 成功、1 = 入力の誤り（meshDict・STL・ファイル・コマンドの引数）、2 = メッシュが品質の基準を満たさない（`meshQuality` の `onViolation: "error"`。メッシュは書く）、3 = その他の失敗、にそろえました。1.x では引数の誤りが 2、品質の基準によるエラーが 1 でした。終了コードで分岐しているスクリプトは見直してください。meshDict のキーとメッシュは変わりません。
+**終了コードの変更。** 0 = 成功、1 = 入力の誤り（meshDict・STL・ファイル・コマンドの引数）、2 = メッシュが品質の基準を満たさない（`meshQuality` の `onViolation: "error"`。メッシュは書く）、3 = その他の失敗、にそろえました。1.x では引数の誤りが 2、品質の基準によるエラーが 1 でした。終了コードで分岐しているスクリプトは見直してください。meshDict のキーとメッシュは変わりません。テストの meshDict の仕様の一覧に 2.0 のもの（`tests/data/meshdict_2.0.json`）を加え、1.0 のものと両方を確かめます。
+
+**AI エージェントでの確認。** 攪拌槽（MRF）・加熱ダクト（共役熱伝達）・建物（外部流れ）の例と、`showcase` の曲がり管（プリズム層）・ピンフィンの 5 ケースで、AI エージェントに目的・STL・`AGENTS.md` だけを渡し、人が手を入れずにメッシュを作らせました（[#68](https://github.com/mmer547/cutmesh/issues/68)）。5 ケースとも、警告なし・負の体積なし・maxNonOrth < 70・maxSkewness < 4・リークなし・`meshQuality` に合格まで進み、メッシュの実行は 4 ケースで 1 回、1 ケースで 2 回でした（13 万〜91 万セル）。指示文、エージェントの meshDict と答え、それを作り直して基準を確かめる `check.py` を `benchmark/agent_check/` に置きました。
 
 ## v1.5.1 (2026-12-03)
 

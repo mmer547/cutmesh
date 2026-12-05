@@ -1,0 +1,23 @@
+{
+ "meshRuns": 1,
+ "cells": 637707,
+ "maxNonOrth": 63.95,
+ "maxSkewness": 2.0,
+ "nNegVol": 0,
+ "leakLines": 0,
+ "fluidRegions": 1,
+ "warnings": [],
+ "status": "ok",
+ "steps": [
+  "Wrote the internal_flow template with cutmesh init.",
+  "Measured the STL. The duct is 1.4 x 0.5 x 0.15. There are 13 staggered pins of radius 0.04, running the full height, in the region x 0.31-0.99. The smallest gaps are 0.06 between a pin and a side wall, 0.07 between pins in the same column, and about 0.088 between pins on a diagonal.",
+  "Set domain to pin_fins.stl. Set patchTypes to inlet/outlet patch and walls/pins wall.",
+  "Set baseCellSize to 0.01, about 1/15 of the duct height, which gives 6 cells across the smallest gap at level 0.",
+  "Added a level-1 refinementRegions box over the pin bank (x 0.24-1.06, full width and height). This gives a cell size of 0.005 there: at least 12 cells across every gap and 30 cells over the height.",
+  "Set surfaceRefinement to level 2 on pins (0.0025, about 100 cells around each pin) to resolve the curved pin walls and the flow next to them. Left the duct walls at level 0.",
+  "Set autoGapRefinement to cellsAcross 8, maxLevel 2, so that any narrow gap gets at least 8 cells across.",
+  "Kept meshQuality at maxNonOrtho 65 and maxSkewness 4 with onViolation warn.",
+  "Ran validate: no errors or warnings, lower bound of about 327k cells. Ran mesh once: status ok and every criterion met, so no further changes were needed."
+ ],
+ "notes": "The mesh has 1 fluid region, so all the gaps between pins and between pins and walls stayed open. They are resolved with 12 to 24 cells across. Mesh volume matches the STL volume to within 0.01%, and the leak check found no leak. maxNonOrth is 64.0: under the meshQuality limit of 65 and under checkMesh's 70. The stricter face-triangle tet-decomposition test fails on 21 cells; the standard checkMesh face-pyramid test reports 0 bad cells. The log and stdout report of the run are kept in the working directory as mesh1.log and report1.json, and the case report is case/cutmesh_report.json. Boundary conditions and solver settings are not set up."
+}

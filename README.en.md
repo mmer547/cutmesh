@@ -91,7 +91,7 @@ cutmesh templates                                   # list the templates (intern
 cutmesh init --template mrf -o mycase/meshDict.json # write a meshDict from one
 ```
 
-For AI agents there are [`AGENTS.md`](AGENTS.md) (the workflow and what to do about each warning), the Agent Skill [`skills/cutmesh/SKILL.md`](skills/cutmesh/SKILL.md) and the documentation site's [`llms.txt`](https://mmer547.github.io/cutmesh/llms.txt) (see "Templates and AI agents" in the manual).
+For AI agents there are [`AGENTS.md`](AGENTS.md) (the workflow and what to do about each warning), the Agent Skill [`skills/cutmesh/SKILL.md`](skills/cutmesh/SKILL.md) and the documentation site's [`llms.txt`](https://mmer547.github.io/cutmesh/llms.txt) (see "Templates and AI agents" in the manual). [`benchmark/agent_check/`](benchmark/agent_check/README.md) records five cases (stirred tank, heated duct, buildings and two more) in which an agent read only these and reached a mesh that meets the quality criteria.
 
 ## Documentation
 
@@ -102,7 +102,7 @@ For AI agents there are [`AGENTS.md`](AGENTS.md) (the workflow and what to do ab
 | Examples and mesh images | [Examples](https://mmer547.github.io/cutmesh/en/examples.html) |
 | Details: example files, the meshDict table, each feature in depth, Rust acceleration and export format, the algorithm, validation results, diagnostic tools, input checks and STL repair, known limitations | [Detailed guide](docs/en/guide.md) |
 | Changes by version | [CHANGELOG](CHANGELOG.en.md), [Releases](https://github.com/mmer547/cutmesh/releases) |
-| meshDict compatibility: no keys removed, renamed, or given a new meaning within 1.x | [Manual: meshDict compatibility](https://mmer547.github.io/cutmesh/en/manual.html#compat) |
+| meshDict compatibility: no keys removed, renamed, or given a new meaning within a major version (2.0 kept every 1.x key) | [Manual: meshDict compatibility](https://mmer547.github.io/cutmesh/en/manual.html#compat) |
 | Benchmarks and the quality gate | [`benchmark/README.md`](benchmark/README.md) |
 | Plans | [Issue #68](https://github.com/mmer547/cutmesh/issues/68) |
 

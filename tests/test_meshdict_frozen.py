@@ -1,5 +1,6 @@
-"""The meshDict specification of cutmesh 1.0 is frozen (the manual's "meshDict compatibility"):
-every key path of tests/data/meshdict_1.0.json must stay in the schema (cutmesh/schema.py)
+"""The meshDict specification is frozen at each major version (the manual's "meshDict
+compatibility"): every key path of the snapshots tests/data/meshdict_1.0.json and
+meshdict_2.0.json (2.0 removed no key, so a 1.x meshDict reads the same) must stay in the schema (cutmesh/schema.py)
 with the same types (or more), the same allowed values (or more), bounds that are the same or
 looser, no new restriction (an enum, a bound, a closed object, any other validation
 keyword) and no new required key.  Restrictions may be dropped.  A new sub-schema counts as
@@ -12,7 +13,7 @@ config.DEPRECATED_KEYS.  Paths: "a/b" a property, "a/[]" the items of an array, 
 values of a map (additionalProperties), "a/{pattern}" those of patternProperties,
 "a/oneOf0" an alternative; "~" and "/" in a name are written "~0" and "~1" (JSON pointer).
 
-    python tests/test_meshdict_frozen.py --write    # write the snapshot (only at a major version)
+    python tests/test_meshdict_frozen.py --write    # write meshdict_<major>.0.json (only at a major version)
 """
 import json
 import os
@@ -25,7 +26,9 @@ sys.path.insert(0, ROOT)
 
 from cutmesh import config, schema  # noqa: E402
 
-SNAPSHOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "meshdict_1.0.json")
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+SNAPSHOTS = [os.path.join(DATA, "meshdict_1.0.json"), os.path.join(DATA, "meshdict_2.0.json")]
+SNAPSHOT = SNAPSHOTS[-1]                  # the one of the current major version
 
 
 # validation keywords the comparison does not interpret: a new one, or a changed value, counts
@@ -197,10 +200,11 @@ def problems(frozen, now):
 
 class FrozenMeshDict(unittest.TestCase):
     def test_nothing_removed_or_narrowed(self):
-        with open(SNAPSHOT, encoding="utf-8") as f:
-            frozen = json.load(f)["keys"]
-        bad = problems(frozen, spec())
-        self.assertFalse(bad, "\n".join(f"{p}: {w}" for p, w in bad))
+        for path in SNAPSHOTS:
+            with self.subTest(snapshot=os.path.basename(path)), open(path, encoding="utf-8") as f:
+                frozen = json.load(f)["keys"]
+                bad = problems(frozen, spec())
+                self.assertFalse(bad, "\n".join(f"{p}: {w}" for p, w in bad))
 
     def test_the_check_sees_narrowing(self):
         e = {"type": ["integer"], "lower": [0, False], "maxItems": 3}
@@ -309,9 +313,10 @@ class FrozenMeshDict(unittest.TestCase):
 if __name__ == "__main__":
     if "--write" in sys.argv:
         from cutmesh import __version__
-        with open(SNAPSHOT, "w", encoding="utf-8") as f:
+        out = os.path.join(DATA, f"meshdict_{__version__.split('.')[0]}.0.json")
+        with open(out, "w", encoding="utf-8") as f:
             json.dump({"version": __version__, "keys": spec()}, f, indent=1, ensure_ascii=False)
             f.write("\n")
-        print(f"wrote {SNAPSHOT}")
+        print(f"wrote {out}")
     else:
         unittest.main()

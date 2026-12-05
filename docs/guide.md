@@ -56,7 +56,7 @@
 | `exactFeatureCut` | 凸の鋭角エッジの近くのセルを、STL の平面で直接切る（下記「アルゴリズム」4）。格子に沿わないエッジがギザギザにならない。`featureCaps` が `"domain"`/`"both"` のときだけ働く | true |
 | `patchTypes` | パッチ名→タイプ（`wall`,`patch`,…） | 全て `wall` |
 | `rotatingZones` | 回転ゾーンのリスト（下記「回転ゾーン」）。省略時はゾーンなし | `[]` |
-| `regions` | 名前付き領域（固体・ヒーター）`[{"name", "stl" / "cylinder" / "box", "type": "solid" / "fluid", "surfaceLevel", "volumeLevel"}]`。メッシュは境界面に沿い、各領域と残り（`defaultRegion`）がセルゾーン、界面が `名前_interface` のフェイスゾーン、`constant/regionProperties` も書く（`splitMeshRegions -cellZonesOnly` で分割）。MRF の `rotatingZones` は既定の領域（流体）の中に置ける（領域は `constant/polyMesh/regionZones` に書き、`splitMeshRegions -cellZonesFileOnly regionZones` で分割。回転域は分割後も流体のセルゾーン。未リリース）。AMI とは併用不可。v1.3.0 から | `[]` |
+| `regions` | 名前付き領域（固体・ヒーター）`[{"name", "stl" / "cylinder" / "box", "type": "solid" / "fluid", "surfaceLevel", "volumeLevel"}]`。メッシュは境界面に沿い、各領域と残り（`defaultRegion`）がセルゾーン、界面が `名前_interface` のフェイスゾーン、`constant/regionProperties` も書く（`splitMeshRegions -cellZonesOnly` で分割）。MRF の `rotatingZones` は既定の領域（流体）の中に置ける（領域は `constant/polyMesh/regionZones` に書き、`splitMeshRegions -cellZonesFileOnly regionZones` で分割。回転域は分割後も流体のセルゾーン。v1.5.1 から）。AMI とは併用不可。v1.3.0 から | `[]` |
 | `defaultRegion` | `regions` があるとき、どの領域にも入らないセルのセルゾーン名（流体） | `fluid` |
 | `defaultRegionType` | `defaultRegion` の種類（`regionProperties` に書く。固体の母材に流路を通すなら `solid`。v1.3.1 から） | `fluid` |
 | `writeRegionProperties` | `regions` があるとき `constant/regionProperties` を書く。cutmesh が書いたファイルだけを更新し、手で書いたファイルは残す（v1.3.1 から） | `true` |
@@ -470,8 +470,10 @@ STL が空・途中で切れている・頂点の行が壊れている・三角�
 ## meshDict の互換性
 
 - 版番号は `MAJOR.MINOR.PATCH`（`cutmesh --version`、ログの先頭）。
-- **1.x のあいだ、meshDict のキーは削除・改名・意味の変更をしない**。1.x のある版で書いた meshDict は、それ以降の 1.x でも
-  同じ意味で読める。仕様は `docs/meshdict.schema.json` とマニュアル。
+- **メジャー版のあいだ（2.x のあいだ）、meshDict のキーは削除・改名・意味の変更をしない**。ある版で書いた meshDict は、
+  同じメジャー版のそれ以降の版でも同じ意味で読める。2.0 で外したキー・意味を変えたキーはなく、1.x の meshDict は 2.x でも
+  同じ意味で読める。仕様は `docs/meshdict.schema.json` とマニュアル。1.0 と 2.0 のキーの一覧
+  （`tests/data/meshdict_1.0.json`・`meshdict_2.0.json`）を `tests/test_meshdict_frozen.py` が確かめる。
 - 新しいキーは追加することがある。既定値は、そのキーがなかったときと同じ動作になる値にする。
 - キーを廃止・改名するときは、古いキーを少なくとも 1 つのマイナー版のあいだ新しいキーとして読み、`WARNING: meshDict: ... is
   deprecated` を出す（`cutmesh/config.py` の `DEPRECATED_KEYS`）。古いキーを外すのは次のメジャー版。

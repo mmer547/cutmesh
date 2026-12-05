@@ -1,0 +1,24 @@
+{
+ "meshRuns": 1,
+ "cells": 134496,
+ "maxNonOrth": 39.98,
+ "maxSkewness": 1.76,
+ "nNegVol": 0,
+ "leakLines": 0,
+ "fluidRegions": 1,
+ "warnings": [],
+ "status": "ok",
+ "steps": [
+  "Read AGENTS.md. Checked duct.stl: a closed 1.4 x 0.4 x 0.4 m box with solids inlet, outlet and walls. There are no heater STLs, so the two heaters have to be described in the meshDict.",
+  "Wrote the meshDict from the regions_cht template (cutmesh init --template regions_cht).",
+  "Set domain to duct.stl, with patchTypes inlet=patch, outlet=patch, walls=wall.",
+  "Set baseCellSize to 0.02 m, which is 1/20 of the 0.4 m duct width. The duct surface is refined to level 1 (0.01 m).",
+  "Replaced the template's example regions with the two heaters. 'block' is a solid box from (0.32,0.12,0.13) to (0.58,0.29,0.27). 'rod' is a solid cylinder from (1.0,0.2,0.06) to (1.0,0.2,0.34) with radius 0.05. Both have surfaceLevel 2 (0.005 m cells), so the mesh follows their surfaces.",
+  "Named the rest of the mesh 'air' (defaultRegion, type fluid).",
+  "Kept meshQuality at maxNonOrtho 65 and maxSkewness 4 with onViolation warn. These limits are tighter than the 70 / 4 targets.",
+  "Ran cutmesh validate --json: no errors or warnings, lower-bound estimate 39,600 cells.",
+  "Ran cutmesh mesh --json once. The result was status ok, exit code 0 and no warnings. Every acceptance criterion passed on this first run, so no further changes were needed.",
+  "Ran cutmesh check --json on the written mesh: it confirms status ok, no warnings and no leak."
+ ],
+ "notes": "The mesh is one polyMesh with three cellZones: air 107,380 cells, block 18,004 and rod 9,112. It also has two faceZones, block_interface and rod_interface. Patches: inlet (patch, 1600 faces), outlet (patch, 1600 faces), walls (wall, 22400 faces). cutmesh wrote constant/regionProperties with fluid (air) and solid (block rod). Before running chtMultiRegionSimpleFoam, split the mesh with `splitMeshRegions -cellZonesOnly -overwrite`. This creates the solid-fluid interface patches; you then set up the boundary conditions, thermophysical properties (aluminium for block, stainless steel for rod) and solver settings yourself, since cutmesh does not do these. The total mesh volume matches the STL (0.224 m3), and the air is one connected region. I did not check the volume of each heater zone against its exact value (block 0.006188 m3, rod 0.002199 m3), because the polyMesh is written in binary. The meshDict uses inlet/outlet/walls as patch names; the block and rod surfaces are not STL patches but become interfaces after the split. The log is in mesh.log and the report in case/cutmesh_report.json."
+}

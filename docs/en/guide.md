@@ -56,7 +56,7 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `exactFeatureCut` | Cut cells near sharp convex edges directly with STL planes to keep off-grid edges straight. Works with `featureCaps` set to `"domain"` or `"both"`. See step 4 of [Algorithm](#algorithm). | true |
 | `patchTypes` | Patch name → type (`wall`, `patch`, etc.) | All `wall` |
 | `rotatingZones` | List of [rotating zones](#rotating-zones-rotatingzones-optional). Omit for a mesh without zones. | `[]` |
-| `regions` | Named regions (solids, heaters) `[{"name", "stl" / "cylinder" / "box", "type": "solid" / "fluid", "surfaceLevel", "volumeLevel"}]`. The mesh follows their surfaces; each region and the rest (`defaultRegion`) become cell zones, the interfaces the face zones `name_interface`, and `constant/regionProperties` is written (split with `splitMeshRegions -cellZonesOnly`). MRF `rotatingZones` may lie in the default region (a fluid): the regions are then written to `constant/polyMesh/regionZones` and split with `splitMeshRegions -cellZonesFileOnly regionZones`, and a rotating zone stays a cell zone of the fluid (unreleased). Not with AMI. Since v1.3.0 | `[]` |
+| `regions` | Named regions (solids, heaters) `[{"name", "stl" / "cylinder" / "box", "type": "solid" / "fluid", "surfaceLevel", "volumeLevel"}]`. The mesh follows their surfaces; each region and the rest (`defaultRegion`) become cell zones, the interfaces the face zones `name_interface`, and `constant/regionProperties` is written (split with `splitMeshRegions -cellZonesOnly`). MRF `rotatingZones` may lie in the default region (a fluid): the regions are then written to `constant/polyMesh/regionZones` and split with `splitMeshRegions -cellZonesFileOnly regionZones`, and a rotating zone stays a cell zone of the fluid (since v1.5.1). Not with AMI. Since v1.3.0 | `[]` |
 | `defaultRegion` | With `regions`: the cell zone name of the cells outside every region (a fluid) | `fluid` |
 | `defaultRegionType` | The type of `defaultRegion` in `regionProperties` (`solid` for a solid body with channels; since v1.3.1) | `fluid` |
 | `writeRegionProperties` | With `regions`: write `constant/regionProperties`. Only a file cutmesh wrote is updated; one written by hand is kept (since v1.3.1) | `true` |
@@ -492,8 +492,10 @@ cell-count estimate) without meshing. With `--json`, errors come as JSON with th
 ## meshDict compatibility
 
 - Versions are `MAJOR.MINOR.PATCH` (`cutmesh --version` and the first line of the log).
-- **Within 1.x, meshDict keys are not removed, renamed, or given a new meaning.** A meshDict written for one 1.x version reads
-  the same in every later 1.x version. `docs/meshdict.schema.json` and the manual are the specification.
+- **Within a major version (within 2.x), meshDict keys are not removed, renamed, or given a new meaning.** A meshDict written
+  for one version reads the same in every later version of the same major version. 2.0 removed no key and changed the meaning
+  of none, so a 1.x meshDict reads the same in 2.x. `docs/meshdict.schema.json` and the manual are the specification.
+  `tests/test_meshdict_frozen.py` checks the 1.0 and 2.0 key lists (`tests/data/meshdict_1.0.json`, `meshdict_2.0.json`).
 - New keys may be added. Their defaults keep the behavior from before the key existed.
 - A key that must be retired or renamed is still read, as its replacement, for at least one minor version, with a
   `WARNING: meshDict: ... is deprecated` line (`DEPRECATED_KEYS` in `cutmesh/config.py`). It is removed at the next major version.
