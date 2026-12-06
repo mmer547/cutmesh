@@ -137,6 +137,9 @@ def errors_of(exc):
             path = error_path(p)
             if "did you mean" in p:
                 hint = p[p.index("did you mean"):].strip(" ()?") + "?"
+            elif "file not found" in p:
+                hint = ("Check the file name: paths in the meshDict are read from the meshDict's folder"
+                        " (or are absolute).")
             else:
                 hint = ("Fix the setting the path names; `cutmesh schema` gives the keys and the values"
                         " they take.")
@@ -149,9 +152,18 @@ def errors_of(exc):
         return [{"code": "stl.invalid", "path": None, "message": str(exc),
                  "hint": "Check the STL file: it must be a closed surface of triangles (ASCII or binary)."}]
     if isinstance(exc, FileNotFoundError):
-        return [{"code": "file.notFound", "path": None, "message": str(exc),
-                 "hint": "Check the path; relative paths are read from the meshDict's folder."}]
-    from .mesher import MeshQualityError
+        if str(exc).startswith("no mesh in"):
+            hint = ("Mesh the case first (cutmesh mesh), or check the case: -case DIR is read from the current"
+                    " directory, the meshDict's case from the meshDict's folder.")
+        else:
+            hint = "Check the path: the meshDict on the command line is read from the current directory."
+        return [{"code": "file.notFound", "path": None, "message": str(exc), "hint": hint}]
+    from .mesher import LeakError, MeshQualityError
+    if isinstance(exc, LeakError):
+        return [{"code": "leak.throughWall", "path": "checkLeaks", "message": str(exc),
+                 "hint": "The mesh was written for inspection: refine at the positions of checks.leak.at (the"
+                         " lines are in checks.leak.file), surfaceRefinement of that solid or refinementRegions,"
+                         " or raise fillThinWalls."}]
     if isinstance(exc, MeshQualityError):
         return [{"code": "quality.criteria", "path": "meshQuality", "message": str(exc),
                  "hint": "The mesh was written for inspection: refine where the worst faces are, or relax"
@@ -184,11 +196,28 @@ def _plain(v):
     return v
 
 
+def bad_tet_where(faces, R):
+    """the faces failing the tet test by where they are: "internal" or the patch name"""
+    import numpy as np
+    faces = np.asarray(faces, np.int64)
+    out = {}
+    n = int(np.sum(faces < len(R["neighbour"])))
+    if n:
+        out["internal"] = n
+    for p in R.get("patches") or ():
+        k = int(np.sum((faces >= p["startFace"]) & (faces < p["startFace"] + p["nFaces"])))
+        if k:
+            out[p["name"]] = out.get(p["name"], 0) + k
+    return out
+
+
 def quality_of(R):
     q = R.get("quality")
     if not q:
         return None
     out = {k: _plain(v) for k, v in q.items() if not k.startswith("_")}
+    if q.get("_badTet") is not None:
+        out["badTetDecompWhere"] = bad_tet_where(q["_badTet"][0], R)
     if R.get("quality_report") is not None:
         out["criteria"] = R["quality_report"]
     return out
@@ -301,11 +330,23 @@ REPORT_SCHEMA = {
                                 "regionZones": {"type": ["object", "null"],
                                                 "additionalProperties": {"type": "integer"}}}},
         "quality": {"type": ["object", "null"], "description": "the checkMesh-like figures (maxNonOrth,"
-                    " maxSkewness, nNegVol, ...) and with meshQuality the faces over its criteria"},
+                    " maxSkewness, nNegVol, ...) and with meshQuality the faces over its criteria",
+                    "properties": {
+                        "nBadTetDecomp": {"type": "integer", "description": "face-triangle tets of"
+                                          " non-positive volume (the tet decomposition of particle tracking"
+                                          " and sampling; finite-volume solvers do not use it)"},
+                        "badTetDecompAt": {"type": "array", "description": "where the worst of them are"
+                                           " (face centres, up to 5; since v2.1.0)"},
+                        "badTetDecompWhere": {"type": "object", "additionalProperties": {"type": "integer"},
+                                              "description": "the faces by where they are: internal or the"
+                                              " patch (since v2.1.0)"}}},
         "checks": {"type": "object", "properties": {
             "leak": {"type": "object", "properties": {"lines": {"type": "integer"},
                                                       "at": {"type": "array"},
-                                                      "atWallEnds": {"type": "integer"}}},
+                                                      "atWallEnds": {"type": "integer"},
+                                                      "file": {"type": ["string", "null"],
+                                                               "description": "the leak lines (VTK) in the"
+                                                               " case, null without leaks (since v2.1.0)"}}},
             "volume": {"type": "object", "properties": {"mesh": {"type": "number"},
                                                         "stl": {"type": ["number", "null"]},
                                                         "difference": {"type": ["number", "null"]}}},

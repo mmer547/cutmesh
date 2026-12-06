@@ -20,7 +20,7 @@ cutmesh --version
   --json    print the result as one JSON object on stdout (the log goes to stderr)
 
 exit codes: 0 ok, 1 the input is wrong (meshDict, STL, files, command line), 2 the mesh breaks
-its quality criteria (mesh: meshQuality onViolation "error", the mesh is written; check: negative
+its quality criteria (mesh: meshQuality onViolation "error" or checkLeaks "error", the mesh is written; check: negative
 volumes, meshQuality or the leak check), 3 any other failure
 (or python -m cutmesh ...; `pip install -e .` once makes both work from any folder)"""
 import os
@@ -169,14 +169,16 @@ def check_case(case, cfg=None, log=print):
             if not m["quality_report"]["passed"]:
                 problems.append("the mesh breaks meshQuality")
         from .diagnose import through_wall, wall_ends
+        from .mesher import write_leak_lines
         from .external import domain_solids
         from .geometry import Surface
         dom = Surface(domain_solids(cfg)[0], log=log, what="domain STL")
         st = {}
-        n, X = through_wall(dom, m["points"], m["faces"], m["owner"], m["neighbour"],
-                            ends=wall_ends(dom, cfg["featureAngle"]), stats=st)
+        n, X, S = through_wall(dom, m["points"], m["faces"], m["owner"], m["neighbour"],
+                               ends=wall_ends(dom, cfg["featureAngle"]), stats=st, segments=True)
         checks["leak"] = {"lines": int(n), "at": [[float(v) for v in x] for x in np.asarray(X)[:5]],
-                          "atWallEnds": int(st.get("atWallEnds", 0))}
+                          "atWallEnds": int(st.get("atWallEnds", 0)),
+                          "file": write_leak_lines(case, S if n else None, log)}
         if n:
             log(f"WARNING: leak check: {n} lines within cells cross a solid wall, e.g. at "
                 + ", ".join(f"({x[0]:.4g} {x[1]:.4g} {x[2]:.4g})" for x in np.asarray(X)[:3]))

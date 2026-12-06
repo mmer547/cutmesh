@@ -2,6 +2,16 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## 未リリース（v2.1.0）
+
+**リークで止める設定とリークの線の出力。** `checkLeaks` に `"error"` を加えました（[#97](https://github.com/mmer547/cutmesh/issues/97)）。流体が固体の壁を越えてつながっていれば、メッシュと結果を書いた後にエラー（終了コード 2、JSON のエラーのコード `leak.throughWall`、位置 `checkLeaks`）で止めます。スクリプトや AI エージェントが、リークのあるメッシュを先へ渡さないための設定です。`true`（既定）と `false` の意味は変わりません。また、リークがあれば、壁を越える線（セル中心から面の中心への線分）をすべて `CASE/cutmesh_leaks.vtk` に書くようにしました。ParaView でメッシュと重ねて開けます。JSON の結果の `checks.leak.file` にファイル名が入ります（リークがなければ `null`。前の実行で書いたファイルは消します）。`cutmesh check` に meshDict を渡した場合も同じファイルを書きます。
+
+**face tets の位置。** 粒子追跡・流線・プローブが使う四面体分割（face tets）で体積が正にならない三角形の数（`nBadTetDecomp`）に加えて、悪い順の面の位置（`quality.badTetDecompAt`、最大 5 つ）と、内部の面か・どのパッチの面かの内訳（`quality.badTetDecompWhere`）を JSON の結果に出すようにしました。ログにも位置を 3 つ出します。有限体積法のソルバーはこの分割を使いません。
+
+**ファイルが見つからない場合のヒント。** JSON のエラー `file.notFound` のヒントが、どのパスでも「meshDict のフォルダから読む」となっていました。コマンドラインの meshDict と `-case` は今いるフォルダから読むので、それぞれに合うヒントにしました。meshDict の中の STL が見つからない場合（`meshDict.invalid`）のヒントも、meshDict のフォルダから読むことを示すようにしました。
+
+meshDict のキーとメッシュは変わりません（新しい値 `"error"` を使わない meshDict は前と同じ動作です）。
+
 ## v2.0.1 (2026-12-05)
 
 **JSON の結果の修正。** v2.0.0 の `--json` の結果と `cutmesh_report.json` の不具合を直しました。

@@ -165,6 +165,42 @@ def _quality_metrics_py(points, ff, owner, neighbour, Cf, Sf, C, magSf):
     return float(closed.max()), open_edges, dup, cosang, sk, nPyr, int(neg_own.sum() + neg_nei.sum())
 
 
+def bad_tet_faces(points, ff, owner, neighbour, Cf, C):
+    """the faces failing the face-triangle tet test (nBadTetDecomp): a triangle from an edge
+    to the face centre spans a tet of non-positive volume with the owner or the neighbour
+    centre (the tet decomposition of particle tracking and sampling).  -> (faces, sides,
+    worst): sides 1 owner, 2 neighbour, 3 both; worst the largest volume of the wrong sign"""
+    if hasattr(_core, "bad_tet_faces") and points.dtype == np.float64:
+        f, s, w = _core.bad_tet_faces(np.ascontiguousarray(points), ff.ptr, np.ascontiguousarray(ff.v),
+                                      np.ascontiguousarray(owner, np.int64),
+                                      np.ascontiguousarray(neighbour, np.int64),
+                                      np.ascontiguousarray(Cf, float), np.ascontiguousarray(C, float))
+        return np.asarray(f, np.int64), np.asarray(s, np.int64), np.asarray(w, float)
+    nI = len(neighbour)
+    out = []
+    for f0 in range(0, len(ff.n), 200000):       # (memory)
+        f1 = min(f0 + 200000, len(ff.n))
+        a0, a1 = ff.ptr[f0], ff.ptr[f1]
+        fid = ff.fid[a0:a1]
+        e = Cf[fid]
+        pa, pb = points[ff.v[a0:a1]], points[ff.v[ff.nxt[a0:a1]]]
+        tri_n = np.cross(pb - pa, e - pa) * 0.5
+        st = ff.ptr[f0:f1] - a0
+        wo = np.maximum.reduceat(-np.einsum("ij,ij->i", tri_n, e - C[owner[fid]]) / 3.0, st)
+        wn = np.full(f1 - f0, -np.inf)
+        if f0 < nI:
+            k = min(f1, nI) - f0
+            iv = fid < nI
+            vn = np.einsum("ij,ij->i", tri_n[iv], e[iv] - C[neighbour[fid[iv]]]) / 3.0
+            wn[:k] = np.maximum.reduceat(vn, st[:k])
+        side = (wo >= 0).astype(np.int64) + 2 * (wn >= 0)
+        b = np.flatnonzero(side)
+        out.append((b + f0, side[b], np.maximum(wo, wn)[b]))
+    if not out:
+        return np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros(0)
+    return tuple(np.concatenate(x) for x in zip(*out))
+
+
 def check(points, faces, owner, neighbour, log=print, geom=None):
     """geom: (Cf, Sf, C, V) of this mesh if known (face_geometry / cell_geometry)"""
     nI = len(neighbour)
@@ -214,6 +250,12 @@ def check(points, faces, owner, neighbour, log=print, geom=None):
     )
     res["_C"] = C; res["_V"] = V; res["_nonorth"] = nonorth; res["_skew"] = skew; res["_skew_b"] = skew_b
     res["_ff"] = ff; res["_Cf"] = Cf; res["_Sf"] = Sf
+    res["badTetDecompAt"] = []
+    if nBadTet:
+        bf, bs, bw = res["_badTet"] = bad_tet_faces(points, ff, owner, neighbour, Cf, C)
+        # the worst first: the wrong-signed volume against the face's size cubed
+        o = np.argsort(-(bw / np.maximum(magSf[bf], 1e-300) ** 1.5), kind="stable")[:5]
+        res["badTetDecompAt"] = [[round(float(x), 6) for x in Cf[bf[i]]] for i in o]
     if log:
         log("  checkMesh-style report")
         log(f"    points {res['nPoints']}, cells {nC}, faces {nF} (internal {nI})")
@@ -225,5 +267,8 @@ def check(points, faces, owner, neighbour, log=print, geom=None):
             f"  (>70: {res['nNonOrth70']})")
         log(f"    skewness max {res['maxSkewness']:.2f}  (>4: {res['nSkew4']})")
         log(f"    face pyramids (checkMesh test): {res['nBadPyramids']} non-positive")
-        log(f"    face-triangle tets (stricter, tet decomposition): {res['nBadTetDecomp']} non-positive")
+        log(f"    face-triangle tets (stricter, tet decomposition): {res['nBadTetDecomp']} non-positive"
+            + (" (particle tracking and sampling; finite-volume solvers do not use them), e.g. at "
+               + ", ".join("(" + " ".join(f"{v:.6g}" for v in x) + ")" for x in res["badTetDecompAt"][:3])
+               if res["badTetDecompAt"] else ""))
     return res

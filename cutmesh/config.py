@@ -216,9 +216,9 @@ class _Checker:
             return ok
         return True
 
-    def bool_(self, v, name):
+    def bool_(self, v, name, also=None):
         if not isinstance(v, bool):
-            self.err(f"{name} must be true or false, got {v!r}")
+            self.err(f"{name} must be true or false" + (f" or {also}" if also else "") + f", got {v!r}")
             return False
         return True
 
@@ -330,7 +330,9 @@ def validate_config(cfg, log=None, layer_keys=None):
     c.num(cfg["mergeMaxNonOrtho"], "mergeMaxNonOrtho", lo=0, hi=90, lo_open=True)
     c.num(cfg["thinCutFraction"], "thinCutFraction", lo=0, hi=1, lo_open=True, hi_open=True)
     c.num(cfg["minRegionVolume"], "minRegionVolume", lo=0, hi=1, hi_open=True)
-    for k in ("checkLeaks", "strictInput", "writeMRFProperties", "mergeWallFaces", "writeDynamicMeshDict",
+    if cfg["checkLeaks"] != "error":
+        c.bool_(cfg["checkLeaks"], "checkLeaks", also='"error"')
+    for k in ("strictInput", "writeMRFProperties", "mergeWallFaces", "writeDynamicMeshDict",
               "exactFeatureCut", "amiExactRims", "writeRegionProperties"):
         c.bool_(cfg[k], k)
     if cfg["defaultRegionType"] not in ("fluid", "solid"):

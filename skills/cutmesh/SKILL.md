@@ -31,12 +31,13 @@ that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip
    `CASE/cutmesh_report.json`, and the log goes to stderr. The exit code is:
    - 0 ok
    - 1 input error
-   - 2 quality criteria broken (the mesh is written)
+   - 2 quality criteria broken (the mesh is written): `meshQuality` with `"onViolation": "error"`, or a
+     leak with `"checkLeaks": "error"`
    - 3 failure
 5. **Check.** Aim for:
    - `warnings` empty
    - `quality.nNegVol` 0, `quality.maxNonOrth` under 70 and `quality.maxSkewness` under 4
-   - `checks.leak.lines` 0
+   - `checks.leak.lines` 0 (all the lines are in `checks.leak.file`, a VTK file in the case)
    - `checks.fluidRegions` as expected
 
    Act on each warning by its `code` (table below), change the meshDict and mesh again. To check a

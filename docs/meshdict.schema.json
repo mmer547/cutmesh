@@ -914,9 +914,17 @@
    "x-doc": "md-thin"
   },
   "checkLeaks": {
-   "type": "boolean",
-   "description": "流体が固体の壁を越えてつながっていないかを検査する",
+   "type": [
+    "boolean",
+    "string"
+   ],
+   "description": "流体が固体の壁を越えてつながっていないかを検査する。\"error\" はリークがあればメッシュを書いた後にエラー（終了コード 2）で止める（v2.1.0 から）。リークの線は CASE/cutmesh_leaks.vtk に書く",
    "default": true,
+   "enum": [
+    true,
+    false,
+    "error"
+   ],
    "x-group": "check",
    "x-doc": "md-check"
   },

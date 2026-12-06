@@ -128,7 +128,7 @@
   "thinCutFraction": 0.35,
   "//minRegionVolume": "流体の本体とつながっていない領域のうち、体積が全体のこの割合未満のものを削除する",
   "minRegionVolume": 0.001,
-  "//checkLeaks": "流体が固体の壁を越えてつながっていないかを検査する",
+  "//checkLeaks": "流体が固体の壁を越えてつながっていないかを検査する。\"error\" はリークがあればメッシュを書いた後にエラー（終了コード 2）で止める（v2.1.0 から）。リークの線は CASE/cutmesh_leaks.vtk に書く",
   "checkLeaks": true,
   "//strictInput": "STL に開いた辺・非多様体の辺があるとき、警告ではなくエラーで止める",
   "strictInput": false,

@@ -63,8 +63,9 @@ def wall_ends(dom, feature_angle):
     return ends if ends._kd is not None else None
 
 
-def _not_at_ends(mids, lens, ends, stats):
-    """the lines (midpoints, lengths) with no wall end nearer than twice their length"""
+def _not_at_ends(mids, lens, ends, stats, S=None):
+    """the lines (midpoints, lengths, and their ends S[k, 2, 3] or None) with no wall end
+    nearer than twice their length -> (number, midpoints, ends)"""
     mids = np.asarray(mids, float).reshape(-1, 3)
     keep = np.ones(len(mids), bool)
     if len(mids):
@@ -72,35 +73,47 @@ def _not_at_ends(mids, lens, ends, stats):
         keep = ~(np.asarray(d) < 2.0 * np.asarray(lens))
     if stats is not None:
         stats["atWallEnds"] = int((~keep).sum())
-    return int(keep.sum()), mids[keep]
+    return int(keep.sum()), mids[keep], (None if S is None else S[keep])
+
+
+def _ends_of(A, B):
+    """the lines A -> B as one array [k, 2, 3]"""
+    return np.stack([np.asarray(A, float).reshape(-1, 3), np.asarray(B, float).reshape(-1, 3)], axis=1)
+
+
+def _cat(*parts):
+    """the line ends of the parts joined, or None if a part lacks them"""
+    if any(p is None for p in parts):
+        return None
+    return np.concatenate([np.asarray(p, float).reshape(-1, 2, 3) for p in parts])
 
 
 def through_wall(dom, points, faces, owner, neighbour, samples=16, cos_opposite=-0.5, geom=None, mark=None,
-                 ends=None, stats=None):
+                 ends=None, stats=None, segments=False):
     """(number of lines through a wall, their midpoints): the lines from each cell centre to
     its face centres (_centre_lines), and two kinds of lines for cells that fill a thin wall,
     which no centre line enters and leaves (#91): across the internal faces whose centre is
     not in the fluid (_face_lines: two cells from the two sides meet inside the wall) and
     between the neighbours of a cell whose centre is not in the fluid (_bridge_lines: one
     cell lies in the wall).  The arguments as in _centre_lines; stats["atWallEnds"] counts
-    all three."""
+    all three.  segments True: also the two ends of each line, [n, 2, 3] (None from a Rust
+    extension without the line indices)."""
     geom = {} if geom is None else geom
-    n, X = _centre_lines(dom, points, faces, owner, neighbour, samples, cos_opposite, geom, mark, ends, stats)
+    n, X, S = _centre_lines(dom, points, faces, owner, neighbour, samples, cos_opposite, geom, mark, ends, stats)
     st = {}
-    n2, X2 = _face_lines(dom, points, faces, owner, neighbour, geom["C"], geom["Cf"], samples, cos_opposite,
-                         ends, st)
-    n3, X3 = _bridge_lines(dom, owner, neighbour, geom["C"], geom["Cf"], geom["Sf"], samples, cos_opposite,
-                           ends, st)
-    if n3:
-        n2 += n3
-        X2 = np.concatenate([np.asarray(X2, float).reshape(-1, 3), np.asarray(X3, float).reshape(-1, 3)])
+    n2, X2, S2 = _face_lines(dom, points, faces, owner, neighbour, geom["C"], geom["Cf"], samples, cos_opposite,
+                             ends, st)
+    n3, X3, S3 = _bridge_lines(dom, owner, neighbour, geom["C"], geom["Cf"], geom["Sf"], samples, cos_opposite,
+                               ends, st)
     if stats is not None and st.get("atWallEnds"):
         stats["atWallEnds"] = stats.get("atWallEnds", 0) + st["atWallEnds"]
     if (mark or None) is not None:
         mark("lines across cells filling a wall")
-    if not n2:
-        return n, X
-    return n + n2, np.concatenate([np.asarray(X, float).reshape(-1, 3), np.asarray(X2, float).reshape(-1, 3)])
+    if n2 or n3:
+        n += n2 + n3
+        X = np.concatenate([np.asarray(x, float).reshape(-1, 3) for x in (X, X2, X3)])
+        S = _cat(S, S2, S3)
+    return (n, X, S) if segments else (n, X)
 
 
 def _cell_vertices(faces, owner, neighbour, cells):
@@ -142,10 +155,10 @@ def _face_lines(dom, points, faces, owner, neighbour, C, Cf, samples, cos_opposi
     fluid on its own side); a cell with neither is left out."""
     nI = len(neighbour)
     if not nI:
-        return 0, np.zeros((0, 3))
+        return 0, np.zeros((0, 3)), np.zeros((0, 2, 3))
     f = np.flatnonzero(~dom.inside(Cf[:nI]))
     if not len(f):
-        return 0, np.zeros((0, 3))
+        return 0, np.zeros((0, 3)), np.zeros((0, 2, 3))
     cells = np.unique(np.concatenate([owner[f], neighbour[f]]))
     Q = np.full((len(C), 3), np.nan)
     cin = dom.inside(C[cells])
@@ -166,7 +179,7 @@ def _face_lines(dom, points, faces, owner, neighbour, C, Cf, samples, cos_opposi
     A, B = Q[owner[f]], Q[neighbour[f]]
     ok = ~(np.isnan(A).any(1) | np.isnan(B).any(1))
     if not ok.any():
-        return 0, np.zeros((0, 3))
+        return 0, np.zeros((0, 3)), np.zeros((0, 2, 3))
     T = dom.tris
     tn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
     tn /= np.maximum(np.linalg.norm(tn, axis=1), 1e-300)[:, None]
@@ -181,10 +194,10 @@ def _bridge_lines(dom, owner, neighbour, C, Cf, Sf, samples, cos_opposite, ends,
     no vertex of it is in the fluid (#91)."""
     nI = len(neighbour)
     if not nI:
-        return 0, np.zeros((0, 3))
+        return 0, np.zeros((0, 3)), np.zeros((0, 2, 3))
     cand = ~dom.inside(C)
     if not cand.any():
-        return 0, np.zeros((0, 3))
+        return 0, np.zeros((0, 3)), np.zeros((0, 2, 3))
     fo = np.flatnonzero(cand[owner[:nI]])
     fn = np.flatnonzero(cand[neighbour])
     fc = np.concatenate([fo, fn])
@@ -195,7 +208,7 @@ def _bridge_lines(dom, owner, neighbour, C, Cf, Sf, samples, cos_opposite, ends,
     ok = dom.inside(E)
     cl, E = cl[ok], E[ok]
     if len(cl) < 2:
-        return 0, np.zeros((0, 3))
+        return 0, np.zeros((0, 3)), np.zeros((0, 2, 3))
     o = np.argsort(cl, kind="stable")
     cl, E = cl[o], E[o]
     start = np.flatnonzero(np.r_[True, cl[1:] != cl[:-1]])
@@ -209,7 +222,7 @@ def _bridge_lines(dom, owner, neighbour, C, Cf, Sf, samples, cos_opposite, ends,
         ia.append((s0[:, None] + pr[None, :, 0]).ravel())
         ib.append((s0[:, None] + pr[None, :, 1]).ravel())
     if not ia:
-        return 0, np.zeros((0, 3))
+        return 0, np.zeros((0, 3)), np.zeros((0, 2, 3))
     T = dom.tris
     tn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
     tn /= np.maximum(np.linalg.norm(tn, axis=1), 1e-300)[:, None]
@@ -218,17 +231,27 @@ def _bridge_lines(dom, owner, neighbour, C, Cf, Sf, samples, cos_opposite, ends,
 
 def _segments(dom, A, B, tn, samples, cos_opposite, ends, stats):
     """the lines A -> B through a wall (sampled; the STL normals at the first and the last
-    sample in the solid opposite) -> (number, midpoints), less those at the free ends of walls"""
+    sample in the solid opposite) -> (number, midpoints, ends [k, 2, 3]), less those at the
+    free ends of walls"""
+    if getattr(dom, "_rs", None) is not None and hasattr(dom._rs, "through_wall_idx"):
+        i = np.asarray(dom._rs.through_wall_idx(np.ascontiguousarray(A, float), np.ascontiguousarray(B, float),
+                                                np.ascontiguousarray(tn, float), int(samples), float(cos_opposite)),
+                       np.int64)
+        a, b = A[i], B[i]
+        X = 0.5 * (a + b)
+        if ends is None:
+            return len(i), X, _ends_of(a, b)
+        return _not_at_ends(X, np.linalg.norm(b - a, axis=1), ends, stats, _ends_of(a, b))
     if getattr(dom, "_rs", None) is not None and hasattr(dom._rs, "through_wall"):
         n, X = dom._rs.through_wall(np.ascontiguousarray(A, float), np.ascontiguousarray(B, float),
                                     np.ascontiguousarray(tn, float), int(samples), float(cos_opposite))
         X = np.asarray(X, float).reshape(-1, 3)
         if ends is None:
-            return n, X
+            return n, X, None
         length = {m.tobytes(): l_ for m, l_ in zip(0.5 * (A + B), np.linalg.norm(B - A, axis=1))}
         return _not_at_ends(X, np.array([length[m.tobytes()] for m in X]), ends, stats)
     ts = (np.arange(samples) + 0.5) / samples
-    hits, mids, lens = 0, [], []
+    hits, mids, lens, ss = 0, [], [], []
     for s0 in range(0, len(A), 200000):
         a, b = A[s0:s0 + 200000], B[s0:s0 + 200000]
         Q = a[:, None, :] + ts[None, :, None] * (b - a)[:, None, :]
@@ -244,10 +267,12 @@ def _segments(dom, A, B, tn, samples, cos_opposite, ends, stats):
         hits += int(wall.sum())
         mids.append(0.5 * (a[h[wall]] + b[h[wall]]))
         lens.append(np.linalg.norm(b[h[wall]] - a[h[wall]], axis=1))
+        ss.append(_ends_of(a[h[wall]], b[h[wall]]))
     X = np.concatenate(mids) if mids else np.zeros((0, 3))
+    S = np.concatenate(ss) if ss else np.zeros((0, 2, 3))
     if ends is not None:
-        return _not_at_ends(X, np.concatenate(lens) if lens else np.zeros(0), ends, stats)
-    return hits, X
+        return _not_at_ends(X, np.concatenate(lens) if lens else np.zeros(0), ends, stats, S)
+    return hits, X, S
 
 
 def _centre_lines(dom, points, faces, owner, neighbour, samples=16, cos_opposite=-0.5, geom=None, mark=None,
@@ -275,9 +300,28 @@ def _centre_lines(dom, points, faces, owner, neighbour, samples=16, cos_opposite
     T = dom.tris
     tn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
     tn /= np.maximum(np.linalg.norm(tn, axis=1), 1e-300)[:, None]
+    if getattr(dom, "_rs", None) is not None and hasattr(dom._rs, "through_wall_cells_idx"):
+        # the lines built, filtered and sampled in Rust (the same lines, in the same order),
+        # with the index of each: cell owner[i] to face i, then cell neighbour[j] to face j
+        free = _free_distance(dom, C, Cf, owner, neighbour)
+        mark("distance of the cell centres to the STL")
+        n, mids, lens, li = dom._rs.through_wall_cells_idx(
+            np.ascontiguousarray(C, float), np.ascontiguousarray(Cf, float),
+            np.ascontiguousarray(owner, np.int64), np.ascontiguousarray(neighbour, np.int64),
+            np.ascontiguousarray(free, float), np.ascontiguousarray(tn, float), int(samples), float(cos_opposite))
+        li = np.asarray(li, np.int64)
+        own = li < len(owner)
+        face = np.where(own, li, li - len(owner))
+        cell = np.empty_like(li)
+        cell[own] = np.asarray(owner)[face[own]]
+        cell[~own] = np.asarray(neighbour)[face[~own]]
+        S = _ends_of(C[cell], Cf[face])
+        if ends is None:
+            return n, np.asarray(mids, float).reshape(-1, 3), S
+        return _not_at_ends(mids, lens, ends, stats, S)
     if (getattr(dom, "_rs", None) is not None and hasattr(dom._rs, "through_wall_cells")
             and (ends is None or hasattr(dom._rs, "through_wall_cells_len"))):
-        # the lines built, filtered and sampled in Rust (the same lines, in the same order)
+        # an extension without the line indices: the lines without their ends
         free = _free_distance(dom, C, Cf, owner, neighbour)
         mark("distance of the cell centres to the STL")
         if ends is not None and hasattr(dom._rs, "through_wall_cells_len"):
@@ -286,10 +330,11 @@ def _centre_lines(dom, points, faces, owner, neighbour, samples=16, cos_opposite
                 np.ascontiguousarray(owner, np.int64), np.ascontiguousarray(neighbour, np.int64),
                 np.ascontiguousarray(free, float), np.ascontiguousarray(tn, float), int(samples), float(cos_opposite))
             return _not_at_ends(mids, lens, ends, stats)
-        return dom._rs.through_wall_cells(np.ascontiguousarray(C, float), np.ascontiguousarray(Cf, float),
+        n, X = dom._rs.through_wall_cells(np.ascontiguousarray(C, float), np.ascontiguousarray(Cf, float),
                                           np.ascontiguousarray(owner, np.int64), np.ascontiguousarray(neighbour, np.int64),
                                           np.ascontiguousarray(free, float), np.ascontiguousarray(tn, float),
                                           int(samples), float(cos_opposite))
+        return n, X, None
     cells = np.concatenate([owner, neighbour])
     fcs = np.concatenate([np.arange(len(owner)), np.arange(nI)])
     A, B = C[cells], Cf[fcs]
@@ -304,15 +349,8 @@ def _centre_lines(dom, points, faces, owner, neighbour, samples=16, cos_opposite
         A, B = A[keep], B[keep]
     if getattr(dom, "_rs", None) is not None and hasattr(dom._rs, "through_wall"):
         # the same samples and tests per line, in parallel
-        n, X = dom._rs.through_wall(np.ascontiguousarray(A, float), np.ascontiguousarray(B, float),
-                                    np.ascontiguousarray(tn, float), int(samples), float(cos_opposite))
-        if ends is None:
-            return n, X
-        # the lengths of the lines found, by their midpoints (the same arithmetic: equal bits)
-        X = np.asarray(X, float).reshape(-1, 3)
-        length = {m.tobytes(): l_ for m, l_ in zip(0.5 * (A + B), np.linalg.norm(B - A, axis=1))}
-        return _not_at_ends(X, np.array([length[m.tobytes()] for m in X]), ends, stats)
-    hits, mids, lens = 0, [], []
+        return _segments(dom, A, B, tn, samples, cos_opposite, ends, stats)
+    hits, mids, lens, ss = 0, [], [], []
     for s0 in range(0, len(A), 200000):
         a, b = A[s0:s0 + 200000], B[s0:s0 + 200000]
         Q = a[:, None, :] + ts[None, :, None] * (b - a)[:, None, :]
@@ -328,10 +366,12 @@ def _centre_lines(dom, points, faces, owner, neighbour, samples=16, cos_opposite
         hits += int(wall.sum())
         mids.append(0.5 * (a[h[wall]] + b[h[wall]]))
         lens.append(np.linalg.norm(b[h[wall]] - a[h[wall]], axis=1))
+        ss.append(_ends_of(a[h[wall]], b[h[wall]]))
     X = np.concatenate(mids) if mids else np.zeros((0, 3))
+    S = np.concatenate(ss) if ss else np.zeros((0, 2, 3))
     if ends is not None:
-        return _not_at_ends(X, np.concatenate(lens) if lens else np.zeros(0), ends, stats)
-    return hits, X
+        return _not_at_ends(X, np.concatenate(lens) if lens else np.zeros(0), ends, stats, S)
+    return hits, X, S
 
 
 def main(argv=None):

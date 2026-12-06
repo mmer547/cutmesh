@@ -248,3 +248,66 @@ pub fn quality_metrics<'py>(
         tets,
     ))
 }
+
+/// The faces failing the face-triangle tet test of quality_metrics (a triangle from an
+/// edge to the face centre spans a tet of non-positive volume with the owner or the
+/// neighbour centre): (faces, sides, worst), sides 1 owner, 2 neighbour, 3 both, worst the
+/// largest volume of the wrong sign (as quality_metrics computes them: the same faces)
+#[pyfunction]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub fn bad_tet_faces<'py>(
+    py: Python<'py>,
+    points: PyReadonlyArray2<'py, f64>,
+    ptr: PyReadonlyArray1<'py, i64>,
+    verts: PyReadonlyArray1<'py, i64>,
+    owner: PyReadonlyArray1<'py, i64>,
+    neighbour: PyReadonlyArray1<'py, i64>,
+    cf: PyReadonlyArray2<'py, f64>,
+    centres: PyReadonlyArray2<'py, f64>,
+) -> PyResult<(Bound<'py, PyArray1<i64>>, Bound<'py, PyArray1<i64>>, Bound<'py, PyArray1<f64>>)> {
+    let points = rows(&points)?;
+    let faces = Faces {
+        ptr: ptr.as_slice()?,
+        verts: verts.as_slice()?,
+    };
+    let (own, nei) = (owner.as_slice()?, neighbour.as_slice()?);
+    let (cf, centres) = (rows(&cf)?, rows(&centres)?);
+    let nf = own.len();
+    if faces.ptr.len() != nf + 1
+        || faces.ptr[0] != 0
+        || faces.ptr[nf] != faces.verts.len() as i64
+        || faces.ptr.windows(2).any(|p| p[0] > p[1])
+        || faces.verts.iter().any(|&v| v as usize >= points.len())
+        || cf.len() != nf
+        || nei.len() > nf
+        || own.iter().chain(nei).any(|&c| c as usize >= centres.len())
+    {
+        return Err(PyValueError::new_err("inconsistent face or cell data"));
+    }
+    let res: Vec<(usize, i64, f64)> = py.detach(|| {
+        (0..nf)
+            .into_par_iter()
+            .filter_map(|f| {
+                let cpf = sub(cf[f], centres[own[f] as usize]);
+                let from_neighbour = nei.get(f).map(|&c| sub(cf[f], centres[c as usize]));
+                let mut worst_own = f64::NEG_INFINITY;
+                let mut worst_nei = f64::NEG_INFINITY;
+                for (a, b) in faces.edges(f) {
+                    let pa = points[a as usize];
+                    let pb = points[b as usize];
+                    let tri = cross(sub(pb, pa), sub(cf[f], pa)).map(|x| x * 0.5);
+                    worst_own = maximum(worst_own, -einsum3(tri, cpf) / 3.0);
+                    if let Some(delta) = from_neighbour {
+                        worst_nei = maximum(worst_nei, einsum3(tri, delta) / 3.0);
+                    }
+                }
+                let side = i64::from(worst_own >= 0.0) + 2 * i64::from(worst_nei >= 0.0);
+                (side > 0).then(|| (f, side, maximum(worst_own, worst_nei)))
+            })
+            .collect()
+    });
+    let f: Vec<i64> = res.iter().map(|r| r.0 as i64).collect();
+    let s: Vec<i64> = res.iter().map(|r| r.1).collect();
+    let w: Vec<f64> = res.iter().map(|r| r.2).collect();
+    Ok((f.into_pyarray(py), s.into_pyarray(py), w.into_pyarray(py)))
+}

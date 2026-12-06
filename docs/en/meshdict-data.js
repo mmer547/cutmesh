@@ -915,9 +915,17 @@ window.MESHDICT_SCHEMA = {
    "x-doc": "md-thin"
   },
   "checkLeaks": {
-   "type": "boolean",
-   "description": "Check whether fluid cells are connected across a solid wall.",
+   "type": [
+    "boolean",
+    "string"
+   ],
+   "description": "Check whether fluid cells are connected across a solid wall. \"error\": stop with an error (exit code 2) after writing the mesh if there is a leak (since v2.1.0). The leak lines go to CASE/cutmesh_leaks.vtk.",
    "default": true,
+   "enum": [
+    true,
+    false,
+    "error"
+   ],
    "x-group": "check",
    "x-doc": "md-check"
   },
@@ -1749,7 +1757,7 @@ window.MESHDICT_EXAMPLES = {
   "thinCutFraction": 0.35,
   "//minRegionVolume": "Remove disconnected fluid regions below this fraction of the total fluid volume.",
   "minRegionVolume": 0.001,
-  "//checkLeaks": "Check whether fluid cells are connected across a solid wall.",
+  "//checkLeaks": "Check whether fluid cells are connected across a solid wall. \"error\": stop with an error (exit code 2) after writing the mesh if there is a leak (since v2.1.0). The leak lines go to CASE/cutmesh_leaks.vtk.",
   "checkLeaks": true,
   "//strictInput": "Stop with an error if the STL has open or non-manifold edges.",
   "strictInput": false,
@@ -2152,7 +2160,7 @@ window.MESHDICT_EXAMPLES = {
   "thinCutFraction": 0.35,
   "//minRegionVolume": "流体の本体とつながっていない領域のうち、体積が全体のこの割合未満のものを削除する",
   "minRegionVolume": 0.001,
-  "//checkLeaks": "流体が固体の壁を越えてつながっていないかを検査する",
+  "//checkLeaks": "流体が固体の壁を越えてつながっていないかを検査する。\"error\" はリークがあればメッシュを書いた後にエラー（終了コード 2）で止める（v2.1.0 から）。リークの線は CASE/cutmesh_leaks.vtk に書く",
   "checkLeaks": true,
   "//strictInput": "STL に開いた辺・非多様体の辺があるとき、警告ではなくエラーで止める",
   "strictInput": false,

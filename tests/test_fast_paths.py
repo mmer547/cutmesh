@@ -535,25 +535,30 @@ class RustLeakCheck(unittest.TestCase):
                            "featureLevel": 0, "fillThinWalls": 0, "checkLeaks": False}, f)
             R = mesher.generate(mesher.load_config(os.path.join(d, "m.json")), log=lambda s: None)
             dom = geometry.Surface(geometry.read_stl(os.path.join(d, "w.stl")))
-        n1, X1 = through_wall(dom, R["points"], R["faces"], R["owner"], R["neighbour"])
+        n1, X1, S1 = through_wall(dom, R["points"], R["faces"], R["owner"], R["neighbour"], segments=True)
+        # the ends of each line: its midpoint is the one reported
+        self.assertEqual(S1.shape, (n1, 2, 3))
+        np.testing.assert_array_equal(0.5 * (S1[:, 0] + S1[:, 1]), X1)
 
         class NoKernel:                        # the Rust queries, without the fused kernel
             def __init__(self, rs):
                 self.rs = rs
 
             def __getattr__(self, k):
-                if k in ("through_wall", "through_wall_cells"):
+                if k in ("through_wall", "through_wall_cells", "through_wall_idx", "through_wall_cells_idx"):
                     raise AttributeError(k)
                 return getattr(self.rs, k)
         dom._rs = NoKernel(dom._rs)
-        n0, X0 = through_wall(dom, R["points"], R["faces"], R["owner"], R["neighbour"])
+        n0, X0, S0 = through_wall(dom, R["points"], R["faces"], R["owner"], R["neighbour"], segments=True)
         self.assertGreater(n0, 0)
         self.assertEqual(n0, n1)
         np.testing.assert_array_equal(X0, X1)
+        np.testing.assert_array_equal(S0, S1)
 
     def test_wall_ends_on_every_path(self):
         # lines next to the free ends of a plate are not counted, whichever kernel runs:
-        # through_wall_cells_len, through_wall (an older extension), the NumPy loop
+        # through_wall_cells_idx, through_wall_cells_len, through_wall_idx, through_wall (older
+        # extensions), the NumPy loop; the line ends where the path gives them
         from test_thin_gaps import voxel_stl
         from cutmesh.diagnose import through_wall, wall_ends
         h, v = 0.01, 0.0005
@@ -568,9 +573,12 @@ class RustLeakCheck(unittest.TestCase):
             dom = geometry.Surface(geometry.read_stl(os.path.join(d, "w.stl")))
         ends = wall_ends(dom, 30.0)
         args = (R["points"], R["faces"], R["owner"], R["neighbour"])
-        res = []
+        res, segs = [], []
         rs = dom._rs
-        for hide in ((), ("through_wall_cells_len",), ("through_wall", "through_wall_cells", "through_wall_cells_len")):
+        idx = ("through_wall_cells_idx",)
+        for hide in ((), idx, idx + ("through_wall_cells_len",),
+                     idx + ("through_wall_cells_len", "through_wall_idx"),
+                     idx + ("through_wall", "through_wall_idx", "through_wall_cells", "through_wall_cells_len")):
             class Hidden:
                 def __getattr__(self, k, hide=hide):
                     if k in hide:
@@ -578,9 +586,16 @@ class RustLeakCheck(unittest.TestCase):
                     return getattr(rs, k)
             dom._rs = Hidden() if hide else rs
             st = {}
-            n, X = through_wall(dom, *args, ends=ends, stats=st)
-            res.append((n, np.asarray(X)[np.lexsort(np.asarray(X).T[::-1])], st["atWallEnds"]))
+            n, X, S = through_wall(dom, *args, ends=ends, stats=st, segments=True)
+            o = np.lexsort(np.asarray(X).T[::-1])
+            res.append((n, np.asarray(X)[o], st["atWallEnds"]))
+            if S is not None:
+                np.testing.assert_array_equal(0.5 * (S[:, 0] + S[:, 1]), X)
+                segs.append(S[o])
         dom._rs = rs
+        self.assertEqual(len(segs), 3)              # the paths with the line indices, and NumPy
+        for S in segs[1:]:
+            np.testing.assert_array_equal(S, segs[0])
         self.assertGreater(res[0][0], 0)
         self.assertGreater(res[0][2], 0)
         for n, X, k in res[1:]:
