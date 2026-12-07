@@ -346,7 +346,9 @@ REPORT_SCHEMA = {
                                                       "atWallEnds": {"type": "integer"},
                                                       "file": {"type": ["string", "null"],
                                                                "description": "the leak lines (VTK) in the"
-                                                               " case, null without leaks (since v2.1.0)"}}},
+                                                               " case: cutmesh_leaks.vtk, or cutmesh_leaks_<k>.vtk"
+                                                               " when a file of that name is not cutmesh's;"
+                                                               " null without leaks (since v2.1.0)"}}},
             "volume": {"type": "object", "properties": {"mesh": {"type": "number"},
                                                         "stl": {"type": ["number", "null"]},
                                                         "difference": {"type": ["number", "null"]}}},

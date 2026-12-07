@@ -4379,21 +4379,48 @@ LEAK_FILE = "cutmesh_leaks.vtk"
 _LEAK_MARK = "cutmesh leak lines"
 
 
+def _leak_file_of_cutmesh(path):
+    """is the file at path one write_leak_lines wrote (its second line starts with the mark)?"""
+    try:
+        with open(path, encoding="ascii", errors="replace") as f:
+            f.readline()
+            return f.readline().startswith(_LEAK_MARK)
+    except OSError:
+        return False
+
+
+def _leak_file_names(case_dir):
+    """cutmesh_leaks.vtk and cutmesh_leaks_<k>.vtk in the case (the names write_leak_lines uses)"""
+    try:
+        names = os.listdir(case_dir)
+    except OSError:
+        return []
+    return sorted(n for n in names if n == LEAK_FILE or re.fullmatch(r"cutmesh_leaks_\d+\.vtk", n))
+
+
 def write_leak_lines(case_dir, S, log=print):
     """the leak lines S [n, 2, 3] (from a cell centre to a face centre through a solid wall)
     as line segments in CASE/cutmesh_leaks.vtk (legacy VTK, for ParaView) -> the file name,
-    or None without lines (then a file left from an earlier run is removed)"""
-    path = os.path.join(case_dir, LEAK_FILE)
+    or None without lines (then the files left from an earlier run are removed).  A file of
+    that name that cutmesh did not write is kept: the lines go to the first free name
+    cutmesh_leaks_1.vtk, cutmesh_leaks_2.vtk, ... (or one of those cutmesh wrote)."""
     if S is None or not len(S):
-        try:
-            with open(path, encoding="ascii", errors="replace") as f:
-                ours = _LEAK_MARK in f.read(200)
-            if ours:
-                os.remove(path)
-                log(f"{LEAK_FILE}: removed (left from an earlier run)")
-        except OSError:
-            pass
+        for name in _leak_file_names(case_dir):
+            path = os.path.join(case_dir, name)
+            if _leak_file_of_cutmesh(path):
+                try:
+                    os.remove(path)
+                    log(f"{name}: removed (left from an earlier run)")
+                except OSError:
+                    pass
         return None
+    name, k = LEAK_FILE, 0
+    while os.path.exists(os.path.join(case_dir, name)) and not _leak_file_of_cutmesh(os.path.join(case_dir, name)):
+        k += 1
+        name = f"cutmesh_leaks_{k}.vtk"
+    if k:
+        log(f"leak check: {LEAK_FILE} was not written by cutmesh: kept, the lines go to {name}")
+    path = os.path.join(case_dir, name)
     S = np.asarray(S, float).reshape(-1, 2, 3)
     n = len(S)
     try:
@@ -4410,7 +4437,7 @@ def write_leak_lines(case_dir, S, log=print):
         log(f"note: {path} was not written ({e})")
         return None
     log(f"leak check: the {n} lines written to {path} (open it in ParaView with the mesh)")
-    return LEAK_FILE
+    return name
 
 
 def feature_refinement(cfg):

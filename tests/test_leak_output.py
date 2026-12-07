@@ -118,12 +118,30 @@ class Leaks(unittest.TestCase):
 
     def test_a_file_of_the_user_is_kept(self):
         from cutmesh.mesher import write_leak_lines
+        quiet = lambda s: None                     # noqa: E731
+        line = np.array([[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]])
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "cutmesh_leaks.vtk")
-            with open(p, "w") as f:
-                f.write("# vtk DataFile Version 3.0\nmy own lines\n")
-            self.assertIsNone(write_leak_lines(d, None, log=lambda s: None))
+            mine = b"# vtk DataFile Version 3.0\nmy own lines\nASCII\nDATASET POLYDATA\nPOINTS 0 double\n"
+            with open(p, "wb") as f:
+                f.write(mine)
+            # without lines: nothing of the user's is removed
+            self.assertIsNone(write_leak_lines(d, None, log=quiet))
             self.assertTrue(os.path.exists(p))
+            # with lines: the user's file stays as it was, the lines go to the next free name
+            name = write_leak_lines(d, line, log=quiet)
+            self.assertEqual(name, "cutmesh_leaks_1.vtk")
+            with open(p, "rb") as f:
+                self.assertEqual(f.read(), mine)
+            np.testing.assert_array_equal(read_vtk_lines(os.path.join(d, name)), line)
+            # again: the file cutmesh wrote is written over, no new name
+            self.assertEqual(write_leak_lines(d, np.concatenate([line, line]), log=quiet), name)
+            self.assertEqual(len(read_vtk_lines(os.path.join(d, name))), 2)
+            # no lines any more: cutmesh's file is removed, the user's kept
+            self.assertIsNone(write_leak_lines(d, None, log=quiet))
+            self.assertEqual(sorted(os.listdir(d)), ["cutmesh_leaks.vtk"])
+            with open(p, "rb") as f:
+                self.assertEqual(f.read(), mine)
 
     def test_invalid_value(self):
         p, _ = self.meshdict("m_bad.json", checkLeaks="stop")

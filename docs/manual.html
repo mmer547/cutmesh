@@ -196,7 +196,7 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
 <h3 id="md-check">検査と出力</h3>
 <div class="table-wrap"><table>
   <tr><th>キー</th><th>意味</th><th>既定値</th></tr>
-  <tr><td><code>checkLeaks</code></td><td>流体が固体の壁を越えてつながっていないかを検査し、見つかれば場所をログに出し、つながりの線を <code>CASE/cutmesh_leaks.vtk</code> に書く（ParaView で開ける。v2.1.0 から）。<code>"error"</code> にすると、つながりがあればメッシュを書いた後にエラー（終了コード 2）で止める（v2.1.0 から）</td><td>true</td></tr>
+  <tr><td><code>checkLeaks</code></td><td>流体が固体の壁を越えてつながっていないかを検査し、見つかれば場所をログに出し、つながりの線を <code>CASE/cutmesh_leaks.vtk</code> に書く（ParaView で開ける。cutmesh の書いたものでない同名のファイルは残し、<code>cutmesh_leaks_1.vtk</code> などに書く。v2.1.0 から）。<code>"error"</code> にすると、つながりがあればメッシュを書いた後にエラー（終了コード 2）で止める（v2.1.0 から）</td><td>true</td></tr>
   <tr><td><code>strictInput</code></td><td>STL に開いた辺・非多様体の辺があるとき、警告ではなくエラーで止める</td><td>false</td></tr>
   <tr><td><code>volumeCheckTolerance</code></td><td>メッシュの体積と STL の体積の差がこの割合を超えたら警告する</td><td>0.05</td></tr>
   <tr><td><code>meshQuality</code></td><td>ケースの品質基準 <code>{"maxNonOrtho": 65, "maxSkewness": 4, "relaxed": {"maxNonOrtho": 75}, "onViolation": "warn"}</code>。自分の値を書いていない統合（<code>mergeMaxNonOrtho</code>）と境界層（<code>maxNonOrtho</code>・<code>maxSkewness</code>・<code>relaxed</code>）がこの値を使う。最後に基準を超える面の数と悪い順の 3 面の値・位置をログに出す。<code>onViolation</code> が <code>"error"</code> なら、緩和基準（無ければ基準）を超える面があるとメッシュを書いたあとエラーで止める。v1.4.0 から</td><td>なし</td></tr>
