@@ -133,4 +133,5 @@ between versions, even when the log text does.
 
 Tests: `python -m unittest discover -s tests` (build the Rust extension first with
 `python tools/build_rust.py`). Meshes must not change unless a change means to change them:
-`python benchmark/same_mesh.py BASE_TREE HEAD_TREE` compares two checkouts. See `docs/guide.md`.
+`python benchmark/same_mesh.py BASE_TREE HEAD_TREE` compares two checkouts, and
+`python benchmark/same_threads.py` compares the meshes made with 1, 2 and 4 threads. See `docs/guide.md`.

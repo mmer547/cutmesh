@@ -10,6 +10,8 @@ Changes in each version of cutmesh, the same as the News on the documentation si
 
 **Hints for missing files.** The hint of the JSON error `file.notFound` said that paths are read from the meshDict's folder, also for the meshDict on the command line and `-case`, which are read from the current directory. Each now gets the hint that fits it. An STL of the meshDict that is not found (`meshDict.invalid`) gets a hint that its path is read from the meshDict's folder.
 
+**The same mesh whatever the number of threads.** CI now meshes the stirred-tank examples and the showcase suite with 1, 2 and 4 threads of the Rust kernels and checks that the meshes are byte-identical (`benchmark/same_threads.py`). They all were.
+
 meshDict keys and meshes do not change (a meshDict without the new value `"error"` works as before).
 
 ## v2.0.1 (2026-12-05)
