@@ -484,11 +484,15 @@ def _top(D):
                               advanced=True, minimum=0, exclusiveMaximum=1, doc="md-thin"))
 
     # ---- checks and output
-    add("checkLeaks", _p("boolean", (
-        "流体が固体の壁を越えてつながっていないかを検査する",
-        "Check whether fluid cells are connected across a solid wall.",
+    add("checkLeaks", _p(["boolean", "string"], (
+        "流体が固体の壁を越えてつながっていないかを検査する。\"error\" はリークがあれば"
+        "メッシュを書いた後にエラー（終了コード 2）で止める（v2.1.0 から）。"
+        "リークの線は CASE/cutmesh_leaks.vtk に書く",
+        "Check whether fluid cells are connected across a solid wall. \"error\": stop with an error"
+        " (exit code 2) after writing the mesh if there is a leak (since v2.1.0). The leak lines go to"
+        " CASE/cutmesh_leaks.vtk.",
     ),
-                         D["checkLeaks"], group="check", doc="md-check"))
+                         D["checkLeaks"], group="check", doc="md-check", enum=[True, False, "error"]))
     add("strictInput", _p("boolean", (
         "STL に開いた辺・非多様体の辺があるとき、警告ではなくエラーで止める",
         "Stop with an error if the STL has open or non-manifold edges.",

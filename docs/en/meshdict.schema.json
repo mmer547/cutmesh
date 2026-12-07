@@ -914,9 +914,17 @@
    "x-doc": "md-thin"
   },
   "checkLeaks": {
-   "type": "boolean",
-   "description": "Check whether fluid cells are connected across a solid wall.",
+   "type": [
+    "boolean",
+    "string"
+   ],
+   "description": "Check whether fluid cells are connected across a solid wall. \"error\": stop with an error (exit code 2) after writing the mesh if there is a leak (since v2.1.0). The leak lines go to CASE/cutmesh_leaks.vtk.",
    "default": true,
+   "enum": [
+    true,
+    false,
+    "error"
+   ],
    "x-group": "check",
    "x-doc": "md-check"
   },

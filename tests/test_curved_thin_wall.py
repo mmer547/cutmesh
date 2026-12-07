@@ -90,7 +90,7 @@ class CurvedThinWall(unittest.TestCase):
             mesher._all_zero_leaves = keep
         self.assertEqual(nc, 1)
         self.assertTrue(warn)
-        n_centre, _ = diagnose._centre_lines(dom, R["points"], R["faces"], R["owner"], R["neighbour"])
+        n_centre, _, _ = diagnose._centre_lines(dom, R["points"], R["faces"], R["owner"], R["neighbour"])
         self.assertEqual(n_centre, 0)
         n, _ = diagnose.through_wall(dom, R["points"], R["faces"], R["owner"], R["neighbour"])
         self.assertGreater(n, 0)

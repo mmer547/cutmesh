@@ -2,6 +2,16 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## Unreleased (v2.1.0)
+
+**Stopping on a leak, and the leak lines in a file.** `checkLeaks` takes `"error"` ([#97](https://github.com/mmer547/cutmesh/issues/97)): if fluid is joined through a solid wall, cutmesh stops with an error after writing the mesh and the result (exit code 2, JSON error code `leak.throughWall` with path `checkLeaks`), so that scripts and AI agents do not pass a leaking mesh on. `true` (the default) and `false` mean what they did. When there is a leak, all the lines through the wall (from a cell centre to a face centre) are also written to `CASE/cutmesh_leaks.vtk`, to open in ParaView with the mesh; `checks.leak.file` in the JSON result names it (`null` without a leak; a file left from an earlier run is removed). A file of that name that cutmesh did not write is kept, and the lines go to the first free name (`cutmesh_leaks_1.vtk`, ...). `cutmesh check` with a meshDict writes the same file.
+
+**Where the face tets fail.** Besides the number of face-triangle tets of non-positive volume (`nBadTetDecomp`, the tet decomposition of particle tracking, streamlines and probes), the JSON result gives where the worst faces are (`quality.badTetDecompAt`, up to 5) and how many are internal or on each patch (`quality.badTetDecompWhere`); the log gives 3 positions. Finite-volume solvers do not use this decomposition.
+
+**Hints for missing files.** The hint of the JSON error `file.notFound` said that paths are read from the meshDict's folder, also for the meshDict on the command line and `-case`, which are read from the current directory. Each now gets the hint that fits it. An STL of the meshDict that is not found (`meshDict.invalid`) gets a hint that its path is read from the meshDict's folder.
+
+meshDict keys and meshes do not change (a meshDict without the new value `"error"` works as before).
+
 ## v2.0.1 (2026-12-05)
 
 **JSON result fixes.** Fixes to the `--json` result and `cutmesh_report.json` of v2.0.0.

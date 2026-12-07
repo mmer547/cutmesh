@@ -55,7 +55,8 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
    - `status` (`ok`, `warn`, `error`) and `exitCode`.
    - `mesh.cells` and `mesh.patches`.
    - `quality`: `maxNonOrth`, `maxSkewness`, `nNegVol`, and `quality.criteria` with `meshQuality`.
-   - `checks.leak.lines`: lines through a solid wall, and where (`checks.leak.at`).
+   - `checks.leak.lines`: lines through a solid wall, where (`checks.leak.at`), and the file with all of
+     them (`checks.leak.file`, VTK in the case, for ParaView).
    - `checks.volume`: the mesh and STL volume, and their difference.
    - `checks.fluidRegions`.
 5. **Check and fix.**
@@ -66,7 +67,8 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
      - `maxNonOrth` under 70 and `maxSkewness` under 4 (OpenFOAM's checkMesh limits)
      - `checks.leak.lines` 0
      - `checks.fluidRegions` as expected
-   - Put the case's limits in `meshQuality` (`"onViolation": "error"` makes a breach exit 2).
+   - Put the case's limits in `meshQuality` (`"onViolation": "error"` makes a breach exit 2), and set
+     `"checkLeaks": "error"` to make a leak exit 2.
    - To check a written mesh again, run `cutmesh check meshDict.json --json` (or `cutmesh check -case DIR`).
 6. **Report** the cell count, the quality figures and any warning you kept, with the reason.
 
@@ -87,6 +89,10 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
 - With `regions`, split the mesh with `splitMeshRegions -cellZonesOnly -overwrite` (the log gives the
   command).
 - Large meshes: `validate` first, since its cell estimate stops runs that cannot fit in memory.
+- `quality.nBadTetDecomp` counts the face-triangle tets of non-positive volume, in the tet decomposition
+  that particle tracking and sampling use (finite-volume solvers do not). `quality.badTetDecompAt` gives
+  where the worst are, and `badTetDecompWhere` the faces per patch. They matter only for Lagrangian,
+  streamline or probe work.
 
 ## Warning codes
 

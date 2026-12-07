@@ -119,6 +119,9 @@ def spec(s=None):
     return out
 
 
+FINITE = {"boolean": [True, False], "null": [None]}       # the types with every value listable
+
+
 def narrowed(old, new):
     """how the entry new restricts more than old (a list of reasons; empty: compatible)"""
     why = []
@@ -129,10 +132,14 @@ def narrowed(old, new):
     if not _accepts(old["type"], new["type"]):
         why.append(f"type {old['type'] or 'any'} -> {new['type'] or 'any'}")
     if "enum" in new:
-        if "enum" not in old:
+        # the values old allowed: its enum, or every value of types with few (boolean, null)
+        was = old["enum"] if "enum" in old else (
+            [v for t in old["type"] for v in FINITE[t]] if old["type"] and all(t in FINITE for t in old["type"])
+            else None)
+        if was is None:
             why.append(f"new allowed values {new['enum']}")
         else:
-            missing = [v for v in old["enum"] if v not in new["enum"]]
+            missing = [v for v in was if not any(type(v) is type(x) and v == x for x in new["enum"])]
             if missing:
                 why.append(f"allowed values removed: {missing}")
     for k, looser in (("lower", lambda o, n: n[0] < o[0] or (n[0] == o[0] and (o[1] or not n[1]))),
@@ -221,6 +228,11 @@ class FrozenMeshDict(unittest.TestCase):
             self.assertTrue(narrowed(e, n), n)
         self.assertTrue(narrowed({"type": ["string"], "enum": ["a", "b"]}, {"type": ["string"], "enum": ["a"]}))
         self.assertFalse(narrowed({"type": ["string"], "enum": ["a"]}, {"type": ["string"]}))
+        # a boolean that also takes a word: the enum lists both booleans
+        self.assertFalse(narrowed({"type": ["boolean"]}, {"type": ["boolean", "string"], "enum": [True, False, "error"]}))
+        self.assertTrue(narrowed({"type": ["boolean"]}, {"type": ["boolean", "string"], "enum": [True, "error"]}))
+        self.assertTrue(narrowed({"type": ["boolean"]}, {"type": ["boolean", "integer"], "enum": [1, 0]}))
+        self.assertTrue(narrowed({"type": ["string"]}, {"type": ["string"], "enum": ["a"]}))
         # types: number includes integer, no type accepts anything
         self.assertFalse(narrowed({"type": ["integer"]}, {"type": ["number"]}))
         self.assertFalse(narrowed({"type": ["integer"]}, {"type": []}))

@@ -128,7 +128,7 @@
   "thinCutFraction": 0.35,
   "//minRegionVolume": "Remove disconnected fluid regions below this fraction of the total fluid volume.",
   "minRegionVolume": 0.001,
-  "//checkLeaks": "Check whether fluid cells are connected across a solid wall.",
+  "//checkLeaks": "Check whether fluid cells are connected across a solid wall. \"error\": stop with an error (exit code 2) after writing the mesh if there is a leak (since v2.1.0). The leak lines go to CASE/cutmesh_leaks.vtk.",
   "checkLeaks": true,
   "//strictInput": "Stop with an error if the STL has open or non-manifold edges.",
   "strictInput": false,

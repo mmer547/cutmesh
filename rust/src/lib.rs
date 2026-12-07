@@ -570,17 +570,17 @@ impl TriMesh {
     /// midpoints and lengths
     #[allow(clippy::too_many_arguments)]
     fn wall_lines_of_cells(&self, cc: &[V3], ff: &[V3], ow: &[i64], nb: &[i64], fr: &[f64], nrm: &[V3],
-                           samples: usize, cos_opposite: f64) -> Vec<(V3, f64)> {
+                           samples: usize, cos_opposite: f64) -> Vec<(V3, f64, usize)> {
         let ts: Vec<f64> = (0..samples).map(|k| (k as f64 + 0.5) / samples as f64).collect();
         let tl = ts[samples - 1];
-        let res: Vec<Option<(V3, f64)>> = (0..ow.len() + nb.len())
+        let res: Vec<Option<(V3, f64, usize)>> = (0..ow.len() + nb.len())
             .into_par_iter()
             .filter_map(|i| {
                 let (cell, f) = if i < ow.len() { (ow[i] as usize, i) } else { (nb[i - ow.len()] as usize, i - ow.len()) };
                 let (a, b) = (cc[cell], ff[f]);
                 let d = sub(b, a);
                 let full = ((d[0] * d[0] + d[1] * d[1]) + d[2] * d[2]).sqrt();
-                if full * tl >= fr[cell] { Some(self.wall_line(a, b, &ts, nrm, cos_opposite).map(|m| (m, full))) } else { None }
+                if full * tl >= fr[cell] { Some(self.wall_line(a, b, &ts, nrm, cos_opposite).map(|m| (m, full, i))) } else { None }
             })
             .collect();
         res.into_iter().flatten().collect()
@@ -1126,7 +1126,7 @@ impl TriMesh {
             return Err(pyo3::exceptions::PyValueError::new_err("inconsistent line data"));
         }
         let res = py.detach(|| self.wall_lines_of_cells(&cc, &ff, ow, nb, fr, &nrm, samples, cos_opposite));
-        let mids: Vec<V3> = res.into_iter().map(|(m, _)| m).collect();
+        let mids: Vec<V3> = res.into_iter().map(|(m, _, _)| m).collect();
         Ok((mids.len(), vec3_array(py, mids)?))
     }
 
@@ -1154,8 +1154,38 @@ impl TriMesh {
         }
         let res = py.detach(|| self.wall_lines_of_cells(&cc, &ff, ow, nb, fr, &nrm, samples, cos_opposite));
         let lens: Vec<f64> = res.iter().map(|r| r.1).collect();
-        let mids: Vec<V3> = res.into_iter().map(|(m, _)| m).collect();
+        let mids: Vec<V3> = res.into_iter().map(|(m, _, _)| m).collect();
         Ok((mids.len(), vec3_array(py, mids)?, lens.into_pyarray(py)))
+    }
+
+    /// through_wall_cells(...) -> (hits, mids[k, 3], lengths[k], lines[k]): the same lines,
+    /// with the length of each and its index (i < len(owner): cell owner[i] to face i, else
+    /// cell neighbour[j] to face j, j = i - len(owner)), for writing the lines out
+    #[allow(clippy::too_many_arguments)]
+    fn through_wall_cells_idx<'py>(
+        &self,
+        py: Python<'py>,
+        c: PyReadonlyArray2<'py, f64>,
+        cf: PyReadonlyArray2<'py, f64>,
+        owner: PyReadonlyArray1<'py, i64>,
+        neighbour: PyReadonlyArray1<'py, i64>,
+        free: PyReadonlyArray1<'py, f64>,
+        tn: PyReadonlyArray2<'py, f64>,
+        samples: usize,
+        cos_opposite: f64,
+    ) -> PyResult<(usize, Bound<'py, PyArray2<f64>>, Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<i64>>)> {
+        let (cc, ff, nrm) = (points(&c)?, points(&cf)?, points(&tn)?);
+        let (ow, nb, fr) = (owner.as_slice()?, neighbour.as_slice()?, free.as_slice()?);
+        if nrm.len() != self.t.len() || samples == 0 || ow.len() != ff.len() || nb.len() > ow.len() || fr.len() != cc.len()
+            || ow.iter().chain(nb.iter()).any(|&x| x < 0 || x as usize >= cc.len())
+        {
+            return Err(pyo3::exceptions::PyValueError::new_err("inconsistent line data"));
+        }
+        let res = py.detach(|| self.wall_lines_of_cells(&cc, &ff, ow, nb, fr, &nrm, samples, cos_opposite));
+        let lens: Vec<f64> = res.iter().map(|r| r.1).collect();
+        let idx: Vec<i64> = res.iter().map(|r| r.2 as i64).collect();
+        let mids: Vec<V3> = res.into_iter().map(|(m, _, _)| m).collect();
+        Ok((mids.len(), vec3_array(py, mids)?, lens.into_pyarray(py), idx.into_pyarray(py)))
     }
 
     /// the sampling of diagnose.through_wall for each line a -> b on its own: the samples
@@ -1182,6 +1212,30 @@ impl TriMesh {
         });
         let mids: Vec<V3> = res.into_iter().flatten().collect();
         Ok((mids.len(), vec3_array(py, mids)?))
+    }
+
+    /// through_wall(...) -> the indices of the lines a -> b through a wall (the same test)
+    fn through_wall_idx<'py>(
+        &self,
+        py: Python<'py>,
+        a: PyReadonlyArray2<'py, f64>,
+        b: PyReadonlyArray2<'py, f64>,
+        tn: PyReadonlyArray2<'py, f64>,
+        samples: usize,
+        cos_opposite: f64,
+    ) -> PyResult<Bound<'py, PyArray1<i64>>> {
+        let pa = points(&a)?;
+        let pb = points(&b)?;
+        let nrm = points(&tn)?;
+        if pa.len() != pb.len() || nrm.len() != self.t.len() || samples == 0 {
+            return Err(pyo3::exceptions::PyValueError::new_err("inconsistent line data"));
+        }
+        let ts: Vec<f64> = (0..samples).map(|k| (k as f64 + 0.5) / samples as f64).collect();
+        let res: Vec<bool> = py.detach(|| {
+            pa.par_iter().zip(pb.par_iter()).map(|(&a, &b)| self.wall_line(a, b, &ts, &nrm, cos_opposite).is_some()).collect()
+        });
+        let idx: Vec<i64> = res.iter().enumerate().filter(|(_, h)| **h).map(|(i, _)| i as i64).collect();
+        Ok(idx.into_pyarray(py))
     }
 
     fn __len__(&self) -> usize {
@@ -1665,6 +1719,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(face_geometry, m)?)?;
     m.add_function(wrap_pyfunction!(cell_geometry, m)?)?;
     m.add_function(wrap_pyfunction!(quality::quality_metrics, m)?)?;
+    m.add_function(wrap_pyfunction!(quality::bad_tet_faces, m)?)?;
     m.add_function(wrap_pyfunction!(poly_cell, m)?)?;
     m.add_function(wrap_pyfunction!(cut::cut_batch, m)?)?;
     m.add_function(wrap_pyfunction!(cut::cut_batch_csr, m)?)?;

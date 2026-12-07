@@ -4168,8 +4168,9 @@ def generate(cfg, log=print):
         # lines next to the free end of a wall (the fluid meets around it within the cell)
         # do not count
         lst = {}
-        nw, Xw = diagnose.through_wall(dom, Pout, faces, owner, neighbour, geom=geom, mark=T.mark,
-                                       ends=diagnose.wall_ends(dom, cfg["featureAngle"]), stats=lst)
+        nw, Xw, leak_lines = diagnose.through_wall(dom, Pout, faces, owner, neighbour, geom=geom, mark=T.mark,
+                                                   ends=diagnose.wall_ends(dom, cfg["featureAngle"]), stats=lst,
+                                                   segments=True)
         checks["leak"] = {"lines": int(nw), "at": [[float(v) for v in x] for x in np.asarray(Xw)[:5]],
                           "atWallEnds": int(lst.get("atWallEnds", 0))}
         if lst.get("atWallEnds"):
@@ -4188,10 +4189,10 @@ def generate(cfg, log=print):
             log("leak check: no fluid connection through a solid wall")
         T("leak check")
     else:
-        geom = None
+        geom = leak_lines = None
     return dict(points=Pout, faces=faces, owner=owner, neighbour=neighbour, patches=patches,
                 cell_zones=cell_zones, face_zones=face_zones, region_zones=region_zones, zones=zones, timer=T,
-                cell_zone=cell_zone, leaves=leaves_total, geometry=geom, checks=checks)
+                cell_zone=cell_zone, leaves=leaves_total, geometry=geom, checks=checks, leak_lines=leak_lines)
 
 
 def _n_cells(R):
@@ -4338,6 +4339,10 @@ def _run(config_path, case_dir, log, check, ctx):
         hint = ami.couple_hint([z["name"] for z in ami_z], cfg["openfoam"])
         if hint:
             log(f"sliding mesh (openfoam.org): after reading the mesh run {hint}")
+    leak = R["checks"].get("leak")
+    vtk = write_leak_lines(case_dir, R.get("leak_lines") if leak and leak["lines"] else None, log)
+    if leak is not None:
+        leak["file"] = vtk
     T("write polyMesh")
     ctx["R"] = R                         # written: the report of a later failure shows it
     from . import decompose as dcm
@@ -4364,7 +4369,75 @@ def _run(config_path, case_dir, log, check, ctx):
     R.pop("geometry", None)              # (memory)
     nC = _n_cells(R)
     log(f"total {time.time() - T.t0:.1f}s, {nC} cells")
+    if cfg["checkLeaks"] == "error" and leak and leak["lines"]:
+        raise LeakError(f"{leak['lines']} lines within cells cross a solid wall (checkLeaks \"error\"); the mesh"
+                        " was written for inspection" + (f", the lines to {vtk}" if vtk else ""))
     return R
+
+
+LEAK_FILE = "cutmesh_leaks.vtk"
+_LEAK_MARK = "cutmesh leak lines"
+
+
+def _leak_file_of_cutmesh(path):
+    """is the file at path one write_leak_lines wrote (its second line starts with the mark)?"""
+    try:
+        with open(path, encoding="ascii", errors="replace") as f:
+            f.readline()
+            return f.readline().startswith(_LEAK_MARK)
+    except OSError:
+        return False
+
+
+def _leak_file_names(case_dir):
+    """cutmesh_leaks.vtk and cutmesh_leaks_<k>.vtk in the case (the names write_leak_lines uses)"""
+    try:
+        names = os.listdir(case_dir)
+    except OSError:
+        return []
+    return sorted(n for n in names if n == LEAK_FILE or re.fullmatch(r"cutmesh_leaks_\d+\.vtk", n))
+
+
+def write_leak_lines(case_dir, S, log=print):
+    """the leak lines S [n, 2, 3] (from a cell centre to a face centre through a solid wall)
+    as line segments in CASE/cutmesh_leaks.vtk (legacy VTK, for ParaView) -> the file name,
+    or None without lines (then the files left from an earlier run are removed).  A file of
+    that name that cutmesh did not write is kept: the lines go to the first free name
+    cutmesh_leaks_1.vtk, cutmesh_leaks_2.vtk, ... (or one of those cutmesh wrote)."""
+    if S is None or not len(S):
+        for name in _leak_file_names(case_dir):
+            path = os.path.join(case_dir, name)
+            if _leak_file_of_cutmesh(path):
+                try:
+                    os.remove(path)
+                    log(f"{name}: removed (left from an earlier run)")
+                except OSError:
+                    pass
+        return None
+    name, k = LEAK_FILE, 0
+    while os.path.exists(os.path.join(case_dir, name)) and not _leak_file_of_cutmesh(os.path.join(case_dir, name)):
+        k += 1
+        name = f"cutmesh_leaks_{k}.vtk"
+    if k:
+        log(f"leak check: {LEAK_FILE} was not written by cutmesh: kept, the lines go to {name}")
+    path = os.path.join(case_dir, name)
+    S = np.asarray(S, float).reshape(-1, 2, 3)
+    n = len(S)
+    try:
+        with open(path, "w", encoding="ascii", newline="\n") as f:
+            f.write(f"# vtk DataFile Version 3.0\n{_LEAK_MARK}: {n} lines from a cell centre to a face centre"
+                    " through a solid wall\nASCII\nDATASET POLYDATA\n")
+            f.write(f"POINTS {2 * n} double\n")
+            np.savetxt(f, S.reshape(-1, 3), fmt="%.9g")
+            f.write(f"LINES {n} {3 * n}\n")
+            np.savetxt(f, np.column_stack([np.full(n, 2), 2 * np.arange(n), 2 * np.arange(n) + 1]), fmt="%d")
+            f.write(f"CELL_DATA {n}\nSCALARS length double 1\nLOOKUP_TABLE default\n")
+            np.savetxt(f, np.linalg.norm(S[:, 1] - S[:, 0], axis=1), fmt="%.6g")
+    except OSError as e:
+        log(f"note: {path} was not written ({e})")
+        return None
+    log(f"leak check: the {n} lines written to {path} (open it in ParaView with the mesh)")
+    return name
 
 
 def feature_refinement(cfg):
@@ -4375,6 +4448,10 @@ def feature_refinement(cfg):
 
 class MeshQualityError(Exception):
     """the mesh breaks the case's quality criteria (meshQuality with onViolation "error")"""
+
+
+class LeakError(MeshQualityError):
+    """fluid joined through a solid wall with checkLeaks "error" (the mesh is written)"""
 
 
 def quality_limit(cfg, key, own_key=None, spec=None):
