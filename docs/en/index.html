@@ -40,6 +40,9 @@
 
 <h2 id="news">News</h2>
 <ul class="news">
+  <li><time datetime="2026-12-10">2026-12-10</time><span class="ver">v2.1.0</span>
+    <p><strong>Stopping on a leak, the leak lines and where the face tets fail.</strong> With <code>"checkLeaks": "error"</code>, cutmesh stops with exit code 2 after writing the mesh if fluid is joined through a solid wall (<a href="https://github.com/mmer547/cutmesh/issues/97">#97</a>). All the lines through the wall are written to <code>CASE/cutmesh_leaks.vtk</code>, to view with the mesh in ParaView (<code>checks.leak.file</code> in the JSON result). The result also gives where the bad face tets of particle tracking and sampling are, and on which patches (<code>quality.badTetDecompAt</code>, <code>badTetDecompWhere</code>). The hints for missing files are fixed, and the hint of <code>leak.throughWall</code> now reflects that raising <code>fillThinWalls</code> does not help with a thin slanted wall.
+    On three cases, AI agents fixed meshDicts that start with warnings; CI now re-checks the agents' meshDicts (<code>benchmark/agent_check/</code>) and that 1, 2 and 4 threads give the same mesh. meshDict keys and meshes do not change.</p></li>
   <li><time datetime="2026-12-05">2026-12-05</time><span class="ver">v2.0.1</span>
     <p><strong>JSON result fixes.</strong> The position of the key in meshDict errors (<code>errors[].path</code>) now names the key itself also for named rotating zones and regions and for missing required keys (such as <code>rotatingZones[0].cylinder.radius</code>). Words that are not keys are no longer taken as the position, a missing manifold3d gets a hint how to install it, NaN and infinities are written as <code>null</code>, and a failure to write the result no longer hides the original error. Meshes and meshDict keys do not change.</p></li>
   <li><time datetime="2026-12-04">2026-12-04</time><span class="ver">v2.0.0</span>

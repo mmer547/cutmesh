@@ -57,8 +57,9 @@ WARNING_CODES = [
     ("boundary.farFromSTL", r"boundary faces far from the STL",
      "The STL is probably not watertight: close it."),
     ("leak.throughWall", r"leak check: \d+ lines within cells cross a solid wall",
-     "Fluid on both sides of a solid wall is joined: refine at the positions given (surfaceRefinement of that solid,"
-     " refinementRegions) or raise fillThinWalls."),
+     "Fluid on both sides of a solid wall is joined: refine that solid at the positions given (surfaceRefinement of"
+     " that solid, refinementRegions) to cells about as thick as the wall. Raise fillThinWalls only when"
+     " leak.fillThinWallsExhausted is reported too."),
     ("leak.fillThinWallsExhausted", r"fillThinWalls \(\d+\) used all its passes",
      "Raise fillThinWalls, or refine the thin walls."),
     ("zone.notRevolution", r"is not a surface of revolution",
@@ -161,9 +162,10 @@ def errors_of(exc):
     from .mesher import LeakError, MeshQualityError
     if isinstance(exc, LeakError):
         return [{"code": "leak.throughWall", "path": "checkLeaks", "message": str(exc),
-                 "hint": "The mesh was written for inspection: refine at the positions of checks.leak.at (the"
-                         " lines are in checks.leak.file), surfaceRefinement of that solid or refinementRegions,"
-                         " or raise fillThinWalls."}]
+                 "hint": "The mesh was written for inspection: refine that solid at the positions of"
+                         " checks.leak.at (the lines are in checks.leak.file) with surfaceRefinement of that solid"
+                         " or refinementRegions, to cells about as thick as the wall. Raise fillThinWalls only"
+                         " when leak.fillThinWallsExhausted is reported too."}]
     if isinstance(exc, MeshQualityError):
         return [{"code": "quality.criteria", "path": "meshQuality", "message": str(exc),
                  "hint": "The mesh was written for inspection: refine where the worst faces are, or relax"
