@@ -1,0 +1,17 @@
+{
+ "domain": "two_pass.stl",
+ "case": "case",
+ "baseCellSize": 0.004,
+ "surfaceRefinement": {
+  "default": 1
+ },
+ "patchTypes": {
+  "inlet": "patch",
+  "outlet": "patch"
+ },
+ "checkLeaks": "error",
+ "meshQuality": {
+  "maxNonOrtho": 65,
+  "maxSkewness": 4
+ }
+}

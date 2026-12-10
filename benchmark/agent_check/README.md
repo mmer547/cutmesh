@@ -18,6 +18,9 @@ v2.0.0（[#68](https://github.com/mmer547/cutmesh/issues/68)）の完了条件�
   `<case>/result.json` に保存しました。
 
 `check.py` は、保存した meshDict をそのまま一時フォルダでもう一度メッシュにし、基準を確かめます。
+同僚の meshDict から始めるケース（[下](#警告から直すケース2026-12-07v210-の開発版)）では、その meshDict（`<case>/start.json`）も
+メッシュにし、エージェントが直した警告やエラーがまだ出ることを確かめます（ケースが目的どおりの課題のままであること）。
+CI（`.github/workflows/agent-check.yml`）がプルリクエストと main への push ごとに全ケースを実行します。
 
 ```bash
 python benchmark/make_synthetic.py            # showcase の STL（pipe_elbow, pin_fins）を作る
@@ -55,3 +58,48 @@ python benchmark/agent_check/check.py         # 全ケース（ケース名を�
 エージェントのメモには、境界条件・ソルバーの設定は cutmesh の範囲外であること、回転の向き、
 `splitMeshRegions -cellZonesOnly -overwrite` で領域を分けること、y+ を最初の計算の後で確かめることなど、
 人に渡すときに必要なことが書かれていました。
+
+## 警告から直すケース（2026-12-07、v2.1.0 の開発版）
+
+v2.1.0（[#97](https://github.com/mmer547/cutmesh/issues/97)）では、警告やエラーが出る meshDict から始めて、エージェントが
+cutmesh の結果（警告のコード・ヒント・位置、JSON の結果）だけを手がかりに直せるかを見ました。作業フォルダには STL と
+「同僚が作ったがうまくいかない」meshDict（`<case>/start.json`）を置き、課題（`<case>.md`）でその meshDict を直すよう頼みました。
+共通の指示（[`preamble.md`](preamble.md)）とやり方は上と同じです。
+
+| ケース | 課題 | 始めの meshDict の結果 | エージェントの直し方 | メッシュの実行回数 | セル数 | maxNonOrth | maxSkewness |
+|---|---|---|---|---|---|---|---|
+| `two_pass_leak` | 2 パスの冷却流路、厚さ 0.5 mm の斜めの仕切り板（`two_pass.stl`、[`make_two_pass.py`](make_two_pass.py) で作る）。`"checkLeaks": "error"` を保つ | 終了コード 2、`leak.throughWall`（343 本、すべて仕切り板） | 仕切り板の表面だけ 3 段（0.5 mm、板の厚さと同じ） | 2 | 104,860 | 42.1 | 2.73 |
+| `pin_fins_coarse` | ピンフィンのダクト（`showcase`）、粗すぎる meshDict | 終了コード 0、`leak.throughWall`（15 本、ピン）と `volume.mismatch`（+5.7%） | 狭い隙間（0.06）を測り、`baseCellSize` 0.05 → 0.025、表面 1 段・ピン 2 段、ピンの並びに 2 段の箱 | 2 | 217,512 | 39.2 | 1.57 |
+| `rotor_stator_quality` | 翼端から 1 mm 外に固定リングがある攪拌槽（`examples/stirred_tank/tank_stator_1mm.stl`）の MRF。回転域と `meshQuality`（65 / 4、`onViolation` error）を保つ | 終了コード 2、`quality.criteria`（非直交性 73.3、歪度 5.15、どれも 1 mm の隙間） | 回転域の `wallProximity`（距離 4 mm、5 段、緩衝 1 層）で隙間の中の境界だけ細分化 | 2 | 619,176 | 64.3 | 3.57 |
+
+3 ケースとも、2 回目のメッシュで基準を満たしました（警告なし、負の体積 0、リーク 0、流体の領域 1、`meshQuality` に合格）。
+どのエージェントも、まず `validate` と始めの meshDict のメッシュで原因を調べ、警告の位置（`checks.leak.at`、
+品質の悪い面の位置）から問題の場所を特定してから、そこだけを直しています。値は `check.py` で作り直したもので、エージェントの報告と同じです。
+
+気づいたこと:
+
+- `two_pass_leak`: 仕切り板はセル（2 mm）より薄く、格子に対して 1.7° 傾いています。`fillThinWalls` を 3 から 5、8 に上げても
+  つながる線は 343 本のまま減らず、`leak.fillThinWallsExhausted` も出ません（マニュアルの目安では 0.25 mm より厚い壁は残るはず）。
+  v2.0 の `leak.throughWall` のヒントは「細分化するか fillThinWalls を上げる」でしたが、この場合は上げても効かないので、
+  v2.1.0 では「壁の厚さ程度のセルまでその固体を細分化する。fillThinWalls は `leak.fillThinWallsExhausted` も出たときだけ上げる」に
+  変えました。エージェントは板の厚さを見て細分化を選んだので、ヒントの誤りには引っかかりませんでした。
+- `rotor_stator_quality`: エージェントはマニュアルの「狭い隙間の中の回転域の境界」の説明に沿って `wallProximity` を選び、
+  回転域の円柱も `meshQuality` も変えずに直しました。セル数は約 6 万から 62 万に増えています。
+
+## face tets の位置（v2.1.0）
+
+v2.0.0 の確認では、`quality.nBadTetDecomp`（粒子追跡・サンプリングが使う四面体分割で体積が正にならない三角形の数）が
+いくつかのケースで 0 ではありませんでした。v2.1.0 で加えた `quality.badTetDecompAt` と `badTetDecompWhere` で、
+上の 5 ケースの meshDict のメッシュについて場所を調べました。
+
+| ケース | nBadTetDecomp | 内訳（`badTetDecompWhere`） | 場所 |
+|---|---|---|---|
+| `buildings_wind` | 0 | — | — |
+| `heated_duct_cht` | 0 | — | — |
+| `pin_fins` | 21 | 内部 7、`pins` 14 | ピンと床・天井の角 |
+| `pipe_elbow` | 18 | 内部 10、`inlet` 1、`walls` 6 | 壁と入口・出口の縁 |
+| `stirred_tank_mrf` | 11 | 内部 8、`impeller` 3 | 軸とハブのつなぎ目（z ≈ 0.120） |
+
+どれも 2 つの面が交わる特徴線のそばの切断セルでした。有限体積法のソルバーはこの分割を使わないので、
+`AGENTS.md` のとおり、ラグランジュ粒子・流線・プローブを使う場合だけ気にすればよい値です。
+

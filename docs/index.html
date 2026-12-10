@@ -40,6 +40,9 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-10">2026-12-10</time><span class="ver">v2.1.0</span>
+    <p><strong>リークで止める設定、リークの線とface tets の位置。</strong><code>"checkLeaks": "error"</code> で、流体が固体の壁を越えてつながっていれば、メッシュを書いた後に終了コード 2 で止めます（<a href="https://github.com/mmer547/cutmesh/issues/97">#97</a>）。壁を越える線はすべて <code>CASE/cutmesh_leaks.vtk</code> に書き、ParaView でメッシュと重ねて見られます（JSON の結果の <code>checks.leak.file</code>）。粒子追跡などが使う face tets の悪い面の位置と内訳（<code>quality.badTetDecompAt</code>・<code>badTetDecompWhere</code>）も出します。ファイルが見つからない場合のヒントを直し、<code>leak.throughWall</code> のヒントを、斜めの薄い壁では <code>fillThinWalls</code> を上げても効かないことに合わせて変えました。
+    警告から始めて AI エージェントが直せることを 3 ケースで確かめ、エージェントの meshDict の確認（<code>benchmark/agent_check/</code>）とスレッド数 1・2・4 で同じメッシュになることの確認を CI に加えました。meshDict のキーとメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-05">2026-12-05</time><span class="ver">v2.0.1</span>
     <p><strong>JSON の結果の修正。</strong>meshDict のエラーのキーの位置（<code>errors[].path</code>）を、名前付きの回転域・領域や必須のキーの欠けでも末端のキーまで出すようにしました（<code>rotatingZones[0].cylinder.radius</code> など）。キーでない語を位置にしないこと、manifold3d がない場合のヒント、NaN・無限大を <code>null</code> にすること、結果の書き込みの失敗で元のエラーを隠さないことも直しました。メッシュと meshDict のキーは変わりません。</p></li>
   <li><time datetime="2026-12-04">2026-12-04</time><span class="ver">v2.0.0</span>

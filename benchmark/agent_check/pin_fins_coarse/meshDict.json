@@ -1,0 +1,22 @@
+{
+ "_note": "Pin-fin duct 1.4 x 0.5 x 0.15; 13 pins of diameter 0.08 in x 0.31-0.99, narrowest gaps 0.06 (pin-side wall) and 0.07 (pin-pin). Pins and the bank are refined to 0.00625 (about 10 cells across the narrowest gap, 40 around each pin).",
+ "domain": "pin_fins.stl",
+ "case": "case",
+ "baseCellSize": 0.025,
+ "patchTypes": {
+  "inlet": "patch",
+  "outlet": "patch"
+ },
+ "surfaceRefinement": {
+  "default": 1,
+  "pins": 2
+ },
+ "refinementRegions": [
+  {"box": {"min": [0.27, -0.01, -0.01], "max": [1.03, 0.51, 0.16]}, "level": 2}
+ ],
+ "meshQuality": {
+  "maxNonOrtho": 65,
+  "maxSkewness": 4,
+  "onViolation": "error"
+ }
+}

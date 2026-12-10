@@ -50,7 +50,8 @@ that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip
 - Each extra surface level gives about 4x the cells near that surface, and each extra volume level
   about 8x in that volume. Refine locally with `refinementRegions` and `distanceRefinement`.
 - Gaps need about 3 cells across. Use `autoGapRefinement` or `gapRefinement`.
-- Thin walls need cells thinner than the wall, or fluid joins across them (`leak.throughWall`).
+- Thin walls need cells about as thick as the wall, or fluid joins across them (`leak.throughWall`):
+  refine that solid. Raise `fillThinWalls` only when `leak.fillThinWallsExhausted` is reported.
 - Keep rotating-zone cylinders a few cells away from walls and baffles.
 - Do not repair a broken STL by changing mesh settings: report open edges, non-manifold edges or a wrong
   volume to the user.
@@ -75,7 +76,7 @@ that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip
 | `fluid.separateRegions` | Check for gaps closed by the mesh: refine there (gapRefinement, autoGapRefinement) or check the STL. |
 | `volume.mismatch` | Check that the STL is closed and not self-intersecting, or refine where fluid thinner than the cells was lost. |
 | `boundary.farFromSTL` | The STL is probably not watertight: close it. |
-| `leak.throughWall` | Fluid on both sides of a solid wall is joined: refine at the positions given (surfaceRefinement of that solid, refinementRegions) or raise fillThinWalls. |
+| `leak.throughWall` | Fluid on both sides of a solid wall is joined: refine that solid at the positions given (surfaceRefinement of that solid, refinementRegions) to cells about as thick as the wall. Raise fillThinWalls only when leak.fillThinWallsExhausted is reported too. |
 | `leak.fillThinWallsExhausted` | Raise fillThinWalls, or refine the thin walls. |
 | `zone.notRevolution` | Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them). |
 | `zone.foreignDictionary` | A dictionary written by hand names a zone this mesh does not have: update or remove it. |

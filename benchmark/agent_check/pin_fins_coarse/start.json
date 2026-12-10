@@ -1,0 +1,16 @@
+{
+ "domain": "pin_fins.stl",
+ "case": "case",
+ "baseCellSize": 0.05,
+ "patchTypes": {
+  "inlet": "patch",
+  "outlet": "patch"
+ },
+ "surfaceRefinement": {
+  "default": 0
+ },
+ "meshQuality": {
+  "maxNonOrtho": 65,
+  "maxSkewness": 4
+ }
+}

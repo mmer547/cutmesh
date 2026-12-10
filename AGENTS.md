@@ -83,8 +83,10 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
   locally (`refinementRegions`, `distanceRefinement`) instead of everywhere.
 - Narrow gaps that close in the mesh (`fluid.separateRegions`) need about 3 cells across. Use
   `autoGapRefinement` or a local level.
-- Thin solid walls need cells smaller than the wall on both sides, or fluid leaks across
-  (`leak.throughWall`). Refine that solid or raise `fillThinWalls`.
+- Thin solid walls need cells about as thick as the wall on both sides, or fluid leaks across
+  (`leak.throughWall`). Refine that solid. `fillThinWalls` does not keep every wall thinner than the
+  cells (a wall slanted to the grid can still leak): raise it only when `leak.fillThinWallsExhausted`
+  is reported.
 - A rotating zone's cylinder must not cut the walls or the baffles. Keep a gap of a few cells.
 - With `regions`, split the mesh with `splitMeshRegions -cellZonesOnly -overwrite` (the log gives the
   command).
@@ -118,7 +120,7 @@ between versions, even when the log text does.
 | `fluid.separateRegions` | Check for gaps closed by the mesh: refine there (gapRefinement, autoGapRefinement) or check the STL. |
 | `volume.mismatch` | Check that the STL is closed and not self-intersecting, or refine where fluid thinner than the cells was lost. |
 | `boundary.farFromSTL` | The STL is probably not watertight: close it. |
-| `leak.throughWall` | Fluid on both sides of a solid wall is joined: refine at the positions given (surfaceRefinement of that solid, refinementRegions) or raise fillThinWalls. |
+| `leak.throughWall` | Fluid on both sides of a solid wall is joined: refine that solid at the positions given (surfaceRefinement of that solid, refinementRegions) to cells about as thick as the wall. Raise fillThinWalls only when leak.fillThinWallsExhausted is reported too. |
 | `leak.fillThinWallsExhausted` | Raise fillThinWalls, or refine the thin walls. |
 | `zone.notRevolution` | Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them). |
 | `zone.foreignDictionary` | A dictionary written by hand names a zone this mesh does not have: update or remove it. |

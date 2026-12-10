@@ -2,7 +2,7 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
-## Unreleased (v2.1.0)
+## v2.1.0 (2026-12-10)
 
 **Stopping on a leak, and the leak lines in a file.** `checkLeaks` takes `"error"` ([#97](https://github.com/mmer547/cutmesh/issues/97)): if fluid is joined through a solid wall, cutmesh stops with an error after writing the mesh and the result (exit code 2, JSON error code `leak.throughWall` with path `checkLeaks`), so that scripts and AI agents do not pass a leaking mesh on. `true` (the default) and `false` mean what they did. When there is a leak, all the lines through the wall (from a cell centre to a face centre) are also written to `CASE/cutmesh_leaks.vtk`, to open in ParaView with the mesh; `checks.leak.file` in the JSON result names it (`null` without a leak; a file left from an earlier run is removed). A file of that name that cutmesh did not write is kept, and the lines go to the first free name (`cutmesh_leaks_1.vtk`, ...). `cutmesh check` with a meshDict writes the same file.
 
@@ -11,6 +11,8 @@ Changes in each version of cutmesh, the same as the News on the documentation si
 **Hints for missing files.** The hint of the JSON error `file.notFound` said that paths are read from the meshDict's folder, also for the meshDict on the command line and `-case`, which are read from the current directory. Each now gets the hint that fits it. An STL of the meshDict that is not found (`meshDict.invalid`) gets a hint that its path is read from the meshDict's folder.
 
 **The same mesh whatever the number of threads.** CI now meshes the stirred-tank examples and the showcase suite with 1, 2 and 4 threads of the Rust kernels and checks that the meshes are byte-identical (`benchmark/same_threads.py`). They all were.
+
+**Agents fixing warnings, and the hint of `leak.throughWall`.** Starting from meshDicts that give warnings or errors (a leak through a thin slanted divider, a pin-fin duct meshed too coarsely, and a stirred tank whose rotating-zone interface lies in a 1 mm gap and breaks the quality criteria), AI agents fixed each one with only cutmesh's results to go on, meeting the quality criteria on the second mesh (`benchmark/agent_check/`). This showed that raising `fillThinWalls` does not stop the leak through a thin wall slanted to the grid, so the hint of the warning `leak.throughWall` now says to refine that solid to cells about as thick as the wall, and to raise `fillThinWalls` only when `leak.fillThinWallsExhausted` is reported too; the manual and `AGENTS.md` say so as well. CI (`agent-check`) checks on every change that the agents' meshDicts still meet the criteria and that the starting meshDicts still give the same warnings.
 
 meshDict keys and meshes do not change (a meshDict without the new value `"error"` works as before).
 

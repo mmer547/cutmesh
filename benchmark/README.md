@@ -32,7 +32,7 @@ PASS したケースの polyMesh は削除します（`--keep` で残す）。�
 | `same_threads.py` | 1 つのチェックアウトのコードで、攪拌槽の例と `showcase` を Rust のスレッド数（`RAYON_NUM_THREADS`）を変えて作り、バイト単位で比べる。Rust の計算は仕事をスレッドに分けても決まった順に合わせるので、スレッド数でメッシュが変わってはいけない。CI（`.github/workflows/same-threads.yml`）がプルリクエストと main への push ごとに 1・2・4 スレッドで実行する |
 | `stirred_tank_bench.py` | 翼端に狭い隙間がある攪拌槽を粗・中・細の格子で作り、隙間を横切るセルを数え、MRF の層流計算（`examples/stirred_tank/mrf`）で軸トルクの格子依存性を測る（[下](#攪拌槽の翼端隙間と軸トルクstirred_tank_benchpy)） |
 | `stl_check.py` | 入力 STL の診断: 開いた辺、非多様体の辺、向きの不一致、潰れた三角形、重複した三角形、部品の数、オイラー標数、符号付き体積 |
-| `agent_check/` | AI エージェントに目的・STL・`AGENTS.md` だけを渡してメッシュを作らせた記録（指示文、エージェントの meshDict と答え）と、その meshDict を作り直して基準を確かめる `check.py`（[agent_check/README.md](agent_check/README.md)） |
+| `agent_check/` | AI エージェントに目的・STL・`AGENTS.md` だけを渡してメッシュを作らせた記録（指示文、エージェントの meshDict と答え）と、その meshDict を作り直して基準を確かめる `check.py`（[agent_check/README.md](agent_check/README.md)）。CI（`.github/workflows/agent-check.yml`）がプルリクエストと main への push ごとに実行する |
 | `make_synthetic.py` | 人工形状 25 個と実用的な形状 8 個（`showcase`）を `data/synthetic/` に生成 |
 | `fetch_thingi10k.py` | Thingi10K から段階ごとに抜き出して `data/thingi10k/` と `suites/thingi10k.json` を作る（`pip install thingi10k` が必要。初回はデータセット全体をダウンロードする） |
 | `suites/*.json` | スイート定義（STL、期待する結果、meshDict の上書き） |
