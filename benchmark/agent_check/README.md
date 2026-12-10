@@ -20,6 +20,9 @@ v2.0.0（[#68](https://github.com/mmer547/cutmesh/issues/68)）の完了条件�
 `check.py` は、保存した meshDict をそのまま一時フォルダでもう一度メッシュにし、基準を確かめます。
 同僚の meshDict から始めるケース（[下](#警告から直すケース2026-12-07v210-の開発版)）では、その meshDict（`<case>/start.json`）も
 メッシュにし、エージェントが直した警告やエラーがまだ出ることを確かめます（ケースが目的どおりの課題のままであること）。
+課題が保つよう求めた設定は、メッシュにする前に確かめます: `two_pass_leak` は `"checkLeaks": "error"`、`rotor_stator_quality` は
+`meshQuality` と回転域（`start.json` と同じ。回転域に加える `wallProximity` だけは変えてよい）。どのケースでもリーク検査を
+切った（`checkLeaks` が `false`）meshDict は不合格です。この判定は `tests/test_agent_check.py` がメッシュを作らずに確かめます。
 CI（`.github/workflows/agent-check.yml`）がプルリクエストと main への push ごとに全ケースを実行します。
 
 ```bash

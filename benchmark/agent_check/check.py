@@ -10,7 +10,8 @@ in the meshDict and passed.
 
 The cases that start from a colleague's meshDict (<case>/start.json) also mesh that one and check
 that it still gives the warnings or the error the agent had to fix (START), so that the case
-still tests what it was made for.  Exit code 1 if a case fails."""
+still tests what it was made for.  Settings that a task tells the agent to keep (TASK) are checked
+before meshing.  Exit code 1 if a case fails."""
 import json
 import os
 import shutil
@@ -37,6 +38,42 @@ START = {
     "pin_fins_coarse": (0, {"leak.throughWall", "volume.mismatch"}, set()),
     "rotor_stator_quality": (2, set(), {"quality.criteria"}),
 }
+
+
+
+def _load(case, name):
+    with open(os.path.join(HERE, case, name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _zones_without_proximity(md):
+    """rotatingZones without wallProximity, which the agent may add to a zone"""
+    return [{k: v for k, v in z.items() if k != "wallProximity"} for z in md.get("rotatingZones", [])]
+
+
+def _keep_leak_error(md, start):
+    return [] if md.get("checkLeaks") == "error" else [f'checkLeaks {md.get("checkLeaks")!r}, not "error" (the task keeps it)']
+
+
+def _keep_zone_and_quality(md, start):
+    problems = []
+    if md.get("meshQuality") != start["meshQuality"]:
+        problems.append(f"meshQuality {md.get('meshQuality')}, not {start['meshQuality']} (the task keeps it)")
+    if _zones_without_proximity(md) != _zones_without_proximity(start):
+        problems.append("rotatingZones changed (the task keeps the zone; only wallProximity may be added)")
+    return problems
+
+
+# case: what its task tells the agent to keep, as f(meshDict, start.json) -> problems
+TASK = {
+    "two_pass_leak": _keep_leak_error,
+    "rotor_stator_quality": _keep_zone_and_quality,
+}
+
+
+def task_problems(case, md):
+    """The settings of the agent's meshDict md that break what the task of the case keeps."""
+    return TASK[case](md, _load(case, "start.json")) if case in TASK else []
 
 
 def mesh(case, name):
@@ -73,16 +110,17 @@ def check_start(case):
 
 
 def check(case):
-    with open(os.path.join(HERE, case, "meshDict.json"), encoding="utf-8") as f:
-        md = json.load(f)
-    problems = []
+    md = _load(case, "meshDict.json")
+    problems = task_problems(case, md)
     if not md.get("meshQuality"):
         problems.append("no meshQuality in the meshDict")
+    if problems:                                  # the task is not done whatever the mesh
+        return {"case": case, "ok": False, "problems": problems}
     rc, rep = mesh(case, "meshDict.json")
     if "_stderr" in rep:
         return {"case": case, "ok": False, "problems": [f"no report (exit {rc}): {rep['_stderr']}"]}
     q = rep.get("quality") or {}
-    leak = (rep.get("checks") or {}).get("leak", {}).get("lines")
+    leak = (rep.get("checks") or {}).get("leak")
     if rc != 0:
         problems.append(f"exit code {rc}")
     if rep["warnings"]:
@@ -93,8 +131,10 @@ def check(case):
         problems.append(f"maxNonOrth {q.get('maxNonOrth')}")
     if not q.get("maxSkewness", 99) < 4:
         problems.append(f"maxSkewness {q.get('maxSkewness')}")
-    if leak:
-        problems.append(f"{leak} leak lines")
+    if leak is None:
+        problems.append("no leak check (checkLeaks false)")
+    elif leak.get("lines"):
+        problems.append(f"{leak['lines']} leak lines")
     crit = q.get("criteria")
     if crit is not None and not crit.get("passed"):
         problems.append("meshQuality not passed")

@@ -1,8 +1,9 @@
 # Do the meshDicts the AI agents wrote still give meshes that meet the criteria of AGENTS.md?
 # Meshes each benchmark/agent_check/<case>/meshDict.json again (benchmark/agent_check/check.py):
 # exit code 0, no warnings, no negative volumes, maxNonOrth < 70, maxSkewness < 4, no leak,
-# meshQuality passed.  For the cases that start from a colleague's meshDict (start.json), also
-# checks that it still gives the warnings or the error the agent had to fix.
+# meshQuality passed, and the settings the task keeps (such as checkLeaks "error").  For the cases
+# that start from a colleague's meshDict (start.json), also checks that it still gives the warnings
+# or the error the agent had to fix.
 name: agent check
 
 on:
