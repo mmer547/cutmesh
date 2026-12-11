@@ -2964,7 +2964,17 @@ def generate(cfg, log=print):
         for side, label in ((-1.0, "fluid vertices to the middle of thin gaps"),
                             (1.0, "solid vertices to the middle of thin walls")):
             on = side * phi_d > 0
-            lost = leaf_lost(on, on & ~snap, -side * phi_d > 0)
+            # the vertices that stay on this side: not snapped, and not hanging (a hanging
+            # vertex follows its parents and then slides onto a surface within tol_v): it
+            # stays only off the surface by tol_v with a parent that stays (#101: at a level
+            # transition along a thin wall the hanging vertices of the finer cells, under a
+            # snapped parent, ended on the wall too and the wall vanished)
+            stay = on & ~snap & ~hanging
+            if h_idx.size:
+                par = hang_par[h_idx]
+                keep_p = (stay[par] & (par >= 0)).any(1)
+                stay[h_idx] = on[h_idx] & (np.abs(phi_d[h_idx]) >= tol_v[h_idx]) & keep_p
+            lost = leaf_lost(on, stay, -side * phi_d > 0)
             if not lost.any():
                 continue
             kv = leaf_verts(lost, on)

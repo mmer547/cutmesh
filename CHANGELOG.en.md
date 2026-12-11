@@ -2,6 +2,12 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## Unreleased
+
+**Leaks through thin walls slanted to the grid ([#101](https://github.com/mmer547/cutmesh/issues/101)).** On the Cartesian base, a solid wall thinner than the cells and slightly slanted to the grid vanished and joined the fluid on both sides, whatever `fillThinWalls` was (343 lines through a 0.5 mm divider slanted by 1.7 degrees in 2 mm cells, 108 at 0.84 degrees). The cause was the vertices where the refinement level changes: a vertex in the middle of an edge of the finer cells (which follows its parent vertices) was counted as staying in the wall from its position before snapping, so the other vertices were snapped to one side of the wall, and then the middle vertex followed its parents to the same side, and the wall was gone from the cell. Such a vertex now counts as staying only if it is farther from the surface than the snap distance and one of its parents stays. Through the two dividers, only the 2 lines at the corners where the divider meets the inlet and outlet planes are left (that corner is a separate problem). The fluid side is treated the same, so a gap 0.2 cells wide, narrower than the cells of `fillThinGaps` 2 (a quarter of a cell), now stays open too.
+
+The meshDict keys do not change. Meshes with such thin walls or gaps change; the 15 meshes of the examples and the showcase are byte for byte the same.
+
 ## v2.1.0 (2026-12-10)
 
 **Stopping on a leak, and the leak lines in a file.** `checkLeaks` takes `"error"` ([#97](https://github.com/mmer547/cutmesh/issues/97)): if fluid is joined through a solid wall, cutmesh stops with an error after writing the mesh and the result (exit code 2, JSON error code `leak.throughWall` with path `checkLeaks`), so that scripts and AI agents do not pass a leaking mesh on. `true` (the default) and `false` mean what they did. When there is a leak, all the lines through the wall (from a cell centre to a face centre) are also written to `CASE/cutmesh_leaks.vtk`, to open in ParaView with the mesh; `checks.leak.file` in the JSON result names it (`null` without a leak; a file left from an earlier run is removed). A file of that name that cutmesh did not write is kept, and the lines go to the first free name (`cutmesh_leaks_1.vtk`, ...). `cutmesh check` with a meshDict writes the same file.
