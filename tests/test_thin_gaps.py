@@ -100,13 +100,19 @@ class ThinGaps(unittest.TestCase):
         self.assertEqual(ncomp, 2)              # the slot is lost without the splitting
 
     def test_auto_gap_refinement(self):
-        # a slot a quarter of a cell wide: closed without, three cells across with it
+        # a slot a tenth of a cell wide: closed without, three cells across with it
         auto = {"autoGapRefinement": {"cellsAcross": 3, "maxLevel": 4}}
-        ncomp, vr = self.mesh(2.5 * self.h, 0.25 * self.h, fill=2, extra=auto)
+        ncomp, vr = self.mesh(2.55 * self.h, 0.1 * self.h, fill=2, extra=auto)
         self.assertEqual(ncomp, 1)
         self.assertAlmostEqual(vr, 1.0, delta=0.002)
-        ncomp, _ = self.mesh(2.5 * self.h, 0.25 * self.h, fill=2)
+        ncomp, _ = self.mesh(2.55 * self.h, 0.1 * self.h, fill=2)
         self.assertEqual(ncomp, 2)
+        # a slot 0.2 cells wide stays open with the cells of fillThinGaps 2 (a quarter of a cell)
+        # alone, since the hanging vertices along it no longer follow a parent snapped to the
+        # other wall (#101; it closed before)
+        ncomp, vr = self.mesh(2.5 * self.h, 0.25 * self.h, fill=2)
+        self.assertEqual(ncomp, 1)
+        self.assertAlmostEqual(vr, 1.0, delta=0.005)
 
     def test_isolated_region_removed(self):
         # a small cube of fluid apart from the chamber: removed below minRegionVolume
