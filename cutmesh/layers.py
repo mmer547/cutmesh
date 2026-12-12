@@ -26,10 +26,14 @@ The mesh is shrunk away from the walls and the gap is filled with prism layers:
 Thicknesses are relative to the local cell size (max extent of the cell at the wall)
 unless relativeSizes is false.  firstLayerThickness gives the layer at the wall instead of
 finalLayerThickness (the innermost): final = first x expansionRatio^(nLayers - 1).
+yPlus {target, velocity, length, nu} gives the layer at the wall (in metres, whatever
+relativeSizes is) for a target y+ at its cell centre, from the skin friction of a turbulent
+flat plate (first_layer_for_yplus).
 patchLayers sets nLayers, expansionRatio and the thickness per patch.  minThickness left out stays relative (0.05 x the cell size)
 also with relativeSizes false.
 """
 import itertools
+import json
 import time
 import numpy as np
 from scipy import sparse
@@ -48,7 +52,8 @@ DEFAULTS = {
     "expansionRatio": 1.2,
     "finalLayerThickness": 0.3,  # thickness of the layer next to the interior mesh
     "firstLayerThickness": None,  # thickness of the layer at the wall instead (not with finalLayerThickness)
-    "patchLayers": {},           # {patch: {nLayers, expansionRatio, finalLayerThickness | firstLayerThickness}}
+    "yPlus": None,               # {target, velocity, length, nu}: the layer at the wall for this y+ (v2.2.0)
+    "patchLayers": {},           # {patch: {nLayers, expansionRatio, finalLayerThickness | firstLayerThickness | yPlus}}
     "relativeSizes": True,       # thicknesses relative to the local cell size
     "minThickness": 0.05,        # total thickness below this collapses the layers (left out: x the local cell size)
     "minNormalCos": 0.25,        # collapse where cos(point normal, face normal) is below
@@ -438,7 +443,42 @@ def _merge_close_wall_points(mesh, names, tol, log, max_rounds=10):
     return out, int(len(mem) - ok.sum()), int((~fkeep).sum())
 
 
-PATCH_KEYS = ("nLayers", "expansionRatio", "finalLayerThickness", "firstLayerThickness")
+PATCH_KEYS = ("nLayers", "expansionRatio", "finalLayerThickness", "firstLayerThickness", "yPlus")
+THICKNESS_KEYS = ("finalLayerThickness", "firstLayerThickness", "yPlus")   # one of them sets the layers
+YPLUS_KEYS = ("target", "velocity", "length", "nu")
+
+
+def first_layer_for_yplus(yp):
+    """the layer at the wall for a target y+ (yp: {target, velocity, length, nu}), from the
+    skin friction of a turbulent flat plate of that length (Schlichting):
+
+        Re = U L / nu,  Cf = (2 log10 Re - 0.65)^-2.3,  u_tau = U sqrt(Cf / 2)
+
+    y+ is taken at the centre of the cell at the wall (as OpenFOAM's yPlus does), at
+    y = target nu / u_tau from the wall, so the layer is 2 y thick.  -> dict with Re, Cf,
+    uTau, wallDistance (y) and firstLayerThickness"""
+    yt, U, L, nu = (float(yp[k]) for k in YPLUS_KEYS)
+    Re = U * L / nu
+    Cf = (2.0 * np.log10(Re) - 0.65) ** -2.3
+    ut = U * np.sqrt(0.5 * Cf)
+    y = yt * nu / ut
+    return {"target": yt, "velocity": U, "length": L, "nu": nu, "Re": float(Re), "Cf": float(Cf),
+            "uTau": float(ut), "wallDistance": float(y), "firstLayerThickness": float(2.0 * y)}
+
+
+def _final_thickness(s, n, r):
+    """(the thickness of the innermost layer, the yPlus figures or None) of the settings s
+    with n layers of ratio r: from yPlus (metres), firstLayerThickness or finalLayerThickness"""
+    if s.get("yPlus"):
+        yp = first_layer_for_yplus(s["yPlus"])
+        return yp["firstLayerThickness"] * r ** (n - 1), yp
+    if s.get("firstLayerThickness") is not None:
+        return float(s["firstLayerThickness"]) * r ** (n - 1), None
+    return float(s["finalLayerThickness"]), None
+
+
+def _hashable(v):
+    return tuple(sorted(v.items())) if isinstance(v, dict) else v
 
 
 def patch_settings(spec, names):
@@ -450,13 +490,16 @@ def patch_settings(spec, names):
     groups = {}
     for n in names:
         e = dict(base)
-        o = ((spec or {}).get("patchLayers") or {}).get(n) or {}
-        if "firstLayerThickness" in o:
-            e.pop("finalLayerThickness", None)
-        if "finalLayerThickness" in o:
-            e.pop("firstLayerThickness", None)
+        o = dict(((spec or {}).get("patchLayers") or {}).get(n) or {})
+        for k in THICKNESS_KEYS:
+            if k in o:
+                for k2 in THICKNESS_KEYS:
+                    if k2 != k:
+                        e.pop(k2, None)
+        if isinstance(o.get("yPlus"), dict) and isinstance(base.get("yPlus"), dict):
+            o["yPlus"] = dict(base["yPlus"], **o["yPlus"])      # the entry's values over addLayers'
         e.update(o)
-        key = tuple(e.get(k) for k in PATCH_KEYS)
+        key = tuple(_hashable(e.get(k)) for k in PATCH_KEYS)
         groups.setdefault(key, (e, []))[1].append(n)
     return list(groups.values())
 
@@ -471,10 +514,14 @@ def add_layers(mesh, spec=None, log=print):
     is that of the last group, layer_passes those of all."""
     pl = (spec or {}).get("patchLayers") or {}
     if not pl:
-        return _add_layers(mesh, spec, log)
+        out = _add_layers(mesh, spec, log)
+        if out is not mesh:
+            yp = out.pop("_yplus_pass", None)
+            out["layer_yplus"] = [yp] if yp else []
+        return out
     names = (spec or {}).get("patches") or [p["name"] for p in mesh["patches"] if p["type"] == "wall"]
     names = list(names) + [n for n in pl if n not in names]
-    out, passes = mesh, []
+    out, passes, yps = mesh, [], []
     mw = float((spec or {}).get("mergeWallPoints", DEFAULTS["mergeWallPoints"]) or 0)
     if mw:
         # once for all the patches: a later merge would renumber the points kept below
@@ -488,15 +535,14 @@ def add_layers(mesh, spec=None, log=print):
     def total(e):
         g = dict(DEFAULTS, **e)
         n, r = int(g["nLayers"]), float(g["expansionRatio"])
-        fin = float(g["finalLayerThickness"]) if g.get("firstLayerThickness") is None \
-            else float(g["firstLayerThickness"]) * r ** (n - 1)
-        return fin * sum(r ** -k for k in range(n))
+        return _final_thickness(g, n, r)[0] * sum(r ** -k for k in range(n))
 
     # the thickest layers first: a later group cannot compress the layers kept before it
     for e, ns in sorted(patch_settings(spec, names), key=lambda g_: -total(g_[0])):
         e = dict(e, patches=ns, mergeWallPoints=0, _keep=keep)
-        log(f"addLayers: patches {ns}: " + ", ".join(f"{k} {e[k]:g}" for k in PATCH_KEYS
-                                                     if e.get(k) is not None))
+        log(f"addLayers: patches {ns}: " + ", ".join(
+            f"{k} {e[k]:g}" if not isinstance(e[k], dict) else f"{k} " + json.dumps(e[k])
+            for k in PATCH_KEYS if e.get(k) is not None))
         n0 = len(out["points"])
         res = _add_layers(out, e, log)
         if res is out:
@@ -504,11 +550,15 @@ def add_layers(mesh, spec=None, log=print):
         res["layer_relaxed"] = res.get("layer_relaxed", 0) + out.get("layer_relaxed", 0)  # earlier groups too
         out = res
         passes.append(out["layer_thickness"])
+        yp = res.pop("_yplus_pass", None)
+        if yp:
+            yps.append(yp)
         # the layers made so far keep their shape: their points stay out of the interior
         # band of the later groups (new points, and the wall points moved to the layer top)
         keep = np.concatenate([keep, np.ones(len(out["points"]) - n0, bool)])
         keep[out["layer_thickness"]["points"]] = True
     out["layer_passes"] = passes
+    out["layer_yplus"] = yps
     return out
 
 
@@ -631,10 +681,17 @@ def _add_layers(mesh, spec=None, log=print):
     scale = hw if s["relativeSizes"] else np.ones(nW)
 
     gsum = float(sum(r ** -(N - 1 - j) for j in range(N)))
-    # the layer at the wall is tfin r^-(N-1) thick (frac below)
-    tfin = float(s["finalLayerThickness"]) if s.get("firstLayerThickness") is None \
-        else float(s["firstLayerThickness"]) * r ** (N - 1)
-    T = np.where(ok_dir, tfin * gsum * scale, 0.0)
+    # the layer at the wall is tfin r^-(N-1) thick (frac below); from yPlus in metres
+    tfin, yp = _final_thickness(s, N, r)
+    if yp is not None:
+        log(f"addLayers: yPlus {yp['target']:g} (velocity {yp['velocity']:g}, length {yp['length']:g},"
+            f" nu {yp['nu']:g}): Re {yp['Re']:.4g}, Cf {yp['Cf']:.4g} (turbulent flat plate),"
+            f" u_tau {yp['uTau']:.4g}; first cell centre {yp['wallDistance']:.4g} from the wall,"
+            f" first layer {yp['firstLayerThickness']:.4g} thick")
+        if yp["Re"] < 5e5:
+            log(f"addLayers: yPlus: Re {yp['Re']:.4g} is below 5e5, where a flat plate is often still"
+                " laminar (the formula is for a turbulent boundary layer)")
+    T = np.where(ok_dir, tfin * gsum * (np.ones(nW) if yp is not None else scale), 0.0)
     T_target = T.copy()
     gf = s["maxGapFraction"]
     if gf:
@@ -1027,7 +1084,8 @@ def _add_layers(mesh, spec=None, log=print):
         log(f"addLayers: WARNING {nbad} invalid cells remain")
     return dict(mesh, points=P, faces=(new_n, new_v), owner=new_own, neighbour=new_nei,
                 patches=out_p, cell_zones=out_cz, face_zones=out_fz, region_zones=out_rz, layer_relaxed=n_relaxed,
-                layer_thickness=dict(points=W, T=T, X=P0[W]))
+                layer_thickness=dict(points=W, T=T, X=P0[W]),
+                _yplus_pass=dict(yp, patches=list(names)) if yp is not None else None)
 
 
 def _gather_idx(ptr, faces):

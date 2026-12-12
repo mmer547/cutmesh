@@ -250,6 +250,8 @@ def build(command, lines, *, R=None, case=None, exc=None, seconds=None, extra=No
         rep["mesh"] = mesh_of(R)
         rep["quality"] = quality_of(R)
         rep["checks"] = R.get("checks") or {}
+        if R.get("layer_yplus"):
+            rep["layers"] = {"yPlus": [_plain(y) for y in R["layer_yplus"]]}
         T = R.get("timer")
         if T is not None and getattr(T, "steps", None):
             tm = {}
@@ -356,6 +358,17 @@ REPORT_SCHEMA = {
                                                         "difference": {"type": ["number", "null"]}}},
             "fluidRegions": {"type": "integer"},
             "boundaryDistance": {"type": "object"}}},
+        "layers": {"type": "object", "description": "the boundary layers (addLayers; since v2.2.0)", "properties": {
+            "yPlus": {"type": "array", "description": "per group of patches with addLayers.yPlus: the patches,"
+                      " the target y+, velocity, length and nu given, Re, Cf (turbulent flat plate), uTau, the"
+                      " distance of the first cell centre from the wall (wallDistance) and the first layer's"
+                      " thickness (firstLayerThickness), in metres",
+                      "items": {"type": "object", "properties": {
+                          "patches": {"type": "array", "items": {"type": "string"}},
+                          "target": {"type": "number"}, "velocity": {"type": "number"},
+                          "length": {"type": "number"}, "nu": {"type": "number"}, "Re": {"type": "number"},
+                          "Cf": {"type": "number"}, "uTau": {"type": "number"},
+                          "wallDistance": {"type": "number"}, "firstLayerThickness": {"type": "number"}}}}}},
         "input": {"type": "object", "description": "validate: what the input gives (STL, levels, cells)"},
         "warnings": {"type": "array", "items": _ENTRY},
         "errors": {"type": "array", "items": _ENTRY},
