@@ -40,6 +40,9 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-12">2026-12-12</time><span class="ver">v2.1.1</span>
+    <p><strong>斜めの薄い壁のリークの修正。</strong>直交格子で、セルより薄い固体の壁が格子に対して少し傾いていると、<code>fillThinWalls</code> をいくつに上げても壁が消え、両側の流体がつながっていたのを直しました（<a href="https://github.com/mmer547/cutmesh/issues/101">#101</a>）。原因は、細分化の段が変わるところで、細かいセルの辺の途中にある頂点の扱いでした。また、壁が流入・流出の面などの領域の境界で終わる所では、壁の端の頂点を片方の稜線に寄せないようにしました。厚さ 0.5 mm・セル 2 mm の仕切り板では、0.84°〜5.0° のどの傾きでもつながりがなくなりました（v2.1.0 では 108〜430 本）。
+    meshDict のキーは変わりません。この形の薄い壁や隙間のあるメッシュは変わります。例とショーケースのメッシュはバイト単位で同じで、合成形状の 26 ケースは品質ゲートに合格しました。</p></li>
   <li><time datetime="2026-12-10">2026-12-10</time><span class="ver">v2.1.0</span>
     <p><strong>リークで止める設定、リークの線とface tets の位置。</strong><code>"checkLeaks": "error"</code> で、流体が固体の壁を越えてつながっていれば、メッシュを書いた後に終了コード 2 で止めます（<a href="https://github.com/mmer547/cutmesh/issues/97">#97</a>）。壁を越える線はすべて <code>CASE/cutmesh_leaks.vtk</code> に書き、ParaView でメッシュと重ねて見られます（JSON の結果の <code>checks.leak.file</code>）。粒子追跡などが使う face tets の悪い面の位置と内訳（<code>quality.badTetDecompAt</code>・<code>badTetDecompWhere</code>）も出します。ファイルが見つからない場合のヒントを直し、<code>leak.throughWall</code> のヒントを、斜めの薄い壁では <code>fillThinWalls</code> を上げても効かないことに合わせて変えました。
     警告から始めて AI エージェントが直せることを 3 ケースで確かめ、エージェントの meshDict の確認（<code>benchmark/agent_check/</code>）とスレッド数 1・2・4 で同じメッシュになることの確認を CI に加えました。meshDict のキーとメッシュは変わりません。</p></li>
