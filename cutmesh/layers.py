@@ -446,6 +446,7 @@ def _merge_close_wall_points(mesh, names, tol, log, max_rounds=10):
 PATCH_KEYS = ("nLayers", "expansionRatio", "finalLayerThickness", "firstLayerThickness", "yPlus")
 THICKNESS_KEYS = ("finalLayerThickness", "firstLayerThickness", "yPlus")   # one of them sets the layers
 YPLUS_KEYS = ("target", "velocity", "length", "nu")
+YPLUS_MIN_RE = 1e3     # below it Cf of the formula grows without bound (and has no value under Re 2.1)
 
 
 def first_layer_for_yplus(yp):
@@ -459,6 +460,9 @@ def first_layer_for_yplus(yp):
     uTau, wallDistance (y) and firstLayerThickness"""
     yt, U, L, nu = (float(yp[k]) for k in YPLUS_KEYS)
     Re = U * L / nu
+    if not Re >= YPLUS_MIN_RE:
+        raise ValueError(f"addLayers.yPlus: Re = velocity length / nu is {Re:.3g}; the turbulent"
+                         f" flat-plate formula needs Re of at least {YPLUS_MIN_RE:g}")
     Cf = (2.0 * np.log10(Re) - 0.65) ** -2.3
     ut = U * np.sqrt(0.5 * Cf)
     y = yt * nu / ut
@@ -478,7 +482,8 @@ def _final_thickness(s, n, r):
 
 
 def _hashable(v):
-    return tuple(sorted(v.items())) if isinstance(v, dict) else v
+    # a dict is yPlus: its four values only (comment keys may hold lists)
+    return tuple(v.get(k) for k in YPLUS_KEYS) if isinstance(v, dict) else v
 
 
 def patch_settings(spec, names):

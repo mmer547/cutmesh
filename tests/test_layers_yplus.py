@@ -96,6 +96,17 @@ class Layers(unittest.TestCase):
         self.assertNotIn("finalLayerThickness", g[("a",)])
         self.assertEqual(g[("b",)]["finalLayerThickness"], 0.3)
 
+    def test_comment_in_yplus(self):
+        # comment keys may hold lists: they must not break the grouping of the patches
+        spec = {"yPlus": dict(YP, _note=["water"]), "patchLayers": {"a": {"yPlus": {"target": 1, "//": {"x": 1}}}}}
+        g = {tuple(ns): e for e, ns in patch_settings(spec, ["a", "b", "c"])}
+        self.assertEqual(sorted(g), [("a",), ("b", "c")])
+        self.assertEqual(g[("a",)]["yPlus"]["target"], 1)
+
+    def test_low_reynolds(self):
+        with self.assertRaises(ValueError):
+            first_layer_for_yplus({"target": 1, "velocity": 0.01, "length": 0.01, "nu": 0.001})
+
     def test_report(self):
         M = add_layers(base_mesh(), {"patches": ["floor"], "yPlus": YP}, log=lambda s: None)
         rep = report.build("mesh", [], R=M)
@@ -131,7 +142,10 @@ class Config(unittest.TestCase):
                          ({"patchLayers": {"floor": {"yPlus": YP, "firstLayerThickness": 0.1}}}, "not both"),
                          ({"patchLayers": {"floor": {"yPlus": {"target": 1}}}}, "velocity"),
                          ({"yPlus": {"target": 1, "velocity": 1, "length": 1}}, "nu"),
-                         ({"yPlus": dict(YP, nu=0)}, "nu")):
+                         ({"yPlus": dict(YP, nu=0)}, "nu"),
+                         ({"yPlus": {"target": 1, "velocity": 0.01, "length": 0.01, "nu": 0.001}}, "Re"),
+                         ({"yPlus": YP, "patchLayers": {"floor": {"yPlus": {"velocity": 1e-4}}}},
+                          "patchLayers.floor.yPlus: Re")):
             with self.subTest(al=al):
                 with self.assertRaises(ConfigError) as cm:
                     self.check(al)

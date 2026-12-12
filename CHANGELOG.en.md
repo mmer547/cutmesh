@@ -4,7 +4,7 @@ Changes in each version of cutmesh, the same as the News on the documentation si
 
 ## Unreleased
 
-**The first layer from y⁺ ([#97](https://github.com/mmer547/cutmesh/issues/97)).** With `addLayers.yPlus` set to `{"target": y⁺, "velocity": U, "length": L, "nu": ν}`, the first layer is made as thick as puts the centre of the cell at the wall at the target y⁺, from the turbulent flat plate (Schlichting's C<sub>f</sub>). The thickness is in metres, whatever `relativeSizes` is. `patchLayers` can change it per patch; with only some values, such as `{"target": 30}`, it takes the others from `addLayers`. The Re, C<sub>f</sub>, u<sub>τ</sub> and thickness used are in the log and in `layers.yPlus` of the JSON result. Not with `finalLayerThickness` or `firstLayerThickness`.
+**The first layer from y⁺ ([#97](https://github.com/mmer547/cutmesh/issues/97)).** With `addLayers.yPlus` set to `{"target": y⁺, "velocity": U, "length": L, "nu": ν}`, the first layer is made as thick as puts the centre of the cell at the wall at the target y⁺, from the turbulent flat plate (Schlichting's C<sub>f</sub>). The thickness is in metres, whatever `relativeSizes` is. `patchLayers` can change it per patch; with only some values, such as `{"target": 30}`, it takes the others from `addLayers`. The Re, C<sub>f</sub>, u<sub>τ</sub> and thickness used are in the log and in `layers.yPlus` of the JSON result. Not with `finalLayerThickness` or `firstLayerThickness`. Re below 10<sup>3</sup> is an error.
 
 Meshes do not change unless the new key is set.
 
