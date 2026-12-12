@@ -85,8 +85,7 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
   `autoGapRefinement` or a local level.
 - Thin solid walls need cells about as thick as the wall on both sides, or fluid leaks across
   (`leak.throughWall`). Refine that solid. `fillThinWalls` does not keep every wall thinner than the
-  cells (a wall can still leak where it meets a boundary of the domain): raise it only when `leak.fillThinWallsExhausted`
-  is reported.
+  cells: raise it only when `leak.fillThinWallsExhausted` is reported.
 - A rotating zone's cylinder must not cut the walls or the baffles. Keep a gap of a few cells.
 - With `regions`, split the mesh with `splitMeshRegions -cellZonesOnly -overwrite` (the log gives the
   command).

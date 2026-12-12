@@ -2809,6 +2809,7 @@ def generate(cfg, log=print):
     no_far = np.zeros(len(pts), bool)      # far snaps that broke a cell: not allowed
     free_snap = np.zeros(len(pts), bool)   # hanging vertices projected freely onto a surface
     no_free = np.zeros(len(pts), bool)     # free projections that broke a cell: not allowed
+    strip_v = np.zeros(len(pts), bool)     # on a strip between two feature edges: not snapped (#101)
     msgs = []
     leaf_vptr = fptr[cptr[:-1]]                 # vertex occurrences by leaf (each has faces)
     leaf_vptr_full = np.ascontiguousarray(fptr[cptr], np.int64)
@@ -2842,6 +2843,19 @@ def generate(cfg, log=print):
 
     near_cache = []       # _nearest_in answers, shared by the snapping attempts
 
+    def on_strip(feat, p, cp, d, lim):
+        """the points p (feature foot points cp at distances d) on a strip between two
+        feature edges narrower than the reach lim: another edge on the other side within
+        lim.  On the end face of a wall thinner than the cell, a vertex snapped onto either
+        edge takes the strip with it, and the wall's end vanishes into the cell on the other
+        side (#101): such a vertex stays (neither onto a feature edge, the surface nor a
+        concave feature edge)."""
+        u = (cp - p) / np.maximum(d, 1e-300)[:, None]
+        c2, _ = feat.closest(p - u * lim[:, None])
+        w = c2 - p
+        dw = np.linalg.norm(w, axis=1)
+        return (d > 1e-9 * hmin) & (dw < lim) & (np.einsum("ij,ij->i", w, u) < -0.5 * dw)
+
     def snap_features(feat, phi, label, concave=None):
         """corners first, then feature edges, then (farther) the concave feature edges;
         moved vertices get phi = 0.  Returns the ids of the vertices now on the features."""
@@ -2863,6 +2877,13 @@ def generate(cfg, log=print):
         cp, d = feat.closest(pts[sel])
         ok = d < lim[sel]
         sel, cp, d = sel[ok], cp[ok], d[ok]
+        if len(sel):
+            # (in the solid or on the surface only: at the mouth of a fluid gap the thin-gap
+            # rule below keeps the gap open)
+            st = on_strip(feat, pts[sel], cp, d, lim[sel]) & (phi[sel] >= 0)
+            if feat is dom_feat:
+                strip_v[sel[st]] = True
+            sel, cp, d = sel[~st], cp[~st], d[~st]
         far_snap[sel] = d >= tol_f[sel]
         pts[sel] = cp; phi[sel] = 0.0; snapped[sel] = True
         msgs.append(f"snapped {nc} vertices to {label} corners, {len(sel)} to {label} feature edges")
@@ -2873,7 +2894,7 @@ def generate(cfg, log=print):
             # the solid vertices only the nearest to its foot point, and none where a
             # vertex lies already, so no two vertices land on one point
             lim = np.where(no_far, tol_f, tol_cc)
-            cand = movable & ~snapped & (phi > 0) & (phi < 2 * tol_cc + hmin)
+            cand = movable & ~snapped & ~strip_v & (phi > 0) & (phi < 2 * tol_cc + hmin)
             c_sel, c_X, c_d = [], [], []
             if len(concave.corners):
                 d, j = _nearest_in(pts, np.abs(phi) < 2 * float(lim.max()) + hmin, concave.corners, near_cache)
@@ -2950,13 +2971,15 @@ def generate(cfg, log=print):
     for attempt in range(5):
         if attempt:
             pts[redo] = pts0[redo]; phi_d[redo] = phi_d0[redo]
-            for a_ in (snapped, far_snap, free_snap, ccv_far, slide_far, onf_d, *onf_z):
+            for a_ in (snapped, far_snap, free_snap, ccv_far, slide_far, strip_v, onf_d, *onf_z):
                 a_[redo] = False
             movable = movable_all & redo
             n_msgs = len(msgs)
         # ---- 1) regular (non-hanging) vertices: features, then surfaces
         onf_d[snap_features(dom_feat, phi_d, "STL", dom_ccv)] = True
-        snap = movable & ~snapped & (np.abs(phi_d) < tol_v) & (phi_d != 0)
+        # (a vertex on a strip between two feature edges stays, also off the surface: onto
+        # the surface it would go onto one of the edges)
+        snap = movable & ~snapped & ~strip_v & (np.abs(phi_d) < tol_v) & (phi_d != 0)
         # A cut cell must keep a vertex on either side.  In a fluid gap (a solid wall)
         # about one cell thick the cell's vertices on that side can all lie near the two
         # walls; snapping them all would leave the cell without fluid (the gap closes) or

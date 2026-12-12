@@ -5,7 +5,11 @@ by 0.005 over its 0.17 m (1.7 degrees), in cells of 2 mm (surfaceRefinement 1) r
 by fillThinWalls next to it.  Where the finer cells meet the coarser ones along the divider,
 their hanging vertices on its far side followed a parent snapped onto the near side, so a cell
 lost its last solid vertex and the divider vanished in it: 343 lines through it before the
-fix, the same with fillThinWalls 3, 5 and 8."""
+fix, the same with fillThinWalls 3, 5 and 8.
+
+Then 2 lines were left, at the end of the divider on the inlet / outlet plane x = 0: the
+vertices there, on the 0.5 mm strip between the two edges of the divider (in the solid
+beyond the plane), were snapped onto one edge, so the divider ended in a cell above it."""
 import contextlib
 import io
 import json
@@ -37,15 +41,15 @@ def mesh(slant, fill=3):
 
 class SlantedThinWall(unittest.TestCase):
     def test_no_leak_along_the_divider(self):
-        for slant in (0.0025, 0.005, 0.01):
+        for slant in (0.0025, 0.005, 0.01, 0.015):
             with self.subTest(slant=slant):
                 R = mesh(slant)
-                leak = R["checks"]["leak"]
-                at = np.asarray(R["leak_lines"]).reshape(-1, 2, 3).mean(1)
-                # the lines left are at the end of the divider on the inlet / outlet plane
-                # (x = 0, within the first cell): a feature snap there, not this fix
-                self.assertLessEqual(leak["lines"], 2)
-                self.assertTrue((at[:, 0] < 0.002).all(), at)
+                self.assertEqual(R["checks"]["leak"]["lines"], 0)
+                # the end of the divider on x = 0: points on both of its edges
+                P = R["points"]
+                x0 = P[np.abs(P[:, 0]) < 1e-9]
+                for y in (0.01975, 0.02025):
+                    self.assertTrue((np.abs(x0[:, 1] - y) < 1e-9).any(), y)
 
     def test_fill_thin_walls_passes_alike(self):
         self.assertEqual(mesh(0.005, 3)["checks"]["leak"]["lines"], mesh(0.005, 8)["checks"]["leak"]["lines"])

@@ -5,6 +5,7 @@
  "surfaceRefinement": {
   "default": 1
  },
+ "fillThinWalls": 0,
  "patchTypes": {
   "inlet": "patch",
   "outlet": "patch"

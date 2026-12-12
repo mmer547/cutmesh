@@ -60,6 +60,9 @@ class ConcaveEdge(unittest.TestCase):
         _, vr0 = self.generate(G, {"concaveSnapMax": 0.5})
         self.assertAlmostEqual(vr, vr0, delta=1e-9)
         self.assertLess(vr, 1.015)               # 1.018: the post gone entirely
+        # its ends on the bottom and the top of the domain stay (1.012 before #101: the
+        # vertex on each end, between the post's edges, was snapped onto one of them)
+        self.assertLess(vr, 1.006)
 
     def test_corner_kept(self):
         # nearest (solid) vertex 0.57 h from the edge: beyond the usual 0.5 h snap

@@ -71,7 +71,7 @@ cutmesh の結果（警告のコード・ヒント・位置、JSON の結果）�
 
 | ケース | 課題 | 始めの meshDict の結果 | エージェントの直し方 | メッシュの実行回数 | セル数 | maxNonOrth | maxSkewness |
 |---|---|---|---|---|---|---|---|
-| `two_pass_leak` | 2 パスの冷却流路、厚さ 0.5 mm の斜めの仕切り板（`two_pass.stl`、[`make_two_pass.py`](make_two_pass.py) で作る）。`"checkLeaks": "error"` を保つ | 終了コード 2、`leak.throughWall`（343 本、すべて仕切り板。[#101](https://github.com/mmer547/cutmesh/issues/101) の修正後は板の端の 2 本） | 仕切り板の表面だけ 3 段（0.5 mm、板の厚さと同じ） | 2 | 104,860 | 42.1 | 2.73 |
+| `two_pass_leak` | 2 パスの冷却流路、厚さ 0.5 mm の斜めの仕切り板（`two_pass.stl`、[`make_two_pass.py`](make_two_pass.py) で作る）。`"checkLeaks": "error"` を保つ | 終了コード 2、`leak.throughWall`（343 本、すべて仕切り板。[#101](https://github.com/mmer547/cutmesh/issues/101) の修正後はなし。今の `start.json` は `fillThinWalls` 0 で 1,034 本） | 仕切り板の表面だけ 3 段（0.5 mm、板の厚さと同じ） | 2 | 104,860 | 42.1 | 2.73 |
 | `pin_fins_coarse` | ピンフィンのダクト（`showcase`）、粗すぎる meshDict | 終了コード 0、`leak.throughWall`（15 本、ピン）と `volume.mismatch`（+5.7%） | 狭い隙間（0.06）を測り、`baseCellSize` 0.05 → 0.025、表面 1 段・ピン 2 段、ピンの並びに 2 段の箱 | 2 | 217,512 | 39.2 | 1.57 |
 | `rotor_stator_quality` | 翼端から 1 mm 外に固定リングがある攪拌槽（`examples/stirred_tank/tank_stator_1mm.stl`）の MRF。回転域と `meshQuality`（65 / 4、`onViolation` error）を保つ | 終了コード 2、`quality.criteria`（非直交性 73.3、歪度 5.15、どれも 1 mm の隙間） | 回転域の `wallProximity`（距離 4 mm、5 段、緩衝 1 層）で隙間の中の境界だけ細分化 | 2 | 619,176 | 64.3 | 3.57 |
 
@@ -86,8 +86,11 @@ cutmesh の結果（警告のコード・ヒント・位置、JSON の結果）�
   v2.0 の `leak.throughWall` のヒントは「細分化するか fillThinWalls を上げる」でしたが、この場合は上げても効かないので、
   v2.1.0 では「壁の厚さ程度のセルまでその固体を細分化する。fillThinWalls は `leak.fillThinWallsExhausted` も出たときだけ上げる」に
   変えました。エージェントは板の厚さを見て細分化を選んだので、ヒントの誤りには引っかかりませんでした。
-  つながりの原因は細分化の段が変わるところの頂点の寄せ方で、[#101](https://github.com/mmer547/cutmesh/issues/101) で直しました。
-  直した後の始めの meshDict では、つながりは板の端が流入・流出の面に接する角の 2 本だけで、今も終了コード 2 になります。
+  つながりの原因は、細分化の段が変わるところと、板の端が流入・流出の面に接する所の頂点の寄せ方で、
+  [#101](https://github.com/mmer547/cutmesh/issues/101) で直しました。直した後は、エージェントが受け取った始めの meshDict でも
+  つながりがありません（30,470 セル、警告なし）。ケースを課題として残すため、`start.json` に `"fillThinWalls": 0`
+  （同僚がセル数を減らそうと切った設定）を加え、今も終了コード 2 と `leak.throughWall` になるようにしました。
+  エージェントの meshDict（`meshDict.json`）は変えていません。この `start.json` でエージェントを動かし直してはいません。
 - `rotor_stator_quality`: エージェントはマニュアルの「狭い隙間の中の回転域の境界」の説明に沿って `wallProximity` を選び、
   回転域の円柱も `meshQuality` も変えずに直しました。セル数は約 6 万から 62 万に増えています。
 
