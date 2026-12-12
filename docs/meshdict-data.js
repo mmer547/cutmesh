@@ -1265,9 +1265,43 @@ window.MESHDICT_SCHEMA = {
      "default": null,
      "exclusiveMinimum": 0
     },
+    "yPlus": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "目標の y⁺ から壁に接する層の厚さを決める {target, velocity, length, nu}（目標の y⁺、流速 [m/s]、代表長さ [m]、動粘度 [m²/s]）。平板の乱流境界層の摩擦係数 Cf = (2 log10 Re − 0.65)^−2.3 から u_τ を求め、壁に接するセルの中心が y⁺ になる厚さ（m。relativeSizes によらない）にする。finalLayerThickness・firstLayerThickness とは併用できない（v2.2.0 から）",
+     "default": null,
+     "additionalProperties": false,
+     "required": [
+      "target",
+      "velocity",
+      "length",
+      "nu"
+     ],
+     "properties": {
+      "target": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "velocity": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "length": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "nu": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     },
+     "x-widget": "json"
+    },
     "patchLayers": {
      "type": "object",
-     "description": "パッチごとの層数・成長率・厚さ（パッチ名 → 上書きする値）。挙げたパッチにも層が付く",
+     "description": "パッチごとの層数・成長率・厚さ（パッチ名 → 上書きする値）。挙げたパッチにも層が付く。yPlus は addLayers の yPlus の値を一部だけ上書きできる",
      "default": {},
      "additionalProperties": {
       "type": "object",
@@ -1288,6 +1322,28 @@ window.MESHDICT_SCHEMA = {
        "firstLayerThickness": {
         "type": "number",
         "exclusiveMinimum": 0
+       },
+       "yPlus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "target": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "velocity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "length": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "nu": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        }
        }
       }
      },
@@ -1859,6 +1915,7 @@ window.MESHDICT_EXAMPLES = {
    "expansionRatio": 1.2,
    "finalLayerThickness": 0.3,
    "firstLayerThickness": null,
+   "yPlus": null,
    "patchLayers": {
     "walls": {
      "nLayers": 3,
@@ -1884,6 +1941,19 @@ window.MESHDICT_EXAMPLES = {
    "nSmooth": 60,
    "nIter": 8,
    "nCollapseIter": 60
+  },
+  "//addLayers (example 2)": {
+   "patches": [
+    "walls"
+   ],
+   "nLayers": 5,
+   "expansionRatio": 1.2,
+   "yPlus": {
+    "target": 30,
+    "velocity": 2.0,
+    "length": 0.2,
+    "nu": 1e-06
+   }
   }
  },
  "all_options/meshDict.json": {
@@ -2262,6 +2332,7 @@ window.MESHDICT_EXAMPLES = {
    "expansionRatio": 1.2,
    "finalLayerThickness": 0.3,
    "firstLayerThickness": null,
+   "yPlus": null,
    "patchLayers": {
     "walls": {
      "nLayers": 3,
@@ -2287,6 +2358,19 @@ window.MESHDICT_EXAMPLES = {
    "nSmooth": 60,
    "nIter": 8,
    "nCollapseIter": 60
+  },
+  "//addLayers (例 2)": {
+   "patches": [
+    "walls"
+   ],
+   "nLayers": 5,
+   "expansionRatio": 1.2,
+   "yPlus": {
+    "target": 30,
+    "velocity": 2.0,
+    "length": 0.2,
+    "nu": 1e-06
+   }
   }
  },
  "buildings/meshDict.json": {

@@ -662,10 +662,27 @@ def _layers(LD):
             "the local cell size if relativeSizes is enabled",
         ),
           exclusiveMinimum=0),
+        p("yPlus", ["object", "null"], (
+            "目標の y⁺ から壁に接する層の厚さを決める {target, velocity, length, nu}（目標の y⁺、流速 [m/s]、代表長さ [m]、"
+            "動粘度 [m²/s]）。平板の乱流境界層の摩擦係数 Cf = (2 log10 Re − 0.65)^−2.3 から u_τ を求め、壁に接するセルの"
+            "中心が y⁺ になる厚さ（m。relativeSizes によらない）にする。finalLayerThickness・firstLayerThickness とは"
+            "併用できない（v2.2.0 から）",
+            "The layer at the wall from a target y+: {target, velocity, length, nu} (the y+, the velocity [m/s], a "
+            "characteristic length [m], the kinematic viscosity [m²/s]). u_tau comes from the skin friction of a "
+            "turbulent flat plate, Cf = (2 log10 Re - 0.65)^-2.3, and the layer is as thick (in metres, whatever "
+            "relativeSizes is) as puts the centre of the cell at the wall at that y+. Not with finalLayerThickness or "
+            "firstLayerThickness (since v2.2.0)",
+        ), widget="json", additionalProperties=False, required=list(("target", "velocity", "length", "nu")),
+          properties={
+              "target": {"type": "number", "exclusiveMinimum": 0},
+              "velocity": {"type": "number", "exclusiveMinimum": 0},
+              "length": {"type": "number", "exclusiveMinimum": 0},
+              "nu": {"type": "number", "exclusiveMinimum": 0}}),
         p("patchLayers", "object", (
-            "パッチごとの層数・成長率・厚さ（パッチ名 → 上書きする値）。挙げたパッチにも層が付く",
+            "パッチごとの層数・成長率・厚さ（パッチ名 → 上書きする値）。挙げたパッチにも層が付く。yPlus は addLayers の"
+            " yPlus の値を一部だけ上書きできる",
             "Number of layers, expansion ratio and thickness per patch (patch name -> the values to override). "
-            "The patches listed get layers too.",
+            "The patches listed get layers too. A yPlus may override some of the values of addLayers' yPlus.",
         ),
           widget="json", additionalProperties={
               "type": "object", "additionalProperties": False,
@@ -673,7 +690,12 @@ def _layers(LD):
                   "nLayers": {"type": "integer", "minimum": 1},
                   "expansionRatio": {"type": "number", "exclusiveMinimum": 0},
                   "finalLayerThickness": {"type": "number", "exclusiveMinimum": 0},
-                  "firstLayerThickness": {"type": "number", "exclusiveMinimum": 0}}}),
+                  "firstLayerThickness": {"type": "number", "exclusiveMinimum": 0},
+                  "yPlus": {"type": "object", "additionalProperties": False, "properties": {
+              "target": {"type": "number", "exclusiveMinimum": 0},
+              "velocity": {"type": "number", "exclusiveMinimum": 0},
+              "length": {"type": "number", "exclusiveMinimum": 0},
+              "nu": {"type": "number", "exclusiveMinimum": 0}}}}}),
         p("relativeSizes", "boolean", (
             "厚さを局所セル寸法に対する比で与える",
             "Specify thickness as a fraction of the local cell size.",

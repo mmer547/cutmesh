@@ -1265,9 +1265,43 @@ window.MESHDICT_SCHEMA = {
      "default": null,
      "exclusiveMinimum": 0
     },
+    "yPlus": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "The layer at the wall from a target y+: {target, velocity, length, nu} (the y+, the velocity [m/s], a characteristic length [m], the kinematic viscosity [m²/s]). u_tau comes from the skin friction of a turbulent flat plate, Cf = (2 log10 Re - 0.65)^-2.3, and the layer is as thick (in metres, whatever relativeSizes is) as puts the centre of the cell at the wall at that y+. Not with finalLayerThickness or firstLayerThickness (since v2.2.0)",
+     "default": null,
+     "additionalProperties": false,
+     "required": [
+      "target",
+      "velocity",
+      "length",
+      "nu"
+     ],
+     "properties": {
+      "target": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "velocity": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "length": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "nu": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     },
+     "x-widget": "json"
+    },
     "patchLayers": {
      "type": "object",
-     "description": "Number of layers, expansion ratio and thickness per patch (patch name -> the values to override). The patches listed get layers too.",
+     "description": "Number of layers, expansion ratio and thickness per patch (patch name -> the values to override). The patches listed get layers too. A yPlus may override some of the values of addLayers' yPlus.",
      "default": {},
      "additionalProperties": {
       "type": "object",
@@ -1288,6 +1322,28 @@ window.MESHDICT_SCHEMA = {
        "firstLayerThickness": {
         "type": "number",
         "exclusiveMinimum": 0
+       },
+       "yPlus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "target": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "velocity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "length": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "nu": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        }
        }
       }
      },
@@ -1859,6 +1915,7 @@ window.MESHDICT_EXAMPLES = {
    "expansionRatio": 1.2,
    "finalLayerThickness": 0.3,
    "firstLayerThickness": null,
+   "yPlus": null,
    "patchLayers": {
     "walls": {
      "nLayers": 3,
@@ -1884,6 +1941,19 @@ window.MESHDICT_EXAMPLES = {
    "nSmooth": 60,
    "nIter": 8,
    "nCollapseIter": 60
+  },
+  "//addLayers (example 2)": {
+   "patches": [
+    "walls"
+   ],
+   "nLayers": 5,
+   "expansionRatio": 1.2,
+   "yPlus": {
+    "target": 30,
+    "velocity": 2.0,
+    "length": 0.2,
+    "nu": 1e-06
+   }
   }
  },
  "all_options/meshDict.json": {
@@ -2262,6 +2332,7 @@ window.MESHDICT_EXAMPLES = {
    "expansionRatio": 1.2,
    "finalLayerThickness": 0.3,
    "firstLayerThickness": null,
+   "yPlus": null,
    "patchLayers": {
     "walls": {
      "nLayers": 3,
@@ -2287,6 +2358,19 @@ window.MESHDICT_EXAMPLES = {
    "nSmooth": 60,
    "nIter": 8,
    "nCollapseIter": 60
+  },
+  "//addLayers (例 2)": {
+   "patches": [
+    "walls"
+   ],
+   "nLayers": 5,
+   "expansionRatio": 1.2,
+   "yPlus": {
+    "target": 30,
+    "velocity": 2.0,
+    "length": 0.2,
+    "nu": 1e-06
+   }
   }
  },
  "buildings/meshDict.json": {

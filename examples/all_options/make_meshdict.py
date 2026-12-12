@@ -70,7 +70,8 @@ EXAMPLES = {
                  "dz": 0.02, "rOuter": 0.12, "cellSize": 0.02, "maxSizeRatio": 2.5},
     "addLayers": {
         "patches": ["walls"], "nLayers": 3, "expansionRatio": 1.2, "finalLayerThickness": 0.3,
-        "firstLayerThickness": None, "patchLayers": {"walls": {"nLayers": 3, "expansionRatio": 1.2}},
+        "firstLayerThickness": None, "yPlus": None,
+        "patchLayers": {"walls": {"nLayers": 3, "expansionRatio": 1.2}},
         "relativeSizes": True, "minThickness": 0.05, "maxNonOrtho": 65.0,
         "relaxed": {"maxNonOrtho": 75, "maxSkewness": 6}, "maxSkewness": 4.0, "maxGapFraction": 0.3,
         "maxThicknessSlope": 0.5, "minNormalCos": 0.25, "wallNonOrthMargin": None, "cornerStretch": True,
@@ -85,6 +86,9 @@ EXAMPLES_2 = {
                  "blocks": [{"rOuter": 0.08, "nr": 3, "nTheta": 16},
                             {"rOuter": 0.12, "nr": 2, "nTheta": 32, "radii": [0.08, 0.1, 0.12]}]},
     "autoGapRefinement": True,
+    # the layer at the wall from a target y+ (water at 2 m/s along 0.2 m; y+ 30 for wall functions)
+    "addLayers": {"patches": ["walls"], "nLayers": 5, "expansionRatio": 1.2,
+                  "yPlus": {"target": 30, "velocity": 2.0, "length": 0.2, "nu": 1e-6}},
 }
 
 TEXT = {

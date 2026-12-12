@@ -555,13 +555,42 @@ def validate_config(cfg, log=None, layer_keys=None):
             if k in props and k != "patches":
                 c.by_schema(v, props[k], "addLayers." + k)
         both = "give finalLayerThickness or firstLayerThickness, not both (one sets the other)"
+        both_y = "give yPlus or {}, not both (yPlus sets the layer at the wall)"
         if al.get("firstLayerThickness") is not None and "finalLayerThickness" in al:
             c.err(f"addLayers: {both}")
+        for k in ("finalLayerThickness", "firstLayerThickness"):
+            if al.get("yPlus") is not None and al.get(k) is not None:
+                c.err(f"addLayers: {both_y.format(k)}")
         pl = al.get("patchLayers")
         if isinstance(pl, dict):
             for n, e in pl.items():
-                if isinstance(e, dict) and "firstLayerThickness" in e and "finalLayerThickness" in e:
+                if not isinstance(e, dict):
+                    continue
+                if "firstLayerThickness" in e and "finalLayerThickness" in e:
                     c.err(f"addLayers.patchLayers.{n}: {both}")
+                for k in ("finalLayerThickness", "firstLayerThickness"):
+                    if "yPlus" in e and k in e:
+                        c.err(f"addLayers.patchLayers.{n}: {both_y.format(k)}")
+                yp = e.get("yPlus")
+                if isinstance(yp, dict) and not isinstance(al.get("yPlus"), dict):
+                    miss = [k for k in ("target", "velocity", "length", "nu") if k not in yp]
+                    if miss:
+                        c.err(f"addLayers.patchLayers.{n}.yPlus: give {', '.join(miss)} too (addLayers has no"
+                              " yPlus to take them from)")
+        # Re of each yPlus in effect (an entry's values over those of addLayers)
+        from .layers import YPLUS_MIN_RE
+        by = al.get("yPlus") if isinstance(al.get("yPlus"), dict) else {}
+        eff = [("addLayers.yPlus", by)] if by else []
+        for n, e in (pl.items() if isinstance(pl, dict) else ()):
+            if isinstance(e, dict) and isinstance(e.get("yPlus"), dict):
+                eff.append((f"addLayers.patchLayers.{n}.yPlus", dict(by, **e["yPlus"])))
+        for path, yp in eff:
+            v = [yp.get(k) for k in ("velocity", "length", "nu")]
+            if all(isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0 for x in v):
+                re_ = v[0] * v[1] / v[2]
+                if re_ < YPLUS_MIN_RE:
+                    c.err(f"{path}: Re = velocity length / nu is {re_:.3g}; the turbulent flat-plate formula"
+                          f" needs Re of at least {YPLUS_MIN_RE:g} (give firstLayerThickness instead)")
 
     bm = cfg.get("baseMesh")
     if bm is not None and c.dict_(bm, "baseMesh"):

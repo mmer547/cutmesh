@@ -186,6 +186,7 @@
     "expansionRatio": 1.2,
     "finalLayerThickness": 0.3,
     "firstLayerThickness": null,
+    "yPlus": null,
     "patchLayers": {"walls": {"nLayers": 3, "expansionRatio": 1.2}},
     "relativeSizes": true,
     "minThickness": 0.05,
@@ -203,5 +204,11 @@
     "nSmooth": 60,
     "nIter": 8,
     "nCollapseIter": 60
+  },
+  "//addLayers (例 2)": {
+    "patches": ["walls"],
+    "nLayers": 5,
+    "expansionRatio": 1.2,
+    "yPlus": {"target": 30, "velocity": 2.0, "length": 0.2, "nu": 1e-06}
   }
 }
