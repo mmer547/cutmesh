@@ -2,7 +2,7 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
-## Unreleased
+## v2.1.1 (2026-12-12)
 
 **Leaks through thin walls slanted to the grid ([#101](https://github.com/mmer547/cutmesh/issues/101)).** On the Cartesian base, a solid wall thinner than the cells and slightly slanted to the grid vanished and joined the fluid on both sides, whatever `fillThinWalls` was (343 lines through a 0.5 mm divider slanted by 1.7 degrees in 2 mm cells, 108 at 0.84 degrees). The cause was the vertices where the refinement level changes: a vertex in the middle of an edge of the finer cells (which follows its parent vertices) was counted as staying in the wall from its position before snapping, so the other vertices were snapped to one side of the wall, and then the middle vertex followed its parents to the same side, and the wall was gone from the cell. Such a vertex now counts as staying only if it is farther from the surface than the snap distance and one of its parents stays. The fluid side is treated the same, so a gap 0.2 cells wide, narrower than the cells of `fillThinGaps` 2 (a quarter of a cell), now stays open too.
 
