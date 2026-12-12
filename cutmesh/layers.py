@@ -537,13 +537,20 @@ def add_layers(mesh, spec=None, log=print):
                 f" their neighbour ({res[2]} degenerate faces removed)")
     keep = np.zeros(len(out["points"]), bool)
 
-    def total(e):
+    groups = patch_settings(spec, names)
+    # with relative sizes, a yPlus group (metres) is compared with the others at the median
+    # size of the cells at their walls; without yPlus the relative totals as they are
+    mixed = (bool(dict(DEFAULTS, **(spec or {}))["relativeSizes"])
+             and len({bool(e.get("yPlus")) for e, _ in groups}) > 1)
+
+    def total(e, ns):
         g = dict(DEFAULTS, **e)
         n, r = int(g["nLayers"]), float(g["expansionRatio"])
-        return _final_thickness(g, n, r)[0] * sum(r ** -k for k in range(n))
+        t = _final_thickness(g, n, r)[0] * sum(r ** -k for k in range(n))
+        return t * _wall_cell_size(out, ns) if mixed and not g.get("yPlus") else t
 
     # the thickest layers first: a later group cannot compress the layers kept before it
-    for e, ns in sorted(patch_settings(spec, names), key=lambda g_: -total(g_[0])):
+    for e, ns in sorted(groups, key=lambda g_: -total(*g_)):
         e = dict(e, patches=ns, mergeWallPoints=0, _keep=keep)
         log(f"addLayers: patches {ns}: " + ", ".join(
             f"{k} {e[k]:g}" if not isinstance(e[k], dict) else f"{k} " + json.dumps(e[k])
@@ -565,6 +572,32 @@ def add_layers(mesh, spec=None, log=print):
     out["layer_passes"] = passes
     out["layer_yplus"] = yps
     return out
+
+
+def _wall_cell_size(mesh, names):
+    """the median of the largest extent of the cells at the faces of the patches names
+    (the cell size that relative layer thicknesses are taken from); 0 without such faces"""
+    nn = np.asarray(mesh["faces"][0], np.int64)
+    vv = np.asarray(mesh["faces"][1], np.int64)
+    own = np.asarray(mesh["owner"], np.int64)
+    nei = np.asarray(mesh["neighbour"], np.int64)
+    P = np.asarray(mesh["points"], float)
+    fw = [np.arange(p["startFace"], p["startFace"] + p["nFaces"]) for p in mesh["patches"] if p["name"] in names]
+    fw = np.concatenate(fw) if fw else np.zeros(0, np.int64)
+    if not len(fw):
+        return 0.0
+    nC = int(max(own.max(), nei.max() if len(nei) else 0)) + 1
+    cmap = np.full(nC, -1, np.int64)
+    uc = np.unique(own[fw])
+    cmap[uc] = np.arange(len(uc))
+    ptr = _ptr(nn)
+    lo = np.full((len(uc), 3), np.inf); hi = np.full((len(uc), 3), -np.inf)
+    for side in (own, nei):
+        f = np.nonzero(cmap[side] >= 0)[0]
+        k = np.repeat(cmap[side[f]], nn[f])
+        pv = P[vv[_gather_idx(ptr, f)]]
+        np.minimum.at(lo, k, pv); np.maximum.at(hi, k, pv)
+    return float(np.median((hi - lo).max(1)))
 
 
 @paused_gc

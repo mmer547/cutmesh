@@ -83,6 +83,20 @@ class Layers(unittest.TestCase):
         self.assertAlmostEqual(by[("ceiling",)]["target"], YP["target"] / 2)
         self.assertEqual(by[("ceiling",)]["velocity"], YP["velocity"])
 
+    def test_order_of_mixed_groups(self):
+        # relative 0.3 of 0.05 m cells (0.015 m) is thinner than a 0.02 m yPlus layer: the
+        # yPlus group goes first (thickest first), though 0.3 > 0.02 as numbers
+        yc = dict(YP, target=YP["target"] * 10)
+        spec = {"patches": ["floor"], "nLayers": 1, "finalLayerThickness": 0.3,
+                "patchLayers": {"ceiling": {"yPlus": yc}}}
+        msgs = []
+        M = add_layers(base_mesh(), spec, log=msgs.append)
+        order = [m for m in msgs if m.startswith("addLayers: patches")]
+        self.assertEqual(len(order), 2, order)
+        self.assertIn("ceiling", order[0])
+        self.assertAlmostEqual(planes(M, False)[1], first_layer_for_yplus(yc)["firstLayerThickness"], places=9)
+        self.assertAlmostEqual(planes(M, True)[1], 0.3 * H, places=9)
+
     def test_settings_per_patch(self):
         # an entry's thickness replaces addLayers' yPlus and the other way round
         spec = {"yPlus": YP, "patchLayers": {"a": {"firstLayerThickness": 0.1},
