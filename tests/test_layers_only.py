@@ -111,6 +111,60 @@ class LayersOnly(unittest.TestCase):
         rep = json.loads(r.stdout)
         self.assertIn("--layers-only", rep["errors"][0]["message"])
 
+    def test_no_leak_check(self):
+        # checkLeaks false: no leak lines to keep; the file must still be readable
+        self.mesh("a", checkLeaks=False)
+        Rf, _ = self.mesh("b", checkLeaks=False, addLayers={"nLayers": 3})
+        Rl, _ = self.mesh("a", True, checkLeaks=False, addLayers={"nLayers": 3})
+        self.same_mesh("a", "b")
+        self.assertIsNone(Rl["leak_lines"])
+        self.assertEqual(Rl["checks"], Rf["checks"])
+
+    def test_input_file_of_any_name(self):
+        # an STL whose name does not end in .stl is an input all the same
+        os.rename(os.path.join(self.d, "s.stl"), os.path.join(self.d, "channel.surface"))
+        self.mesh("a", domain="channel.surface")
+        with open(os.path.join(self.d, "channel.surface"), "a") as f:
+            f.write("\n")
+        with self.assertRaises(ConfigError) as cm:
+            self.mesh("a", True, domain="channel.surface")
+        self.assertIn("changed", str(cm.exception))
+
+    def test_warnings_of_the_meshing_kept(self):
+        # a second closed box in the domain STL: two separate fluid regions, a warning of the
+        # meshing; --layers-only reports it as the full run does.  A meshDict warning is
+        # given from the meshDict as it is now: the typo fixed, it is gone
+        from cutmesh import report
+        from cutmesh.geometry import read_stl, write_stl_ascii
+        import numpy as np
+        from test_layer_settings import LX
+        V = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], float)
+        V = V * 0.1 + [LX + 0.1, 0, 0]
+        Q = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6), (1, 2, 6, 5), (0, 4, 7, 3)]
+        box = np.array([V[[a, b, c]] for a, b, c, d in Q] + [V[[a, c, d]] for a, b, c, d in Q])
+        solids = read_stl(os.path.join(self.d, "s.stl"))
+        write_stl_ascii(os.path.join(self.d, "two.stl"), list(solids) + [("box", box)])
+        dom = "two.stl"
+        al = {"patches": ["floor"], "nLayers": 2}
+        Ra, la = self.mesh("a", domain=dom, addLayers=dict(al, nLayer=3))
+        wa = [w["code"] for w in report.warnings_of(la)]
+        self.assertIn("fluid.separateRegions", wa)
+        self.assertIn("meshDict.unknownKey", wa)
+        Rf, lf = self.mesh("b", domain=dom, addLayers=al)
+        Rl, ll = self.mesh("a", True, domain=dom, addLayers=al)
+        self.same_mesh("a", "b")
+        wf, wl = report.warnings_of(lf), report.warnings_of(ll)
+        self.assertEqual(wl, wf)
+        self.assertNotIn("meshDict.unknownKey", [w["code"] for w in wl])
+        self.assertEqual(report.build("mesh", ll, R=Rl)["status"], "warn")
+
+    def test_meshdict_validated(self):
+        # the edited addLayers is checked as a full run checks it
+        self.mesh("a")
+        with self.assertRaises(ConfigError) as cm:
+            self.mesh("a", True, addLayers={"firstLayerThickness": 0.1, "finalLayerThickness": 0.3})
+        self.assertIn("not both", str(cm.exception))
+
     def test_file_has_no_pickles(self):
         import numpy as np
         self.mesh("a")

@@ -2,11 +2,12 @@
 can be made again with other addLayers settings (cutmesh mesh --layers-only).
 
 A run with addLayers writes CASE/cutmesh_prelayers.npz: the arrays of the mesh as
-generate() leaves it (points, faces, cells and zones) and, as JSON, the patches, the checks
-and a signature of what made it: the cutmesh version, the meshDict without the keys that
-act only after the layers' input is made (addLayers, meshQuality, writing, decomposing) and
-the contents of the STL files it names.  --layers-only reads it back when the signature
-still holds and goes on from there, so the mesh is the one a full run would make.
+generate() leaves it (points, faces, cells and zones) and, as JSON, the patches, the checks,
+the WARNING lines of the meshing and a signature of what made it: the cutmesh version, the
+meshDict without the keys that act only after the layers' input is made (addLayers,
+meshQuality, writing, decomposing) and the contents of the files it names (the STL files,
+whatever their names end in).  --layers-only reads it back when the signature still holds
+and goes on from there, so the mesh is the one a full run would make.
 
 The file holds only numbers and JSON text (no pickled objects); it is read with
 allow_pickle=False.
@@ -37,15 +38,15 @@ def path_of(case_dir):
     return os.path.join(case_dir, FILE)
 
 
-def _files(v, out):
-    """the strings naming .stl files in v (nested dicts and lists)"""
+def _strings(v, out):
+    """the strings in v (nested dicts and lists)"""
     if isinstance(v, dict):
         for x in v.values():
-            _files(x, out)
+            _strings(x, out)
     elif isinstance(v, (list, tuple)):
         for x in v:
-            _files(x, out)
-    elif isinstance(v, str) and v.lower().endswith(".stl"):
+            _strings(x, out)
+    elif isinstance(v, str):
         out.append(v)
     return out
 
@@ -58,15 +59,16 @@ def signature(cfg):
     h = hashlib.sha256()
     h.update(f"cutmesh {__version__} prelayers {FORMAT}\n".encode())
     h.update(json.dumps(keep, sort_keys=True, default=str).encode())
-    for name in sorted(set(_files(keep, []))):
+    # every string that names a file is taken as an input file (the STL files of domain,
+    # externalFlow, zones, regions, ...: by what they are, not by how their names end)
+    for name in sorted(set(_strings(keep, []))):
         p = name if os.path.isabs(name) else os.path.join(cfg["_base"], name)
+        if not os.path.isfile(p):
+            continue
         h.update(f"\n{name}\n".encode())
-        if os.path.isfile(p):
-            with open(p, "rb") as f:
-                for block in iter(lambda: f.read(1 << 20), b""):
-                    h.update(block)
-        else:
-            h.update(b"(missing)")
+        with open(p, "rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                h.update(block)
     return h.hexdigest()
 
 
@@ -86,12 +88,14 @@ def _plain(v):
     return v
 
 
-def save(case_dir, R, cfg, log=print):
-    """write the mesh R of generate() (before the layers) to the case"""
+def save(case_dir, R, cfg, warnings=(), log=print):
+    """write the mesh R of generate() (before the layers) to the case, with the WARNING lines
+    of its log"""
     os.makedirs(case_dir, exist_ok=True)
+    leak = R.get("leak_lines")                # None: no leak check (checkLeaks false)
     arr = {"points": R["points"], "faces_n": R["faces"][0], "faces_v": R["faces"][1],
            "owner": R["owner"], "neighbour": R["neighbour"], "cell_zone": R["cell_zone"],
-           "leak_lines": R["leak_lines"]}
+           "leak_lines": np.zeros((0, 2, 3)) if leak is None else leak}
     cz = list(R["cell_zones"])
     fz = list(R["face_zones"])
     rz = list(R["region_zones"]) if R.get("region_zones") is not None else None
@@ -103,7 +107,8 @@ def save(case_dir, R, cfg, log=print):
         arr[f"rz{i}"] = R["region_zones"][n]
     meta = {"format": FORMAT, "cutmesh": __version__, "signature": signature(cfg),
             "patches": _plain(R["patches"]), "cellZones": cz, "faceZones": fz, "regionZones": rz,
-            "leaves": int(R["leaves"]), "checks": _plain(R["checks"])}
+            "leaves": int(R["leaves"]), "checks": _plain(R["checks"]), "leakLines": leak is not None,
+            "warnings": [str(w) for w in warnings]}
     arr["meta"] = np.array(json.dumps(meta))
     p = path_of(case_dir)
     tmp = p + ".tmp.npz"
@@ -142,8 +147,26 @@ def load(case_dir, cfg):
              region_zones=(None if meta["regionZones"] is None
                            else {n: A[f"rz{i}"] for i, n in enumerate(meta["regionZones"])}),
              zones=build_zones(cfg), cell_zone=A["cell_zone"], leaves=meta["leaves"],
-             checks=meta["checks"], leak_lines=A["leak_lines"])
+             checks=meta["checks"], leak_lines=A["leak_lines"] if meta["leakLines"] else None,
+             _warnings=meta["warnings"])
     return R
+
+
+def replay_warnings(saved, input_warnings, log):
+    """log the WARNING lines of the meshing that made the saved mesh, but for those of the
+    input (meshDict, STL, size), which this run gave again from the meshDict as it is now"""
+    from .report import classify
+    left = list(input_warnings)
+    rest = []
+    for w in saved:
+        if w in left:
+            left.remove(w)
+        elif not classify(w)[0].startswith(("meshDict.", "stl.", "size.")):
+            rest.append(w)
+    if rest:
+        log(f"--layers-only: {len(rest)} warning(s) of the run that made the mesh before the layers:")
+        for w in rest:
+            log(w)
 
 
 def remove(case_dir, log=print):

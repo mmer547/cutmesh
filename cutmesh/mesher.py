@@ -4286,15 +4286,21 @@ def _run(config_path, case_dir, log, check, ctx, layers_only=False):
         if cfg.get("addLayers") is None:
             raise ConfigError("--layers-only: the meshDict has no addLayers")
         T = Timer(log)
+        log(f"cutmesh {__version__}")
+        # the meshDict validated and the input read as a full run does (its warnings too)
+        in_warn = []
+        read_input(cfg, lambda s: (in_warn.append(str(s)) if "WARNING" in str(s) else None, log(s)))
         R = dict(prelayers.load(case_dir, cfg), timer=T)
         log(f"--layers-only: the mesh before the layers from {prelayers.path_of(case_dir)}"
             f" ({_n_cells(R)} cells); the other settings as when it was made")
+        prelayers.replay_warnings(R.pop("_warnings"), in_warn, log)
         T("read the mesh before the layers")
     else:
-        R = generate(cfg, log)
+        gen_warn = []
+        R = generate(cfg, lambda s: (gen_warn.append(str(s)) if "WARNING" in str(s) else None, log(s)))
         T = R["timer"]
         if cfg.get("addLayers") is not None:
-            prelayers.save(case_dir, R, cfg, log)
+            prelayers.save(case_dir, R, cfg, gen_warn, log)
         else:
             prelayers.remove(case_dir, log)
     if cfg.get("addLayers") is not None:             # {} = layers with the default settings
