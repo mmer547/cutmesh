@@ -342,6 +342,13 @@ OpenFOAM-12 では、このメッシュでも縁のない円筒ゾーンでも�
 cutmesh examples/stirred_tank/meshDict_layers.json
 # 既存のケースに追加
 python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii | -binary]</code></pre>
+<p id="layers-only"><strong>層だけのやり直し</strong>（v2.2.0 から）。<code>addLayers</code> のある実行は、層を付ける前のメッシュを <code>CASE/cutmesh_prelayers.npz</code> に残します（ログに場所と大きさが出る。polyMesh と同じくらいの大きさ）。
+<code>addLayers</code> や <code>meshQuality</code> だけを変えたときは、<code>--layers-only</code> を付けると、表面の切断までを飛ばしてこのファイルから層を作り直します。メッシュは、同じ meshDict で全部を作り直した場合とバイト単位で同じです（JSON の結果も、かかった時間のほかは同じ）。</p>
+<pre><code>cutmesh mesh meshDict.json                   # 1 回目: CASE/cutmesh_prelayers.npz も書く
+# meshDict の addLayers を変える
+cutmesh mesh meshDict.json --layers-only     # 層だけを作り直す</code></pre>
+<p>ほかの設定（細分化、ゾーン、<code>domain</code> など）か STL の中身が変わっていると、ファイルは使わずにエラー（終了コード 1）になります。全部を作り直してください。違う版の cutmesh が書いたファイルも使いません。<code>addLayers</code> のない実行は、前の実行が残したファイルを消します。
+例えば攪拌槽の層の例を細かくした 50 万セルのメッシュで、層を 3 層から 4 層に変えると、全部を作り直して 11.1 秒、<code>--layers-only</code> で 7.7 秒でした（層を付ける時間はどちらも同じ。羽根にだけ層を付けると 7.9 秒が 4.5 秒）。</p>
 <div class="table-wrap"><table>
   <tr><th>キー</th><th>意味</th><th>既定値</th></tr>
   <tr><td><code>patches</code></td><td>層を付けるパッチ名のリスト</td><td>type が <code>wall</code> の全パッチ</td></tr>
@@ -492,7 +499,7 @@ cutmesh mesh mycase/meshDict.json</code></pre>
 <p>パスはリポジトリの直下から実行する場合のものです。<code>pip install -e .</code> をすれば <code>cutmesh</code> と <code>python -m cutmesh.*</code> はどこからでも使えます。</p>
 
 <h3 id="cmd-cutmesh">メッシュの生成と検査: <code>cutmesh</code></h3>
-<pre><code>cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report]
+<pre><code>cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report] [--layers-only]
 cutmesh validate meshDict.json [--json]
 cutmesh check [meshDict.json] [-case DIR] [--json]
 cutmesh schema [--lang ja|en] [--report]
@@ -514,6 +521,7 @@ cutmesh meshDict.json ...        # mesh と同じ（1.x からの書き方）。
   <tr><td><code>-noCheck</code></td><td>生成後の品質チェックを省く</td></tr>
   <tr><td><code>--json</code></td><td>結果を 1 つの JSON として標準出力に出す（ログは標準エラー出力へ）</td></tr>
   <tr><td><code>--no-report</code></td><td><code>cutmesh_report.json</code> を書かない</td></tr>
+  <tr><td><code>--layers-only</code></td><td>境界層だけを作り直す。前の実行がケースに残した層の前のメッシュ（<code>cutmesh_prelayers.npz</code>）から始め、<code>addLayers</code>・<code>meshQuality</code>・出力の設定だけを変えられる（<a href="#layers-only">層だけのやり直し</a>。v2.2.0 から）</td></tr>
   <tr><td><code>--lang ja|en</code></td><td>スキーマの説明の言語</td></tr>
   <tr><td><code>-h</code>, <code>--help</code></td><td>使い方を表示する</td></tr>
   <tr><td><code>--version</code></td><td>版を表示する（ログの先頭にも出る）</td></tr>
