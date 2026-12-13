@@ -2,7 +2,7 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
-## 未リリース
+## v2.2.0 (2026-12-13)
 
 **y⁺ から第一層（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `addLayers.yPlus` に `{"target": 目標の y⁺, "velocity": 流速, "length": 代表長さ, "nu": 動粘度}` を書くと、平板の乱流境界層の式（Schlichting の C<sub>f</sub>）から、壁に接するセルの中心が目標の y⁺ になる厚さで第一層を作ります。厚さは m で、`relativeSizes` によりません。`patchLayers` でパッチごとに変えられ、`{"target": 30}` のように一部だけ書くと残りは `addLayers` の値です。使った Re・C<sub>f</sub>・u<sub>τ</sub>・厚さはログと JSON の結果の `layers.yPlus` に出ます。`finalLayerThickness`・`firstLayerThickness` とは併用できません。Re が 10<sup>3</sup> 未満はエラーです。
 
