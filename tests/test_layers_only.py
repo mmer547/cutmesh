@@ -133,6 +133,28 @@ class LayersOnly(unittest.TestCase):
         self.assertIsNone(Rl["leak_lines"])
         self.assertEqual(Rl["checks"], Rf["checks"])
 
+    def test_stl_zone_without_rust(self):
+        # an AMI zone given by an STL, with the Python geometry (no Rust extension): the
+        # zone's nearest-point search must be there again for the rims after the layers
+        from cutmesh.geometry import read_stl, write_stl_ascii
+        from test_ami import cylinder_stl
+        cylinder_stl(os.path.join(self.d, "tank.stl"), 0.1, 0.2)
+        z = os.path.join(self.d, "z.stl")
+        cylinder_stl(z, 0.05, 0.06, n=24)
+        write_stl_ascii(z, [(n, t + [0, 0, 0.02]) for n, t in read_stl(z)])
+        p = os.path.join(self.d, "m.json")
+        env = dict(os.environ, PYTHONPATH=ROOT, CUTMESH_NO_RUST="1")
+        for case, n, extra in (("a", 2, []), ("b", 3, []), ("a", 3, ["--layers-only"])):
+            with open(p, "w") as f:
+                json.dump({"domain": "tank.stl", "baseCellSize": 0.025, "case": case,
+                           "rotatingZones": [{"name": "rotor", "stl": "z.stl", "origin": [0, 0, 0],
+                                              "axis": [0, 0, 1], "ami": True, "surfaceLevel": 1}],
+                           "addLayers": {"patches": ["wall"], "nLayers": n}}, f)
+            r = subprocess.run([sys.executable, "-m", "cutmesh", "mesh", p, "-noCheck", "--no-report", *extra],
+                               capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.same_mesh("a", "b")
+
     def test_input_file_of_any_name(self):
         # an STL whose name does not end in .stl is an input all the same
         os.rename(os.path.join(self.d, "s.stl"), os.path.join(self.d, "channel.surface"))

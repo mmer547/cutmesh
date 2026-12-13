@@ -113,7 +113,11 @@ def save(case_dir, R, cfg, warnings=(), log=print):
     meta = {"format": FORMAT, "cutmesh": __version__, "signature": signature(cfg),
             "patches": _plain(R["patches"]), "cellZones": cz, "faceZones": fz, "regionZones": rz,
             "leaves": int(R["leaves"]), "checks": _plain(R["checks"]), "leakLines": leak is not None,
-            "warnings": [str(w) for w in warnings]}
+            "warnings": [str(w) for w in warnings],
+            # the spacing of the nearest-point search of each zone's STL (None for a cylinder):
+            # the AMI rims and the axisymmetry check after the layers search these surfaces
+            "zoneSearch": [getattr(getattr(z["geom"], "s", None), "_kd_spacing", None)
+                           for z in R.get("zones", ())]}
     arr["meta"] = np.array(json.dumps(meta))
     p = path_of(case_dir)
     tmp = p + ".tmp.npz"
@@ -155,6 +159,10 @@ def load(case_dir, cfg):
              zones=build_zones(cfg), cell_zone=A["cell_zone"], leaves=meta["leaves"],
              checks=meta["checks"], leak_lines=A["leak_lines"] if meta["leakLines"] else None,
              _warnings=meta["warnings"])
+    # the zones' STL search structures, as generate() left them (the Python search needs them)
+    for z, spacing in zip(R["zones"], meta.get("zoneSearch", ())):
+        if spacing is not None and hasattr(z["geom"], "s"):
+            z["geom"].s.build_search(spacing)
     return R
 
 
