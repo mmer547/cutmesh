@@ -342,6 +342,13 @@ The command also supports polyMesh files created with other tools.</p>
 cutmesh examples/stirred_tank/meshDict_layers.json
 # Add layers to an existing case
 python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii | -binary]</code></pre>
+<p id="layers-only"><strong>The layers alone again</strong> (since v2.2.0). A run with <code>addLayers</code> keeps the mesh before the layers in <code>CASE/cutmesh_prelayers.npz</code> (the log gives where and how large it is: about as large as the polyMesh).
+When only <code>addLayers</code> or <code>meshQuality</code> changed, <code>--layers-only</code> skips everything up to the cut of the surfaces and makes the layers again from that file. The mesh is byte for byte that of a full run with the same meshDict (and so is the JSON result, but for the times).</p>
+<pre><code>cutmesh mesh meshDict.json                   # first: also writes CASE/cutmesh_prelayers.npz
+# change addLayers in the meshDict
+cutmesh mesh meshDict.json --layers-only     # the layers alone again</code></pre>
+<p>When another setting (refinement, zones, <code>domain</code>, ...) or the contents of an STL file changed, the file is not used: the run stops with an error (exit code 1), and the case must be meshed again in full. A file written by another version of cutmesh is not used either. Nor is it when <code>meshQuality.maxNonOrtho</code> changed and the meshDict has no <code>mergeMaxNonOrtho</code>: it is then also the limit of the cell merging, before the layers (set <code>mergeMaxNonOrtho</code> to change <code>meshQuality</code> with <code>--layers-only</code>). A run without <code>addLayers</code> removes the file of an earlier run.
+For example, on the layer example of the stirred tank refined to 500,000 cells, going from 3 to 4 layers took 11.1 s in full and 7.7 s with <code>--layers-only</code> (the layers take the same time in both; with layers on the impeller only, 7.9 s became 4.5 s).</p>
 <div class="table-wrap"><table>
   <tr><th>Key</th><th>Description</th><th>Default</th></tr>
   <tr><td><code>patches</code></td><td>List of patches to receive layers</td><td>All patches of type <code>wall</code></td></tr>
@@ -493,7 +500,7 @@ cutmesh mesh mycase/meshDict.json</code></pre>
 <p>These paths are relative to the repository root. After <code>pip install -e .</code>, you can run <code>cutmesh</code> and <code>python -m cutmesh.*</code> from any directory.</p>
 
 <h3 id="cmd-cutmesh">Generating and checking a mesh with <code>cutmesh</code></h3>
-<pre><code>cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report]
+<pre><code>cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report] [--layers-only]
 cutmesh validate meshDict.json [--json]
 cutmesh check [meshDict.json] [-case DIR] [--json]
 cutmesh schema [--lang ja|en] [--report]
@@ -515,6 +522,7 @@ cutmesh meshDict.json ...        # the same as mesh (the 1.x form); python -m cu
   <tr><td><code>-noCheck</code></td><td>Skip the final quality check.</td></tr>
   <tr><td><code>--json</code></td><td>Print the result as one JSON object on stdout (the log goes to stderr).</td></tr>
   <tr><td><code>--no-report</code></td><td>Do not write <code>cutmesh_report.json</code>.</td></tr>
+  <tr><td><code>--layers-only</code></td><td>Make the boundary layers again, from the mesh before the layers that an earlier run left in the case (<code>cutmesh_prelayers.npz</code>); only <code>addLayers</code>, <code>meshQuality</code> and the output settings may change (<a href="#layers-only">The layers alone again</a>; since v2.2.0).</td></tr>
   <tr><td><code>--lang ja|en</code></td><td>Language of the schema's descriptions.</td></tr>
   <tr><td><code>-h</code>, <code>--help</code></td><td>Show usage.</td></tr>
   <tr><td><code>--version</code></td><td>Show the version (also the first line of the log).</td></tr>

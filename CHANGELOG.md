@@ -2,11 +2,13 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
-## 未リリース
+## v2.2.0 (2026-12-13)
 
 **y⁺ から第一層（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `addLayers.yPlus` に `{"target": 目標の y⁺, "velocity": 流速, "length": 代表長さ, "nu": 動粘度}` を書くと、平板の乱流境界層の式（Schlichting の C<sub>f</sub>）から、壁に接するセルの中心が目標の y⁺ になる厚さで第一層を作ります。厚さは m で、`relativeSizes` によりません。`patchLayers` でパッチごとに変えられ、`{"target": 30}` のように一部だけ書くと残りは `addLayers` の値です。使った Re・C<sub>f</sub>・u<sub>τ</sub>・厚さはログと JSON の結果の `layers.yPlus` に出ます。`finalLayerThickness`・`firstLayerThickness` とは併用できません。Re が 10<sup>3</sup> 未満はエラーです。
 
 **層の計測を JSON に（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** JSON の結果の `layers` に、層が全厚・薄くした・なしの壁の点の割合（`coverage`、ログの `wall points with full thickness` と同じ）と、層の外のセルと一番外の層の厚さの比（`thicknessRatio`: 中央値・95 パーセンタイル・最大とその位置）を、全体とパッチごと（`patches`）に出します。ログにも厚さの比の行が出ます。
+
+**層だけのやり直し（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `addLayers` のある実行は、層を付ける前のメッシュを `CASE/cutmesh_prelayers.npz` に残します。`addLayers` や `meshQuality` だけを変えたときは、`cutmesh mesh meshDict.json --layers-only` で表面の切断までを飛ばし、層だけを作り直せます。メッシュは、全部を作り直した場合とバイト単位で同じです。ほかの設定か STL の中身が変わっていると、エラー（終了コード 1）になります。`mergeMaxNonOrtho` を書かずに `meshQuality.maxNonOrtho` を変えたときも同じです（このときはセルの結合の限度にもなるため）。50 万セルの攪拌槽で層を 3 層から 4 層に変えると、11.1 秒が 7.7 秒になりました（羽根だけに層を付けると 7.9 秒が 4.5 秒）。
 
 **層の被覆率のログの誤り。** 鋭い稜線で層を付けなかった壁の点（ログの `collapsed`）を、「全厚」と「なし」の両方に数えていたので、ログの 3 つの割合の和が 100% を超えることがありました。この点は「なし」だけに数えます。
 

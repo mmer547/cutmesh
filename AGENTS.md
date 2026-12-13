@@ -95,6 +95,11 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
 - With `regions`, split the mesh with `splitMeshRegions -cellZonesOnly -overwrite` (the log gives the
   command).
 - Large meshes: `validate` first, since its cell estimate stops runs that cannot fit in memory.
+- Tuning layers: after a run with `addLayers`, change only `addLayers` (or `meshQuality`) and run
+  `cutmesh mesh meshDict.json --layers-only --json`. It starts from the mesh before the layers that the
+  first run kept (`CASE/cutmesh_prelayers.npz`) and gives the mesh a full run would. If any other setting or
+  an STL changed, it stops with exit 1: mesh again without `--layers-only`. Without `mergeMaxNonOrtho`,
+  `meshQuality.maxNonOrtho` is also the limit of the cell merging, so a change of it needs a full run.
 - `quality.nBadTetDecomp` counts the face-triangle tets of non-positive volume, in the tet decomposition
   that particle tracking and sampling use (finite-volume solvers do not). `quality.badTetDecompAt` gives
   where the worst are, and `badTetDecompWhere` the faces per patch. They matter only for Lagrangian,

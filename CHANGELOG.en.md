@@ -2,11 +2,13 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
-## Unreleased
+## v2.2.0 (2026-12-13)
 
 **The first layer from y⁺ ([#97](https://github.com/mmer547/cutmesh/issues/97)).** With `addLayers.yPlus` set to `{"target": y⁺, "velocity": U, "length": L, "nu": ν}`, the first layer is made as thick as puts the centre of the cell at the wall at the target y⁺, from the turbulent flat plate (Schlichting's C<sub>f</sub>). The thickness is in metres, whatever `relativeSizes` is. `patchLayers` can change it per patch; with only some values, such as `{"target": 30}`, it takes the others from `addLayers`. The Re, C<sub>f</sub>, u<sub>τ</sub> and thickness used are in the log and in `layers.yPlus` of the JSON result. Not with `finalLayerThickness` or `firstLayerThickness`. Re below 10<sup>3</sup> is an error.
 
 **Layer measurements in the JSON result ([#97](https://github.com/mmer547/cutmesh/issues/97)).** `layers` of the JSON result gives the wall points with layers of full thickness, reduced ones and none (`coverage`, as the log's `wall points with full thickness`) and the thickness of the cell outside the layers over that of the outermost layer (`thicknessRatio`: median, 95th percentile, largest and where it is), in all and per patch (`patches`). The log gives the thickness ratio too.
+
+**The layers alone again ([#97](https://github.com/mmer547/cutmesh/issues/97)).** A run with `addLayers` keeps the mesh before the layers in `CASE/cutmesh_prelayers.npz`. When only `addLayers` or `meshQuality` changed, `cutmesh mesh meshDict.json --layers-only` skips everything up to the cut of the surfaces and makes the layers alone again. The mesh is byte for byte that of a full run. When another setting or the contents of an STL changed, it stops with an error (exit code 1); so does a change of `meshQuality.maxNonOrtho` without `mergeMaxNonOrtho`, since it is then also the limit of the cell merging. On a stirred tank of 500,000 cells, going from 3 to 4 layers took 7.7 s instead of 11.1 s (with layers on the impeller only, 4.5 s instead of 7.9 s).
 
 **The layer coverage in the log.** A wall point left without layers at a sharp edge (`collapsed` in the log) was counted both as full and as none, so the three fractions of the log could add up to more than 100%. Such a point now counts as none only.
 

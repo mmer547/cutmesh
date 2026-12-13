@@ -1,4 +1,4 @@
-"""cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report]
+"""cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report] [--layers-only]
 cutmesh validate meshDict.json [--json]
 cutmesh check [meshDict.json] [-case DIR] [--json]
 cutmesh schema [--lang ja|en] [--report]
@@ -7,7 +7,9 @@ cutmesh init --template NAME [-o meshDict.json] [--force]
 cutmesh --version
 
   mesh      mesh the case (`cutmesh meshDict.json ...` without the word means the same);
-            writes CASE/cutmesh_report.json (--no-report: not)
+            writes CASE/cutmesh_report.json (--no-report: not); with addLayers also
+            CASE/cutmesh_prelayers.npz, the mesh before the layers, from which
+            --layers-only makes the layers again (after a change of addLayers or meshQuality)
   validate  check the input without meshing: the meshDict, the STL files, the names,
             the refinement levels and a lower bound of the cell count
   check     check a written mesh (CASE, or the meshDict's case): the checkMesh-like figures,
@@ -36,7 +38,7 @@ from .mesher import MeshQualityError
 
 COMMANDS = ("mesh", "validate", "check", "schema", "templates", "init")
 _OPTIONS = {  # command: (options with a value, flags)
-    "mesh": ({"-case"}, {"-noCheck", "--json", "--no-report"}),
+    "mesh": ({"-case"}, {"-noCheck", "--json", "--no-report", "--layers-only"}),
     "validate": (set(), {"--json"}),
     "check": ({"-case"}, {"--json"}),
     "schema": ({"--lang"}, {"--report"}),
@@ -102,7 +104,7 @@ def cmd_mesh(argv):
     log = (lambda s: print(s, file=sys.stderr)) if as_json else print
     try:
         R = run(path, opts.get("-case"), log=log, check=not opts.get("-noCheck"),
-                report=not opts.get("--no-report"))
+                report=not opts.get("--no-report"), layers_only=bool(opts.get("--layers-only")))
     except Exception as e:
         _fail(e, as_json)
         rep = getattr(e, "report", None) or rpt.build("mesh", [], exc=e)

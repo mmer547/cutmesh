@@ -55,6 +55,9 @@ that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip
 - Thin walls need cells about as thick as the wall, or fluid joins across them (`leak.throughWall`):
   refine that solid. Raise `fillThinWalls` only when `leak.fillThinWallsExhausted` is reported.
 - Keep rotating-zone cylinders a few cells away from walls and baffles.
+- To tune layers, change only `addLayers` (or `meshQuality`) and run `cutmesh mesh ... --layers-only`: it
+  starts from the mesh before the layers kept by the last full run (exit 1 if anything else changed,
+  or `meshQuality.maxNonOrtho` when `mergeMaxNonOrtho` is not set: it is also the merging limit).
 - Do not repair a broken STL by changing mesh settings: report open edges, non-manifold edges or a wrong
   volume to the user.
 
