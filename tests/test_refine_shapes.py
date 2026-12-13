@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from cutmesh import quality                                            # noqa: E402
 from cutmesh.config import ConfigError, validate_config                # noqa: E402
-from cutmesh.geometry import Cone, Polyline, Sphere, write_stl_ascii   # noqa: E402
+from cutmesh.geometry import Cone, Polyline, RegionMode, Sphere, write_stl_ascii   # noqa: E402
 from cutmesh.mesher import generate, load_config, run                  # noqa: E402
 from test_refinement_box import box_tris                               # noqa: E402
 
@@ -72,6 +72,21 @@ class Shapes(unittest.TestCase):
         hollow = (r < 0.1) & (C[:, 0] > 0.9) & (C[:, 0] < 1.1)
         self.assertTrue(hollow.any())
         np.testing.assert_allclose(s[hollow], H, rtol=1e-6)
+
+    def test_hollow_cone_distance(self):
+        # the distance to the walls of the hollow cone, not to the openings of the hollow
+        c = Cone([0, 0, 0], [0, 0, 2], 1.0, 1.0, 0.8, 0.8)
+        P = np.array([[0, 0, 0.01], [0, 0, 1], [0.9, 0, 1], [0.9, 0, -0.5], [1.5, 0, 1], [0, 0, -1]])
+        np.testing.assert_allclose(c.sdf(P), [0.8, 0.8, -0.1, 0.5, 0.5, np.hypot(0.8, 1)], atol=1e-12)
+        # mode distance: the axis near the openings stays at the base size
+        c = {"point1": [0.6, 0.5, 0.5], "point2": [1.4, 0.5, 0.5], "radius1": 0.4, "radius2": 0.4,
+             "innerRadius1": 0.3, "innerRadius2": 0.3}
+        g = RegionMode(Cone(c["point1"], c["point2"], 0.4, 0.4, 0.3, 0.3), "distance", 0.02)
+        C, s = self.check(g, [{"cone": c, "level": 1, "mode": "distance", "distance": 0.02}], 1)
+        r = np.hypot(C[:, 1] - 0.5, C[:, 2] - 0.5)
+        axis = (r < 0.1) & (np.abs(C[:, 0] - 0.6) < 0.1)
+        self.assertTrue(axis.any())
+        np.testing.assert_allclose(s[axis], H, rtol=1e-6)
 
     def test_line(self):
         pts = [[0.3, 0.5, 0.5], [1.0, 0.5, 0.5], [1.7, 0.5, 0.8]]

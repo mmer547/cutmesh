@@ -959,6 +959,32 @@ def _capped_cone_sdf(p, a, b, ra, rb):
     return s * np.sqrt(np.minimum(cax * cax + cay * cay * baba, cbx * cbx + cby * cby * baba))
 
 
+
+def _hollow_cone_sdf(p, a, b, r1, r2, i1, i2):
+    """exact signed distance to the hollow cone frustum from a (radii r1, inner i1) to b (r2,
+    i2): the distance in the half-plane through the axis (radius, height) to its cross-section,
+    the quadrilateral (i1, 0) (r1, 0) (r2, H) (i2, H).  (The solid cone minus the inner one is
+    not: across the openings of the hollow it is near 0.)"""
+    ba = b - a
+    H = float(np.linalg.norm(ba))
+    pa = p - a
+    h = pa @ (ba / H)
+    x = np.sqrt(np.maximum(np.einsum("ij,ij->i", pa, pa) - h * h, 0))
+    V = np.array([[i1, 0.0], [r1, 0.0], [r2, H], [i2, H]])
+    d2 = np.full(len(p), np.inf)
+    inside = np.zeros(len(p), bool)
+    for k in range(4):
+        (vx, vy), (wx, wy) = V[k], V[k - 1]
+        ex, ey = wx - vx, wy - vy
+        qx, qy = x - vx, h - vy
+        ee = ex * ex + ey * ey
+        t = np.clip((qx * ex + qy * ey) / ee, 0, 1) if ee > 0 else 0.0
+        d2 = np.minimum(d2, (qx - t * ex) ** 2 + (qy - t * ey) ** 2)
+        if ey != 0:                     # crossings of the ray from the point toward +radius
+            c = (vy > h) != (wy > h)
+            inside ^= c & (x < vx + (h - vy) * ex / ey)
+    return np.where(inside, -1.0, 1.0) * np.sqrt(d2)
+
 class Cone:
     """A cone frustum from point1 (radius1) to point2 (radius2), hollow inside innerRadius1 /
     innerRadius2 when they are given (snappyHexMesh's searchableCone)"""
@@ -973,11 +999,9 @@ class Cone:
 
     def sdf(self, p, exact_mask=None, far_value=None):
         p = np.atleast_2d(p)
-        d = _capped_cone_sdf(p, self.p1, self.p2, self.r1, self.r2)
         if self.i1 > 0 or self.i2 > 0:
-            # minus the inner cone: not more than the distance (a lower bound outside)
-            d = np.maximum(d, -_capped_cone_sdf(p, self.p1, self.p2, self.i1, self.i2))
-        return d
+            return _hollow_cone_sdf(p, self.p1, self.p2, self.r1, self.r2, self.i1, self.i2)
+        return _capped_cone_sdf(p, self.p1, self.p2, self.r1, self.r2)
 
     def inside(self, p):
         return self.sdf(p) < 0
