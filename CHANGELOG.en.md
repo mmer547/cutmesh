@@ -2,6 +2,12 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## Unreleased
+
+**Shapes of refinement regions ([#97](https://github.com/mmer547/cutmesh/issues/97)).** `refinementRegions` takes a sphere (`sphere`), a cone frustum (`cone`, hollow with `innerRadius1` and `innerRadius2`), a line (`line`, within `radius` of a polyline) and the inside of a closed STL (`stl`). With `mode`, it refines outside the shape (`outside`) or within `distance` of its surface (`distance`, both sides) instead of inside it (`inside`, the default). These are snappyHexMesh's `searchableSphere`, `searchableCone` and closed surfaces, and the three modes of its `refinementRegions`.
+
+**Patch names ([#97](https://github.com/mmer547/cutmesh/issues/97)).** `patchNames` (`{"solid name": "patch name"}`) renames solids, and solids given the same name make one patch. The other keys use the new names.
+
 ## v2.2.0 (2026-12-13)
 
 **The first layer from y⁺ ([#97](https://github.com/mmer547/cutmesh/issues/97)).** With `addLayers.yPlus` set to `{"target": y⁺, "velocity": U, "length": L, "nu": ν}`, the first layer is made as thick as puts the centre of the cell at the wall at the target y⁺, from the turbulent flat plate (Schlichting's C<sub>f</sub>). The thickness is in metres, whatever `relativeSizes` is. `patchLayers` can change it per patch; with only some values, such as `{"target": 30}`, it takes the others from `addLayers`. The Re, C<sub>f</sub>, u<sub>τ</sub> and thickness used are in the log and in `layers.yPlus` of the JSON result. Not with `finalLayerThickness` or `firstLayerThickness`. Re below 10<sup>3</sup> is an error.

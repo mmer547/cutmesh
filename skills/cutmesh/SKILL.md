@@ -19,7 +19,8 @@ that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip
 2. **Edit.**
    - `domain` (or `externalFlow`) is the STL path, relative to the meshDict.
    - Use the STL's solid names in `patchTypes` and `surfaceRefinement`. If you do not know the names,
-     `cutmesh validate` lists them in `input.domain.solids`.
+     `cutmesh validate` lists them in `input.domain.solids`. `patchNames` renames solids (and merges
+     solids given one name); the other keys then use the new names.
    - `baseCellSize` is the level-0 cell. Level L is `baseCellSize / 2^L`. Start from about 1/20 of the
      passage or body size, with surfaces 1 to 3 levels finer.
    - `examples/all_options/meshDict.en.json` in the repository shows every key, and

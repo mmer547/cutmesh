@@ -110,6 +110,12 @@ class SchemaAgreement(TempDir):
             {"cylinder": {"point1": [0, 0, 0], "point2": [0, 0, 0.5], "radius": 0.2}, "level": 2}])[0],
         "refinementRegions/[]/box": lambda d: SchemaAgreement.PLACES["refinementRegions/[]"](d).setdefault(
             "box", {"min": [-0.5, -0.5, -0.5], "max": [0.5, 0.5, 0.5]}),
+        "refinementRegions/[]/sphere": lambda d: SchemaAgreement.PLACES["refinementRegions/[]"](d).setdefault(
+            "sphere", {"centre": [0, 0, 0], "radius": 0.2}),
+        "refinementRegions/[]/cone": lambda d: SchemaAgreement.PLACES["refinementRegions/[]"](d).setdefault(
+            "cone", {"point1": [0, 0, 0], "point2": [0, 0, 0.5], "radius1": 0.2, "radius2": 0.1}),
+        "refinementRegions/[]/line": lambda d: SchemaAgreement.PLACES["refinementRegions/[]"](d).setdefault(
+            "line", {"points": [[0, 0, 0], [0, 0, 0.5]], "radius": 0.1}),
         # externalFlow instead of domain (a box without bodies)
         "externalFlow": lambda d: (d.pop("domain", None),
                                    d.setdefault("externalFlow", {"box": {"min": [-2, -2, -2], "max": [2, 2, 2]}}))[1],
@@ -130,6 +136,14 @@ class SchemaAgreement(TempDir):
                 ("refinementRegions/[]/box/max", "[0.0, 0.0, 0.0]"),
                 ("refinementRegions/[]/box/max", "[-1.0, -1.0, -1.0]"),
                 ("externalFlow/bodies", "['a', 'a', 'a']"),
+                ("refinementRegions/[]/stl", "'x'"),     # no file x
+                ("refinementRegions/[]/cone/point2", "[0.0, 0.0, 0.0]"),      # the axis of length 0
+                ("refinementRegions/[]/cone/innerRadius1", "1"),             # not less than radius1
+                ("refinementRegions/[]/cone/innerRadius1", "2.5"),
+                ("refinementRegions/[]/cone/innerRadius1", "1000000000.0"),
+                ("refinementRegions/[]/cone/innerRadius2", "1"),
+                ("refinementRegions/[]/cone/innerRadius2", "2.5"),
+                ("refinementRegions/[]/cone/innerRadius2", "1000000000.0"),
                 ("regions/[]/stl", "'x'"),               # beside the box: one shape only (and no file x)
                 ("regions/[]/box/min", "[1.0, 1.0, 1.0]"), ("regions/[]/box/max", "[0.0, 0.0, 0.0]"),
                 ("regions/[]/box/max", "[-1.0, -1.0, -1.0]"),

@@ -10,7 +10,7 @@ from scipy.spatial import cKDTree
 
 from .geometry import (Surface, Cylinder, Box, SurfaceZone, FeatureSet, read_stl,
                        sample_segments, cylinder_features, paused_gc, _core, LevelSet, unique, STLError,
-                       subdivide_triangles)
+                       subdivide_triangles, Sphere, Cone, Polyline, RegionMode)
 from .octree import Octree
 from .cylbase import CylindricalBase
 from .cutcell import CutContext, split_components
@@ -52,6 +52,7 @@ DEFAULTS = {
     "refinementRegions": [],
     "distanceRefinement": [],   # [{patches, levels: [[distance, level], ...]}]: bands around patches
     "patchTypes": {},
+    "patchNames": {},           # solid -> patch name (v2.3.0): renames solids, merges those given one name
     "rotatingZones": [],
     "regions": [],              # named regions (solids, heaters): [{name, stl | cylinder | box, type}]
     "defaultRegion": "fluid",   # with regions: the cell zone of the cells outside them
@@ -256,9 +257,12 @@ def _min_cells(cfg, dom, zones, regions, h0, region_level, n_axis=32, cartesian=
 
 def _volume(geom):
     """the volume of a refinement region or rotating zone (a Cylinder or a closed STL)"""
+    if isinstance(geom, RegionMode):
+        # outside a shape or near its surface: not bounded by the shape's volume
+        return _volume(geom.g) if geom.mode == "inside" else np.inf
     if isinstance(geom, Cylinder):
         return np.pi * geom.R ** 2 * geom.H
-    if isinstance(geom, Box):
+    if isinstance(geom, (Box, Sphere, Cone, Polyline)):
         return geom.volume
     t = geom.s.tris
     return abs(float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum()) / 6)
@@ -277,6 +281,37 @@ def _check_size(n, log, memory=None):
     if avail is not None and need > avail:            # (0 left is known: no memory free)
         log(f"WARNING: the settings ask for at least {n:.3g} cells, about {gb(need)} of memory or more;"
             f" {gb(avail)} is free now." + hint)
+
+
+def refinement_regions(cfg, log=None):
+    """[(shape, level)] of refinementRegions: each shape of an entry (box, cylinder, sphere,
+    cone, line, stl) with its level, taken inside it, outside it or within a distance of its
+    surface (mode, v2.3.0)"""
+    out = []
+    for i, r in enumerate(cfg["refinementRegions"]):
+        shapes = []
+        if "cylinder" in r:
+            c = r["cylinder"]
+            shapes.append(Cylinder(c["point1"], c["point2"], c["radius"]))
+        if "box" in r:
+            shapes.append(Box(r["box"]["min"], r["box"]["max"]))
+        if "sphere" in r:
+            shapes.append(Sphere(r["sphere"]["centre"], r["sphere"]["radius"]))
+        if "cone" in r:
+            c = r["cone"]
+            shapes.append(Cone(c["point1"], c["point2"], c["radius1"], c["radius2"],
+                               c.get("innerRadius1", 0.0), c.get("innerRadius2", 0.0)))
+        if "line" in r:
+            shapes.append(Polyline(r["line"]["points"], r["line"]["radius"]))
+        if "stl" in r:
+            shapes.append(SurfaceZone(Surface(read_stl(_rel(cfg, r["stl"])), log=log,
+                                              what=f"refinementRegions[{i}] STL")))
+        mode = r.get("mode", "inside")
+        for g in shapes:
+            if mode != "inside" or isinstance(g, SurfaceZone):
+                g = RegionMode(g, mode, r.get("distance", 0.0))
+            out.append((g, int(r["level"])))
+    return out
 
 
 def build_zones(cfg, log=None):
@@ -2417,13 +2452,7 @@ def read_input(cfg, log=print):
         flevel = int(region_level.max())
     frf = feature_refinement(cfg)
     flevel = int(frf.get("default", flevel))          # the lines featureRefinement does not name
-    regions = []
-    for r in cfg["refinementRegions"]:
-        if "cylinder" in r:
-            c = r["cylinder"]
-            regions.append((Cylinder(c["point1"], c["point2"], c["radius"]), int(r["level"])))
-        if "box" in r:
-            regions.append((Box(r["box"]["min"], r["box"]["max"]), int(r["level"])))
+    regions = refinement_regions(cfg, log)
     dist_levels = [int(lv) for dr in cfg["distanceRefinement"] for _, lv in dr["levels"]]
     Lmax = int(max([region_level.max(), flevel] + dist_levels + [int(v) for v in frf.values()]
                    + [max(z["surfaceLevel"], z["volumeLevel"]) for z in zones]
@@ -2432,6 +2461,9 @@ def read_input(cfg, log=print):
                    + ([_auto_gap_spec(cfg, sref)[1]] if cfg.get("autoGapRefinement") else [])
                    + [lv for _, lv in regions]))
     hmin = h0 / 2 ** Lmax
+    for g, _ in regions:
+        if isinstance(getattr(g, "g", None), SurfaceZone):
+            g.g.s.build_search(2 * hmin)        # (the cell estimate below measures distances)
     log(f"domain: {len(dom.tris)} triangles, regions {dom.names}")
     log(f"base cell {h0:g}, max level {Lmax} (smallest cell {hmin:g})")
     n_min = _min_cells(cfg, dom, zones, regions, h0, region_level,
@@ -2477,6 +2509,9 @@ def generate(cfg, log=print):
     for z in zones:
         if isinstance(z["geom"], SurfaceZone):
             z["geom"].s.build_search(2 * hmin)
+    for g, _ in regions:
+        if isinstance(getattr(g, "g", None), SurfaceZone) and g.g.s._kd_spacing != 2 * hmin:
+            g.g.s.build_search(2 * hmin)        # (a cylindrical base's smaller cells)
     check_zone_overlap(zones, 2 * hmin)
     T.mark("search structures")
     nbuf = int(cfg["bufferLayers"])

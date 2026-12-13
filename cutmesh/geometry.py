@@ -919,6 +919,134 @@ class Cylinder:
         return np.concatenate([self.p1 + ring, self.p2 + ring])
 
 
+# ----------------------------------------------------------------------------
+# More shapes of refinement regions (v2.3.0): signed distances, negative inside
+# ----------------------------------------------------------------------------
+class Sphere:
+    def __init__(self, centre, radius):
+        self.c = np.asarray(centre, float)
+        self.R = float(radius)
+        self.L = 2 * self.R
+
+    def sdf(self, p, exact_mask=None, far_value=None):
+        return np.linalg.norm(np.atleast_2d(p) - self.c, axis=1) - self.R
+
+    def inside(self, p):
+        return self.sdf(p) < 0
+
+    @property
+    def volume(self):
+        return 4 / 3 * np.pi * self.R ** 3
+
+
+def _capped_cone_sdf(p, a, b, ra, rb):
+    """exact signed distance to the solid cone frustum from a (radius ra) to b (radius rb);
+    a radius may be 0 (a pointed cone)"""
+    ba = b - a
+    baba = float(ba @ ba)
+    pa = p - a
+    papa = np.einsum("ij,ij->i", pa, pa)
+    paba = (pa @ ba) / baba
+    x = np.sqrt(np.maximum(papa - paba * paba * baba, 0))
+    rba = rb - ra
+    cax = np.maximum(0.0, x - np.where(paba < 0.5, ra, rb))
+    cay = np.abs(paba - 0.5) - 0.5
+    k = rba * rba + baba
+    f = np.clip((rba * (x - ra) + paba * baba) / k, 0.0, 1.0)
+    cbx = x - ra - f * rba
+    cby = paba - f
+    s = np.where((cbx < 0) & (cay < 0), -1.0, 1.0)
+    return s * np.sqrt(np.minimum(cax * cax + cay * cay * baba, cbx * cbx + cby * cby * baba))
+
+
+class Cone:
+    """A cone frustum from point1 (radius1) to point2 (radius2), hollow inside innerRadius1 /
+    innerRadius2 when they are given (snappyHexMesh's searchableCone)"""
+
+    def __init__(self, point1, point2, radius1, radius2, inner1=0.0, inner2=0.0):
+        self.p1 = np.asarray(point1, float)
+        self.p2 = np.asarray(point2, float)
+        self.r1, self.r2 = float(radius1), float(radius2)
+        self.i1, self.i2 = float(inner1), float(inner2)
+        self.H = float(np.linalg.norm(self.p2 - self.p1))
+        self.L = float(np.hypot(2 * max(self.r1, self.r2), self.H))
+
+    def sdf(self, p, exact_mask=None, far_value=None):
+        p = np.atleast_2d(p)
+        d = _capped_cone_sdf(p, self.p1, self.p2, self.r1, self.r2)
+        if self.i1 > 0 or self.i2 > 0:
+            # minus the inner cone: not more than the distance (a lower bound outside)
+            d = np.maximum(d, -_capped_cone_sdf(p, self.p1, self.p2, self.i1, self.i2))
+        return d
+
+    def inside(self, p):
+        return self.sdf(p) < 0
+
+    @property
+    def volume(self):
+        f = lambda r1, r2: np.pi * self.H / 3 * (r1 * r1 + r1 * r2 + r2 * r2)
+        return float(f(self.r1, self.r2) - f(self.i1, self.i2))
+
+
+class Polyline:
+    """The points within radius of a line through the given points (segments between
+    successive points)"""
+
+    def __init__(self, points, radius):
+        self.P = np.asarray(points, float)
+        self.R = float(radius)
+        self.L = float(np.linalg.norm(self.P.max(0) - self.P.min(0))) + 2 * self.R
+
+    def sdf(self, p, exact_mask=None, far_value=None):
+        p = np.atleast_2d(p)
+        d = np.full(len(p), np.inf)
+        for a, b in zip(self.P[:-1], self.P[1:]):
+            ab = b - a
+            t = np.clip(((p - a) @ ab) / float(ab @ ab), 0, 1)
+            d = np.minimum(d, np.linalg.norm(p - a - t[:, None] * ab, axis=1))
+        return d - self.R
+
+    def inside(self, p):
+        return self.sdf(p) < 0
+
+    @property
+    def volume(self):
+        # the segments' cylinders and one ball (the overlaps at the joints counted twice)
+        ln = np.linalg.norm(np.diff(self.P, axis=0), axis=1).sum()
+        return float(np.pi * self.R ** 2 * ln + 4 / 3 * np.pi * self.R ** 3)
+
+
+class RegionMode:
+    """A refinement region's shape taken inside (the shape itself), outside, or within a
+    distance of its surface (both sides): sdf of the cells to refine, negative there."""
+
+    def __init__(self, geom, mode="inside", distance=0.0):
+        self.g = geom
+        self.mode = mode
+        self.d = float(distance)
+        self.L = geom.L
+        stl = isinstance(geom, SurfaceZone)
+        f = geom.refine_sdf if stl else geom.sdf
+        if mode == "inside":
+            g = f
+            below = geom.refine_below if stl else None
+        elif mode == "outside":
+            g = lambda p: -f(p)
+            below = (lambda p, thr: ~geom.s.inside(p) | geom.s.approx_below(p, thr)) if stl else None
+        else:
+            g = lambda p: np.abs(f(p)) - self.d
+            below = (lambda p, thr: geom.s.approx_below(p, thr + self.d)) if stl else None
+        # an STL: the faster test of sdf < thr (no unbounded nearest-point search)
+        self.sdf = LevelSet(g, below) if below else g
+
+    def inside(self, p):
+        if self.mode == "inside":
+            return self.g.inside(p)
+        if self.mode == "outside":
+            return ~self.g.inside(p)
+        return self.sdf(p) < 0
+
+
 class SurfaceZone:
     """Rotating zone given by a closed STL."""
 

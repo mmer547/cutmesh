@@ -79,6 +79,54 @@ def _box(desc):
     }
 
 
+def _sphere(desc):
+    return {
+        "type": "object", "description": desc,
+        "required": ["centre", "radius"],
+        "additionalProperties": False,
+        "properties": {
+            "centre": _vec3(("中心", "Centre"), has_default=False, unit="m"),
+            "radius": _p("number", ("半径", "Radius"), has_default=False, exclusiveMinimum=0, unit="m"),
+        },
+    }
+
+
+def _cone(desc):
+    r = lambda ja, en: _p("number", (ja, en), has_default=False, minimum=0, unit="m")
+    return {
+        "type": "object", "description": desc,
+        "required": ["point1", "point2", "radius1", "radius2"],
+        "additionalProperties": False,
+        "properties": {
+            "point1": _vec3(("軸の一端", "One endpoint of the axis"), has_default=False, unit="m"),
+            "point2": _vec3(("軸のもう一端（point1 と違う点）",
+                             "The other endpoint of the axis (must differ from point1)"),
+                            has_default=False, unit="m"),
+            "radius1": r("point1 での半径", "Radius at point1"),
+            "radius2": r("point2 での半径（radius1 と両方 0 にはできない）",
+                         "Radius at point2 (radius1 and radius2 may not both be 0)"),
+            "innerRadius1": r("point1 での内側の半径（中空の円錐。省略時は 0）",
+                              "Inner radius at point1 (a hollow cone; default 0)"),
+            "innerRadius2": r("point2 での内側の半径（省略時は 0）", "Inner radius at point2 (default 0)"),
+        },
+    }
+
+
+def _line(desc):
+    return {
+        "type": "object", "description": desc,
+        "required": ["points", "radius"],
+        "additionalProperties": False,
+        "properties": {
+            "points": _p("array", ("折れ線の点（2 つ以上）", "Points of the polyline (2 or more)"),
+                         has_default=False, minItems=2, widget="json",
+                         items={"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}),
+            "radius": _p("number", ("線からの距離", "Distance from the line"), has_default=False,
+                         exclusiveMinimum=0, unit="m"),
+        },
+    }
+
+
 def _cylinder(desc):
     return {
         "type": "object", "description": desc, "x-widget": "cylinder",
@@ -160,6 +208,15 @@ def _top(D):
                          additionalProperties={"type": "string", "minLength": 1,
                                                "examples": PATCH_TYPES},
                          doc="md-basic"))
+    add("patchNames", _p("object", (
+        "solid 名 → パッチ名。solid の名前を変え、同じ名前にした solid は 1 つのパッチにまとめる。ほかのキー"
+        "（patchTypes・surfaceRefinement・addLayers など）は変えた後の名前で書く。v2.3.0 から",
+        "Solid name → patch name. Renames solids; solids given the same name make one patch. The other"
+        " keys (patchTypes, surfaceRefinement, addLayers, ...) use the new names. Since v2.3.0.",
+    ),
+                         D["patchNames"], group="basic", advanced=True,
+                         additionalProperties={"type": "string", "pattern": r"^\S+$"},
+                         doc="md-basic"))
     add("padding", _p("integer", (
         "STL の外接箱の周りに足すベースセルの数",
         "Number of base cells to add around the STL bounding box",
@@ -192,17 +249,45 @@ def _top(D):
     ), D["featureAngle"], group="refine",
                            exclusiveMinimum=0, exclusiveMaximum=180, unit="deg", doc="md-refine"))
     add("refinementRegions", _p("array", (
-        "体積の細分化領域（円筒 cylinder または直方体 box の中をレベル level まで細かくする。両方を書くと両方）",
-        "Volume refinement regions. Refine inside each cylinder or box to its specified level"
-        " (both, if both are given).",
+        "体積の細分化領域（形の中をレベル level まで細かくする。形は円筒 cylinder・直方体 box・球 sphere・"
+        "円錐 cone・線 line・閉じた STL stl。複数を書くとそれぞれ。mode で形の外や面からの距離にもできる。"
+        "sphere・cone・line・stl・mode は v2.3.0 から）",
+        "Volume refinement regions. Refine inside each shape to its level. The shapes are cylinder, box,"
+        " sphere, cone, line and a closed STL (stl); each one given is refined. mode refines outside the"
+        " shape or near its surface instead (sphere, cone, line, stl and mode since v2.3.0).",
     ),
                                 D["refinementRegions"], group="refine", doc="md-refine",
                                 items={"type": "object", "required": ["level"],
                                        "additionalProperties": False,
+                                       # distance goes with mode "distance", and it with distance
+                                       "if": {"properties": {"mode": {"const": "distance"}},
+                                              "required": ["mode"]},
+                                       "then": {"required": ["distance"]},
+                                       "dependentSchemas": {"distance": {
+                                           "properties": {"mode": {"const": "distance"}},
+                                           "required": ["mode"]}},
                                        "properties": {
                                            "cylinder": _cylinder(("細分化する円筒", "Cylinder to refine")),
                                            "box": _box(("細分化する直方体（座標軸に沿う）",
                                                         "Axis-aligned box to refine")),
+                                           "sphere": _sphere(("細分化する球", "Sphere to refine")),
+                                           "cone": _cone(("細分化する円錐台", "Cone frustum to refine")),
+                                           "line": _line(("細分化する線（折れ線からの距離 radius 以内）",
+                                                          "Line to refine (within radius of a polyline)")),
+                                           "stl": _p("string", (
+                                               "細分化する閉じた STL（meshDict のフォルダからの相対パス）",
+                                               "Closed STL to refine (path relative to the meshDict)",
+                                           ), has_default=False, widget="stl", minLength=1),
+                                           "mode": _p("string", (
+                                               "細かくする所: inside（形の中）、outside（形の外）、distance（形の面から"
+                                               " distance 以内、両側）",
+                                               "Where to refine: inside (the shape), outside (outside it), distance"
+                                               " (within distance of its surface, both sides)",
+                                           ), "inside", enum=["inside", "outside", "distance"]),
+                                           "distance": _p("number", (
+                                               "mode が distance のときの、形の面からの距離",
+                                               "With mode distance: the distance from the shape's surface",
+                                           ), has_default=False, exclusiveMinimum=0, unit="m"),
                                            "level": _p("integer", (
                                                "細分化レベル",
                                                "Refinement level",
