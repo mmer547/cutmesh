@@ -5,7 +5,8 @@ A run with addLayers writes CASE/cutmesh_prelayers.npz: the arrays of the mesh a
 generate() leaves it (points, faces, cells and zones) and, as JSON, the patches, the checks,
 the WARNING lines of the meshing and a signature of what made it: the cutmesh version, the
 meshDict without the keys that act only after the layers' input is made (addLayers,
-meshQuality, writing, decomposing) and the contents of the files it names (the STL files,
+meshQuality, writing, decomposing; but with the limit of the cell merging, which is
+meshQuality's maxNonOrtho when mergeMaxNonOrtho is not set) and the contents of the files it names (the STL files,
 whatever their names end in).  --layers-only reads it back when the signature still holds
 and goes on from there, so the mesh is the one a full run would make.
 
@@ -56,6 +57,10 @@ def signature(cfg):
     keep = {k: v for k, v in cfg.items()
             if k not in POST_KEYS and not k.startswith(("_", "//"))}
     keep["_given"] = [k for k in cfg.get("_given", ()) if k not in POST_KEYS]
+    # meshQuality's maxNonOrtho is also the limit of the cell merging, where the meshDict
+    # does not set mergeMaxNonOrtho: the limit in effect belongs to the mesh before the layers
+    from .mesher import quality_limit
+    keep["_mergeLimit"] = float(quality_limit(cfg, "maxNonOrtho", "mergeMaxNonOrtho"))
     h = hashlib.sha256()
     h.update(f"cutmesh {__version__} prelayers {FORMAT}\n".encode())
     h.update(json.dumps(keep, sort_keys=True, default=str).encode())
@@ -137,9 +142,10 @@ def load(case_dir, cfg):
         raise PreLayersError(f"--layers-only: {p} was written by cutmesh {meta.get('cutmesh')}; mesh the case"
                              " again without --layers-only")
     if meta.get("signature") != signature(cfg):
-        raise PreLayersError(f"--layers-only: the meshDict (other than addLayers, meshQuality and the output"
-                             f" settings) or its STL files changed since {p} was written; mesh the case again"
-                             " without --layers-only")
+        raise PreLayersError("--layers-only: the meshDict (other than addLayers, meshQuality and the output"
+                             " settings; meshQuality.maxNonOrtho counts where it is the limit of the cell"
+                             f" merging, without mergeMaxNonOrtho) or its STL files changed since {p} was"
+                             " written; mesh the case again without --layers-only")
     R = dict(points=A["points"], faces=(A["faces_n"], A["faces_v"]), owner=A["owner"],
              neighbour=A["neighbour"], patches=meta["patches"],
              cell_zones={n: A[f"cz{i}"] for i, n in enumerate(meta["cellZones"])},

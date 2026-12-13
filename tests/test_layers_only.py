@@ -78,6 +78,19 @@ class LayersOnly(unittest.TestCase):
             self.mesh("a", True)
         self.assertIn("changed", str(cm.exception))
 
+    def test_merge_limit_from_meshquality(self):
+        # without mergeMaxNonOrtho, meshQuality.maxNonOrtho is also the limit of the cell
+        # merging (before the layers): a change of it needs a full run
+        self.mesh("a", meshQuality={"maxNonOrtho": 65})
+        with self.assertRaises(ConfigError) as cm:
+            self.mesh("a", True, meshQuality={"maxNonOrtho": 40})
+        self.assertIn("mergeMaxNonOrtho", str(cm.exception))
+        # with mergeMaxNonOrtho set, meshQuality acts on the layers and the checks only
+        self.mesh("a", mergeMaxNonOrtho=65, meshQuality={"maxNonOrtho": 65})
+        Rf, _ = self.mesh("b", mergeMaxNonOrtho=65, meshQuality={"maxNonOrtho": 40})
+        self.mesh("a", True, mergeMaxNonOrtho=65, meshQuality={"maxNonOrtho": 40})
+        self.same_mesh("a", "b")
+
     def test_no_file_and_no_layers(self):
         with self.assertRaises(ConfigError) as cm:
             self.mesh("a", True)

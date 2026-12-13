@@ -347,7 +347,7 @@ When only <code>addLayers</code> or <code>meshQuality</code> changed, <code>--la
 <pre><code>cutmesh mesh meshDict.json                   # first: also writes CASE/cutmesh_prelayers.npz
 # change addLayers in the meshDict
 cutmesh mesh meshDict.json --layers-only     # the layers alone again</code></pre>
-<p>When another setting (refinement, zones, <code>domain</code>, ...) or the contents of an STL file changed, the file is not used: the run stops with an error (exit code 1), and the case must be meshed again in full. A file written by another version of cutmesh is not used either. A run without <code>addLayers</code> removes the file of an earlier run.
+<p>When another setting (refinement, zones, <code>domain</code>, ...) or the contents of an STL file changed, the file is not used: the run stops with an error (exit code 1), and the case must be meshed again in full. A file written by another version of cutmesh is not used either. Nor is it when <code>meshQuality.maxNonOrtho</code> changed and the meshDict has no <code>mergeMaxNonOrtho</code>: it is then also the limit of the cell merging, before the layers (set <code>mergeMaxNonOrtho</code> to change <code>meshQuality</code> with <code>--layers-only</code>). A run without <code>addLayers</code> removes the file of an earlier run.
 For example, on the layer example of the stirred tank refined to 500,000 cells, going from 3 to 4 layers took 11.1 s in full and 7.7 s with <code>--layers-only</code> (the layers take the same time in both; with layers on the impeller only, 7.9 s became 4.5 s).</p>
 <div class="table-wrap"><table>
   <tr><th>Key</th><th>Description</th><th>Default</th></tr>

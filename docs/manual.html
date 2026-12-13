@@ -347,7 +347,7 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
 <pre><code>cutmesh mesh meshDict.json                   # 1 回目: CASE/cutmesh_prelayers.npz も書く
 # meshDict の addLayers を変える
 cutmesh mesh meshDict.json --layers-only     # 層だけを作り直す</code></pre>
-<p>ほかの設定（細分化、ゾーン、<code>domain</code> など）か STL の中身が変わっていると、ファイルは使わずにエラー（終了コード 1）になります。全部を作り直してください。違う版の cutmesh が書いたファイルも使いません。<code>addLayers</code> のない実行は、前の実行が残したファイルを消します。
+<p>ほかの設定（細分化、ゾーン、<code>domain</code> など）か STL の中身が変わっていると、ファイルは使わずにエラー（終了コード 1）になります。全部を作り直してください。違う版の cutmesh が書いたファイルも使いません。<code>mergeMaxNonOrtho</code> のない meshDict で <code>meshQuality.maxNonOrtho</code> を変えたときも使いません。このときは層の前のセルの結合の限度にもなるからです（<code>--layers-only</code> で <code>meshQuality</code> を変えるには <code>mergeMaxNonOrtho</code> を書いておく）。<code>addLayers</code> のない実行は、前の実行が残したファイルを消します。
 例えば攪拌槽の層の例を細かくした 50 万セルのメッシュで、層を 3 層から 4 層に変えると、全部を作り直して 11.1 秒、<code>--layers-only</code> で 7.7 秒でした（層を付ける時間はどちらも同じ。羽根にだけ層を付けると 7.9 秒が 4.5 秒）。</p>
 <div class="table-wrap"><table>
   <tr><th>キー</th><th>意味</th><th>既定値</th></tr>
