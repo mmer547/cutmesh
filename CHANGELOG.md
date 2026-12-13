@@ -6,7 +6,11 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 
 **y⁺ から第一層（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `addLayers.yPlus` に `{"target": 目標の y⁺, "velocity": 流速, "length": 代表長さ, "nu": 動粘度}` を書くと、平板の乱流境界層の式（Schlichting の C<sub>f</sub>）から、壁に接するセルの中心が目標の y⁺ になる厚さで第一層を作ります。厚さは m で、`relativeSizes` によりません。`patchLayers` でパッチごとに変えられ、`{"target": 30}` のように一部だけ書くと残りは `addLayers` の値です。使った Re・C<sub>f</sub>・u<sub>τ</sub>・厚さはログと JSON の結果の `layers.yPlus` に出ます。`finalLayerThickness`・`firstLayerThickness` とは併用できません。Re が 10<sup>3</sup> 未満はエラーです。
 
-新しいキーを書かなければメッシュは変わりません。
+**層の計測を JSON に（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** JSON の結果の `layers` に、層が全厚・薄くした・なしの壁の点の割合（`coverage`、ログの `wall points with full thickness` と同じ）と、層の外のセルと一番外の層の厚さの比（`thicknessRatio`: 中央値・95 パーセンタイル・最大とその位置）を、全体とパッチごと（`patches`）に出します。ログにも厚さの比の行が出ます。
+
+**層の被覆率のログの誤り。** 鋭い稜線で層を付けなかった壁の点（ログの `collapsed`）を、「全厚」と「なし」の両方に数えていたので、ログの 3 つの割合の和が 100% を超えることがありました。この点は「なし」だけに数えます。
+
+新しいキーを書かなければメッシュは変わりません（例とショーケースの 15 のメッシュはバイト単位で同じ）。
 
 ## v2.1.1 (2026-12-12)
 

@@ -59,6 +59,9 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
      them (`checks.leak.file`, VTK in the case, for ParaView).
    - `checks.volume`: the mesh and STL volume, and their difference.
    - `checks.fluidRegions`.
+   - With `addLayers`, `layers`: per patch (`layers.patches`) the wall points with layers of full thickness,
+     reduced ones and none (`coverage`), and the thickness of the cell outside the layers over the outermost
+     layer (`thicknessRatio`: `median`, `p95`, `max` and where it is, `maxAt`).
 5. **Check and fix.**
    - Act on each entry of `warnings` by its code (table below), and mesh again.
    - Before handing the mesh to a solver, aim for:
@@ -67,6 +70,8 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
      - `maxNonOrth` under 70 and `maxSkewness` under 4 (OpenFOAM's checkMesh limits)
      - `checks.leak.lines` 0
      - `checks.fluidRegions` as expected
+     - with layers, `layers.coverage.full` near 1 and `layers.thicknessRatio.p95` not far above `expansionRatio`
+       (a large ratio means a jump from the layers to the cells outside: more layers, or a thicker last layer)
    - Put the case's limits in `meshQuality` (`"onViolation": "error"` makes a breach exit 2), and set
      `"checkLeaks": "error"` to make a leak exit 2.
    - To check a written mesh again, run `cutmesh check meshDict.json --json` (or `cutmesh check -case DIR`).
