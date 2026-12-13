@@ -110,13 +110,13 @@ class Report(unittest.TestCase):
 
 
 class Run(unittest.TestCase):
-    def mesh(self, check):
+    def mesh(self, check, **extra):
         with tempfile.TemporaryDirectory() as d:
             channel_stl(os.path.join(d, "s.stl"))
             p = os.path.join(d, "m.json")
             with open(p, "w") as f:
                 json.dump({"domain": "s.stl", "baseCellSize": H, "fillThinGaps": 0, "fillThinWalls": 0,
-                           "addLayers": {"patches": ["floor", "ceiling"], "nLayers": 2}}, f)
+                           "addLayers": {"patches": ["floor", "ceiling"], "nLayers": 2}, **extra}, f)
             msgs = []
             R = run(p, os.path.join(d, "case"), log=msgs.append, check=check, report=False)
             return report.build("mesh", msgs, R=R), msgs
@@ -132,6 +132,27 @@ class Run(unittest.TestCase):
         rep, _ = self.mesh(False)                   # -noCheck: no geometry, the coverage only
         self.assertIn("coverage", rep["layers"])
         self.assertNotIn("thicknessRatio", rep["layers"])
+
+    def test_report_of_a_mesh_breaking_the_criteria(self):
+        # meshQuality with onViolation "error" stops the run (exit 2): its report still has
+        # the layers, which may be why
+        # (the closed cylinder of test_concave_layers: its cut cells are not orthogonal;
+        # addLayers keeps its own maxNonOrtho, so the layers stay)
+        from cutmesh.mesher import MeshQualityError
+        from test_concave_layers import cylinder_stl
+        h = 0.01
+        with tempfile.TemporaryDirectory() as d:
+            cylinder_stl(os.path.join(d, "s.stl"), 4.37 * h, -3.13 * h, 3.13 * h)
+            p = os.path.join(d, "m.json")
+            with open(p, "w") as f:
+                json.dump({"domain": "s.stl", "baseCellSize": h, "surfaceRefinement": {"default": 0},
+                           "addLayers": {"nLayers": 2, "maxNonOrtho": 89},
+                           "meshQuality": {"maxNonOrtho": 1, "onViolation": "error"}}, f)
+            with self.assertRaises(MeshQualityError) as cm:
+                run(p, os.path.join(d, "case"), log=lambda s: None, report=False)
+        L = cm.exception.report["layers"]
+        self.assertIn("coverage", L)
+        self.assertGreater(L["thicknessRatio"]["faces"], 0)
 
 
 if __name__ == "__main__":
