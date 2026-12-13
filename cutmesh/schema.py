@@ -259,13 +259,6 @@ def _top(D):
                                 D["refinementRegions"], group="refine", doc="md-refine",
                                 items={"type": "object", "required": ["level"],
                                        "additionalProperties": False,
-                                       # distance goes with mode "distance", and it with distance
-                                       "if": {"properties": {"mode": {"const": "distance"}},
-                                              "required": ["mode"]},
-                                       "then": {"required": ["distance"]},
-                                       "dependentSchemas": {"distance": {
-                                           "properties": {"mode": {"const": "distance"}},
-                                           "required": ["mode"]}},
                                        "properties": {
                                            "cylinder": _cylinder(("細分化する円筒", "Cylinder to refine")),
                                            "box": _box(("細分化する直方体（座標軸に沿う）",

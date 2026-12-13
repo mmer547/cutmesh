@@ -217,33 +217,6 @@ window.MESHDICT_SCHEMA = {
      "level"
     ],
     "additionalProperties": false,
-    "if": {
-     "properties": {
-      "mode": {
-       "const": "distance"
-      }
-     },
-     "required": [
-      "mode"
-     ]
-    },
-    "then": {
-     "required": [
-      "distance"
-     ]
-    },
-    "dependentSchemas": {
-     "distance": {
-      "properties": {
-       "mode": {
-        "const": "distance"
-       }
-      },
-      "required": [
-       "mode"
-      ]
-     }
-    },
     "properties": {
      "cylinder": {
       "type": "object",

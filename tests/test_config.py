@@ -137,6 +137,11 @@ class SchemaAgreement(TempDir):
                 ("refinementRegions/[]/box/max", "[-1.0, -1.0, -1.0]"),
                 ("externalFlow/bodies", "['a', 'a', 'a']"),
                 ("refinementRegions/[]/stl", "'x'"),     # no file x
+                # mode "distance" needs distance, and distance needs mode "distance" (a pairing the
+                # schema leaves to the checker: new if/then keywords would narrow the frozen spec)
+                ("refinementRegions/[]/mode", "'distance'"),
+                ("refinementRegions/[]/distance", "1"), ("refinementRegions/[]/distance", "2.5"),
+                ("refinementRegions/[]/distance", "1000000000.0"), ("refinementRegions/[]/distance", "1e-09"),
                 ("refinementRegions/[]/cone/point2", "[0.0, 0.0, 0.0]"),      # the axis of length 0
                 ("refinementRegions/[]/cone/innerRadius1", "1"),             # not less than radius1
                 ("refinementRegions/[]/cone/innerRadius1", "2.5"),
