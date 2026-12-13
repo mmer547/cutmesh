@@ -39,6 +39,8 @@ that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip
    - `quality.nNegVol` 0, `quality.maxNonOrth` under 70 and `quality.maxSkewness` under 4
    - `checks.leak.lines` 0 (all the lines are in `checks.leak.file`, a VTK file in the case)
    - `checks.fluidRegions` as expected
+   - with layers, `layers.coverage.full` near 1 and `layers.thicknessRatio.p95` not far above the
+     expansion ratio (`layers.patches` gives both per patch)
 
    Act on each warning by its `code` (table below), change the meshDict and mesh again. To check a
    written mesh, run `cutmesh check CASEDIR/meshDict.json --json`.

@@ -250,8 +250,11 @@ def build(command, lines, *, R=None, case=None, exc=None, seconds=None, extra=No
         rep["mesh"] = mesh_of(R)
         rep["quality"] = quality_of(R)
         rep["checks"] = R.get("checks") or {}
+        lay = dict(R.get("layer_report") or {})
         if R.get("layer_yplus"):
-            rep["layers"] = {"yPlus": [_plain(y) for y in R["layer_yplus"]]}
+            lay["yPlus"] = [_plain(y) for y in R["layer_yplus"]]
+        if lay:
+            rep["layers"] = lay
         T = R.get("timer")
         if T is not None and getattr(T, "steps", None):
             tm = {}
@@ -308,6 +311,17 @@ def write(case_dir, rep):
 _ENTRY = {"type": "object", "required": ["code", "message"],
           "properties": {"code": {"type": "string"}, "message": {"type": "string"},
                          "hint": {"type": ["string", "null"]}, "path": {"type": ["string", "null"]}}}
+_COVERAGE = {"type": "object", "description": "the wall points (wallPoints) with layers of full thickness"
+              " (full), reduced ones (reduced) and none (none), as fractions; as the log's 'wall points with full"
+              " thickness'", "properties": {"wallPoints": {"type": "integer"}, "full": {"type": "number"},
+                                            "reduced": {"type": "number"}, "none": {"type": "number"}}}
+_RATIO = {"type": ["object", "null"], "description": "at each layer face, the thickness of the cell outside the"
+          " layers over that of the outermost layer cell (twice the distance of each centre from the face, along"
+          " its normal; about expansionRatio is a smooth transition): the faces, median, 95th percentile (p95),"
+          " largest (max) and where it is (maxAt); not with -noCheck",
+          "properties": {"faces": {"type": "integer"}, "median": {"type": "number"}, "p95": {"type": "number"},
+                         "max": {"type": "number"}, "maxAt": {"type": "array", "items": {"type": "number"}}}}
+
 REPORT_SCHEMA = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "cutmesh report",
@@ -368,7 +382,13 @@ REPORT_SCHEMA = {
                           "target": {"type": "number"}, "velocity": {"type": "number"},
                           "length": {"type": "number"}, "nu": {"type": "number"}, "Re": {"type": "number"},
                           "Cf": {"type": "number"}, "uTau": {"type": "number"},
-                          "wallDistance": {"type": "number"}, "firstLayerThickness": {"type": "number"}}}}}},
+                          "wallDistance": {"type": "number"}, "firstLayerThickness": {"type": "number"}}}},
+            "layerCells": {"type": "integer", "description": "the cells of the layers"},
+            "coverage": _COVERAGE,
+            "thicknessRatio": _RATIO,
+            "patches": {"type": "object", "description": "per patch with layers", "additionalProperties": {
+                "type": "object", "properties": {"nLayers": {"type": "integer"}, "coverage": _COVERAGE,
+                                                 "thicknessRatio": _RATIO}}}}},
         "input": {"type": "object", "description": "validate: what the input gives (STL, levels, cells)"},
         "warnings": {"type": "array", "items": _ENTRY},
         "errors": {"type": "array", "items": _ENTRY},

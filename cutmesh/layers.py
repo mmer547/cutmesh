@@ -523,10 +523,11 @@ def add_layers(mesh, spec=None, log=print):
         if out is not mesh:
             yp = out.pop("_yplus_pass", None)
             out["layer_yplus"] = [yp] if yp else []
+            out["layer_stats"] = [out.pop("_layer_stats")]
         return out
     names = (spec or {}).get("patches") or [p["name"] for p in mesh["patches"] if p["type"] == "wall"]
     names = list(names) + [n for n in pl if n not in names]
-    out, passes, yps = mesh, [], []
+    out, passes, yps, sts = mesh, [], [], []
     mw = float((spec or {}).get("mergeWallPoints", DEFAULTS["mergeWallPoints"]) or 0)
     if mw:
         # once for all the patches: a later merge would renumber the points kept below
@@ -565,13 +566,71 @@ def add_layers(mesh, spec=None, log=print):
         yp = res.pop("_yplus_pass", None)
         if yp:
             yps.append(yp)
+        sts.append(res.pop("_layer_stats"))
         # the layers made so far keep their shape: their points stay out of the interior
         # band of the later groups (new points, and the wall points moved to the layer top)
         keep = np.concatenate([keep, np.ones(len(out["points"]) - n0, bool)])
         keep[out["layer_thickness"]["points"]] = True
     out["layer_passes"] = passes
     out["layer_yplus"] = yps
+    out["layer_stats"] = sts
     return out
+
+
+def _ratio_stats(r, at):
+    """median, 95th percentile and largest of the thickness ratios r, and where the largest is"""
+    if not len(r):
+        return None
+    i = int(np.argmax(r))
+    return {"faces": int(len(r)), "median": float(np.median(r)), "p95": float(np.percentile(r, 95)),
+            "max": float(r[i]), "maxAt": [round(float(x), 6) for x in at[i]]}
+
+
+def layer_report(stats, geom=None):
+    """the layers of a mesh for the JSON report: stats the layer_stats of add_layers (one per
+    group of patches), geom (owner, neighbour, C, Cf, Sf) of the final mesh, or None.
+
+    coverage: the wall points with layers of full thickness, reduced ones and none (fractions;
+    a point is counted in each group it belongs to).  thicknessRatio: at each layer face, the
+    thickness of the cell outside the layers over that of the outermost layer cell, both as
+    twice the distance of their centre from the face along its normal (1 to expansionRatio is
+    a smooth transition)"""
+    def frac(c):
+        n = max(c["wallPoints"], 1)
+        return {"wallPoints": c["wallPoints"], "full": round(c["full"] / n, 4),
+                "reduced": round(c["reduced"] / n, 4), "none": round(c["none"] / n, 4)}
+
+    tot = {k: sum(st[k] for st in stats) for k in ("wallPoints", "full", "reduced", "none")}
+    rep = {"layerCells": sum(st["layerCells"] for st in stats), "coverage": frac(tot), "patches": {}}
+    for st in stats:
+        for name, c in st["patches"].items():
+            rep["patches"][name] = dict(nLayers=st["nLayers"], coverage=frac(c))
+    if geom is None:
+        return rep
+    own, nei, C, Cf, Sf = geom
+    own = np.asarray(own, np.int64)
+    nei = np.asarray(nei, np.int64)
+    nI, nC = len(nei), len(C)
+    key = own[:nI] * nC + nei
+    srt = np.argsort(key, kind="stable")
+    rs, ats, names = [], [], []
+    for st in stats:
+        q = st["_outer"] * nC + st["_last"]
+        pos = np.clip(np.searchsorted(key[srt], q), 0, max(nI - 1, 0))
+        ok = key[srt][pos] == q if nI else np.zeros(len(q), bool)
+        f = srt[pos[ok]]
+        n = Sf[f] / np.maximum(np.linalg.norm(Sf[f], axis=1), 1e-300)[:, None]
+        a = np.abs(np.einsum("ij,ij->i", C[st["_outer"][ok]] - Cf[f], n))
+        b = np.abs(np.einsum("ij,ij->i", Cf[f] - C[st["_last"][ok]], n))
+        rs.append(a / np.maximum(b, 1e-300))
+        ats.append(Cf[f])
+        names.append(np.asarray(st["_names"], object)[st["_patch"][ok]] if ok.any() else np.zeros(0, object))
+    r, at, nm = np.concatenate(rs), np.concatenate(ats), np.concatenate(names)
+    rep["thicknessRatio"] = _ratio_stats(r, at)
+    for name, p in rep["patches"].items():
+        m = nm == name
+        p["thicknessRatio"] = _ratio_stats(r[m], at[m])
+    return rep
 
 
 def _wall_cell_size(mesh, names):
@@ -1110,10 +1169,23 @@ def _add_layers(mesh, spec=None, log=print):
         nf_ = newid[add_f]
         nflip = cz[o_all[add_f]] != zi                 # normal points into the zone
         out_fz[name] = (np.concatenate([fl, nf_]), np.concatenate([flip, nflip]))
-    full = T >= 0.99 * T_target
+    # (a point collapsed at a sharp edge has target 0: it has no layers, not full ones)
+    full = (T > 0) & (T >= 0.99 * T_target)
+    red = (T > 0) & ~full
     log(f"addLayers: {nA * N} layer cells, total {nCn} cells; wall points with full thickness"
-        f" {100 * full.mean():.1f}%, reduced {100 * ((T > 0) & ~full).mean():.1f}%,"
+        f" {100 * full.mean():.1f}%, reduced {100 * red.mean():.1f}%,"
         f" none {100 * (T <= 0).mean():.1f}% ({time.time() - t0:.1f}s)")
+
+    def counts(w):
+        return dict(wallPoints=int(len(w)), full=int(full[w].sum()), reduced=int(red[w].sum()),
+                    none=int((T[w] <= 0).sum()))
+
+    lpk = bpatch[Lf]                                   # patch of each layer face
+    stats = dict(nLayers=N, layerCells=int(nA * N), **counts(np.arange(nW)),
+                 patches={patches[k]["name"]: counts(unique(lfw[lpk[lff] == k])) for k in np.unique(lpk).tolist()},
+                 # the cell outside the layers and the outermost layer cell of each layer face
+                 _outer=own[fa], _last=nC + np.arange(nA, dtype=np.int64) * N, _patch=lpk[A],
+                 _names=[p["name"] for p in patches])
     if rx:
         log(f"addLayers: relaxed criteria (maxNonOrtho {rx_no:g}" + (f", maxSkewness {rx_sk:g}" if rx_sk else "")
             + f") after {n_half} halvings: {n_relaxed} cells kept that the strict criteria (maxNonOrtho"
@@ -1122,7 +1194,7 @@ def _add_layers(mesh, spec=None, log=print):
         log(f"addLayers: WARNING {nbad} invalid cells remain")
     return dict(mesh, points=P, faces=(new_n, new_v), owner=new_own, neighbour=new_nei,
                 patches=out_p, cell_zones=out_cz, face_zones=out_fz, region_zones=out_rz, layer_relaxed=n_relaxed,
-                layer_thickness=dict(points=W, T=T, X=P0[W]),
+                layer_thickness=dict(points=W, T=T, X=P0[W]), _layer_stats=stats,
                 _yplus_pass=dict(yp, patches=list(names)) if yp is not None else None)
 
 

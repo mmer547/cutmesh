@@ -4397,9 +4397,20 @@ def _run(config_path, case_dir, log, check, ctx):
         R["quality"] = quality.check(R["points"], ff, R["owner"], R["neighbour"], log=log if check else (lambda s: None),
                                      geom=(g["Cf"], g["Sf"], g["C"], g["V"]) if same else None)
         T("quality check")
-        if cfg.get("meshQuality"):
-            R["quality_report"] = quality_report(cfg, R, log)
     R.pop("geometry", None)              # (memory)
+    # the layers before the quality criteria, which may stop the run (the report keeps them)
+    if R.get("layer_stats"):
+        from .layers import layer_report
+        q = R.get("quality")
+        R["layer_report"] = lr = layer_report(
+            R.pop("layer_stats"), (R["owner"], R["neighbour"], q["_C"], q["_Cf"], q["_Sf"]) if q else None)
+        tr = lr.get("thicknessRatio")
+        if tr:
+            log(f"addLayers: thickness of the cell outside the layers over the outermost layer: median"
+                f" {tr['median']:.3g}, 95% {tr['p95']:.3g}, largest {tr['max']:.3g} at"
+                f" ({' '.join(f'{x:.4g}' for x in tr['maxAt'])})")
+    if cfg.get("meshQuality"):
+        R["quality_report"] = quality_report(cfg, R, log)
     nC = _n_cells(R)
     log(f"total {time.time() - T.t0:.1f}s, {nC} cells")
     if cfg["checkLeaks"] == "error" and leak and leak["lines"]:
