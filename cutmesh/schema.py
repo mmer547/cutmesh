@@ -158,9 +158,12 @@ def _top(D):
     # ---- basic
     add("domain", _p("string", (
         "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス。"
-        "domain か externalFlow のどちらかが要る",
+        "domain か externalFlow のどちらかが要る。OBJ（グループが solid）・レガシー VTK・gzip（.gz）も読む（v2.3.0 から。"
+        "ほかの STL を指すキーも同じ）",
         "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch "
-        "names. The path is relative to meshDict.json. Either domain or externalFlow is required.",
+        "names. The path is relative to meshDict.json. Either domain or externalFlow is required. OBJ (the "
+        "groups are the solids), legacy VTK and gzipped (.gz) files are read too (since v2.3.0; so are the "
+        "other keys that name an STL).",
     ), has_default=False,
                      group="basic", widget="stl", minLength=1, doc="md-basic"))
     add("externalFlow", _p(["object", "null"], (

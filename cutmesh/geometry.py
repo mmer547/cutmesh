@@ -96,12 +96,220 @@ class STLError(ValueError):
     """An STL file that cannot be read (empty, truncated, malformed, no triangles)."""
 
 
+def read_surface(path):
+    """[(solid name, tris[n, 3, 3])] of a surface file, by its name: STL (ASCII or binary),
+    Wavefront OBJ (.obj: its groups g / objects o are the solids) or legacy VTK polydata
+    (.vtk: the solids by a cell array named region, else one solid), each also gzipped
+    (.gz, as in OpenFOAM's constant/triSurface).  Any other name is read as STL.  v2.3.0
+    (STL only before)."""
+    name = path.lower()
+    gz = name.endswith(".gz")
+    if gz:
+        name = name[:-3]
+    with open(path, "rb") as f:
+        data = f.read()
+    if gz:
+        import gzip
+        try:
+            data = gzip.decompress(data)
+        except (OSError, EOFError) as e:
+            raise STLError(f"{path}: not a gzip file ({e})") from None
+    if name.endswith(".obj"):
+        return _check_solids(path, _parse_obj(data, path))
+    if name.endswith(".vtk"):
+        return _check_solids(path, _parse_vtk(data, path))
+    return _parse_stl(data, path)
+
+
+def _check_solids(path, solids):
+    if not sum(len(t) for _, t in solids):
+        raise STLError(f"{path}: no triangles in the surface file")
+    for nm, t in solids:
+        if not np.isfinite(t).all():
+            raise STLError(f"{path}: solid {nm!r} has non-finite (NaN / inf) coordinates")
+    return solids
+
+
+def _fan(polys, P, path):
+    """triangles of polygons (lists of point indices) by fans from their first point"""
+    tri = [(p[0], p[k], p[k + 1]) for p in polys for k in range(1, len(p) - 1)]
+    T = np.array(tri, np.int64).reshape(-1, 3)
+    if len(T) and (T.min() < 0 or T.max() >= len(P)):
+        raise STLError(f"{path}: a face refers to a point that is not there")
+    return P[T] if len(T) else np.zeros((0, 3, 3))
+
+
+def _parse_obj(data, path):
+    """Wavefront OBJ: v lines, f lines (v, v/vt, v//vn or v/vt/vn; negative indices count
+    back), the faces' solid named by the last g (or o) line; faces before any are 'walls'"""
+    V, groups, order = [], {}, []
+    cur = "walls"
+    for ln, line in enumerate(data.decode(errors="ignore").splitlines(), 1):
+        t = line.split("#", 1)[0].split()
+        if not t:
+            continue
+        k = t[0]
+        if k == "v":
+            try:
+                V.append([float(t[1]), float(t[2]), float(t[3])])
+            except (IndexError, ValueError):
+                raise STLError(f"{path}:{ln}: bad vertex line {line.strip()!r}") from None
+        elif k in ("g", "o"):
+            cur = t[1] if len(t) > 1 else "walls"
+        elif k == "f":
+            try:
+                idx = [int(w.split("/")[0]) for w in t[1:]]
+            except ValueError:
+                raise STLError(f"{path}:{ln}: bad face line {line.strip()!r}") from None
+            if len(idx) < 3:
+                raise STLError(f"{path}:{ln}: a face needs 3 or more points")
+            idx = [i - 1 if i > 0 else len(V) + i for i in idx]
+            if cur not in groups:
+                groups[cur] = []
+                order.append(cur)
+            groups[cur].append(idx)
+    P = np.array(V, float).reshape(-1, 3)
+    return [(g, _fan(groups[g], P, path)) for g in order]
+
+
+def _parse_vtk(data, path):
+    """legacy VTK polydata (ASCII or BINARY, versions 2 to 5.1): POINTS and POLYGONS, the
+    solids by an integer cell array named region or STLSolidLabeling (solids region0,
+    region1, ...)"""
+    lines = data.split(b"\n", 3)
+    if not lines[0].startswith(b"# vtk DataFile") or len(lines) < 4:
+        raise STLError(f"{path}: not a legacy VTK file (no '# vtk DataFile' header)")
+    binary = lines[2].strip().upper() == b"BINARY"
+    body = lines[3]
+    pos = 0
+    dtypes = {"float": ">f4", "double": ">f8", "int": ">i4", "vtktypeint32": ">i4", "long": ">i8",
+              "vtktypeint64": ">i8", "unsigned_int": ">u4", "vtktypeuint32": ">u4", "short": ">i2",
+              "unsigned_short": ">u2", "char": "i1", "unsigned_char": "u1", "unsigned_long": ">u8",
+              "vtktypeuint64": ">u8"}
+
+    def skip_space():
+        nonlocal pos
+        while pos < len(body) and body[pos:pos + 1].isspace():
+            pos += 1
+
+    def word():
+        nonlocal pos
+        skip_space()
+        e = pos
+        while e < len(body) and not body[e:e + 1].isspace():
+            e += 1
+        w, pos = body[pos:e].decode(errors="ignore"), e
+        return w
+
+    def next_is(w):
+        """whether the next word is w (without reading binary data as text)"""
+        q = pos
+        while q < len(body) and body[q:q + 1] in (b" ", b"\t", b"\r", b"\n"):
+            q += 1
+        return body[q:q + len(w)].upper() == w.encode()
+
+    def array(n, typ):
+        nonlocal pos
+        if binary:
+            dt = np.dtype(dtypes.get(typ.lower(), ">f4"))
+            while pos < len(body) and body[pos:pos + 1] in (b"\r", b" ", b"\t"):
+                pos += 1
+            pos += 1                                   # the newline that ends the line before
+            if pos + n * dt.itemsize > len(body):
+                raise STLError(f"{path}: truncated VTK file")
+            a = np.frombuffer(body, dt, n, pos)
+            pos += n * dt.itemsize
+            return a.astype(float if dt.kind == "f" else np.int64)
+        out = [word() for _ in range(n)]
+        try:
+            return np.array(out, float)
+        except ValueError:
+            raise STLError(f"{path}: bad numbers in the VTK file") from None
+
+    P, polys, region, ncell = None, [], None, 0
+    before = 0                                         # the cells before the polygons
+    while True:
+        w = word().upper()
+        if not w:
+            break
+        if w == "DATASET":
+            if word().upper() != "POLYDATA":
+                raise STLError(f"{path}: only VTK POLYDATA surfaces are read")
+        elif w == "POINTS":
+            n, typ = int(word()), word()
+            P = array(3 * n, typ).reshape(n, 3)
+        elif w in ("POLYGONS", "VERTICES", "LINES", "TRIANGLE_STRIPS"):
+            n, size = int(word()), int(word())
+            if next_is("OFFSETS"):                     # version 5.1: offsets and connectivity
+                word()
+                off = array(n, word()).astype(np.int64)
+                if word().upper() != "CONNECTIVITY":
+                    raise STLError(f"{path}: VTK {w} without CONNECTIVITY")
+                con = array(size, word()).astype(np.int64)
+                cells = [con[a:b].tolist() for a, b in zip(off[:-1], off[1:])]
+            else:
+                a = array(size, "int").astype(np.int64)
+                cells, k = [], 0
+                while k < len(a):
+                    cells.append(a[k + 1:k + 1 + a[k]].tolist())
+                    k += 1 + a[k]
+            if w == "TRIANGLE_STRIPS" and cells:
+                raise STLError(f"{path}: VTK TRIANGLE_STRIPS are not read (write POLYGONS)")
+            if w == "POLYGONS":
+                polys = cells
+            elif not polys:
+                before += len(cells)                   # cell data: vertices, lines, polygons, strips
+        elif w == "CELL_DATA":
+            ncell = int(word())
+        elif w == "POINT_DATA":                        # (nothing the surface needs)
+            q = body.find(b"CELL_DATA", pos)
+            if q < 0:
+                break
+            pos = q
+        elif w == "FIELD":
+            word()
+            for _ in range(int(word())):
+                nm, nc, nt, typ = word(), int(word()), int(word()), word()
+                a = array(nc * nt, typ)
+                if nm.lower() in ("region", "stlsolidlabeling") and nc == 1:
+                    region = a.astype(np.int64)
+        elif w in ("NORMALS", "VECTORS"):
+            word()
+            array(3 * ncell, word())
+        elif w == "SCALARS":
+            nm, typ = word(), word()
+            nc = 1
+            if not next_is("LOOKUP_TABLE"):
+                nc = int(word())
+            if next_is("LOOKUP_TABLE"):
+                word(), word()
+            a = array(ncell * nc, typ)
+            if nm.lower() in ("region", "stlsolidlabeling") and nc == 1:
+                region = a.astype(np.int64)
+        elif w == "METADATA":
+            break
+    if P is None:
+        raise STLError(f"{path}: no POINTS in the VTK file")
+    if region is not None:
+        region = region[before:before + len(polys)]
+    if region is None or len(region) != len(polys):
+        return [("walls", _fan(polys, P, path))]
+    out = []
+    for r in list(dict.fromkeys(region.tolist())):
+        out.append((f"region{r}", _fan([q for q, g in zip(polys, region) if g == r], P, path)))
+    return out
+
+
 def read_stl(path):
     """Return list of (solid_name, tris[n,3,3]). Supports ASCII (multi-solid) and binary.
     Raises STLError, naming the file and what is wrong, for an empty, truncated or
     malformed file, a file without triangles and non-finite coordinates."""
     with open(path, "rb") as f:
         data = f.read()
+    return _parse_stl(data, path)
+
+
+def _parse_stl(data, path):
     if not data.strip():
         raise STLError(f"{path}: empty STL file")
     is_binary = True
@@ -451,7 +659,7 @@ class Surface:
 
     @classmethod
     def from_file(cls, path):
-        return cls(read_stl(path))
+        return cls(read_surface(path))
 
     # ---------------- sampling / nearest search ----------------
     def build_search(self, spacing):

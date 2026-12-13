@@ -125,7 +125,7 @@ python run.py                         # Also plot cross-sections → slice_z.png
 <h3 id="md-basic">Basic</h3>
 <div class="table-wrap"><table>
   <tr><th>Key</th><th>Description</th><th>Default</th></tr>
-  <tr><td><code>domain</code></td><td>Watertight STL of the fluid domain. Multiple solids are supported and their names become patch names. Accepts ASCII and binary.</td><td>Either <code>domain</code> or <code>externalFlow</code> is required</td></tr>
+  <tr><td><code>domain</code></td><td>Watertight STL of the fluid domain. Multiple solids are supported and their names become patch names. Accepts ASCII and binary. Wavefront OBJ (<code>.obj</code>; the groups <code>g</code> / <code>o</code> are the solids), legacy VTK polydata (<code>.vtk</code>; the value <i>n</i> of the cell array <code>region</code> gives the solid <code>region<i>n</i></code>, one solid <code>walls</code> without the array) and gzipped files (<code>.stl.gz</code> and so on) are read too, as are the other keys that name an STL (<code>externalFlow.bodies</code>, <code>refinementRegions</code>, <code>rotatingZones</code>, <code>regions</code>). Since v2.3.0</td><td>Either <code>domain</code> or <code>externalFlow</code> is required</td></tr>
   <tr><td><code>externalFlow</code></td><td>External-flow domain: the outer box with the bodies taken out (see <a href="#md-external">External flow</a>), given instead of <code>domain</code>. Since v1.2.0</td><td>None</td></tr>
   <tr><td><code>baseCellSize</code></td><td>Level 0 cell edge length [m]. The size at level L is <code>baseCellSize / 2^L</code>.</td><td>Required</td></tr>
   <tr><td><code>case</code></td><td>Output case directory</td><td><code>.</code></td></tr>

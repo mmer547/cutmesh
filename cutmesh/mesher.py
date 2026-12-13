@@ -8,7 +8,7 @@ import time
 import numpy as np
 from scipy.spatial import cKDTree
 
-from .geometry import (Surface, Cylinder, Box, SurfaceZone, FeatureSet, read_stl,
+from .geometry import (Surface, Cylinder, Box, SurfaceZone, FeatureSet, read_surface,
                        sample_segments, cylinder_features, paused_gc, _core, LevelSet, unique, STLError,
                        subdivide_triangles, Sphere, Cone, Polyline, RegionMode)
 from .octree import Octree
@@ -304,7 +304,7 @@ def refinement_regions(cfg, log=None):
         if "line" in r:
             shapes.append(Polyline(r["line"]["points"], r["line"]["radius"]))
         if "stl" in r:
-            shapes.append(SurfaceZone(Surface(read_stl(_rel(cfg, r["stl"])), log=log,
+            shapes.append(SurfaceZone(Surface(read_surface(_rel(cfg, r["stl"])), log=log,
                                               what=f"refinementRegions[{i}] STL")))
         mode = r.get("mode", "inside")
         for g in shapes:
@@ -324,7 +324,7 @@ def build_zones(cfg, log=None):
             axis = (np.asarray(c["point2"], float) - np.asarray(c["point1"], float))
             axis = axis / np.linalg.norm(axis)
         else:
-            s = Surface(read_stl(_rel(cfg, z["stl"])), log=log, what=f"rotating zone {z['name']!r} STL")
+            s = Surface(read_surface(_rel(cfg, z["stl"])), log=log, what=f"rotating zone {z['name']!r} STL")
             g = SurfaceZone(s)
             origin = z.get("origin", [0, 0, 0])
             axis = z.get("axis", [0, 0, 1])
@@ -345,7 +345,7 @@ def build_zones(cfg, log=None):
             V, F, _ = _box(np.asarray(r["box"]["min"], float), np.asarray(r["box"]["max"], float))
             g = SurfaceZone(Surface([(r["name"], V[F])], log=log, what=f"region {r['name']!r} box"))
         else:
-            g = SurfaceZone(Surface(read_stl(_rel(cfg, r["stl"])), log=log, what=f"region {r['name']!r} STL"))
+            g = SurfaceZone(Surface(read_surface(_rel(cfg, r["stl"])), log=log, what=f"region {r['name']!r} STL"))
         zones.append(dict(name=r["name"], geom=g, surfaceLevel=r.get("surfaceLevel", 0),
                           volumeLevel=r.get("volumeLevel", 0), origin=np.zeros(3), axis=np.array([0, 0, 1.0]),
                           omega=0.0, nonRotatingPatches=[], wallProximity=None, conforming=True, ami=False,

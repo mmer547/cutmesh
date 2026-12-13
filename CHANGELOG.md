@@ -7,6 +7,9 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 **細分化の形（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `refinementRegions` に球（`sphere`）、円錐台（`cone`、`innerRadius1`・`innerRadius2` で中空）、線（`line`、折れ線から `radius` 以内）、閉じた STL の内側（`stl`）を加えました。`mode` で、形の中（`inside`、既定）のほかに形の外（`outside`）や形の面から `distance` 以内（`distance`、面の両側）も細かくできます。snappyHexMesh の `searchableSphere`・`searchableCone`・閉じた面と、`refinementRegions` の 3 つのモードに当たります。
 
 **パッチ名の付け替え（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `patchNames` に `{"solid 名": "パッチ名"}` を書くと、solid の名前を変え、同じ名前にした solid を 1 つのパッチにまとめます。ほかのキーは変えた後の名前で書きます。
+**OBJ と VTK の入力（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** STL のほかに、Wavefront OBJ（`.obj`。グループ `g`・`o` が solid）、レガシー VTK のポリデータ（`.vtk`。ASCII・バイナリ、5.1 の形式も。セルの配列 `region` の値 *n* が solid `region`*n*）、gzip で圧縮したファイル（`.stl.gz`・`.obj.gz` など。OpenFOAM の `constant/triSurface` によくある）を読みます。`domain`・`externalFlow.bodies`・`refinementRegions`・`rotatingZones`・`regions` のどれでも使えます。VTK の solid の名前は `patchNames` で付け替えられます。
+
+**OpenFOAM の辞書の読み込み（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** snappyHexMesh のケースから meshDict を作るための、OpenFOAM の辞書（`system/snappyHexMeshDict` など）の読み込み（`cutmesh.foamdict`）を加えました。コメント、入れ子の辞書とリスト、個数付きのリスト、正規表現のキー、変数（`$name`・`$..name`・`$:a.b`・`${name}`、辞書の展開 `$name;`）、`#include`・`#includeIfPresent`・`#sinclude` を読みます。`#includeEtc` は OpenFOAM のインストールがなくても読めるように中身を読まずに記録し、`#calc`・`#codeStream` などは、ファイルと行を示してエラーにします。v2.3.0 の `cutmesh convert` で使います。
 
 ## v2.2.0 (2026-12-13)
 

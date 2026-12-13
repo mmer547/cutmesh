@@ -22,7 +22,7 @@ import os
 
 import numpy as np
 
-from .geometry import STLError, read_stl
+from .geometry import STLError, read_surface
 
 BOX_FACES = ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")
 
@@ -88,7 +88,7 @@ def external_solids(cfg, log=None):
     names = list(BOX_FACES)                       # face id -> solid name
     bodies = []
     for path in d.get("bodies", []):
-        solids = read_stl(_rel(cfg, path))
+        solids = read_surface(_rel(cfg, path))
         tris = np.concatenate([t for _, t in solids])
         fid = np.concatenate([np.full(len(t), len(names) + k) for k, (_, t) in enumerate(solids)])
         names += [n for n, _ in solids]
@@ -128,7 +128,7 @@ def domain_solids(cfg, log=None):
     if is_external(cfg):
         solids, types = external_solids(cfg, log)
     else:
-        solids, types = read_stl(_rel(cfg, cfg["domain"])), {}
+        solids, types = read_surface(_rel(cfg, cfg["domain"])), {}
     if cfg.get("patchNames"):
         solids, types = rename_solids(solids, types, cfg["patchNames"], log)
     return solids, types

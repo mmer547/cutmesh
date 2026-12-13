@@ -10,7 +10,7 @@
  "properties": {
   "domain": {
    "type": "string",
-   "description": "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch names. The path is relative to meshDict.json. Either domain or externalFlow is required.",
+   "description": "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch names. The path is relative to meshDict.json. Either domain or externalFlow is required. OBJ (the groups are the solids), legacy VTK and gzipped (.gz) files are read too (since v2.3.0; so are the other keys that name an STL).",
    "minLength": 1,
    "x-group": "basic",
    "x-widget": "stl",
