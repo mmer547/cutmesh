@@ -198,6 +198,17 @@ class Directives(unittest.TestCase):
             with open(p, "w") as f:
                 f.write('#include "sub/inc"\nx $size;\n')
             self.assertEqual(read(p)["x"], 0.5)
+            # no other variable is expanded: the environment does not reach a file name or a message
+            os.environ["CUTMESH_TEST_SECRET"] = "s3cret"
+            try:
+                with open(p, "w") as f:
+                    f.write('#includeIfPresent "$CUTMESH_TEST_SECRET"\nx 1;\n#include "${CUTMESH_TEST_SECRET}"\n')
+                with self.assertRaises(FoamDictError) as e:
+                    read(p)
+                self.assertIn("only $FOAM_CASE is expanded", str(e.exception))
+                self.assertNotIn("s3cret", str(e.exception))
+            finally:
+                del os.environ["CUTMESH_TEST_SECRET"]
 
     def test_ignored(self):
         d = parse("#inputMode merge\na 1; b 2; c 3;\n#remove (a b)\n#includeFunc streamlines\nd 4;")

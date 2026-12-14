@@ -14,7 +14,8 @@ of them.  The common ways of writing are read:
     "(inlet|outlet).*"      a key in quotes is a regular expression (lookup matches it)
     $name $../name $:a.b $/a/b ${name} $a.b     variables (copies of entries in scope)
     $name;                  a dictionary's entries merged into this one
-    #include "file"         #includeIfPresent, #sinclude: files read in place
+    #include "file"         #includeIfPresent, #sinclude: files read in place ($FOAM_CASE is
+                            the case; no other variable of the environment is expanded)
     #includeEtc "file"      not read (the OpenFOAM installation is not needed): kept in
                             FoamDict.etc of the top dictionary, for the caller to report
     #remove name            #inputMode, #includeFunc and #includeModel are ignored
@@ -300,6 +301,10 @@ class _Parser:
             if name == "#includeEtc":
                 top.etc.append(f)
                 return i + 2
+            if "$" in _expand_env(f, ""):
+                if name == "#include":
+                    raise self.err(t, f"#include {f!r}: only $FOAM_CASE is expanded in a file name")
+                return i + 2
             f = _expand_env(f, self.case)
             p = f if os.path.isabs(f) else os.path.join(os.path.dirname(self.path), f)
             if not os.path.isfile(p):
@@ -349,9 +354,9 @@ def _top(d):
 
 
 def _expand_env(f, case):
-    """$FOAM_CASE (the case folder) and the environment"""
-    f = f.replace("$FOAM_CASE", case).replace("${FOAM_CASE}", case)
-    return os.path.expandvars(f)
+    """$FOAM_CASE (the case folder); no other variable is expanded (the environment is not read:
+    a case could put a secret into a file name, and so into an error message)"""
+    return f.replace("${FOAM_CASE}", case).replace("$FOAM_CASE", case)
 
 
 def _resolve(name, scope):

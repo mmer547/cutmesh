@@ -243,6 +243,20 @@ def _surface_file(case, f):
 _RAYS = np.array([[0.578, 0.579, 0.5774], [-0.31, 0.82, -0.47], [0.71, -0.33, -0.62], [-0.6, -0.5, 0.62]])
 
 
+def _in_zone(g, p):
+    """True if p is inside the surface or the box / cylinder g"""
+    if g["kind"] == "stl":
+        return _inside(g["tris"], p) is True
+    if "box" in g["shape"]:
+        b = g["shape"]["box"]
+        return bool(np.all(p >= b["min"]) and np.all(p <= b["max"]))
+    c = g["shape"]["cylinder"]
+    a, b = np.array(c["point1"]), np.array(c["point2"])
+    ax = b - a
+    t = np.dot(p - a, ax) / np.dot(ax, ax)
+    return bool(0 <= t <= 1 and np.linalg.norm(p - a - t * ax) <= c["radius"])
+
+
 def _inside(tris, p):
     """True if p is inside the surface tris (an odd number of crossings on every ray), False
     if outside (even on every ray), None if the rays disagree (not closed around p)"""
@@ -390,6 +404,23 @@ def convert(case, log=print):
                    "converted for a region)")
         return {"surfaceLevel": lz[0]} if lz[0] > 0 else {}
 
+    def zone_inside(s, g, where):
+        """True if the cellZone of s is the inside of g (cellZoneInside inside, or insidePoint in it);
+        else it is lost (a region is the inside of its surface or shape)"""
+        mode = str(s.get("cellZoneInside", "inside"))
+        if mode == "inside":
+            return True
+        pts = [s["insidePoint"]] if "insidePoint" in s else s.get("insidePoints")
+        if mode == "insidePoint" and isinstance(pts, list) and pts:
+            if all(_in_zone(g, np.array(_vec(p, where))) for p in pts):
+                return True
+            N.lost(where, f"an insidePoint of the cellZone {s['cellZone']} is outside the {name}: the zone outside "
+                   "it is not converted (a region is the inside of its surface or shape)")
+            return False
+        N.lost(where, f"cellZoneInside {mode} of the cellZone {s['cellZone']} is not converted (a region is the "
+               "inside of its surface or shape)")
+        return False
+
     for name, g in geo.items():
         s = _lookup(rs, name)
         if s is None:
@@ -398,6 +429,8 @@ def convert(case, log=print):
         if g["kind"] != "stl":
             if g["kind"] == "shape" and isinstance(s, dict) and s.get("cellZone"):
                 if set(g["shape"]) & {"box", "cylinder"}:
+                    if not zone_inside(s, g, where):
+                        continue
                     regions_out.append({"name": str(s["cellZone"]), **g["shape"], **zone_level(s, where)})
                     N.note(where, f"cellZone {s['cellZone']} becomes the region {s['cellZone']} (regions; for a "
                            "rotating zone use rotatingZones instead)")
@@ -410,7 +443,9 @@ def convert(case, log=print):
         if not isinstance(s, dict):
             s = foamdict.FoamDict()
         if s.get("faceZone") or s.get("cellZone"):
-            if s.get("cellZone") and str(s.get("cellZoneInside", "inside")) in ("inside", "insidePoint"):
+            if s.get("cellZone"):
+                if not zone_inside(s, g, where):
+                    continue
                 regions_out.append({"name": str(s["cellZone"]), "stl": g["file"], **zone_level(s, where)})
                 N.note(where, f"cellZone {s['cellZone']} becomes the region {s['cellZone']} (regions; for a "
                        "rotating zone use rotatingZones instead)")
@@ -496,6 +531,16 @@ def convert(case, log=print):
                    f"here the box {bm['min']} - {bm['max']} around it")
         if bm["names"]:
             ext["names"] = bm["names"]
+        # a body solid named like a box patch (or renamed so): one patch in cutmesh
+        box_names = set(bm["names"].values())
+        for n in boundary:
+            for solid in geo[n]["solids"]:
+                pn = patch_names.get(solid, solid)
+                hit = solid if solid in box_names else pn if pn in box_names else None
+                if hit:
+                    N.lost(f"{SNAPPY} refinementSurfaces {n}", f"the solid {solid!r} of {n} (patch {pn}) and the "
+                           f"blockMesh patch {hit} have one name: in cutmesh they make one patch (rename the solid "
+                           "in the surface file)")
         # a side of the box is one patch here: a side shared by several patches is lost but for one
         for side, nms in bm["split"].items():
             N.lost(f"{bm['file']} boundary", f"the side {side} of the box is split between the patches "

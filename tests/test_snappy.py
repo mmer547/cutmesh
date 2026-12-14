@@ -258,6 +258,36 @@ defaultPatch { name sides; type wall; inGroups (farfield); }
         with self.assertRaisesRegex(ConfigError, "externalFlow.names.xmin must be a patch name"):
             validate_config(cfg)
 
+    def test_body_solid_named_like_box_patch(self):
+        # the solid inlet of the body and the blockMesh patch inlet would make one patch
+        body_case(self.d)
+        write_stl_ascii(os.path.join(self.d, "constant", "triSurface", "body.stl"),
+                        [("inlet", box_tris([0.8, 0.3, 0.3], [1.2, 0.7, 0.7]))])
+        cfg, notes, _ = self.convert(self.d)
+        lost = [n["message"] for n in notes if not n["converted"]]
+        self.assertTrue(any("the solid 'inlet' of body (patch body) and the blockMesh patch inlet have one name"
+                            in m for m in lost), lost)
+
+    def test_zone_inside_or_not(self):
+        # cellZoneInside outside, or an insidePoint outside: the zone is not the inside, not converted
+        duct_case(self.d, layers=False)
+        p = os.path.join(self.d, "system", "snappyHexMeshDict")
+        with open(p) as f:
+            text = f.read()
+        for zone, region in (("cellZoneInside outside;", False), ("cellZoneInside insidePoint; insidePoint "
+                             "(0.5 0.5 0.5);", True), ("cellZoneInside insidePoint; insidePoint (0.1 0.1 0.1);",
+                             False), ("cellZoneInside insidePoint; insidePoints ((0.4 0.4 0.4) (0.6 0.6 0.6));",
+                             True), ("cellZoneInside insidePoint; insidePoints ((0.4 0.4 0.4) (0.9 0.6 0.6));",
+                             False)):
+            with open(p, "w") as f:
+                f.write(text.replace("refinementSurfaces { ", "refinementSurfaces { box1 { level (1 1); "
+                                     "cellZone porous; %s } " % zone))
+            cfg, notes, _ = self.convert(self.d)
+            self.assertEqual("regions" in cfg, region, zone)
+            lost = [n["message"] for n in notes if not n["converted"]]
+            if not region:
+                self.assertTrue(any("cellZone porous" in m and "not converted" in m for m in lost), lost)
+
     def test_external_box_sides_not_converted(self):
         # a side split between two patches, and a cyclic pair: reported, not passed on half done
         body_case(self.d)
