@@ -172,6 +172,21 @@ class Convert(unittest.TestCase):
                                                         ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")})
         self.assertEqual(cfg["patchTypes"], {"outer": "wall"})
 
+    def test_external_box_groups(self):
+        # inGroups of the blockMesh patches (and of defaultPatch) become patchGroups
+        body_case(self.d)
+        block_mesh(self.d, (0, 0, 0), (2, 1, 1), (10, 5, 5), """boundary
+(
+    inlet { type patch; inGroups (ports); faces ((0 4 7 3)); }
+    outlet { type patch; inGroups (ports outflow); faces ((1 2 6 5)); }
+);
+defaultPatch { name sides; type wall; inGroups (farfield); }
+""")
+        cfg, notes, _ = self.convert(self.d)
+        self.assertEqual(cfg["patchGroups"], {"inlet": ["ports"], "outlet": ["ports", "outflow"],
+                                              "sides": ["farfield"]})
+        self.assertEqual([n for n in notes if not n["converted"]], [])
+
     def test_external_box_sides_not_converted(self):
         # a side split between two patches, and a cyclic pair: reported, not passed on half done
         body_case(self.d)
@@ -254,12 +269,17 @@ defaultPatch { name sides; type wall; }
                       "    pin.stl { type triSurfaceMesh; name pin; }\n"
                       "    baffle.stl { type triSurfaceMesh; name baffle; }\n    duct.stl {")
         s = s.replace("refinementSurfaces { ", "refinementSurfaces { rotor { level (1 1); faceZone rotor; cellZone"
-                      " rotor; cellZoneInside inside; } pin { level (2 2); } baffle { level (1 1); faceZone b; } ")
+                      " rotor; cellZoneInside inside; } pin { level (2 2); } baffle { level (1 1); faceZone b; } "
+                      "box1 { level (2 3); cellZone porous; } ball { level (1 1); cellZone bead; } ")
         with open(p, "w") as f:
             f.write(s)
         cfg, notes, _ = self.convert(self.d)
-        self.assertEqual(cfg["regions"], [{"name": "rotor", "stl": "constant/triSurface/rotor.stl"}])
+        # the regions keep the level of their surface (the min); a sphere is not a region shape
+        self.assertEqual(cfg["regions"], [
+            {"name": "rotor", "stl": "constant/triSurface/rotor.stl", "surfaceLevel": 1},
+            {"name": "porous", "box": {"min": [0.3, 0.3, 0.3], "max": [0.7, 0.7, 0.7]}, "surfaceLevel": 2}])
         lost = {n["where"].split()[-1]: n["message"] for n in notes if not n["converted"]}
+        self.assertIn("the cellZone bead of a searchableSphere is not converted", lost["ball"])
         self.assertIn("a baffle", lost["baffle"])
         self.assertIn("inside the domain surface duct", lost["pin"])
         self.assertNotIn("pin", cfg["surfaceRefinement"])

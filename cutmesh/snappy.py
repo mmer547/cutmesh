@@ -14,8 +14,9 @@ What is read, and what it becomes:
                               all: externalFlow (the box with the surfaces taken out, seed there)
     refinementSurfaces        level (min max): surfaceRefinement min, featureRefinement max
                               (where max > min); regions, patchInfo type (patchTypes) and inGroups
-                              (patchGroups), gapLevel
-                              (autoGapRefinement); a cellZone of a closed surface becomes a region
+                              (patchGroups), gapLevel (autoGapRefinement); a cellZone of a closed
+                              surface, a box or a cylinder becomes a region (surfaceLevel: the min
+                              of level)
     refinementRegions         inside / outside: the shape's refinementRegions entry at the
                               highest level; distance: one entry per (distance level), or
                               distanceRefinement for a surface of the boundary
@@ -158,13 +159,17 @@ def _block_mesh(case, notes):
     lo, hi = V.min(0), V.max(0)
     # the box faces of the blockMesh patches
     tol = 1e-9 * float(np.linalg.norm(hi - lo))
-    names, types, split = {}, {}, {}
+    names, types, split, groups = {}, {}, {}, {}
     bnd = d.get("boundary")
     entries = []
     if isinstance(bnd, list):
         for j in range(0, len(bnd) - 1, 2):
             if isinstance(bnd[j], str) and isinstance(bnd[j + 1], dict):
                 entries.append((bnd[j], bnd[j + 1].get("type", "patch"), bnd[j + 1].get("faces", [])))
+                grp = bnd[j + 1].get("inGroups")
+                grp = [str(x) for x in (grp if isinstance(grp, list) else [grp] if grp else [])]
+                if grp:
+                    groups[bnd[j]] = grp
     elif isinstance(d.get("patches"), list):          # the old form: type name (faces)
         pl = d["patches"]
         for j in range(0, len(pl) - 2, 3):
@@ -190,13 +195,17 @@ def _block_mesh(case, notes):
             if dp or named:                           # (not for the default of a box no face of which is named)
                 notes.note(f"{rel} defaultPatch", f"{nm} is of type empty in blockMesh (a 2D case): type patch here")
             typ = "patch"
+        grp = dp.get("inGroups")
+        grp = [str(x) for x in (grp if isinstance(grp, list) else [grp] if grp else [])]
+        if grp:
+            groups[nm] = grp
         for a in "xyz":
             for side in ("min", "max"):
                 if a + side not in names:
                     names[a + side] = nm
                     types[nm] = typ
     return {"min": lo.tolist(), "max": hi.tolist(), "h": h, "names": names, "types": types, "file": rel,
-            "split": {k: v for k, v in split.items() if len(v) > 1}}
+            "split": {k: v for k, v in split.items() if len(v) > 1}, "groups": groups}
 
 
 # patch types that need more than a type (a neighbour patch, a transform, a mapping)
@@ -348,6 +357,15 @@ def convert(case, log=print):
     rs = cmc.get("refinementSurfaces") or foamdict.FoamDict()
     patch_names, patch_types, surf_level, feat_level, patch_groups = {}, {}, {}, {}, {}
     boundary, regions_out, gap = [], [], None
+
+    def zone_level(s, where):
+        """the surfaceLevel of a region from the level (min max) of its surface"""
+        lz = _levels(s.get("level", [0, 0]), where)
+        if lz[1] > lz[0]:
+            N.note(where, f"level ({lz[0]} {lz[1]}): surfaceLevel {lz[0]} of the region (the max is not "
+                   "converted for a region)")
+        return {"surfaceLevel": lz[0]} if lz[0] > 0 else {}
+
     for name, g in geo.items():
         s = _lookup(rs, name)
         if s is None:
@@ -355,9 +373,13 @@ def convert(case, log=print):
         where = f"{SNAPPY} refinementSurfaces {name}"
         if g["kind"] != "stl":
             if g["kind"] == "shape" and isinstance(s, dict) and s.get("cellZone"):
-                regions_out.append({"name": str(s["cellZone"]), **g["shape"]})
-                N.note(where, f"cellZone {s['cellZone']} becomes the region {s['cellZone']} (regions; for a "
-                       "rotating zone use rotatingZones instead)")
+                if set(g["shape"]) & {"box", "cylinder"}:
+                    regions_out.append({"name": str(s["cellZone"]), **g["shape"], **zone_level(s, where)})
+                    N.note(where, f"cellZone {s['cellZone']} becomes the region {s['cellZone']} (regions; for a "
+                           "rotating zone use rotatingZones instead)")
+                else:
+                    N.lost(where, f"the cellZone {s['cellZone']} of a {g.get('type')} is not converted "
+                           "(a region is a surface file, a cylinder or a box)")
             else:
                 N.lost(where, f"a {g.get('type')} as a boundary is not converted (only surface files are)")
             continue
@@ -365,7 +387,7 @@ def convert(case, log=print):
             s = foamdict.FoamDict()
         if s.get("faceZone") or s.get("cellZone"):
             if s.get("cellZone") and str(s.get("cellZoneInside", "inside")) in ("inside", "insidePoint"):
-                regions_out.append({"name": str(s["cellZone"]), "stl": g["file"]})
+                regions_out.append({"name": str(s["cellZone"]), "stl": g["file"], **zone_level(s, where)})
                 N.note(where, f"cellZone {s['cellZone']} becomes the region {s['cellZone']} (regions; for a "
                        "rotating zone use rotatingZones instead)")
             else:
@@ -447,6 +469,9 @@ def convert(case, log=print):
             N.lost(f"{bm['file']} boundary", f"the side {side} of the box is split between the patches "
                    f"{', '.join(nms)}: here all of it is {bm['names'][side]} (cutmesh makes each side of the box "
                    "one patch)")
+        for nm, grp in bm["groups"].items():
+            if nm in bm["names"].values():
+                patch_groups[nm] = grp
         for nm, typ in bm["types"].items():
             if typ == "patch" or nm not in bm["names"].values():
                 continue
