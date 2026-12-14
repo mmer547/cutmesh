@@ -172,6 +172,33 @@ class Convert(unittest.TestCase):
                                                         ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")})
         self.assertEqual(cfg["patchTypes"], {"outer": "wall"})
 
+    def test_external_box_sides_not_converted(self):
+        # a side split between two patches, and a cyclic pair: reported, not passed on half done
+        body_case(self.d)
+        with open(os.path.join(self.d, "system", "blockMeshDict"), "w") as f:
+            f.write(HEAD % "blockMeshDict" + """vertices ((0 0 0) (2 0 0) (2 0.5 0) (0 0.5 0) (0 0 1) (2 0 1)
+    (2 0.5 1) (0 0.5 1) (2 1 0) (0 1 0) (2 1 1) (0 1 1));
+blocks ( hex (0 1 2 3 4 5 6 7) (10 3 5) simpleGrading (1 1 1) hex (3 2 8 9 7 6 10 11) (10 2 5) simpleGrading (1 1 1) );
+boundary
+(
+    inletLow { type patch; faces ((0 4 7 3)); }
+    inletHigh { type patch; faces ((3 7 11 9)); }
+    front { type cyclic; neighbourPatch back; faces ((0 1 5 4)); }
+    back { type cyclic; neighbourPatch front; faces ((9 11 10 8)); }
+);
+defaultPatch { name sides; type wall; }
+""")
+        cfg, notes, lines = self.convert(self.d)
+        names = cfg["externalFlow"]["names"]
+        self.assertEqual((names["xmin"], names["ymin"], names["ymax"]), ("inletHigh", "front", "back"))
+        self.assertEqual(cfg["patchTypes"], {"sides": "wall"})
+        lost = [n["message"] for n in notes if not n["converted"]]
+        self.assertEqual(len(lost), 3, lost)
+        self.assertIn("the side xmin of the box is split between the patches inletLow, inletHigh: "
+                      "here all of it is inletHigh", lost[0])
+        self.assertTrue(all("type cyclic needs entries that are not converted" in m for m in lost[1:]))
+        self.assertTrue(all(report.classify(s)[0] == "convert.notConverted" for s in lines if "WARNING" in s))
+
     def test_region_key_matching_several_geometries(self):
         # a regular-expression key of refinementRegions: every geometry it matches (and no later key)
         duct_case(self.d, layers=False)

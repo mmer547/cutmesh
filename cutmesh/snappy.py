@@ -158,7 +158,7 @@ def _block_mesh(case, notes):
     lo, hi = V.min(0), V.max(0)
     # the box faces of the blockMesh patches
     tol = 1e-9 * float(np.linalg.norm(hi - lo))
-    names, types = {}, {}
+    names, types, split = {}, {}, {}
     bnd = d.get("boundary")
     entries = []
     if isinstance(bnd, list):
@@ -179,6 +179,8 @@ def _block_mesh(case, notes):
                 for side, val in (("min", lo[ax]), ("max", hi[ax])):
                     if np.all(np.abs(Q[:, ax] - val) <= tol):
                         names[a + side] = nm
+                        if nm not in split.setdefault(a + side, []):
+                            split[a + side].append(nm)
         types[nm] = typ
     named = bool(names)
     if len(names) < 6:                                # the other faces (all, with boundary ()): defaultPatch
@@ -193,7 +195,12 @@ def _block_mesh(case, notes):
                 if a + side not in names:
                     names[a + side] = nm
                     types[nm] = typ
-    return {"min": lo.tolist(), "max": hi.tolist(), "h": h, "names": names, "types": types, "file": rel}
+    return {"min": lo.tolist(), "max": hi.tolist(), "h": h, "names": names, "types": types, "file": rel,
+            "split": {k: v for k, v in split.items() if len(v) > 1}}
+
+
+# patch types that need more than a type (a neighbour patch, a transform, a mapping)
+_COUPLED = ("cyclic", "processor", "mapped", "nonConformal", "nonConformalCyclic")
 
 
 # --------------------------------------------------------------------------- geometry
@@ -435,9 +442,19 @@ def convert(case, log=print):
                "seed": loc.tolist()}
         if bm["names"]:
             ext["names"] = bm["names"]
+        # a side of the box is one patch here: a side shared by several patches is lost but for one
+        for side, nms in bm["split"].items():
+            N.lost(f"{bm['file']} boundary", f"the side {side} of the box is split between the patches "
+                   f"{', '.join(nms)}: here all of it is {bm['names'][side]} (cutmesh makes each side of the box "
+                   "one patch)")
         for nm, typ in bm["types"].items():
-            if typ != "patch" and nm in bm["names"].values():
-                patch_types[nm] = str(typ)
+            if typ == "patch" or nm not in bm["names"].values():
+                continue
+            if str(typ).startswith(_COUPLED):
+                N.lost(f"{bm['file']} boundary {nm}", f"type {typ} needs entries that are not converted "
+                       "(neighbourPatch, transform, ...): type patch here")
+                continue
+            patch_types[nm] = str(typ)
         cfg["externalFlow"] = ext
         if not boundary:
             N.note(f"{SNAPPY} refinementSurfaces", "no surface: the mesh is the blockMesh box")
