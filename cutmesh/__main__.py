@@ -123,6 +123,28 @@ def cmd_mesh(argv):
     return _emit(R["report"], as_json)
 
 
+def _write_new(path, text):
+    """write text to path through a new file in its folder, which then replaces path: a symbolic link
+    put at path meanwhile is replaced, and the file it points to is not changed"""
+    import tempfile
+    fd, tmp = tempfile.mkstemp(prefix=".cutmesh-", suffix=".tmp", dir=os.path.dirname(os.path.abspath(path)))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.chmod(tmp, 0o666 & ~_umask())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
+def _umask():
+    m = os.umask(0)
+    os.umask(m)
+    return m
+
+
 def cmd_convert(argv):
     from .config import validate_config
     from .mesher import load_config
@@ -140,6 +162,8 @@ def cmd_convert(argv):
         print(s, file=sys.stderr if as_json else sys.stdout)
     cfg, notes = None, []
     try:
+        if os.path.islink(out):               # (it could point out of the case: a file there is not changed)
+            raise ConfigError(f"{out} is a symbolic link: not written (remove it, or give -o FILE)")
         if os.path.exists(out) and not opts.get("--force"):
             raise ConfigError(f"{out} exists (--force writes over it)")
         cfg, notes = convert(case, log)
@@ -148,8 +172,7 @@ def cmd_convert(argv):
         os.makedirs(folder, exist_ok=True)
         # the meshDict as cutmesh validate reads it (an error here is one of convert)
         validate_config(load_config(dict(cfg, _base=folder)), log)
-        with open(out, "w", encoding="utf-8", newline="\n") as f:
-            f.write(dumps(cfg) + "\n")
+        _write_new(out, dumps(cfg) + "\n")
         n = sum(1 for x in notes if not x["converted"])
         log(f"wrote {out}" + (f" ({n} {'entry' if n == 1 else 'entries'} of the case not in it: see above)"
                               if n else "") +

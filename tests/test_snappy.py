@@ -629,6 +629,37 @@ class CLI(unittest.TestCase):
             with open(os.path.join(case, "constant", "polyMesh", fn), "rb") as f:
                 self.assertEqual(f.read(), before[fn], fn)
 
+    @unittest.skipUnless(hasattr(os, "symlink") and os.name != "nt", "symbolic links")
+    def test_output_symlink_not_followed(self):
+        # CASE/meshDict.json a symbolic link (to a file, or dangling): not written, the target unchanged
+        case = os.path.join(self.d, "case")
+        body_case(case)
+        md = os.path.join(case, "meshDict.json")
+        target = os.path.join(self.d, "victim.txt")
+        with open(target, "w") as f:
+            f.write("keep")
+        os.symlink(target, md)
+        for force in ((), ("--force",)):
+            rc, rep = self.json_of("convert", "-case", case, *force)
+            self.assertEqual(rc, 1)
+            self.assertIn("symbolic link", rep["errors"][0]["message"])
+        with open(target) as f:
+            self.assertEqual(f.read(), "keep")
+        os.remove(md)
+        dangling = os.path.join(self.d, "made.txt")
+        os.symlink(dangling, md)
+        rc, rep = self.json_of("convert", "-case", case)
+        self.assertEqual(rc, 1)
+        self.assertFalse(os.path.exists(dangling))
+        # a plain file: written over with --force, and no temporary file left
+        os.remove(md)
+        rc, rep = self.json_of("convert", "-case", case)
+        self.assertEqual(rc, 0)
+        rc, rep = self.json_of("convert", "-case", case, "--force")
+        self.assertEqual(rc, 0)
+        self.assertFalse(os.path.islink(md))
+        self.assertEqual([f for f in os.listdir(case) if f.endswith(".tmp")], [])
+
     def test_output_elsewhere(self):
         case = os.path.join(self.d, "case")
         body_case(case)
