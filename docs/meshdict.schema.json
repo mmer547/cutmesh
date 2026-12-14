@@ -140,6 +140,18 @@
    "x-widget": "solidTypes",
    "x-doc": "md-basic"
   },
+  "patchNames": {
+   "type": "object",
+   "description": "solid 名 → パッチ名。solid の名前を変え、同じ名前にした solid は 1 つのパッチにまとめる。ほかのキー（patchTypes・surfaceRefinement・addLayers など）は変えた後の名前で書く。v2.3.0 から",
+   "default": {},
+   "additionalProperties": {
+    "type": "string",
+    "pattern": "^\\S+$"
+   },
+   "x-group": "basic",
+   "x-advanced": true,
+   "x-doc": "md-basic"
+  },
   "padding": {
    "type": "integer",
    "description": "STL の外接箱の周りに足すベースセルの数",
@@ -196,7 +208,7 @@
   },
   "refinementRegions": {
    "type": "array",
-   "description": "体積の細分化領域（円筒 cylinder または直方体 box の中をレベル level まで細かくする。両方を書くと両方）",
+   "description": "体積の細分化領域（形の中をレベル level まで細かくする。形は円筒 cylinder・直方体 box・球 sphere・円錐 cone・線 line・閉じた STL stl。複数を書くとそれぞれ。mode で形の外や面からの距離にもできる。sphere・cone・line・stl・mode は v2.3.0 から）",
    "default": [],
    "items": {
     "type": "object",
@@ -290,6 +302,146 @@
         "x-unit": "m"
        }
       }
+     },
+     "sphere": {
+      "type": "object",
+      "description": "細分化する球",
+      "required": [
+       "centre",
+       "radius"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "centre": {
+        "type": "array",
+        "description": "中心",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "radius": {
+        "type": "number",
+        "description": "半径",
+        "exclusiveMinimum": 0,
+        "x-unit": "m"
+       }
+      }
+     },
+     "cone": {
+      "type": "object",
+      "description": "細分化する円錐台",
+      "required": [
+       "point1",
+       "point2",
+       "radius1",
+       "radius2"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "point1": {
+        "type": "array",
+        "description": "軸の一端",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "point2": {
+        "type": "array",
+        "description": "軸のもう一端（point1 と違う点）",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "radius1": {
+        "type": "number",
+        "description": "point1 での半径",
+        "minimum": 0,
+        "x-unit": "m"
+       },
+       "radius2": {
+        "type": "number",
+        "description": "point2 での半径（radius1 と両方 0 にはできない）",
+        "minimum": 0,
+        "x-unit": "m"
+       },
+       "innerRadius1": {
+        "type": "number",
+        "description": "point1 での内側の半径（中空の円錐。省略時は 0）",
+        "minimum": 0,
+        "x-unit": "m"
+       },
+       "innerRadius2": {
+        "type": "number",
+        "description": "point2 での内側の半径（省略時は 0）",
+        "minimum": 0,
+        "x-unit": "m"
+       }
+      }
+     },
+     "line": {
+      "type": "object",
+      "description": "細分化する線（折れ線からの距離 radius 以内）",
+      "required": [
+       "points",
+       "radius"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "points": {
+        "type": "array",
+        "description": "折れ線の点（2 つ以上）",
+        "minItems": 2,
+        "items": {
+         "type": "array",
+         "items": {
+          "type": "number"
+         },
+         "minItems": 3,
+         "maxItems": 3
+        },
+        "x-widget": "json"
+       },
+       "radius": {
+        "type": "number",
+        "description": "線からの距離",
+        "exclusiveMinimum": 0,
+        "x-unit": "m"
+       }
+      }
+     },
+     "stl": {
+      "type": "string",
+      "description": "細分化する閉じた STL（meshDict のフォルダからの相対パス）",
+      "minLength": 1,
+      "x-widget": "stl"
+     },
+     "mode": {
+      "type": "string",
+      "description": "細かくする所: inside（形の中）、outside（形の外）、distance（形の面から distance 以内、両側）",
+      "default": "inside",
+      "enum": [
+       "inside",
+       "outside",
+       "distance"
+      ]
+     },
+     "distance": {
+      "type": "number",
+      "description": "mode が distance のときの、形の面からの距離",
+      "exclusiveMinimum": 0,
+      "x-unit": "m"
      },
      "level": {
       "type": "integer",

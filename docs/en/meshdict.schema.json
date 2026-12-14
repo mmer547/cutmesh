@@ -140,6 +140,18 @@
    "x-widget": "solidTypes",
    "x-doc": "md-basic"
   },
+  "patchNames": {
+   "type": "object",
+   "description": "Solid name → patch name. Renames solids; solids given the same name make one patch. The other keys (patchTypes, surfaceRefinement, addLayers, ...) use the new names. Since v2.3.0.",
+   "default": {},
+   "additionalProperties": {
+    "type": "string",
+    "pattern": "^\\S+$"
+   },
+   "x-group": "basic",
+   "x-advanced": true,
+   "x-doc": "md-basic"
+  },
   "padding": {
    "type": "integer",
    "description": "Number of base cells to add around the STL bounding box",
@@ -196,7 +208,7 @@
   },
   "refinementRegions": {
    "type": "array",
-   "description": "Volume refinement regions. Refine inside each cylinder or box to its specified level (both, if both are given).",
+   "description": "Volume refinement regions. Refine inside each shape to its level. The shapes are cylinder, box, sphere, cone, line and a closed STL (stl); each one given is refined. mode refines outside the shape or near its surface instead (sphere, cone, line, stl and mode since v2.3.0).",
    "default": [],
    "items": {
     "type": "object",
@@ -290,6 +302,146 @@
         "x-unit": "m"
        }
       }
+     },
+     "sphere": {
+      "type": "object",
+      "description": "Sphere to refine",
+      "required": [
+       "centre",
+       "radius"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "centre": {
+        "type": "array",
+        "description": "Centre",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "radius": {
+        "type": "number",
+        "description": "Radius",
+        "exclusiveMinimum": 0,
+        "x-unit": "m"
+       }
+      }
+     },
+     "cone": {
+      "type": "object",
+      "description": "Cone frustum to refine",
+      "required": [
+       "point1",
+       "point2",
+       "radius1",
+       "radius2"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "point1": {
+        "type": "array",
+        "description": "One endpoint of the axis",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "point2": {
+        "type": "array",
+        "description": "The other endpoint of the axis (must differ from point1)",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "radius1": {
+        "type": "number",
+        "description": "Radius at point1",
+        "minimum": 0,
+        "x-unit": "m"
+       },
+       "radius2": {
+        "type": "number",
+        "description": "Radius at point2 (radius1 and radius2 may not both be 0)",
+        "minimum": 0,
+        "x-unit": "m"
+       },
+       "innerRadius1": {
+        "type": "number",
+        "description": "Inner radius at point1 (a hollow cone; default 0)",
+        "minimum": 0,
+        "x-unit": "m"
+       },
+       "innerRadius2": {
+        "type": "number",
+        "description": "Inner radius at point2 (default 0)",
+        "minimum": 0,
+        "x-unit": "m"
+       }
+      }
+     },
+     "line": {
+      "type": "object",
+      "description": "Line to refine (within radius of a polyline)",
+      "required": [
+       "points",
+       "radius"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "points": {
+        "type": "array",
+        "description": "Points of the polyline (2 or more)",
+        "minItems": 2,
+        "items": {
+         "type": "array",
+         "items": {
+          "type": "number"
+         },
+         "minItems": 3,
+         "maxItems": 3
+        },
+        "x-widget": "json"
+       },
+       "radius": {
+        "type": "number",
+        "description": "Distance from the line",
+        "exclusiveMinimum": 0,
+        "x-unit": "m"
+       }
+      }
+     },
+     "stl": {
+      "type": "string",
+      "description": "Closed STL to refine (path relative to the meshDict)",
+      "minLength": 1,
+      "x-widget": "stl"
+     },
+     "mode": {
+      "type": "string",
+      "description": "Where to refine: inside (the shape), outside (outside it), distance (within distance of its surface, both sides)",
+      "default": "inside",
+      "enum": [
+       "inside",
+       "outside",
+       "distance"
+      ]
+     },
+     "distance": {
+      "type": "number",
+      "description": "With mode distance: the distance from the shape's surface",
+      "exclusiveMinimum": 0,
+      "x-unit": "m"
      },
      "level": {
       "type": "integer",

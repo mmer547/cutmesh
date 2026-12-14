@@ -16,6 +16,9 @@
   "case": "case",
   "//patchTypes": "Patch name → type (such as wall or patch). Omitted patches are treated as wall.",
   "patchTypes": {"inlet": "patch", "outlet": "patch", "walls": "wall"},
+  "//patchNames": "Solid name → patch name. Renames solids; solids given the same name make one patch. The other keys (patchTypes, surfaceRefinement, addLayers, ...) use the new names. Since v2.3.0. (to use it, copy the value of \"//patchNames (example)\" here)",
+  "patchNames": {},
+  "//patchNames (example)": {"inlet": "in", "outlet": "out"},
   "//padding": "Number of base cells to add around the STL bounding box",
   "padding": 1,
   "//surfaceRefinement": "Solid name → refinement level. Set default for all remaining solids.",
@@ -27,11 +30,25 @@
   "//featureRefinement (example)": {"default": 1, "walls": 2, "inlet/walls": 2},
   "//featureAngle": "Angle threshold for detecting feature edges",
   "featureAngle": 30.0,
-  "//refinementRegions": "Volume refinement regions. Refine inside each cylinder or box to its specified level (both, if both are given). (to use it, copy the value of \"//refinementRegions (example)\" here)",
+  "//refinementRegions": "Volume refinement regions. Refine inside each shape to its level. The shapes are cylinder, box, sphere, cone, line and a closed STL (stl); each one given is refined. mode refines outside the shape or near its surface instead (sphere, cone, line, stl and mode since v2.3.0). (to use it, copy the value of \"//refinementRegions (example)\" here)",
   "refinementRegions": [],
   "//refinementRegions (example)": [
     {"box": {"min": [0.3, 0.05, 0.05], "max": [0.6, 0.15, 0.15]}, "level": 1},
-    {"cylinder": {"point1": [0.8, 0.1, 0.0], "point2": [0.8, 0.1, 0.2], "radius": 0.05}, "level": 2}
+    {"cylinder": {"point1": [0.8, 0.1, 0.0], "point2": [0.8, 0.1, 0.2], "radius": 0.05}, "level": 2},
+    {"sphere": {"centre": [0.2, 0.1, 0.1], "radius": 0.04}, "level": 1, "mode": "inside"},
+    {
+      "cone": {
+        "point1": [0.85, 0.1, 0.1],
+        "point2": [1.0, 0.1, 0.1],
+        "radius1": 0.03,
+        "radius2": 0.08,
+        "innerRadius1": 0.0,
+        "innerRadius2": 0.0
+      },
+      "level": 1
+    },
+    {"line": {"points": [[0.1, 0.1, 0.05], [0.5, 0.1, 0.05], [0.9, 0.1, 0.1]], "radius": 0.01}, "level": 2},
+    {"stl": "block.stl", "level": 1, "mode": "distance", "distance": 0.01}
   ],
   "//distanceRefinement": "Refinement in distance bands around patches: within each distance of the patches, refine to its level (levels: [distance, level] pairs; since v1.2.0) (to use it, copy the value of \"//distanceRefinement (example)\" here)",
   "distanceRefinement": [],

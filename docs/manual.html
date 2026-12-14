@@ -130,6 +130,7 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <tr><td><code>baseCellSize</code></td><td>レベル 0 のセルの辺長 [m]。レベル L のセルは <code>baseCellSize / 2^L</code></td><td>必須</td></tr>
   <tr><td><code>case</code></td><td>出力先のケースディレクトリ</td><td><code>.</code></td></tr>
   <tr><td><code>patchTypes</code></td><td>パッチ名 → タイプ（<code>wall</code>, <code>patch</code> など）</td><td>すべて <code>wall</code></td></tr>
+  <tr><td><code>patchNames</code></td><td>solid 名 → パッチ名。solid の名前を変え、同じ名前にした solid は 1 つのパッチにまとめる（例 <code>{"top": "walls", "sides": "walls", "inlet": "in"}</code>）。<code>patchTypes</code>・<code>surfaceRefinement</code>・<code>addLayers</code> などほかのキーは変えた後の名前で書く。STL にない solid 名は警告（<code>meshDict.unknownSolid</code>）。<code>externalFlow</code> の箱の面にも使える。v2.3.0 から</td><td><code>{}</code></td></tr>
   <tr><td><code>padding</code></td><td>STL の外接箱の周りに足すベースセルの数</td><td>1</td></tr>
   <tr><td><code>rotatingZones</code></td><td>回転ゾーンのリスト（<a href="#zones">回転ゾーン</a>）</td><td><code>[]</code></td></tr>
   <tr><td><code>baseMesh</code></td><td>ベースメッシュ（<a href="#cylbase">円筒ベースメッシュ</a>）</td><td>直交格子</td></tr>
@@ -161,7 +162,16 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <tr><td><code>featureLevel</code></td><td>特徴線（鋭角エッジ）の近くの細分化レベル（<code>null</code> = 表面の最大レベル）</td><td><code>null</code></td></tr>
   <tr><td><code>featureRefinement</code></td><td>特徴線ごとの細分化レベル <code>{"wing": 5, "wing/fuselage": 6, "default": 3}</code>。<code>"solid 名"</code> はその solid の中の鋭い稜線（<code>featureAngle</code> で取り出したもの）、<code>"solidA/solidB"</code> は 2 つの solid の境目の線、<code>default</code> は残りの特徴線（省くと <code>featureLevel</code>）。v1.4.0 から</td><td><code>{}</code></td></tr>
   <tr><td><code>featureAngle</code></td><td>特徴線を抽出する角度 [deg]</td><td>30</td></tr>
-  <tr><td><code>refinementRegions</code></td><td>体積の細分化領域 <code>[{"cylinder": {...}, "level": n}]</code> または <code>[{"box": {"min": [x, y, z], "max": [x, y, z]}, "level": n}]</code>（座標軸に沿う直方体。後流の領域など。v1.1.0 から）</td><td><code>[]</code></td></tr>
+  <tr><td><code>refinementRegions</code></td><td>体積の細分化領域 <code>[{"形": {...}, "level": n}]</code>。形の中をレベル n まで細かくする。形は次のとおり（1 つの項目に複数を書くとそれぞれ）。
+    <ul>
+      <li><code>"box": {"min": [x, y, z], "max": [x, y, z]}</code>（座標軸に沿う直方体。後流の領域など。v1.1.0 から）</li>
+      <li><code>"cylinder": {"point1": [...], "point2": [...], "radius": r}</code></li>
+      <li><code>"sphere": {"centre": [x, y, z], "radius": r}</code>（v2.3.0 から）</li>
+      <li><code>"cone": {"point1": [...], "point2": [...], "radius1": r1, "radius2": r2}</code>（円錐台。<code>innerRadius1</code>・<code>innerRadius2</code> で中空。半径は片方なら 0 でよい。v2.3.0 から）</li>
+      <li><code>"line": {"points": [[x, y, z], ...], "radius": r}</code>（折れ線から r 以内。v2.3.0 から）</li>
+      <li><code>"stl": "file.stl"</code>（閉じた STL の内側。v2.3.0 から）</li>
+    </ul>
+    <code>"mode"</code> で細かくする所を変えられる（v2.3.0 から）: <code>"inside"</code>（既定、形の中）、<code>"outside"</code>（形の外）、<code>"distance"</code>（形の面から <code>"distance": d</code> 以内、面の両側）。snappyHexMesh の <code>refinementRegions</code> の <code>inside</code>・<code>outside</code>・<code>distance</code> に当たる（距離ごとにレベルを変えるときは項目を分ける）</td><td><code>[]</code></td></tr>
   <tr><td><code>distanceRefinement</code></td><td>パッチからの距離帯別の細分化 <code>[{"patches": ["car"], "levels": [[0.05, 5], [0.2, 4], [1.0, 3]]}]</code>：パッチの面から各距離以内をそのレベルまで細かくする。v1.2.0 から</td><td><code>[]</code></td></tr>
   <tr><td><code>bufferLayers</code></td><td>レベルの遷移ごとのバッファセルの数。1 にするとセル数が減る</td><td>2</td></tr>
   <tr><td><code>gapRefinement</code></td><td><code>{"thickness": t, "level": L}</code>: 流体の厚みが <code>t</code> 未満の所（スロットの先端、狭い流路）の壁を <code>L</code> まで細分化</td><td>なし</td></tr>

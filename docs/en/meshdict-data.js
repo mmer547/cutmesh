@@ -141,6 +141,18 @@ window.MESHDICT_SCHEMA = {
    "x-widget": "solidTypes",
    "x-doc": "md-basic"
   },
+  "patchNames": {
+   "type": "object",
+   "description": "Solid name → patch name. Renames solids; solids given the same name make one patch. The other keys (patchTypes, surfaceRefinement, addLayers, ...) use the new names. Since v2.3.0.",
+   "default": {},
+   "additionalProperties": {
+    "type": "string",
+    "pattern": "^\\S+$"
+   },
+   "x-group": "basic",
+   "x-advanced": true,
+   "x-doc": "md-basic"
+  },
   "padding": {
    "type": "integer",
    "description": "Number of base cells to add around the STL bounding box",
@@ -197,7 +209,7 @@ window.MESHDICT_SCHEMA = {
   },
   "refinementRegions": {
    "type": "array",
-   "description": "Volume refinement regions. Refine inside each cylinder or box to its specified level (both, if both are given).",
+   "description": "Volume refinement regions. Refine inside each shape to its level. The shapes are cylinder, box, sphere, cone, line and a closed STL (stl); each one given is refined. mode refines outside the shape or near its surface instead (sphere, cone, line, stl and mode since v2.3.0).",
    "default": [],
    "items": {
     "type": "object",
@@ -291,6 +303,146 @@ window.MESHDICT_SCHEMA = {
         "x-unit": "m"
        }
       }
+     },
+     "sphere": {
+      "type": "object",
+      "description": "Sphere to refine",
+      "required": [
+       "centre",
+       "radius"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "centre": {
+        "type": "array",
+        "description": "Centre",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "radius": {
+        "type": "number",
+        "description": "Radius",
+        "exclusiveMinimum": 0,
+        "x-unit": "m"
+       }
+      }
+     },
+     "cone": {
+      "type": "object",
+      "description": "Cone frustum to refine",
+      "required": [
+       "point1",
+       "point2",
+       "radius1",
+       "radius2"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "point1": {
+        "type": "array",
+        "description": "One endpoint of the axis",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "point2": {
+        "type": "array",
+        "description": "The other endpoint of the axis (must differ from point1)",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "x-widget": "vec3",
+        "x-unit": "m"
+       },
+       "radius1": {
+        "type": "number",
+        "description": "Radius at point1",
+        "minimum": 0,
+        "x-unit": "m"
+       },
+       "radius2": {
+        "type": "number",
+        "description": "Radius at point2 (radius1 and radius2 may not both be 0)",
+        "minimum": 0,
+        "x-unit": "m"
+       },
+       "innerRadius1": {
+        "type": "number",
+        "description": "Inner radius at point1 (a hollow cone; default 0)",
+        "minimum": 0,
+        "x-unit": "m"
+       },
+       "innerRadius2": {
+        "type": "number",
+        "description": "Inner radius at point2 (default 0)",
+        "minimum": 0,
+        "x-unit": "m"
+       }
+      }
+     },
+     "line": {
+      "type": "object",
+      "description": "Line to refine (within radius of a polyline)",
+      "required": [
+       "points",
+       "radius"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "points": {
+        "type": "array",
+        "description": "Points of the polyline (2 or more)",
+        "minItems": 2,
+        "items": {
+         "type": "array",
+         "items": {
+          "type": "number"
+         },
+         "minItems": 3,
+         "maxItems": 3
+        },
+        "x-widget": "json"
+       },
+       "radius": {
+        "type": "number",
+        "description": "Distance from the line",
+        "exclusiveMinimum": 0,
+        "x-unit": "m"
+       }
+      }
+     },
+     "stl": {
+      "type": "string",
+      "description": "Closed STL to refine (path relative to the meshDict)",
+      "minLength": 1,
+      "x-widget": "stl"
+     },
+     "mode": {
+      "type": "string",
+      "description": "Where to refine: inside (the shape), outside (outside it), distance (within distance of its surface, both sides)",
+      "default": "inside",
+      "enum": [
+       "inside",
+       "outside",
+       "distance"
+      ]
+     },
+     "distance": {
+      "type": "number",
+      "description": "With mode distance: the distance from the shape's surface",
+      "exclusiveMinimum": 0,
+      "x-unit": "m"
      },
      "level": {
       "type": "integer",
@@ -1585,6 +1737,12 @@ window.MESHDICT_EXAMPLES = {
    "outlet": "patch",
    "walls": "wall"
   },
+  "//patchNames": "Solid name → patch name. Renames solids; solids given the same name make one patch. The other keys (patchTypes, surfaceRefinement, addLayers, ...) use the new names. Since v2.3.0. (to use it, copy the value of \"//patchNames (example)\" here)",
+  "patchNames": {},
+  "//patchNames (example)": {
+   "inlet": "in",
+   "outlet": "out"
+  },
   "//padding": "Number of base cells to add around the STL bounding box",
   "padding": 1,
   "//surfaceRefinement": "Solid name → refinement level. Set default for all remaining solids.",
@@ -1603,7 +1761,7 @@ window.MESHDICT_EXAMPLES = {
   },
   "//featureAngle": "Angle threshold for detecting feature edges",
   "featureAngle": 30.0,
-  "//refinementRegions": "Volume refinement regions. Refine inside each cylinder or box to its specified level (both, if both are given). (to use it, copy the value of \"//refinementRegions (example)\" here)",
+  "//refinementRegions": "Volume refinement regions. Refine inside each shape to its level. The shapes are cylinder, box, sphere, cone, line and a closed STL (stl); each one given is refined. mode refines outside the shape or near its surface instead (sphere, cone, line, stl and mode since v2.3.0). (to use it, copy the value of \"//refinementRegions (example)\" here)",
   "refinementRegions": [],
   "//refinementRegions (example)": [
    {
@@ -1636,6 +1794,66 @@ window.MESHDICT_EXAMPLES = {
      "radius": 0.05
     },
     "level": 2
+   },
+   {
+    "sphere": {
+     "centre": [
+      0.2,
+      0.1,
+      0.1
+     ],
+     "radius": 0.04
+    },
+    "level": 1,
+    "mode": "inside"
+   },
+   {
+    "cone": {
+     "point1": [
+      0.85,
+      0.1,
+      0.1
+     ],
+     "point2": [
+      1.0,
+      0.1,
+      0.1
+     ],
+     "radius1": 0.03,
+     "radius2": 0.08,
+     "innerRadius1": 0.0,
+     "innerRadius2": 0.0
+    },
+    "level": 1
+   },
+   {
+    "line": {
+     "points": [
+      [
+       0.1,
+       0.1,
+       0.05
+      ],
+      [
+       0.5,
+       0.1,
+       0.05
+      ],
+      [
+       0.9,
+       0.1,
+       0.1
+      ]
+     ],
+     "radius": 0.01
+    },
+    "level": 2
+   },
+   {
+    "stl": "block.stl",
+    "level": 1,
+    "mode": "distance",
+    "distance": 0.01
    }
   ],
   "//distanceRefinement": "Refinement in distance bands around patches: within each distance of the patches, refine to its level (levels: [distance, level] pairs; since v1.2.0) (to use it, copy the value of \"//distanceRefinement (example)\" here)",
@@ -2002,6 +2220,12 @@ window.MESHDICT_EXAMPLES = {
    "outlet": "patch",
    "walls": "wall"
   },
+  "//patchNames": "solid 名 → パッチ名。solid の名前を変え、同じ名前にした solid は 1 つのパッチにまとめる。ほかのキー（patchTypes・surfaceRefinement・addLayers など）は変えた後の名前で書く。v2.3.0 から（使うときは「//patchNames (例)」の値をここに写す）",
+  "patchNames": {},
+  "//patchNames (例)": {
+   "inlet": "in",
+   "outlet": "out"
+  },
   "//padding": "STL の外接箱の周りに足すベースセルの数",
   "padding": 1,
   "//surfaceRefinement": "solid 名 → 細分化レベル。default で残りの solid の既定値",
@@ -2020,7 +2244,7 @@ window.MESHDICT_EXAMPLES = {
   },
   "//featureAngle": "特徴線を抽出する角度",
   "featureAngle": 30.0,
-  "//refinementRegions": "体積の細分化領域（円筒 cylinder または直方体 box の中をレベル level まで細かくする。両方を書くと両方）（使うときは「//refinementRegions (例)」の値をここに写す）",
+  "//refinementRegions": "体積の細分化領域（形の中をレベル level まで細かくする。形は円筒 cylinder・直方体 box・球 sphere・円錐 cone・線 line・閉じた STL stl。複数を書くとそれぞれ。mode で形の外や面からの距離にもできる。sphere・cone・line・stl・mode は v2.3.0 から）（使うときは「//refinementRegions (例)」の値をここに写す）",
   "refinementRegions": [],
   "//refinementRegions (例)": [
    {
@@ -2053,6 +2277,66 @@ window.MESHDICT_EXAMPLES = {
      "radius": 0.05
     },
     "level": 2
+   },
+   {
+    "sphere": {
+     "centre": [
+      0.2,
+      0.1,
+      0.1
+     ],
+     "radius": 0.04
+    },
+    "level": 1,
+    "mode": "inside"
+   },
+   {
+    "cone": {
+     "point1": [
+      0.85,
+      0.1,
+      0.1
+     ],
+     "point2": [
+      1.0,
+      0.1,
+      0.1
+     ],
+     "radius1": 0.03,
+     "radius2": 0.08,
+     "innerRadius1": 0.0,
+     "innerRadius2": 0.0
+    },
+    "level": 1
+   },
+   {
+    "line": {
+     "points": [
+      [
+       0.1,
+       0.1,
+       0.05
+      ],
+      [
+       0.5,
+       0.1,
+       0.05
+      ],
+      [
+       0.9,
+       0.1,
+       0.1
+      ]
+     ],
+     "radius": 0.01
+    },
+    "level": 2
+   },
+   {
+    "stl": "block.stl",
+    "level": 1,
+    "mode": "distance",
+    "distance": 0.01
    }
   ],
   "//distanceRefinement": "パッチからの距離帯別の細分化：patches から距離 distance 以内をレベル level まで細かくする（levels は [distance, level] の組。v1.2.0 から）（使うときは「//distanceRefinement (例)」の値をここに写す）",

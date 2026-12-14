@@ -41,7 +41,13 @@ EXAMPLES = {
     "refinementRegions": [
         {"box": {"min": [0.3, 0.05, 0.05], "max": [0.6, 0.15, 0.15]}, "level": 1},
         {"cylinder": {"point1": [0.8, 0.1, 0.0], "point2": [0.8, 0.1, 0.2], "radius": 0.05}, "level": 2},
+        {"sphere": {"centre": [0.2, 0.1, 0.1], "radius": 0.04}, "level": 1, "mode": "inside"},
+        {"cone": {"point1": [0.85, 0.1, 0.1], "point2": [1.0, 0.1, 0.1], "radius1": 0.03, "radius2": 0.08,
+                  "innerRadius1": 0.0, "innerRadius2": 0.0}, "level": 1},
+        {"line": {"points": [[0.1, 0.1, 0.05], [0.5, 0.1, 0.05], [0.9, 0.1, 0.1]], "radius": 0.01}, "level": 2},
+        {"stl": "block.stl", "level": 1, "mode": "distance", "distance": 0.01},
     ],
+    "patchNames": {"inlet": "in", "outlet": "out"},
     "distanceRefinement": [{"patches": ["walls"], "levels": [[0.01, 2], [0.03, 1]]}],
     "gapRefinement": {"thickness": 0.03, "level": 2},
     "autoGapRefinement": {"cellsAcross": 3, "maxLevel": 3},

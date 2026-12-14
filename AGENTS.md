@@ -11,8 +11,9 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
 - It meshes the inside of a closed (watertight) STL (`domain`), or a box with closed bodies taken out
   (`externalFlow`, which needs `pip install manifold3d`). Each STL solid becomes a patch.
 - Refinement: per surface (`surfaceRefinement`), feature edges (`featureLevel`, `featureRefinement`),
-  boxes and cylinders (`refinementRegions`), distance bands from patches (`distanceRefinement`) and
-  narrow gaps (`gapRefinement`, `autoGapRefinement`).
+  boxes, cylinders, spheres, cones, lines and closed STLs (`refinementRegions`: inside, outside or near
+  them), distance bands from patches (`distanceRefinement`) and narrow gaps (`gapRefinement`,
+  `autoGapRefinement`).
 - Rotating zones cut into the mesh: MRF (cellZone + `MRFProperties`) or a sliding mesh (`"ami": true`:
   two cyclicAMI patches + `dynamicMeshDict`). It also does named regions for conjugate heat transfer
   (`regions`), a cylindrical base mesh (`baseMesh`), prism layers (`addLayers`) and a decomposed case
@@ -38,7 +39,8 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
 2. **Edit the meshDict.**
    - Set `domain` (or `externalFlow`) to the STL path, relative to the meshDict.
    - The STL solid names are the patch names. Use them in `patchTypes` (default `wall`),
-     `surfaceRefinement` and the other per-patch keys.
+     `surfaceRefinement` and the other per-patch keys. `patchNames` renames solids and merges solids
+     given one name into one patch; the other keys then use the new names.
    - `baseCellSize` is the level-0 cell edge. A cell of level L is `baseCellSize / 2^L`. Start with about
      1/20 of the passage width or body size, and refine the surfaces 1 to 3 levels.
    - Keys starting with `_` or `//` are comments.

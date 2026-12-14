@@ -63,6 +63,11 @@ ZONE_KEYS = {"name", "cylinder", "stl", "origin", "axis", "surfaceLevel", "volum
              "nonRotatingPatches", "wallProximity", "conforming", "ami"}
 CYLINDER_KEYS = {"point1", "point2", "radius", "origin"}
 BOX_KEYS = {"min", "max"}
+SPHERE_KEYS = {"centre", "radius"}
+CONE_KEYS = {"point1", "point2", "radius1", "radius2", "innerRadius1", "innerRadius2"}
+LINE_KEYS = {"points", "radius"}
+# the shapes of a refinement region (v2.3.0: sphere, cone, line and stl)
+REFINE_SHAPES = ("box", "cylinder", "sphere", "cone", "line", "stl")
 BASEMESH_KEYS = {"type", "origin", "axis", "zRange", "nz", "dz", "core", "blocks", "maxSizeRatio",
                  "rOuter", "cellSize"}
 
@@ -261,6 +266,55 @@ class _Checker:
         if ok and "min" in b and "max" in b and not all(hi > lo for lo, hi in zip(b["min"], b["max"])):
             self.err(f"{name}: each component of max must be greater than in min (the box is empty)")
 
+    def sphere(self, c, name):
+        if not self.dict_(c, name):
+            return
+        self.unknown(c, SPHERE_KEYS, f"in {name}: ")
+        for k in sorted(SPHERE_KEYS):
+            if k not in c:
+                self.err(f"{name}: {k} is required")
+        if "centre" in c:
+            self.vec3(c["centre"], f"{name}.centre")
+        if "radius" in c:
+            self.num(c["radius"], f"{name}.radius", lo=0, lo_open=True)
+
+    def cone(self, c, name):
+        if not self.dict_(c, name):
+            return
+        self.unknown(c, CONE_KEYS, f"in {name}: ")
+        for k in ("point1", "point2", "radius1", "radius2"):
+            if k not in c:
+                self.err(f"{name}: {k} is required")
+        ok = all(self.vec3(c[k], f"{name}.{k}") for k in ("point1", "point2") if k in c)
+        if ok and "point1" in c and "point2" in c and list(c["point1"]) == list(c["point2"]):
+            self.err(f"{name}: point1 and point2 must differ (the axis has length 0)")
+        r = {}
+        for k in ("radius1", "radius2", "innerRadius1", "innerRadius2"):
+            if k in c and self.num(c[k], f"{name}.{k}", lo=0):
+                r[k] = c[k]
+        if r.get("radius1") == 0 and r.get("radius2") == 0:
+            self.err(f"{name}: radius1 and radius2 must not both be 0")
+        for i in "12":
+            if f"innerRadius{i}" in r and f"radius{i}" in r and r[f"innerRadius{i}"] >= r[f"radius{i}"] > 0:
+                self.err(f"{name}: innerRadius{i} must be less than radius{i}")
+
+    def line(self, c, name):
+        if not self.dict_(c, name):
+            return
+        self.unknown(c, LINE_KEYS, f"in {name}: ")
+        for k in sorted(LINE_KEYS):
+            if k not in c:
+                self.err(f"{name}: {k} is required")
+        pts = c.get("points")
+        if "points" in c:
+            if not (isinstance(pts, list) and len(pts) >= 2):
+                self.err(f"{name}.points must be a list of 2 or more points [x, y, z], got {pts!r}")
+            elif all(self.vec3(q, f"{name}.points[{j}]") for j, q in enumerate(pts)):
+                if any(list(a) == list(b) for a, b in zip(pts[:-1], pts[1:])):
+                    self.err(f"{name}.points: successive points must differ")
+        if "radius" in c:
+            self.num(c["radius"], f"{name}.radius", lo=0, lo_open=True)
+
     def cylinder(self, c, name):
         if not self.dict_(c, name):
             return
@@ -373,6 +427,11 @@ def validate_config(cfg, log=None, layer_keys=None):
         for k, v in pt.items():
             if not _is_comment(k) and (not isinstance(v, str) or not v):
                 c.err(f"patchTypes.{k} must be a patch type name (wall, patch, ...), got {v!r}")
+    pn = cfg.get("patchNames", {})
+    if c.dict_(pn, "patchNames"):
+        for k, v in pn.items():
+            if not _is_comment(k) and (not isinstance(v, str) or not v or any(ch.isspace() for ch in v)):
+                c.err(f"patchNames.{k} must be a patch name (a word without spaces), got {v!r}")
 
     gr = cfg.get("gapRefinement")
     if gr is not None and c.dict_(gr, "gapRefinement"):
@@ -398,13 +457,31 @@ def validate_config(cfg, log=None, layer_keys=None):
             nm = f"refinementRegions[{i}]"
             if not c.dict_(r, nm):
                 continue
-            c.unknown(r, {"cylinder", "box", "level"}, f"in {nm}: ")
-            if "cylinder" not in r and "box" not in r:
-                c.err(f"{nm}: cylinder or box is required")
+            c.unknown(r, set(REFINE_SHAPES) | {"level", "mode", "distance"}, f"in {nm}: ")
+            if not any(k in r for k in REFINE_SHAPES):
+                c.err(f"{nm}: one of {', '.join(REFINE_SHAPES)} is required")
             if "cylinder" in r:
                 c.cylinder(r["cylinder"], f"{nm}.cylinder")
             if "box" in r:
                 c.box(r["box"], f"{nm}.box")
+            if "sphere" in r:
+                c.sphere(r["sphere"], f"{nm}.sphere")
+            if "cone" in r:
+                c.cone(r["cone"], f"{nm}.cone")
+            if "line" in r:
+                c.line(r["line"], f"{nm}.line")
+            if "stl" in r:
+                c.file(cfg, r["stl"], f"{nm}.stl")
+            mode = r.get("mode", "inside")
+            if mode not in ("inside", "outside", "distance"):
+                c.err(f"{nm}.mode must be \"inside\", \"outside\" or \"distance\", got {mode!r}")
+            elif mode == "distance":
+                if "distance" not in r:
+                    c.err(f"{nm}: distance is required with mode \"distance\"")
+                else:
+                    c.num(r["distance"], f"{nm}.distance", lo=0, lo_open=True)
+            elif "distance" in r:
+                c.err(f"{nm}: distance is for mode \"distance\" only (mode is {mode!r})")
             if "level" not in r:
                 c.err(f"{nm}: level is required")
             else:

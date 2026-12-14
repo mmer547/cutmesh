@@ -17,6 +17,7 @@ their names (walls).  seed: only the fluid region holding this point is kept (me
 
 domain_solids reads either.
 """
+import difflib
 import os
 
 import numpy as np
@@ -123,7 +124,36 @@ def external_solids(cfg, log=None):
 
 def domain_solids(cfg, log=None):
     """[(patch name, triangles)] of the domain (the STL of domain, or externalFlow) and
-    the default patch types ({} for an STL)"""
+    the default patch types ({} for an STL), the solids renamed by patchNames"""
     if is_external(cfg):
-        return external_solids(cfg, log)
-    return read_stl(_rel(cfg, cfg["domain"])), {}
+        solids, types = external_solids(cfg, log)
+    else:
+        solids, types = read_stl(_rel(cfg, cfg["domain"])), {}
+    if cfg.get("patchNames"):
+        solids, types = rename_solids(solids, types, cfg["patchNames"], log)
+    return solids, types
+
+
+def rename_solids(solids, types, names, log=None):
+    """the solids renamed by names {solid: patch} (v2.3.0); solids given one name make one
+    patch, where the first of them was"""
+    have = [n for n, _ in solids]
+    for k in names:
+        if k not in have and not k.startswith(("_", "//")):
+            close = difflib.get_close_matches(k, have, n=1, cutoff=0.6)
+            if log:
+                log(f"WARNING: meshDict: patchNames names {k!r}, which is not a solid of the domain STL"
+                    f" (solids: {', '.join(have)}); it is ignored"
+                    + (f" (did you mean {close[0]!r}?)" if close else ""))
+    new = [names.get(n, n) for n in have]
+    order = list(dict.fromkeys(new))
+    out = [(p, np.concatenate([t for (_, t), q in zip(solids, new) if q == p])) for p in order]
+    # default types (the box faces of externalFlow): kept under the new name
+    tnew = {}
+    for n, q in zip(have, new):
+        if n in types:
+            tnew.setdefault(q, types[n])
+    if log and order != have:
+        merged = {p: [n for n, q in zip(have, new) if q == p] for p in order}
+        log("patchNames: " + ", ".join(f"{'+'.join(v)} -> {p}" for p, v in merged.items() if v != [p]))
+    return out, tnew

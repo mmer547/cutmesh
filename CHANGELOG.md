@@ -2,6 +2,12 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## 未リリース
+
+**細分化の形（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `refinementRegions` に球（`sphere`）、円錐台（`cone`、`innerRadius1`・`innerRadius2` で中空）、線（`line`、折れ線から `radius` 以内）、閉じた STL の内側（`stl`）を加えました。`mode` で、形の中（`inside`、既定）のほかに形の外（`outside`）や形の面から `distance` 以内（`distance`、面の両側）も細かくできます。snappyHexMesh の `searchableSphere`・`searchableCone`・閉じた面と、`refinementRegions` の 3 つのモードに当たります。
+
+**パッチ名の付け替え（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `patchNames` に `{"solid 名": "パッチ名"}` を書くと、solid の名前を変え、同じ名前にした solid を 1 つのパッチにまとめます。ほかのキーは変えた後の名前で書きます。
+
 ## v2.2.0 (2026-12-13)
 
 **y⁺ から第一層（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `addLayers.yPlus` に `{"target": 目標の y⁺, "velocity": 流速, "length": 代表長さ, "nu": 動粘度}` を書くと、平板の乱流境界層の式（Schlichting の C<sub>f</sub>）から、壁に接するセルの中心が目標の y⁺ になる厚さで第一層を作ります。厚さは m で、`relativeSizes` によりません。`patchLayers` でパッチごとに変えられ、`{"target": 30}` のように一部だけ書くと残りは `addLayers` の値です。使った Re・C<sub>f</sub>・u<sub>τ</sub>・厚さはログと JSON の結果の `layers.yPlus` に出ます。`finalLayerThickness`・`firstLayerThickness` とは併用できません。Re が 10<sup>3</sup> 未満はエラーです。

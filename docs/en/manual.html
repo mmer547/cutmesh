@@ -130,6 +130,7 @@ python run.py                         # Also plot cross-sections → slice_z.png
   <tr><td><code>baseCellSize</code></td><td>Level 0 cell edge length [m]. The size at level L is <code>baseCellSize / 2^L</code>.</td><td>Required</td></tr>
   <tr><td><code>case</code></td><td>Output case directory</td><td><code>.</code></td></tr>
   <tr><td><code>patchTypes</code></td><td>Patch name → type (for example, <code>wall</code> or <code>patch</code>)</td><td>All <code>wall</code></td></tr>
+  <tr><td><code>patchNames</code></td><td>Solid name → patch name. Renames solids; solids given the same name make one patch (for example <code>{"top": "walls", "sides": "walls", "inlet": "in"}</code>). The other keys (<code>patchTypes</code>, <code>surfaceRefinement</code>, <code>addLayers</code>, ...) use the new names. A name that is not a solid of the STL is warned (<code>meshDict.unknownSolid</code>). Also works on the box faces of <code>externalFlow</code>. Since v2.3.0</td><td><code>{}</code></td></tr>
   <tr><td><code>padding</code></td><td>Number of base cells added around the STL bounding box</td><td>1</td></tr>
   <tr><td><code>rotatingZones</code></td><td>List of <a href="#zones">rotating zones</a></td><td><code>[]</code></td></tr>
   <tr><td><code>baseMesh</code></td><td>Base mesh (see <a href="#cylbase">Cylindrical base mesh</a>)</td><td>Cartesian grid</td></tr>
@@ -161,7 +162,16 @@ python run.py                         # Also plot cross-sections → slice_z.png
   <tr><td><code>featureLevel</code></td><td>Refinement level near sharp feature edges (<code>null</code> uses the maximum surface level)</td><td><code>null</code></td></tr>
   <tr><td><code>featureRefinement</code></td><td>Refinement level per feature line <code>{"wing": 5, "wing/fuselage": 6, "default": 3}</code>: <code>"solid"</code> for the sharp edges within that solid (found by <code>featureAngle</code>), <code>"solidA/solidB"</code> for the line between two solids, <code>default</code> for the other feature lines (<code>featureLevel</code> when left out). Since v1.4.0</td><td><code>{}</code></td></tr>
   <tr><td><code>featureAngle</code></td><td>Angle threshold for detecting feature edges [deg]</td><td>30</td></tr>
-  <tr><td><code>refinementRegions</code></td><td>Volume refinement regions <code>[{"cylinder": {...}, "level": n}]</code> or <code>[{"box": {"min": [x, y, z], "max": [x, y, z]}, "level": n}]</code> (an axis-aligned box, such as a wake region; since v1.1.0)</td><td><code>[]</code></td></tr>
+  <tr><td><code>refinementRegions</code></td><td>Volume refinement regions <code>[{"shape": {...}, "level": n}]</code>: refine inside the shape to level n. The shapes are (several in one entry are each refined):
+    <ul>
+      <li><code>"box": {"min": [x, y, z], "max": [x, y, z]}</code> (an axis-aligned box, such as a wake region; since v1.1.0)</li>
+      <li><code>"cylinder": {"point1": [...], "point2": [...], "radius": r}</code></li>
+      <li><code>"sphere": {"centre": [x, y, z], "radius": r}</code> (since v2.3.0)</li>
+      <li><code>"cone": {"point1": [...], "point2": [...], "radius1": r1, "radius2": r2}</code> (a cone frustum, hollow with <code>innerRadius1</code> and <code>innerRadius2</code>; one radius may be 0; since v2.3.0)</li>
+      <li><code>"line": {"points": [[x, y, z], ...], "radius": r}</code> (within r of a polyline; since v2.3.0)</li>
+      <li><code>"stl": "file.stl"</code> (inside a closed STL; since v2.3.0)</li>
+    </ul>
+    <code>"mode"</code> sets where to refine (since v2.3.0): <code>"inside"</code> (the default, the shape), <code>"outside"</code> (outside the shape) or <code>"distance"</code> (within <code>"distance": d</code> of the shape's surface, on both sides). These are the <code>inside</code>, <code>outside</code> and <code>distance</code> modes of snappyHexMesh's <code>refinementRegions</code> (for a level per distance, write one entry per distance).</td><td><code>[]</code></td></tr>
   <tr><td><code>distanceRefinement</code></td><td>Refinement in distance bands around patches <code>[{"patches": ["car"], "levels": [[0.05, 5], [0.2, 4], [1.0, 3]]}]</code>: within each distance of the patches, refine to that level. Since v1.2.0</td><td><code>[]</code></td></tr>
   <tr><td><code>bufferLayers</code></td><td>Number of buffer cells per level transition. Set to 1 to reduce the cell count.</td><td>2</td></tr>
   <tr><td><code>gapRefinement</code></td><td>With <code>{"thickness": t, "level": L}</code>, refine walls to <code>L</code> where the fluid is thinner than <code>t</code>, such as at slot tips or in narrow channels.</td><td>None</td></tr>
