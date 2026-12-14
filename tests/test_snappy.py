@@ -204,6 +204,60 @@ defaultPatch { name sides; type wall; inGroups (farfield); }
         self.assertTrue(any("type 'patch; #codeStream" in m and "is not an OpenFOAM word" in m for m in lost), lost)
         self.assertTrue(any("inGroups 'a;b' of duct_outlet is not an OpenFOAM word" in m for m in lost), lost)
 
+    def test_coupled_surface_patch_not_converted(self):
+        # a cyclic patchInfo of a surface needs its neighbour and transform: reported, type patch
+        duct_case(self.d, layers=False)
+        p = os.path.join(self.d, "system", "snappyHexMeshDict")
+        with open(p) as f:
+            text = f.read()
+        text = text.replace('patchInfo { type patch; inGroups (ports); }',
+                            'patchInfo { type cyclic; neighbourPatch in; inGroups (ports); }')
+        with open(p, "w") as f:
+            f.write(text)
+        cfg, notes, _ = self.convert(self.d)
+        self.assertEqual(cfg["patchTypes"]["duct_outlet"], "patch")
+        lost = [n["message"] for n in notes if not n["converted"]]
+        self.assertTrue(any("type cyclic of duct_outlet needs entries that are not converted" in m
+                            for m in lost), lost)
+
+    def test_external_domain_not_a_box(self):
+        # a skewed block, or curved edges: the box around it is used, with a warning
+        body_case(self.d)
+        bm = os.path.join(self.d, "system", "blockMeshDict")
+        with open(bm) as f:
+            text = f.read()
+        with open(bm, "w") as f:
+            f.write(text.replace("(4 2 0)", "(5 2 0)", 1))
+        cfg, notes, _ = self.convert(self.d)
+        lost = [n["message"] for n in notes if not n["converted"]]
+        self.assertTrue(any("the blockMesh domain is not a box (the blocks fill 0.8333 of their bounding box)" in m for m in lost), lost)
+        with open(bm, "w") as f:
+            f.write(text.replace("boundary", "edges ( arc 0 1 (1 -0.2 0) );\nboundary", 1))
+        cfg, notes, _ = self.convert(self.d)
+        lost = [n["message"] for n in notes if not n["converted"]]
+        self.assertTrue(any("not a box (edges curves the blocks)" in m for m in lost), lost)
+        with open(bm, "w") as f:
+            f.write(text)
+        cfg, notes, _ = self.convert(self.d)
+        self.assertFalse(any("not a box" in n["message"] for n in notes))
+
+    def test_patch_names_are_words(self):
+        # a blockMesh patch name that is not a word would go into boundary as it is: an error
+        body_case(self.d)
+        bm = os.path.join(self.d, "system", "blockMeshDict")
+        with open(bm) as f:
+            text = f.read()
+        with open(bm, "w") as f:
+            f.write(text.replace("inlet { type patch;", '"in;let" { type patch;'))
+        with self.assertRaisesRegex(ConfigError, "the patch name 'in;let' is not an OpenFOAM word"):
+            self.convert(self.d)
+        from cutmesh.config import validate_config
+        from cutmesh.mesher import DEFAULTS
+        cfg = dict(DEFAULTS, externalFlow={"box": {"min": [0, 0, 0], "max": [1, 1, 1]}, "bodies": [],
+                                           "seed": [0.5, 0.5, 0.5], "names": {"xmin": "a b"}}, baseCellSize=0.1)
+        with self.assertRaisesRegex(ConfigError, "externalFlow.names.xmin must be a patch name"):
+            validate_config(cfg)
+
     def test_external_box_sides_not_converted(self):
         # a side split between two patches, and a cyclic pair: reported, not passed on half done
         body_case(self.d)

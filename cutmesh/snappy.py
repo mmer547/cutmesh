@@ -6,7 +6,8 @@ cutmesh mesh -case DIR --snappy meshes with it.
 What is read, and what it becomes:
 
     blockMeshDict             the box (externalFlow.box, its faces named after the blockMesh
-                              patches) and baseCellSize (the cube root of a block cell's volume)
+                              patches; blocks that are not a box give the box around them) and
+                              baseCellSize (the cube root of a block cell's volume)
     geometry                  triSurfaceMesh (constant/triSurface or constant/geometry: STL,
                               OBJ, VTK, also .gz), searchableBox, searchableCylinder,
                               searchableSphere, searchableCone
@@ -128,7 +129,7 @@ def _block_mesh(case, notes):
     blocks = d.get("blocks")
     if not isinstance(blocks, list):
         raise ConfigError(f"{rel}: blocks: a list of hex blocks was expected")
-    sizes = []
+    sizes, vol = [], 0.0
     for i, w in enumerate(blocks):
         if w == "hex":
             # hex (vertices) [zone] (nx ny nz) [simpleGrading | edgeGrading (...)]
@@ -145,6 +146,7 @@ def _block_mesh(case, notes):
             ext = np.array([np.linalg.norm(P[1] - P[0]), np.linalg.norm(P[3] - P[0]),
                             np.linalg.norm(P[4] - P[0])]) / np.array(n, float)
             sizes.append(ext)
+            vol += _hex_volume(P)
             if any(g != 1 for g in _flat(grading) if isinstance(g, (int, float))):
                 notes.note(f"{rel} blocks", "the grading is not read: cutmesh's base cells are cubes")
     if not sizes:
@@ -157,6 +159,15 @@ def _block_mesh(case, notes):
     if len(sizes) > 1:
         notes.note(f"{rel} blocks", f"{len(sizes)} blocks: baseCellSize from the first, the box from all")
     lo, hi = V.min(0), V.max(0)
+    # not a box: blocks that do not fill their bounds (skewed, an L shape, ...), curved edges or faces
+    box = []
+    if abs(vol - np.prod(hi - lo)) > 1e-6 * np.prod(hi - lo):
+        box.append(f"the blocks fill {vol / np.prod(hi - lo):.4g} of their bounding box")
+    for k in ("edges", "faces"):
+        if isinstance(d.get(k), list) and d[k]:
+            box.append(f"{k} curves the blocks")
+    if any(w == "project" for w in raw):
+        box.append("vertices are projected on surfaces")
     # the box faces of the blockMesh patches
     tol = 1e-9 * float(np.linalg.norm(hi - lo))
     names, types, split, groups = {}, {}, {}, {}
@@ -205,7 +216,13 @@ def _block_mesh(case, notes):
                     names[a + side] = nm
                     types[nm] = typ
     return {"min": lo.tolist(), "max": hi.tolist(), "h": h, "names": names, "types": types, "file": rel,
-            "split": {k: v for k, v in split.items() if len(v) > 1}, "groups": groups}
+            "split": {k: v for k, v in split.items() if len(v) > 1}, "groups": groups, "notBox": box}
+
+
+def _hex_volume(P):
+    """the volume of a hex block (OpenFOAM's vertex order): 6 tets about the diagonal 0-6"""
+    t = ((0, 1, 2), (0, 2, 3), (0, 3, 7), (0, 7, 4), (0, 4, 5), (0, 5, 1))
+    return abs(sum(np.dot(np.cross(P[b] - P[a], P[c] - P[a]), P[6] - P[a]) for a, b, c in t) / 6)
 
 
 # patch types that need more than a type (a neighbour patch, a transform, a mapping)
@@ -414,8 +431,13 @@ def convert(case, log=print):
             if lr[1] > lr[0]:
                 feat_level[pn] = lr[1]
             info = r.get("patchInfo") if isinstance(r.get("patchInfo"), dict) else pinfo
-            if info.get("type", "wall") != "wall" and words(f"{where} patchInfo", pn, "type", [info["type"]]):
-                patch_types[pn] = str(info["type"])
+            typ = str(info.get("type", "wall"))
+            if typ.startswith(_COUPLED):
+                N.lost(f"{where} patchInfo", f"type {typ} of {pn} needs entries that are not converted "
+                       "(neighbourPatch, transform, ...): type patch here")
+                patch_types[pn] = "patch"
+            elif typ != "wall" and words(f"{where} patchInfo", pn, "type", [typ]):
+                patch_types[pn] = typ
             grp = info.get("inGroups")
             grp = [str(x) for x in (grp if isinstance(grp, list) else [grp] if grp else [])]
             if grp and words(f"{where} patchInfo", pn, "inGroups", grp):
@@ -469,6 +491,9 @@ def convert(case, log=print):
     else:
         ext = {"box": {"min": bm["min"], "max": bm["max"]}, "bodies": [geo[n]["file"] for n in boundary],
                "seed": loc.tolist()}
+        if bm["notBox"]:
+            N.lost(f"{bm['file']} blocks", f"the blockMesh domain is not a box ({'; '.join(bm['notBox'])}): "
+                   f"here the box {bm['min']} - {bm['max']} around it")
         if bm["names"]:
             ext["names"] = bm["names"]
         # a side of the box is one patch here: a side shared by several patches is lost but for one
@@ -491,6 +516,13 @@ def convert(case, log=print):
         cfg["externalFlow"] = ext
         if not boundary:
             N.note(f"{SNAPPY} refinementSurfaces", "no surface: the mesh is the blockMesh box")
+    # the patch names go into the boundary file as they are: OpenFOAM words only
+    names = {pn: f"{SNAPPY} refinementSurfaces" for pn in surf_level}
+    names.update({nm: f"{bm['file']} boundary" for nm in (cfg.get("externalFlow") or {}).get("names", {}).values()})
+    for pn, where in names.items():
+        if not FOAM_WORD.fullmatch(pn):
+            raise ConfigError(f"{where}: the patch name {pn!r} is not an OpenFOAM word (no spaces, quotes, /, ;, "
+                              "braces or brackets, $ or #): rename it in the case")
     # snappyHexMesh leaves out the patches without faces (unless keepPatches)
     if str(sd.get("keepPatches", "false")).lower() not in ("true", "on", "yes", "1"):
         cfg["keepEmptyPatches"] = False

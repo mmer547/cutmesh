@@ -363,6 +363,10 @@ def validate_config(cfg, log=None, layer_keys=None):
             c.box(b, "externalFlow.box")
         for i, f in enumerate(ext.get("bodies", [])):
             c.file(cfg, f, f"externalFlow.bodies[{i}]")
+        for k, v in (ext.get("names") or {}).items():
+            if not _is_comment(k) and isinstance(v, str) and not FOAM_WORD.fullmatch(v):
+                c.err(f"externalFlow.names.{k} must be a patch name (a word: no spaces, quotes, /, ;, braces or "
+                      f"brackets, $ or #), got {v!r}")
     if "baseCellSize" in cfg:
         c.num(cfg["baseCellSize"], "baseCellSize", lo=0, lo_open=True)
     if not isinstance(cfg.get("case", "."), str):
