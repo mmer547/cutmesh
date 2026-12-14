@@ -6,7 +6,8 @@ description: Make OpenFOAM meshes (constant/polyMesh) from closed STL files with
 # Meshing with cutmesh
 
 cutmesh (https://github.com/mmer547/cutmesh) reads one JSON settings file, the meshDict, and one or
-more closed STL files, and writes an OpenFOAM case. Each STL solid becomes a patch. Install it with
+more closed STL files, and writes an OpenFOAM case. Each STL solid becomes a patch. From 2.3.0 it
+also reads OBJ (each group a solid), legacy VTK and gzipped (`.gz`) surface files. Install it with
 `pip install cutmesh-*.whl` from the GitHub release, or with `pip install -e .` in a clone, and check
 that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip install manifold3d`.
 

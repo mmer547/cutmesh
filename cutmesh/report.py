@@ -151,7 +151,8 @@ def errors_of(exc):
                  "hint": "Install the package: " + str(exc)[str(exc).index("pip install"):].strip() + "."}]
     if isinstance(exc, STLError):
         return [{"code": "stl.invalid", "path": None, "message": str(exc),
-                 "hint": "Check the STL file: it must be a closed surface of triangles (ASCII or binary)."}]
+                 "hint": ("Check the surface file: it must be a closed surface of triangles (STL, ASCII or"
+                          " binary, OBJ or legacy VTK).")}]
     if isinstance(exc, FileNotFoundError):
         if str(exc).startswith("no mesh in"):
             hint = ("Mesh the case first (cutmesh mesh), or check the case: -case DIR is read from the current"
