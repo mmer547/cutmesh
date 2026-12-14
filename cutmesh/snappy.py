@@ -250,6 +250,20 @@ def _surface_file(case, f):
 _RAYS = np.array([[0.578, 0.579, 0.5774], [-0.31, 0.82, -0.47], [0.71, -0.33, -0.62], [-0.6, -0.5, 0.62]])
 
 
+def _parts(tris):
+    """the connected parts of a surface (triangles that share vertices), as triangle arrays"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    _, inv = np.unique(np.round(tris.reshape(-1, 3), 12), axis=0, return_inverse=True)
+    v = inv.reshape(-1, 3)
+    n = len(tris)
+    rows = np.concatenate([np.arange(n)] * 3)
+    g = coo_matrix((np.ones(3 * n), (rows, n + v.T.ravel())), shape=(n + v.max() + 1,) * 2)
+    _, lab = connected_components(g, directed=False)
+    lab = lab[:n]
+    return [tris[lab == k] for k in np.unique(lab)]
+
+
 def _in_zone(g, p):
     """True if p is inside the surface or the box / cylinder g"""
     if g["kind"] == "stl":
@@ -560,6 +574,17 @@ def convert(case, log=print):
                    "as a hole)")
         for n in rest:
             drop(n)
+        # parts of the surface apart from the one around locationInMesh (not holes in it): snappyHexMesh
+        # keeps the fluid around the point only, cutmesh keeps every part (above minRegionVolume)
+        parts = _parts(geo[dom]["tris"])
+        if len(parts) > 1:
+            around = [P for P in parts if _inside(P, loc)]
+            apart = [P for P in parts if not any(P is O for O in around)
+                     and not any(_inside(O, P[0, 0]) for O in around)]
+            if apart:
+                N.lost(f"{SNAPPY} refinementSurfaces {dom}", f"{len(apart)} closed part(s) of the surface lie apart from "
+                       "the one around locationInMesh: snappyHexMesh meshes only the fluid around the point, here every "
+                       "part is meshed (remove the other parts from the surface file)")
         # snappyHexMesh meshes the blockMesh box only: a surface beyond it is clipped by the box sides
         T = geo[dom]["tris"].reshape(-1, 3)
         lo, hi = np.array(bm["min"]), np.array(bm["max"])

@@ -351,6 +351,31 @@ defaultPatch { name sides; type wall; inGroups (farfield); }
             with self.assertRaisesRegex(ConfigError, "is outside the case"):
                 self.convert(self.d)
 
+    def test_domain_parts_apart(self):
+        # a second closed part beside the duct: only the part around the point is snappyHexMesh's fluid
+        duct_case(self.d, layers=False)
+        stl = os.path.join(self.d, "constant", "triSurface", "duct.stl")
+        with open(stl) as f:
+            text = f.read()
+        # a part inside the duct (a hole in the fluid) is not apart
+        write_stl_ascii(os.path.join(self.d, "x.stl"), [("hole", box_tris([0.2, 0.2, 0.2], [0.4, 0.4, 0.4]))])
+        with open(os.path.join(self.d, "x.stl")) as f:
+            hole = f.read()
+        with open(stl, "w") as f:
+            f.write(text + hole)
+        cfg, notes, _ = self.convert(self.d)
+        self.assertFalse(any("apart from" in n["message"] for n in notes))
+        write_stl_ascii(os.path.join(self.d, "x.stl"), [("other", box_tris([0, 1.5, 0], [2, 2.5, 1]))])
+        with open(os.path.join(self.d, "x.stl")) as f:
+            other = f.read()
+        with open(stl, "w") as f:
+            f.write(text + other)
+        block_mesh(self.d, (-0.2, -0.2, -0.2), (2.2, 2.7, 1.2), (12, 15, 7))
+        cfg, notes, _ = self.convert(self.d)
+        lost = [n["message"] for n in notes if not n["converted"]]
+        self.assertTrue(any("1 closed part(s) of the surface lie apart from the one around locationInMesh" in m
+                            for m in lost), lost)
+
     def test_external_box_sides_not_converted(self):
         # a side split between two patches, and a cyclic pair: reported, not passed on half done
         body_case(self.d)
