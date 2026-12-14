@@ -795,9 +795,14 @@ def _layers(alc, cfg, geo, boundary, bm, N):
         out["patches"].append(pn)
         counts.append(e["nSurfaceLayers"])
         p = {"nLayers": e["nSurfaceLayers"]}
-        for k in ("expansionRatio", "finalLayerThickness", "firstLayerThickness"):
-            if isinstance(e.get(k), (int, float)) and e[k] > 0 and e[k] != glob.get(k):
-                p[k] = float(e[k])
+        given = {k: float(e[k]) for k in ("expansionRatio", "finalLayerThickness", "firstLayerThickness")
+                 if isinstance(e.get(k), (int, float)) and e[k] > 0}
+        if "firstLayerThickness" in given and "finalLayerThickness" in given:
+            del given["finalLayerThickness"]
+            N.note(f"{where} layers {pn}", "firstLayerThickness and finalLayerThickness: firstLayerThickness is used")
+        for k, v in given.items():
+            if v != glob.get(k):
+                p[k] = v
         per[pn] = p
     if not out["patches"]:
         N.lost(where, "addLayers true, but no patch has nSurfaceLayers: no layers")

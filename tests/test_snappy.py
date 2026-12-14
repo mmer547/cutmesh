@@ -326,6 +326,29 @@ defaultPatch { name sides; type wall; inGroups (farfield); }
         finally:
             os.chdir(cwd)
 
+    def test_patch_layers_first_and_final(self):
+        # a patch entry with firstLayerThickness and finalLayerThickness: firstLayerThickness is used
+        duct_case(self.d)
+        p = os.path.join(self.d, "system", "snappyHexMeshDict")
+        with open(p) as f:
+            text = f.read()
+        with open(p, "w") as f:
+            f.write(text.replace("in { nSurfaceLayers 1; expansionRatio 1.1; }",
+                                 "in { nSurfaceLayers 3; firstLayerThickness 0.1; finalLayerThickness 0.4; }"))
+        cfg, notes, _ = self.convert(self.d)
+        self.assertEqual(cfg["addLayers"]["nLayers"], 3)          # (2 and 3 once each: the more)
+        self.assertEqual(cfg["addLayers"]["patchLayers"]["in"], {"firstLayerThickness": 0.1})
+        self.assertTrue(any(n["where"].endswith("layers in") and "firstLayerThickness is used" in n["message"]
+                            for n in notes), notes)
+        from cutmesh.config import validate_config
+        from cutmesh.mesher import DEFAULTS
+        cwd = os.getcwd()
+        os.chdir(self.d)
+        try:
+            validate_config(dict(DEFAULTS, **{k: v for k, v in cfg.items() if not k.startswith("//")}))
+        finally:
+            os.chdir(cwd)
+
     def test_single_region_name_false(self):
         # singleRegionName false: surface_region also for a surface of one region
         body_case(self.d)
