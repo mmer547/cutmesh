@@ -406,6 +406,15 @@ def convert(case, log=print):
             N.lost(where, f"{what} {bad[0]!r} of {pn} is not an OpenFOAM word: not converted")
         return not bad
 
+    def zone_free(s, where):
+        """False (lost) if another surface already made the region of this cellZone"""
+        cz = str(s["cellZone"])
+        if any(r["name"] == cz for r in regions_out):
+            N.lost(where, f"the cellZone {cz} is also that of another surface: not converted here (a region is "
+                   "one surface or shape)")
+            return False
+        return True
+
     def face_zone(s, where):
         """the faceZone of a region is <cellZone>_interface in cutmesh: another name is lost; its
         faces are internal faces (faceType internal)"""
@@ -451,7 +460,7 @@ def convert(case, log=print):
         if g["kind"] != "stl":
             if g["kind"] == "shape" and isinstance(s, dict) and s.get("cellZone"):
                 if set(g["shape"]) & {"box", "cylinder"}:
-                    if not zone_inside(s, g, where):
+                    if not zone_inside(s, g, where) or not zone_free(s, where):
                         continue
                     regions_out.append({"name": str(s["cellZone"]), **g["shape"], **zone_level(s, where)})
                     face_zone(s, where)
@@ -467,7 +476,7 @@ def convert(case, log=print):
             s = foamdict.FoamDict()
         if s.get("faceZone") or s.get("cellZone"):
             if s.get("cellZone"):
-                if not zone_inside(s, g, where):
+                if not zone_inside(s, g, where) or not zone_free(s, where):
                     continue
                 regions_out.append({"name": str(s["cellZone"]), "stl": g["file"], **zone_level(s, where)})
                 face_zone(s, where)
@@ -640,7 +649,7 @@ def convert(case, log=print):
     for key, r in rr.items():
         where = _where(rr, key, SNAPPY)
         # the geometries of this entry: its name, or those a regular expression key matches (and no later key)
-        matches = [key] if key in geo else [n for n in geo if rr.lookup(n) is r]
+        matches = [n for n in geo if rr.lookup(n) is r]   # (the entry that applies: a later pattern wins)
         if not matches:
             N.lost(where, "no geometry of this name")
             continue

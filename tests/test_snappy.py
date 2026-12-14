@@ -383,6 +383,12 @@ defaultPatch { name sides; type wall; }
             {"box": {"min": [1.2, 0.2, 0.2], "max": [1.4, 0.4, 0.4]}, "level": 2},
             {"box": {"min": [0.1, 0.1, 0.1], "max": [0.2, 0.2, 0.2]}, "level": 1}])
         self.assertEqual([n for n in notes if not n["converted"]], [])
+        # a quoted key is a pattern too: a later pattern that matches the name wins over it
+        with open(p, "w") as f:
+            f.write(text.replace('"box.*" {', '"box1" { mode inside; levels ((1e15 4)); } "box.*" {'))
+        cfg, notes, _ = self.convert(self.d)
+        levels = [r["level"] for r in cfg["refinementRegions"] if r.get("box", {}).get("min") == [0.3, 0.3, 0.3]]
+        self.assertEqual(levels, [2])
 
     def test_surface_not_closed_around_the_point(self):
         # an open sheet across the box (terrain) and the body: the sheet is left out, with a warning
@@ -430,6 +436,17 @@ defaultPatch { name sides; type wall; }
         self.assertIn("the cellZone bead of a searchableSphere is not converted", lost["ball"])
         # the faceZone of a region is rotor_interface in cutmesh: another name is reported
         self.assertIn("the faceZone rotor of the cellZone rotor is named rotor_interface here", lost["rotor"])
+        # two surfaces of one cellZone: the second is reported, one region
+        with open(p) as f:
+            s2 = f.read()
+        with open(p, "w") as f:
+            f.write(s2.replace("pin { level (2 2); }", "pin { level (2 2); cellZone rotor; }"))
+        cfg, notes, _ = self.convert(self.d)
+        self.assertEqual([r["name"] for r in cfg["regions"]], ["rotor", "porous"])
+        lost = {n["where"].split()[-1]: n["message"] for n in notes if not n["converted"]}
+        self.assertIn("the cellZone rotor is also that of another surface", lost["pin"])
+        with open(p, "w") as f:
+            f.write(s2)
         # faceType baffle / boundary: the faces of a region are internal here
         with open(p) as f:
             s2 = f.read()
