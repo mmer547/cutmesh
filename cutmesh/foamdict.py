@@ -172,8 +172,11 @@ class _Parser:
             i += 1
             if i < len(toks) and toks[i].text == "{":
                 if key in d and isinstance(d[key], FoamDict):
-                    # a dictionary again: its entries merged in, read with those it has in scope
-                    i = self.dict_body(toks, i + 1, d[key], closing=toks[i])
+                    # a dictionary again: its entries merged in, read with those it has in scope;
+                    # then registered as this entry (its place, quotes and line), as a new one would be
+                    sub = d[key]
+                    i = self.dict_body(toks, i + 1, sub, closing=toks[i])
+                    self.put(d, key, sub, pattern, t)
                     continue
                 sub = FoamDict()
                 sub.parent = d
@@ -277,7 +280,19 @@ class _Parser:
             if j != len(toks2):
                 raise sub.err(toks2[j], f"unexpected {toks2[j].text!r}")
             return i + 2
-        if name in ("#inputMode", "#includeFunc", "#includeModel", "#remove"):
+        if name in ("#includeFunc", "#includeModel"):
+            j = i + 2                                 # the name, and its arguments: name(a, b)
+            if j < len(toks) and toks[j].text == "(":         # (a key never starts with one)
+                depth = 0
+                while j < len(toks):
+                    depth += {"(": 1, ")": -1}.get(toks[j].text, 0)
+                    j += 1
+                    if depth == 0:
+                        break
+                if depth:
+                    raise self.err(t, f"the ( after {name} is not closed")
+            return j
+        if name in ("#inputMode", "#remove"):
             j = i + 1
             if j < len(toks) and toks[j].text == "(":
                 items, j = self.items(toks, j + 1, d, end=")", opener=toks[j])

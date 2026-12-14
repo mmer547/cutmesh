@@ -96,6 +96,11 @@ patches ( inlet { type patch; } outlet { type wall; } );
         self.assertEqual(s.lookup("wall3"), {"level": 5})
         self.assertIsNone(s.lookup("other"))
         self.assertEqual(s.patterns, {"(inlet|outlet).*", "wall.*"})
+        # a dictionary opened again takes the place, quotes and line of the later entry
+        d = parse('"wall" { level 1; }\n".*" { level 2; }\nwall { level 3; }', "f")
+        self.assertEqual(d.lookup("wall"), {"level": 3})
+        self.assertEqual(list(d), [".*", "wall"])
+        self.assertEqual((d.patterns, d.where["wall"]), ({".*"}, "f:3"))
 
     def test_where(self):
         d = parse("a 1;\n\nb\n{\n  c 2;\n}\n", "case/system/x")
@@ -180,6 +185,12 @@ class Directives(unittest.TestCase):
     def test_ignored(self):
         d = parse("#inputMode merge\na 1; b 2; c 3;\n#remove (a b)\n#includeFunc streamlines\nd 4;")
         self.assertEqual(dict(d), {"c": 3, "d": 4})
+        # function includes with their arguments
+        d = parse("functions { #includeFunc residuals(p,U)\n#includeFunc mag (U)\n"
+                  "#includeFunc streamlines(start=(0 0 0), n=3)\n#includeModel Q }\ne 5;")
+        self.assertEqual(dict(d), {"functions": {}, "e": 5})
+        with self.assertRaisesRegex(FoamDictError, r"f:1: the \( after #includeFunc is not closed"):
+            parse("#includeFunc mag(U", "f")
 
     def test_unsupported(self):
         for text, msg in [('a #calc "1+2";', "f:1: #calc is not supported"),
