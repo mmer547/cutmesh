@@ -55,10 +55,21 @@ class FoamDict(dict):
     def __deepcopy__(self, memo):
         d = FoamDict()
         for k, v in self.items():
-            dict.__setitem__(d, k, copy.deepcopy(v, memo))
+            v = copy.deepcopy(v, memo)
+            _adopt(v, d)                                  # the copied dictionaries in it: in d's scope
+            dict.__setitem__(d, k, v)
         d.patterns = set(self.patterns)
         d.where = dict(self.where)
         return d
+
+
+def _adopt(v, parent):
+    """make parent the enclosing dictionary of v (a dictionary, or those in a list)"""
+    if isinstance(v, FoamDict):
+        v.parent = parent
+    elif isinstance(v, list):
+        for x in v:
+            _adopt(x, parent)
 
 
 _TOKEN = re.compile(r'''
@@ -179,8 +190,7 @@ class _Parser:
         return i
 
     def put(self, d, key, value, pattern, tok):
-        if isinstance(value, FoamDict):
-            value.parent = d
+        _adopt(value, d)
         if key in d:
             del d[key]                                # (a later entry overrides: moved to the end)
         d[key] = value

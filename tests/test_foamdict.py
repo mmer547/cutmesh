@@ -133,6 +133,13 @@ c
         self.assertEqual(dict(d["t"]), {"x": 1, "y": 2})
         d["t"]["x"] = 5
         self.assertEqual(d["s"]["x"], 1)
+        # the dictionaries in a copy see the variables around the copy
+        d = parse("a 1; s { in { deep { x 2; } } } t $s; t { in { y $a; } } "
+                  "u { $s; in { deep { y $a; z $x; } } } l ( { b 2; } ); m $l;")
+        self.assertEqual(dict(d["t"]["in"]), {"deep": {"x": 2}, "y": 1})
+        self.assertEqual(dict(d["u"]["in"]["deep"]), {"x": 2, "y": 1, "z": 2})
+        self.assertIs(d["m"][0].parent, d)
+        self.assertIs(d["u"]["in"]["deep"].parent, d["u"]["in"])
 
     def test_undefined(self):
         with self.assertRaisesRegex(FoamDictError, r"f:2: variable \$b is not defined"):
