@@ -335,6 +335,22 @@ defaultPatch { name sides; type wall; inGroups (farfield); }
         self.assertEqual(cfg["patchNames"], {"skin": "body_skin"})
         self.assertEqual(cfg["surfaceRefinement"], {"body_skin": 1})
 
+    def test_surface_files_in_the_case(self):
+        # a surface file out of the case (../, or a link) is not read
+        body_case(self.d)
+        with tempfile.TemporaryDirectory() as out:
+            src = os.path.join(self.d, "constant", "triSurface", "body.stl")
+            os.replace(src, os.path.join(out, "body.stl"))
+            os.symlink(os.path.join(out, "body.stl"), src)
+            with self.assertRaisesRegex(ConfigError, "the surface file body.stl is outside the case"):
+                self.convert(self.d)
+            os.remove(src)
+            rel = os.path.relpath(os.path.join(out, "body"), os.path.join(self.d, "constant", "triSurface"))
+            snappy(self.d, "    %s.stl { type triSurfaceMesh; name body; }" % rel, "body { level (1 1); }",
+                   "(0.2 0.1 0.1)")
+            with self.assertRaisesRegex(ConfigError, "is outside the case"):
+                self.convert(self.d)
+
     def test_external_box_sides_not_converted(self):
         # a side split between two patches, and a cyclic pair: reported, not passed on half done
         body_case(self.d)

@@ -510,7 +510,7 @@ cutmesh mesh mycase/meshDict.json</code></pre>
 </ul>
 
 <h2 id="snappy">From a snappyHexMesh case</h2>
-<p>cutmesh makes a meshDict from a snappyHexMesh case: <code>system/snappyHexMeshDict</code>, <code>system/blockMeshDict</code> and the surfaces in <code>constant/triSurface</code> (since v2.3.0). The surfaces can be STL, OBJ or VTK, also gzipped (<code>.gz</code>).</p>
+<p>cutmesh makes a meshDict from a snappyHexMesh case: <code>system/snappyHexMeshDict</code>, <code>system/blockMeshDict</code> and the surfaces in <code>constant/triSurface</code> (since v2.3.0). The surfaces can be STL, OBJ or VTK, also gzipped (<code>.gz</code>). Only surface files and <code>#include</code> files in the case are read (a symbolic link out of it is an error).</p>
 <pre><code>cutmesh convert -case motorBike          # writes motorBike/meshDict.json (-o: elsewhere)
 cutmesh mesh motorBike/meshDict.json     # meshes with the meshDict written
 cutmesh mesh -case motorBike --snappy    # converts and meshes in one go (writes no meshDict)</code></pre>

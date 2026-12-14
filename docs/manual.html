@@ -509,7 +509,7 @@ cutmesh mesh mycase/meshDict.json</code></pre>
 </ul>
 
 <h2 id="snappy">snappyHexMesh のケースから作る</h2>
-<p>snappyHexMesh のケース（<code>system/snappyHexMeshDict</code> と <code>system/blockMeshDict</code>、<code>constant/triSurface</code> の表面）から meshDict を作れます（v2.3.0 から）。表面は STL・OBJ・VTK と、その gzip（<code>.gz</code>）が読めます。</p>
+<p>snappyHexMesh のケース（<code>system/snappyHexMeshDict</code> と <code>system/blockMeshDict</code>、<code>constant/triSurface</code> の表面）から meshDict を作れます（v2.3.0 から）。表面は STL・OBJ・VTK と、その gzip（<code>.gz</code>）が読めます。表面と <code>#include</code> のファイルは、ケースの中のものだけを読みます（外を指すシンボリックリンクはエラー）。</p>
 <pre><code>cutmesh convert -case motorBike          # motorBike/meshDict.json を書く（-o で別の場所）
 cutmesh mesh motorBike/meshDict.json     # 書いた meshDict でメッシュを作る
 cutmesh mesh -case motorBike --snappy    # 変換とメッシュの生成を一度に（meshDict は書かない）</code></pre>
