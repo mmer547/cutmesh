@@ -74,14 +74,15 @@ _TOKEN = re.compile(r'''
 
 
 class _Tok:
-    __slots__ = ("kind", "text", "line")
+    __slots__ = ("kind", "text", "line", "glued")
 
-    def __init__(self, kind, text, line):
+    def __init__(self, kind, text, line, glued=False):
         self.kind, self.text, self.line = kind, text, line
+        self.glued = glued                            # nothing between it and the token before
 
 
 def _tokens(text, path):
-    out, pos, line = [], 0, 1
+    out, pos, line, end = [], 0, 1, -1
     while pos < len(text):
         m = _TOKEN.match(text, pos)
         if not m:
@@ -91,7 +92,8 @@ def _tokens(text, path):
         if kind == "bc" and (len(s) < 4 or not s.endswith("*/")):
             raise FoamDictError(f"{path}:{line}: a /* comment is not closed")
         if kind not in ("ws", "lc", "bc"):
-            out.append(_Tok(kind, s, line))
+            out.append(_Tok(kind, s, line, m.start() == end))
+            end = m.end()
         line += s.count("\n")
         pos = m.end()
     return out
@@ -109,9 +111,10 @@ def _number(s):
 
 
 class _Parser:
-    def __init__(self, path, top=None):
+    def __init__(self, path, case=None):
         self.path = path
-        self.top = top
+        # $FOAM_CASE: the folder above system/ or constant/ of the first file, also in the files it includes
+        self.case = case if case is not None else os.path.dirname(os.path.dirname(os.path.abspath(path)))
 
     def err(self, tok, msg):
         line = tok.line if tok is not None else "end"
@@ -157,13 +160,14 @@ class _Parser:
                 key = str(v)
             i += 1
             if i < len(toks) and toks[i].text == "{":
+                if key in d and isinstance(d[key], FoamDict):
+                    # a dictionary again: its entries merged in, read with those it has in scope
+                    i = self.dict_body(toks, i + 1, d[key], closing=toks[i])
+                    continue
                 sub = FoamDict()
                 sub.parent = d
                 i = self.dict_body(toks, i + 1, sub, closing=toks[i])
-                if key in d and isinstance(d[key], FoamDict):
-                    _merge(d[key], sub)
-                else:
-                    self.put(d, key, sub, pattern, t)
+                self.put(d, key, sub, pattern, t)
                 continue
             items, i = self.items(toks, i, d, end=";")
             if i >= len(toks):
@@ -198,11 +202,13 @@ class _Parser:
                 raise self.err(opener, f"this {opener.text} is not closed before line {t.line}")
             if t.kind == "punct" and t.text in "([":
                 close = ")" if t.text == "(" else "]"
+                # N(...): the count of a list, glued to it, or the first item before it (key N (...);).
+                # Not an item before a list among others (arc 0 3 (0 1 0): the vertex 3)
                 counted = t.text == "(" and i > 0 and toks[i - 1].kind == "word" and out \
-                    and type(out[-1]) is int
+                    and type(out[-1]) is int and (t.glued or len(out) == 1)
                 sub, j = self.items(toks, i + 1, scope, end=close, opener=t)
                 if counted and out[-1] == len(sub):
-                    out.pop()                         # N( ... ): the count before a list
+                    out.pop()
                 out.append(sub)
                 i = j + 1
                 continue
@@ -247,7 +253,7 @@ class _Parser:
             if name == "#includeEtc":
                 top.etc.append(f)
                 return i + 2
-            f = _expand_env(f, self.path)
+            f = _expand_env(f, self.case)
             p = f if os.path.isabs(f) else os.path.join(os.path.dirname(self.path), f)
             if not os.path.isfile(p):
                 if name == "#include":
@@ -255,7 +261,7 @@ class _Parser:
                 return i + 2
             with open(p, encoding="utf-8", errors="replace") as fh:
                 text = fh.read()
-            sub = _Parser(p)
+            sub = _Parser(p, self.case)
             toks2 = _tokens(text, p)
             j = sub.dict_body(toks2, 0, d, closing=False)
             if j != len(toks2):
@@ -283,10 +289,8 @@ def _top(d):
     return d
 
 
-def _expand_env(f, path):
-    """$FOAM_CASE (the case of the file: the folder above system/ or constant/) and the
-    environment"""
-    case = os.path.dirname(os.path.dirname(os.path.abspath(path)))
+def _expand_env(f, case):
+    """$FOAM_CASE (the case folder) and the environment"""
     f = f.replace("$FOAM_CASE", case).replace("${FOAM_CASE}", case)
     return os.path.expandvars(f)
 
@@ -325,23 +329,6 @@ def _walk(d, parts):
             return None
         d = d.lookup(p)
     return d
-
-
-def _merge(a, b):
-    """b's entries into a (dictionaries merged, other entries replaced)"""
-    for k, v in b.items():
-        if k in a and isinstance(a[k], FoamDict) and isinstance(v, FoamDict):
-            _merge(a[k], v)
-        else:
-            if k in a:
-                del a[k]
-            a[k] = v
-            if isinstance(v, FoamDict):
-                v.parent = a
-        if k in b.patterns:
-            a.patterns.add(k)
-        if k in b.where:
-            a.where[k] = b.where[k]
 
 
 def parse(text, path="<string>"):

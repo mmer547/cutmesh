@@ -56,6 +56,12 @@ empty  ();
         d = parse("a 2 (1 2 3); b (5 (1 2));")
         self.assertEqual(d["a"], [2, [1, 2, 3]])
         self.assertEqual(d["b"], [5, [1, 2]])
+        # an item before a list among others is not its count (the end vertex 3 of an arc), but a
+        # count glued to its list or alone before it is
+        d = parse("edges (arc 0 3 (0 1 0) arc 1 2 2(1 1)); c 3 (1 2 3); e (3 (1 2 3));")
+        self.assertEqual(d["edges"], ["arc", 0, 3, [0, 1, 0], "arc", 1, 2, [1, 1]])
+        self.assertEqual(d["c"], [1, 2, 3])
+        self.assertEqual(d["e"], [[1, 2, 3]])
 
     def test_dictionaries(self):
         d = parse("""
@@ -77,6 +83,9 @@ patches ( inlet { type patch; } outlet { type wall; } );
         d = parse("a 1; s { x 1; y 2; } a 2; s { y 3; z 4; }")
         self.assertEqual(d["a"], 2)
         self.assertEqual(dict(d["s"]), {"x": 1, "y": 3, "z": 4})
+        # the entries of the dictionary are in scope when it is opened again
+        d = parse("a 0; s { a 1; t { u 1; } } s { b $a; t { v $u; } }")
+        self.assertEqual(dict(d["s"]), {"a": 1, "t": {"u": 1, "v": 1}, "b": 1})
 
     def test_regex_keys(self):
         d = parse('''s { "(inlet|outlet).*" { level 1; } "wall.*" { level 2; } wall3 { level 5; } }''')
@@ -153,6 +162,13 @@ class Directives(unittest.TestCase):
                 f.write('#include "missing"\n')
             with self.assertRaisesRegex(FoamDictError, r"snappyHexMeshDict:8: #include 'missing'"):
                 read(p)
+            # $FOAM_CASE is the case of the first file, also in a file included from a subfolder
+            os.makedirs(os.path.join(t, "system", "sub"))
+            with open(os.path.join(t, "system", "sub", "inc"), "w") as f:
+                f.write('#include "$FOAM_CASE/params"\n')
+            with open(p, "w") as f:
+                f.write('#include "sub/inc"\nx $size;\n')
+            self.assertEqual(read(p)["x"], 0.5)
 
     def test_ignored(self):
         d = parse("#inputMode merge\na 1; b 2; c 3;\n#remove (a b)\n#includeFunc streamlines\nd 4;")
