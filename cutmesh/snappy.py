@@ -538,6 +538,14 @@ def convert(case, log=print):
                    "as a hole)")
         for n in rest:
             drop(n)
+        # snappyHexMesh meshes the blockMesh box only: a surface beyond it is clipped by the box sides
+        T = geo[dom]["tris"].reshape(-1, 3)
+        lo, hi = np.array(bm["min"]), np.array(bm["max"])
+        tol = 1e-6 * float(np.linalg.norm(hi - lo))
+        if np.any(T.min(0) < lo - tol) or np.any(T.max(0) > hi + tol):
+            N.lost(f"{SNAPPY} refinementSurfaces {dom}", f"the surface reaches beyond the blockMesh box {bm['min']} - "
+                   f"{bm['max']}, which clips it in snappyHexMesh (with the box patches there): here the whole surface "
+                   "is meshed (cut the surface to the box)")
     else:
         ext = {"box": {"min": bm["min"], "max": bm["max"]}, "bodies": [geo[n]["file"] for n in boundary],
                "seed": loc.tolist()}
@@ -665,6 +673,13 @@ def convert(case, log=print):
         cfg["distanceRefinement"] = out_d
     if regions_out:
         cfg["regions"] = regions_out
+        # the cells outside the regions: a name that no cellZone has (cutmesh's default is fluid)
+        taken = {r["name"] for r in regions_out}
+        if "fluid" in taken:
+            cfg["defaultRegion"] = next(n for n in ("fluid0", "fluid1", "fluid2", "domain0")
+                                        + tuple(f"default{i}" for i in range(len(taken) + 1)) if n not in taken)
+            N.note(f"{SNAPPY} refinementSurfaces", f"the cells outside the cellZones are the region "
+                   f"{cfg['defaultRegion']} (defaultRegion: a cellZone is named fluid)")
 
     ignored = [k for k in ("maxLocalCells", "maxGlobalCells", "minRefinementCells", "maxLoadUnbalance",
                            "allowFreeStandingZoneFaces", "planarAngle", "useTopologicalSnapDetection",

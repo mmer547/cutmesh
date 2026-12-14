@@ -301,6 +301,31 @@ defaultPatch { name sides; type wall; inGroups (farfield); }
         lost = [n["message"] for n in notes if not n["converted"]]
         self.assertTrue(any("the cellZone fluid of the blocks is not converted" in m for m in lost), lost)
 
+    def test_domain_beyond_box_and_default_region(self):
+        # a domain surface longer than the blockMesh box (snappyHexMesh clips it there): reported
+        duct_case(self.d, layers=False)
+        block_mesh(self.d, (0.5, -0.2, -0.2), (1.5, 1.2, 1.2), (5, 7, 7))
+        cfg, notes, _ = self.convert(self.d)
+        lost = [n["message"] for n in notes if not n["converted"]]
+        self.assertTrue(any("the surface reaches beyond the blockMesh box" in m for m in lost), lost)
+        # a cellZone named fluid: the cells outside the regions get another name
+        p = os.path.join(self.d, "system", "snappyHexMeshDict")
+        with open(p) as f:
+            text = f.read()
+        with open(p, "w") as f:
+            f.write(text.replace("refinementSurfaces { ", "refinementSurfaces { box1 { level (1 1); cellZone fluid; } "))
+        cfg, notes, _ = self.convert(self.d)
+        self.assertEqual(cfg["regions"][0]["name"], "fluid")
+        self.assertEqual(cfg["defaultRegion"], "fluid0")
+        from cutmesh.config import validate_config
+        from cutmesh.mesher import DEFAULTS
+        cwd = os.getcwd()
+        os.chdir(self.d)                              # (the paths of the meshDict are relative to the case)
+        try:
+            validate_config(dict(DEFAULTS, **{k: v for k, v in cfg.items() if not k.startswith("//")}))
+        finally:
+            os.chdir(cwd)
+
     def test_external_box_sides_not_converted(self):
         # a side split between two patches, and a cyclic pair: reported, not passed on half done
         body_case(self.d)
