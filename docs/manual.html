@@ -125,7 +125,7 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
 <h3 id="md-basic">基本</h3>
 <div class="table-wrap"><table>
   <tr><th>キー</th><th>意味</th><th>既定値</th></tr>
-  <tr><td><code>domain</code></td><td>流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。ASCII・バイナリどちらも可。Wavefront OBJ（<code>.obj</code>。グループ <code>g</code>・<code>o</code> が solid）、レガシー VTK のポリデータ（<code>.vtk</code>。セルの配列 <code>region</code> の値 <i>n</i> が solid <code>region<i>n</i></code>、配列がなければ 1 つの solid <code>walls</code>）、gzip で圧縮したファイル（<code>.stl.gz</code> など）も読む。STL を指すほかのキー（<code>externalFlow.bodies</code>・<code>refinementRegions</code>・<code>rotatingZones</code>・<code>regions</code>）も同じ。v2.3.0 から</td><td><code>domain</code> か <code>externalFlow</code> のどちらかが必須</td></tr>
+  <tr><td><code>domain</code></td><td>流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。ASCII・バイナリどちらも可。Wavefront OBJ（<code>.obj</code>。グループ <code>g</code>・<code>o</code> が solid）、レガシー VTK のポリデータ（<code>.vtk</code>。セルの配列 <code>region</code> の値 <i>n</i> が solid <code>region<i>n</i></code>、配列がなければ 1 つの solid <code>walls</code>）、gzip で圧縮したファイル（<code>.stl.gz</code> など）も読む（多角形の面は三角形に分ける。自分と交差する多角形はエラー）。STL を指すほかのキー（<code>externalFlow.bodies</code>・<code>refinementRegions</code>・<code>rotatingZones</code>・<code>regions</code>）も同じ。v2.3.0 から</td><td><code>domain</code> か <code>externalFlow</code> のどちらかが必須</td></tr>
   <tr><td><code>externalFlow</code></td><td>外部流れの領域：外側の箱から物体を除いた領域（<a href="#md-external">外部流れ</a>）。<code>domain</code> の代わりに与える。v1.2.0 から</td><td>なし</td></tr>
   <tr><td><code>baseCellSize</code></td><td>レベル 0 のセルの辺長 [m]。レベル L のセルは <code>baseCellSize / 2^L</code></td><td>必須</td></tr>
   <tr><td><code>case</code></td><td>出力先のケースディレクトリ</td><td><code>.</code></td></tr>

@@ -187,6 +187,64 @@ LOOKUP_TABLE default
                 read_surface(write(d, "s.vtk", b[:80]))
 
 
+# a U-shaped section (7 m2, concave), extruded 1 m: the caps as polygons of 8 points
+U = [(0, 0), (3, 0), (3, 3), (2, 3), (2, 1), (1, 1), (1, 3), (0, 3)]
+
+
+def u_polygons(start):
+    """points and faces (0-based) of the extruded U, the caps' point lists from point start"""
+    P = [(x, y, 0.0) for x, y in U] + [(x, y, 1.0) for x, y in U]
+    ring = [(start + k) % 8 for k in range(8)]
+    faces = [[8 + i for i in ring], [ring[0]] + ring[:0:-1]]                 # top (+z), bottom (-z)
+    faces += [[k, (k + 1) % 8, 8 + (k + 1) % 8, 8 + k] for k in range(8)]    # the sides, outward
+    return P, faces
+
+
+def area(T):
+    return float(np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1).sum() / 2)
+
+
+class Polygons(unittest.TestCase):
+    """concave polygons are split inside themselves, whatever point they start from"""
+
+    def test_concave_caps(self):
+        cap = [(1, 2, 3), (1, 3, 4), (0, 1, 4), (0, 4, 5), (7, 0, 5), (5, 6, 7)]     # a triangulation
+        meshes = []
+        with tempfile.TemporaryDirectory() as d:
+            P, faces = u_polygons(0)
+            tris = [[8 + a, 8 + b, 8 + c] for a, b, c in cap] + [[a, c, b] for a, b, c in cap]
+            tris += [t for f in faces[2:] for t in ([f[0], f[1], f[2]], [f[0], f[2], f[3]])]
+            write_stl_ascii(os.path.join(d, "ref.stl"), [("walls", np.array(P)[np.array(tris)])])
+            names = ["ref.stl"]
+            for start in (0, 4):
+                P, faces = u_polygons(start)
+                v = "\n".join(f"v {x} {y} {z}" for x, y, z in P)
+                write(d, f"u{start}.obj", v + "\n" + "\n".join("f " + " ".join(str(i + 1) for i in f) for f in faces))
+                n = sum(len(f) + 1 for f in faces)
+                write(d, f"u{start}.vtk", "# vtk DataFile Version 3.0\nu\nASCII\nDATASET POLYDATA\n"
+                      f"POINTS 16 float\n" + "\n".join(f"{x} {y} {z}" for x, y, z in P) +
+                      f"\nPOLYGONS {len(faces)} {n}\n" + "\n".join(f"{len(f)} " + " ".join(map(str, f)) for f in faces))
+                names += [f"u{start}.obj", f"u{start}.vtk"]
+            for nm in names:
+                (_, T), = read_surface(os.path.join(d, nm))
+                self.assertAlmostEqual(area(T), 2 * 7 + 16, msg=nm)          # caps and sides, nothing more
+                p = os.path.join(d, "m.json")
+                with open(p, "w") as f:
+                    json.dump({"domain": nm, "baseCellSize": 0.25}, f)
+                meshes.append(generate(load_config(p), log=lambda s: None))
+        a = meshes[0]
+        for b in meshes[1:]:
+            self.assertEqual(len(b["owner"]), len(a["owner"]))
+            np.testing.assert_allclose(b["points"], a["points"], atol=1e-9)
+
+    def test_self_crossing(self):
+        star = np.deg2rad(90 + 72 * np.array([0, 2, 4, 1, 3]))
+        v = "\n".join(f"v {float(np.cos(a))!r} {float(np.sin(a))!r} 0" for a in star)
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaisesRegex(STLError, r"s.obj: line 7: a polygon of 5 points that cannot be split"):
+                read_surface(write(d, "s.obj", v + "\n\nf 1 2 3 4 5\n"))
+
+
 class Gzip(unittest.TestCase):
     def test_gz(self):
         with tempfile.TemporaryDirectory() as d:

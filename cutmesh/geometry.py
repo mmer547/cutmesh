@@ -130,19 +130,100 @@ def _check_solids(path, solids):
     return solids
 
 
-def _fan(polys, P, path):
-    """triangles of polygons (lists of point indices) by fans from their first point"""
-    tri = [(p[0], p[k], p[k + 1]) for p in polys for k in range(1, len(p) - 1)]
+def _fan(polys, P, path, where=None):
+    """triangles of polygons (lists of point indices): a fan from the first point where the
+    polygon is convex, ear clipping (in the plane of its Newell normal) where it is not, so
+    that no triangle covers what is outside a concave polygon.  where(i): the place of polygon
+    i in the file, for the error of a polygon that cannot be split (self-intersecting)"""
+    n = len(P)
+    for p in polys:
+        if min(p) < 0 or max(p) >= n:
+            raise STLError(f"{path}: a face refers to a point that is not there")
+    concave = set()
+    for m in sorted({len(p) for p in polys}):
+        if m < 4:
+            continue
+        ids = [i for i, p in enumerate(polys) if len(p) == m]
+        Q = P[np.array([polys[i] for i in ids], np.int64)]            # (k, m, 3)
+        nrm = np.cross(Q, np.roll(Q, -1, axis=1)).sum(axis=1)          # Newell normal (x 2)
+        e = np.roll(Q, -1, axis=1) - Q
+        turn = np.einsum("kmj,kj->km", np.cross(e, np.roll(e, -1, axis=1)), nrm)
+        size = np.einsum("kmj,kmj->km", e, e).max(axis=1) ** 2
+        # convex: turns left at every point, once around (a star turns left too, but more than once)
+        ln = np.maximum(np.linalg.norm(nrm, axis=1), 1e-300)
+        total = np.arctan2(turn / ln[:, None], np.einsum("kmj,kmj->km", e, np.roll(e, -1, axis=1))).sum(axis=1)
+        bad = (turn <= 1e-12 * size[:, None]).any(axis=1) | (total > 2 * np.pi + 1e-6)
+        concave.update(i for i, c in zip(ids, bad) if c)
+    tri = []
+    for i, p in enumerate(polys):
+        if i in concave:
+            t = _ear_clip(P[np.asarray(p, np.int64)])
+            if t is None:
+                at = where(i) if where else f"face {i + 1}"
+                raise STLError(f"{path}: {at}: a polygon of {len(p)} points that cannot be split into"
+                               " triangles (it crosses itself): triangulate the surface first")
+            tri += [(p[a], p[b], p[c]) for a, b, c in t]
+        else:
+            tri += [(p[0], p[k], p[k + 1]) for k in range(1, len(p) - 1)]
     T = np.array(tri, np.int64).reshape(-1, 3)
-    if len(T) and (T.min() < 0 or T.max() >= len(P)):
-        raise STLError(f"{path}: a face refers to a point that is not there")
     return P[T] if len(T) else np.zeros((0, 3, 3))
+
+
+def _ear_clip(Q):
+    """triangles (local indices) of the polygon Q (m, 3) by ear clipping in the plane of its
+    Newell normal; None if it cannot be split (it crosses itself)"""
+    m = len(Q)
+    nrm = np.cross(Q, np.roll(Q, -1, axis=0)).sum(axis=0)
+    ln = np.linalg.norm(nrm)
+    if ln == 0:                                       # no area: the fan (its triangles have none)
+        return [(0, k, k + 1) for k in range(1, m - 1)]
+    nrm /= ln
+    u = Q[1] - Q[0] if np.linalg.norm(np.cross(Q[1] - Q[0], nrm)) > 0 else np.eye(3)[np.argmin(np.abs(nrm))]
+    u = u - nrm * (u @ nrm)
+    u /= np.linalg.norm(u)
+    v = np.cross(nrm, u)
+    X = np.stack([Q @ u, Q @ v], axis=1).tolist()     # counter-clockwise about nrm
+    eps = 1e-12 * float(np.ptp(np.asarray(X), axis=0).max()) ** 2
+
+    def cross(a, b, c):
+        return (X[b][0] - X[a][0]) * (X[c][1] - X[a][1]) - (X[b][1] - X[a][1]) * (X[c][0] - X[a][0])
+
+    # an edge that crosses (or touches) another one that is not next to it: the polygon crosses itself
+    for i in range(m):
+        for j in range(i + 2, m):
+            if i == 0 and j == m - 1:
+                continue
+            a, b, c, d = i, (i + 1) % m, j, (j + 1) % m
+            d1, d2, d3, d4 = cross(a, b, c), cross(a, b, d), cross(c, d, a), cross(c, d, b)
+            if ((d1 > eps and d2 < -eps) or (d1 < -eps and d2 > eps)) and \
+                    ((d3 > eps and d4 < -eps) or (d3 < -eps and d4 > eps)):
+                return None
+    rest, out = list(range(m)), []
+    while len(rest) > 3:
+        k = len(rest)
+        for j in range(k):
+            a, b, c = rest[j - 1], rest[j], rest[(j + 1) % k]
+            if cross(a, b, c) <= eps:                 # reflex or straight: not an ear
+                continue
+            if any(cross(a, b, q) >= -eps and cross(b, c, q) >= -eps and cross(c, a, q) >= -eps
+                   for q in rest if q not in (a, b, c) and X[q] not in (X[a], X[b], X[c])):
+                continue                              # another point in it (or on it)
+            out.append((a, b, c))
+            del rest[j]
+            break
+        else:
+            if all(abs(cross(rest[j - 1], rest[j], rest[(j + 1) % k])) <= eps for j in range(k)):
+                out += [(rest[0], rest[t], rest[t + 1]) for t in range(1, k - 1)]     # no area left
+                return out
+            return None
+    out.append(tuple(rest))
+    return out
 
 
 def _parse_obj(data, path):
     """Wavefront OBJ: v lines, f lines (v, v/vt, v//vn or v/vt/vn; negative indices count
     back), the faces' solid named by the last g (or o) line; faces before any are 'walls'"""
-    V, groups, order = [], {}, []
+    V, groups, order, lines = [], {}, [], {}
     cur = "walls"
     for ln, line in enumerate(data.decode(errors="ignore").splitlines(), 1):
         t = line.split("#", 1)[0].split()
@@ -165,11 +246,12 @@ def _parse_obj(data, path):
                 raise STLError(f"{path}:{ln}: a face needs 3 or more points")
             idx = [i - 1 if i > 0 else len(V) + i for i in idx]
             if cur not in groups:
-                groups[cur] = []
+                groups[cur], lines[cur] = [], []
                 order.append(cur)
             groups[cur].append(idx)
+            lines[cur].append(ln)
     P = np.array(V, float).reshape(-1, 3)
-    return [(g, _fan(groups[g], P, path)) for g in order]
+    return [(g, _fan(groups[g], P, path, lambda i, g=g: f"line {lines[g][i]}")) for g in order]
 
 
 def _parse_vtk(data, path):
@@ -293,10 +375,12 @@ def _parse_vtk(data, path):
     if region is not None:
         region = region[before:before + len(polys)]
     if region is None or len(region) != len(polys):
-        return [("walls", _fan(polys, P, path))]
+        return [("walls", _fan(polys, P, path, lambda i: f"polygon {i + 1} of POLYGONS"))]
     out = []
     for r in list(dict.fromkeys(region.tolist())):
-        out.append((f"region{r}", _fan([q for q, g in zip(polys, region) if g == r], P, path)))
+        k = [i for i, g in enumerate(region.tolist()) if g == r]
+        out.append((f"region{r}", _fan([polys[i] for i in k], P, path,
+                                       lambda i, k=k: f"polygon {k[i] + 1} of POLYGONS")))
     return out
 
 
