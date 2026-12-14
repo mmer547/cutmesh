@@ -340,8 +340,9 @@ def _geometry(case, snappy, notes):
 
 def _patches(name, geom):
     """solid -> patch name as snappyHexMesh names them: the name the region is given in
-    geometry, else the surface's name for a surface of one region, else surface_region"""
-    one = len(geom["solids"]) == 1
+    geometry, else the surface's name for a surface of one region (unless singleRegionName
+    false), else surface_region"""
+    one = len(geom["solids"]) == 1 and geom.get("singleRegionName", True)
     return {s: geom["regionNames"].get(s, name if one else f"{name}_{s}") for s in geom["solids"]}
 
 
@@ -364,6 +365,9 @@ def convert(case, log=print):
     N = _Notes(log)
     bm = _block_mesh(case, N)
     geo = _geometry(case, sd, N)
+    if str(sd.get("singleRegionName", "true")).lower() in ("false", "off", "no", "0"):
+        for g in geo.values():                        # surface_region also for a surface of one region
+            g["singleRegionName"] = False
     cmc = sd.get("castellatedMeshControls")
     if not isinstance(cmc, dict):
         raise ConfigError(f"{SNAPPY}: no castellatedMeshControls")
@@ -403,8 +407,13 @@ def convert(case, log=print):
         return not bad
 
     def face_zone(s, where):
-        """the faceZone of a region is <cellZone>_interface in cutmesh: another name is lost"""
+        """the faceZone of a region is <cellZone>_interface in cutmesh: another name is lost; its
+        faces are internal faces (faceType internal)"""
         fz, cz = s.get("faceZone"), str(s["cellZone"])
+        ft = str(s.get("faceType", "internal"))
+        if fz and ft != "internal":
+            N.lost(where, f"faceType {ft} of the faceZone {fz} is not converted: here its faces are internal faces "
+                   "(no baffle or boundary patches between the region and the rest)")
         if fz and str(fz) != cz + "_interface":
             N.lost(where, f"the faceZone {fz} of the cellZone {cz} is named {cz}_interface here (cutmesh names "
                    f"the faceZone of a region so): settings that name {fz} need the new name")

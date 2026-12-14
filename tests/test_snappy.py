@@ -326,6 +326,15 @@ defaultPatch { name sides; type wall; inGroups (farfield); }
         finally:
             os.chdir(cwd)
 
+    def test_single_region_name_false(self):
+        # singleRegionName false: surface_region also for a surface of one region
+        body_case(self.d)
+        snappy(self.d, "    body.stl { type triSurfaceMesh; name body; }", "body { level (1 1); }", "(0.2 0.1 0.1)",
+               rest="singleRegionName false;\n")
+        cfg, notes, _ = self.convert(self.d)
+        self.assertEqual(cfg["patchNames"], {"skin": "body_skin"})
+        self.assertEqual(cfg["surfaceRefinement"], {"body_skin": 1})
+
     def test_external_box_sides_not_converted(self):
         # a side split between two patches, and a cyclic pair: reported, not passed on half done
         body_case(self.d)
@@ -421,6 +430,15 @@ defaultPatch { name sides; type wall; }
         self.assertIn("the cellZone bead of a searchableSphere is not converted", lost["ball"])
         # the faceZone of a region is rotor_interface in cutmesh: another name is reported
         self.assertIn("the faceZone rotor of the cellZone rotor is named rotor_interface here", lost["rotor"])
+        # faceType baffle / boundary: the faces of a region are internal here
+        with open(p) as f:
+            s2 = f.read()
+        with open(p, "w") as f:
+            f.write(s2.replace("faceZone rotor; cellZone rotor;", "faceZone rotor_interface; faceType baffle; "
+                               "cellZone rotor;"))
+        cfg, notes, _ = self.convert(self.d)
+        lost = {n["where"].split()[-1]: n["message"] for n in notes if not n["converted"]}
+        self.assertIn("faceType baffle of the faceZone rotor_interface is not converted", lost["rotor"])
         self.assertIn("a baffle", lost["baffle"])
         self.assertIn("inside the domain surface duct", lost["pin"])
         self.assertNotIn("pin", cfg["surfaceRefinement"])
