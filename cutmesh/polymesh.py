@@ -10,6 +10,8 @@ reads the mix).
 import os
 import numpy as np
 
+from .config import ConfigError, FOAM_WORD
+
 FORMATS = ("binary", "ascii")
 
 # a neutral comment instead of the OpenFOAM banner: the files are not written by OpenFOAM
@@ -145,6 +147,14 @@ def write_polymesh(case_dir, points, faces, owner, neighbour, patches,
     splits by the regions and keeps the rotating zones (cellZones) in the region meshes."""
     if fmt not in FORMATS:
         raise ValueError(f"writeFormat must be one of {FORMATS}, got {fmt!r}")
+    # the names, types and groups go into boundary as words: text that is not one would be read
+    # as more entries (or directives) by OpenFOAM
+    for p in patches:
+        for what, w in [("name", p["name"]), ("type", p["type"])] + [("group", g) for g in p.get("groups", ())]:
+            if not isinstance(w, str) or not FOAM_WORD.fullmatch(w):
+                raise ConfigError(f"patch {p['name']!r}: the {what} {w!r} is not an OpenFOAM word (no spaces, "
+                                  "quotes, /, ;, braces or brackets, $ or #): rename the STL solid or fix the "
+                                  "meshDict")
     d = os.path.join(case_dir, "constant", "polyMesh")
     os.makedirs(d, exist_ok=True)
     for fn in ("cellZones", "faceZones", "pointZones", "sets", "regionZones"):

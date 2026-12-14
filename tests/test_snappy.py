@@ -187,6 +187,23 @@ defaultPatch { name sides; type wall; inGroups (farfield); }
                                               "sides": ["farfield"]})
         self.assertEqual([n for n in notes if not n["converted"]], [])
 
+    def test_types_and_groups_are_words(self):
+        # a type or group that is not a word (it would be written into boundary as it is) is not converted
+        duct_case(self.d, layers=False)
+        p = os.path.join(self.d, "system", "snappyHexMeshDict")
+        with open(p) as f:
+            text = f.read()
+        text = text.replace('patchInfo { type patch; inGroups (ports); }',
+                            'patchInfo { type "patch; #codeStream { code #{ #}; }"; inGroups ("a;b"); }')
+        with open(p, "w") as f:
+            f.write(text)
+        cfg, notes, _ = self.convert(self.d)
+        self.assertNotIn("duct_outlet", cfg["patchTypes"])
+        self.assertNotIn("patchGroups", cfg)
+        lost = [n["message"] for n in notes if not n["converted"]]
+        self.assertTrue(any("type 'patch; #codeStream" in m and "is not an OpenFOAM word" in m for m in lost), lost)
+        self.assertTrue(any("inGroups 'a;b' of duct_outlet is not an OpenFOAM word" in m for m in lost), lost)
+
     def test_external_box_sides_not_converted(self):
         # a side split between two patches, and a cyclic pair: reported, not passed on half done
         body_case(self.d)

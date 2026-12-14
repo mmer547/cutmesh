@@ -147,7 +147,7 @@ window.MESHDICT_SCHEMA = {
    "default": {},
    "additionalProperties": {
     "type": "string",
-    "pattern": "^\\S+$"
+    "pattern": "^[^\\s\"\\'\\\\/;{}()\\[\\]$#]+$"
    },
    "x-group": "basic",
    "x-advanced": true,
@@ -161,7 +161,7 @@ window.MESHDICT_SCHEMA = {
     "type": "array",
     "items": {
      "type": "string",
-     "pattern": "^[^\\s(){};]+$"
+     "pattern": "^[^\\s\"\\'\\\\/;{}()\\[\\]$#]+$"
     }
    },
    "x-group": "basic",

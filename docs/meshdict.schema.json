@@ -146,7 +146,7 @@
    "default": {},
    "additionalProperties": {
     "type": "string",
-    "pattern": "^\\S+$"
+    "pattern": "^[^\\s\"\\'\\\\/;{}()\\[\\]$#]+$"
    },
    "x-group": "basic",
    "x-advanced": true,
@@ -160,7 +160,7 @@
     "type": "array",
     "items": {
      "type": "string",
-     "pattern": "^[^\\s(){};]+$"
+     "pattern": "^[^\\s\"\\'\\\\/;{}()\\[\\]$#]+$"
     }
    },
    "x-group": "basic",

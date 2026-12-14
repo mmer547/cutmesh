@@ -26,6 +26,8 @@ import sys
 # region names (regions[].name, defaultRegion) go into OpenFOAM dictionaries, file names and
 # patch names (regionProperties, constant/<name>/, <name>_to_<other>): plain words only
 REGION_NAME = r"^[A-Za-z_][A-Za-z0-9_-]*$"
+# a word in an OpenFOAM dictionary (patch names, types and groups in constant/polyMesh/boundary)
+FOAM_WORD = r'^[^\s"\'\\/;{}()\[\]$#]+$'
 
 SCHEMA_ID = "https://mmer547.github.io/cutmesh/meshdict.schema.json"
 SCHEMA_ID_EN = "https://mmer547.github.io/cutmesh/en/meshdict.schema.json"
@@ -208,8 +210,8 @@ def _top(D):
         "Patch name → type (such as wall or patch). Omitted patches are treated as wall.",
     ),
                          D["patchTypes"], group="basic", widget="solidTypes",
-                         additionalProperties={"type": "string", "minLength": 1,
-                                               "examples": PATCH_TYPES},
+                         additionalProperties={"type": "string", "minLength": 1,     # (frozen since 1.0: the word
+                                               "examples": PATCH_TYPES},  # rule is in validation)
                          doc="md-basic"))
     add("patchNames", _p("object", (
         "solid 名 → パッチ名。solid の名前を変え、同じ名前にした solid は 1 つのパッチにまとめる。ほかのキー"
@@ -218,7 +220,7 @@ def _top(D):
         " keys (patchTypes, surfaceRefinement, addLayers, ...) use the new names. Since v2.3.0.",
     ),
                          D["patchNames"], group="basic", advanced=True,
-                         additionalProperties={"type": "string", "pattern": r"^\S+$"},
+                         additionalProperties={"type": "string", "pattern": FOAM_WORD},
                          doc="md-basic"))
     add("patchGroups", _p("object", (
         "パッチ名 → グループ名のリスト。boundary の inGroups に書き、0/ の境界条件をグループ名でまとめて"
@@ -228,7 +230,7 @@ def _top(D):
     ),
                          D["patchGroups"], group="basic", advanced=True,
                          additionalProperties={"type": "array",
-                                               "items": {"type": "string", "pattern": r"^[^\s(){};]+$"}},
+                                               "items": {"type": "string", "pattern": FOAM_WORD}},
                          doc="md-basic"))
     add("keepEmptyPatches", _p("boolean", (
         "面のないパッチも書く。false なら書かない（snappyHexMesh と同じ。0/ の境界条件にないパッチが残らない）。"

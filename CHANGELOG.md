@@ -6,7 +6,7 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 
 **細分化の形（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `refinementRegions` に球（`sphere`）、円錐台（`cone`、`innerRadius1`・`innerRadius2` で中空）、線（`line`、折れ線から `radius` 以内）、閉じた STL の内側（`stl`）を加えました。`mode` で、形の中（`inside`、既定）のほかに形の外（`outside`）や形の面から `distance` 以内（`distance`、面の両側）も細かくできます。snappyHexMesh の `searchableSphere`・`searchableCone`・閉じた面と、`refinementRegions` の 3 つのモードに当たります。
 
-**パッチ名の付け替え（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `patchNames` に `{"solid 名": "パッチ名"}` を書くと、solid の名前を変え、同じ名前にした solid を 1 つのパッチにまとめます。ほかのキーは変えた後の名前で書きます。`patchGroups`（`{"パッチ名": ["グループ名", ...]}`）はパッチをグループに入れ（boundary の `inGroups`）、`0/` の境界条件をグループ名で指定できるようにします。`keepEmptyPatches` を `false` にすると、面のないパッチを書きません（snappyHexMesh と同じ）。
+**パッチ名の付け替え（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `patchNames` に `{"solid 名": "パッチ名"}` を書くと、solid の名前を変え、同じ名前にした solid を 1 つのパッチにまとめます。ほかのキーは変えた後の名前で書きます。`patchGroups`（`{"パッチ名": ["グループ名", ...]}`）はパッチをグループに入れ（boundary の `inGroups`）、`0/` の境界条件をグループ名で指定できるようにします。`keepEmptyPatches` を `false` にすると、面のないパッチを書きません（snappyHexMesh と同じ）。パッチの名前・型・グループは OpenFOAM の語（空白・引用符・`/`・`;`・括弧・`$`・`#` を含まない）でなければエラーです（boundary ファイルに書くため）。
 
 **OBJ と VTK の入力（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** STL のほかに、Wavefront OBJ（`.obj`。グループ `g`・`o` が solid）、レガシー VTK のポリデータ（`.vtk`。ASCII・バイナリ、5.1 の形式も。セルの配列 `region` の値 *n* が solid `region`*n*）、gzip で圧縮したファイル（`.stl.gz`・`.obj.gz` など。OpenFOAM の `constant/triSurface` によくある）を読みます。`domain`・`externalFlow.bodies`・`refinementRegions`・`rotatingZones`・`regions` のどれでも使えます。VTK の solid の名前は `patchNames` で付け替えられます。多角形の面は三角形に分けます（凹んだ多角形も形の内側だけで。自分と交差する多角形はファイルと行を示してエラー）。
 

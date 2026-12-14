@@ -18,7 +18,11 @@ import math
 import os
 import re
 
-from .schema import REGION_NAME
+from .schema import FOAM_WORD as _FOAM_WORD, REGION_NAME
+
+# a word in an OpenFOAM dictionary (patch names, types and groups in constant/polyMesh/boundary):
+# nothing that ends or opens an entry, a list, a string, a comment, a variable or a directive
+FOAM_WORD = re.compile(_FOAM_WORD[1:-1])
 
 
 class ConfigError(ValueError):
@@ -425,18 +429,19 @@ def validate_config(cfg, log=None, layer_keys=None):
     pt = cfg["patchTypes"]
     if c.dict_(pt, "patchTypes"):
         for k, v in pt.items():
-            if not _is_comment(k) and (not isinstance(v, str) or not v):
-                c.err(f"patchTypes.{k} must be a patch type name (wall, patch, ...), got {v!r}")
+            if not _is_comment(k) and (not isinstance(v, str) or not FOAM_WORD.fullmatch(v)):
+                c.err(f"patchTypes.{k} must be a patch type name (wall, patch, ...: a word), got {v!r}")
     pn = cfg.get("patchNames", {})
     if c.dict_(pn, "patchNames"):
         for k, v in pn.items():
-            if not _is_comment(k) and (not isinstance(v, str) or not v or any(ch.isspace() for ch in v)):
-                c.err(f"patchNames.{k} must be a patch name (a word without spaces), got {v!r}")
+            if not _is_comment(k) and (not isinstance(v, str) or not FOAM_WORD.fullmatch(v)):
+                c.err(f"patchNames.{k} must be a patch name (a word: no spaces, quotes, /, ;, braces or "
+                      f"brackets, $ or #), got {v!r}")
     pg = cfg.get("patchGroups", {})
     if c.dict_(pg, "patchGroups"):
         for k, v in pg.items():
             if not _is_comment(k) and (not isinstance(v, list) or not all(
-                    isinstance(x, str) and x and not any(ch.isspace() or ch in "();{}" for ch in x) for x in v)):
+                    isinstance(x, str) and FOAM_WORD.fullmatch(x) for x in v)):
                 c.err(f"patchGroups.{k} must be a list of group names (words), got {v!r}")
 
     gr = cfg.get("gapRefinement")

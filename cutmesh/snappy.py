@@ -38,7 +38,7 @@ import os
 import numpy as np
 
 from . import foamdict
-from .config import ConfigError
+from .config import ConfigError, FOAM_WORD
 from .geometry import read_surface
 
 SNAPPY = "system/snappyHexMeshDict"
@@ -358,6 +358,13 @@ def convert(case, log=print):
     patch_names, patch_types, surf_level, feat_level, patch_groups = {}, {}, {}, {}, {}
     boundary, regions_out, gap = [], [], None
 
+    def words(where, pn, what, ws):
+        """True if ws are OpenFOAM words (they go into the boundary file as they are)"""
+        bad = [w for w in ws if not FOAM_WORD.fullmatch(str(w))]
+        if bad:
+            N.lost(where, f"{what} {bad[0]!r} of {pn} is not an OpenFOAM word: not converted")
+        return not bad
+
     def zone_level(s, where):
         """the surfaceLevel of a region from the level (min max) of its surface"""
         lz = _levels(s.get("level", [0, 0]), where)
@@ -407,11 +414,11 @@ def convert(case, log=print):
             if lr[1] > lr[0]:
                 feat_level[pn] = lr[1]
             info = r.get("patchInfo") if isinstance(r.get("patchInfo"), dict) else pinfo
-            if info.get("type", "wall") != "wall":
+            if info.get("type", "wall") != "wall" and words(f"{where} patchInfo", pn, "type", [info["type"]]):
                 patch_types[pn] = str(info["type"])
             grp = info.get("inGroups")
             grp = [str(x) for x in (grp if isinstance(grp, list) else [grp] if grp else [])]
-            if grp:
+            if grp and words(f"{where} patchInfo", pn, "inGroups", grp):
                 patch_groups[pn] = grp
             if solid != pn:
                 patch_names[solid] = pn
@@ -470,7 +477,7 @@ def convert(case, log=print):
                    f"{', '.join(nms)}: here all of it is {bm['names'][side]} (cutmesh makes each side of the box "
                    "one patch)")
         for nm, grp in bm["groups"].items():
-            if nm in bm["names"].values():
+            if nm in bm["names"].values() and words(f"{bm['file']} boundary {nm}", nm, "inGroups", grp):
                 patch_groups[nm] = grp
         for nm, typ in bm["types"].items():
             if typ == "patch" or nm not in bm["names"].values():
@@ -479,7 +486,8 @@ def convert(case, log=print):
                 N.lost(f"{bm['file']} boundary {nm}", f"type {typ} needs entries that are not converted "
                        "(neighbourPatch, transform, ...): type patch here")
                 continue
-            patch_types[nm] = str(typ)
+            if words(f"{bm['file']} boundary {nm}", nm, "type", [typ]):
+                patch_types[nm] = str(typ)
         cfg["externalFlow"] = ext
         if not boundary:
             N.note(f"{SNAPPY} refinementSurfaces", "no surface: the mesh is the blockMesh box")

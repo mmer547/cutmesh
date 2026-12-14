@@ -242,6 +242,23 @@ class PatchNames(unittest.TestCase):
                 validate_config(load_config(p), None)
         self.assertIn("patchNames.walls", str(cm.exception))
 
+    def test_words_only_in_boundary(self):
+        # patch names, types and groups go into boundary as words: text that would add entries or a
+        # directive (#codeStream) is stopped in the meshDict and, from any other source, at the writer
+        inject = "patch;\n#codeStream { code #{ #}; }\nx"
+        for key, value in [("patchTypes", {"walls": inject}), ("patchNames", {"walls": "a;b"}),
+                           ("patchGroups", {"walls": ["g}"]}), ("patchTypes", {"walls": "$x"})]:
+            with tempfile.TemporaryDirectory() as d:
+                p = _case(d, [], **{key: value})
+                with self.assertRaisesRegex(ConfigError, key + ".walls"):
+                    validate_config(load_config(p), None)
+        from cutmesh.polymesh import write_polymesh
+        with tempfile.TemporaryDirectory() as d:
+            for patch in [dict(name="a;b", type="wall"), dict(name="a", type=inject),
+                          dict(name="a", type="wall", groups=["(g)"])]:
+                with self.assertRaisesRegex(ConfigError, "is not an OpenFOAM word"):
+                    write_polymesh(d, np.zeros((4, 3)), [[0, 1, 2]], [0], [], [dict(startFace=0, nFaces=1, **patch)])
+
 
 if __name__ == "__main__":
     unittest.main()
