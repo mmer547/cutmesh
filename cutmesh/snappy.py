@@ -241,7 +241,8 @@ def _surface_file(case, f):
                 if not foamdict._within(p, case):        # (../, an absolute path or a link out of the case)
                     raise ConfigError(f"geometry: the surface file {f} is outside the case {case}: not read "
                                       "(copy it into constant/triSurface)")
-                return f"{sub}/{g}"
+                # (relative to the case: also for an absolute name, or one with ../ that stays in the case)
+                return os.path.relpath(os.path.abspath(p), os.path.abspath(case)).replace(os.sep, "/")
     return None
 
 

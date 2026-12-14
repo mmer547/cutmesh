@@ -335,6 +335,15 @@ defaultPatch { name sides; type wall; inGroups (farfield); }
         self.assertEqual(cfg["patchNames"], {"skin": "body_skin"})
         self.assertEqual(cfg["surfaceRefinement"], {"body_skin": 1})
 
+    def test_surface_file_absolute_in_the_case(self):
+        # an absolute name of a file in the case: the meshDict names it relative to the case
+        body_case(self.d)
+        path = os.path.join(os.path.abspath(self.d), "constant", "triSurface", "body.stl")
+        snappy(self.d, "    \"%s\" { type triSurfaceMesh; name body; }" % path, "body { level (1 1); }",
+               "(0.2 0.1 0.1)")
+        cfg, notes, _ = self.convert(self.d)
+        self.assertEqual(cfg["externalFlow"]["bodies"], ["constant/triSurface/body.stl"])
+
     def test_surface_files_in_the_case(self):
         # a surface file out of the case (../, or a link) is not read
         body_case(self.d)
