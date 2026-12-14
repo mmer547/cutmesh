@@ -288,6 +288,19 @@ defaultPatch { name sides; type wall; inGroups (farfield); }
             if not region:
                 self.assertTrue(any("cellZone porous" in m and "not converted" in m for m in lost), lost)
 
+    def test_block_zones_not_converted(self):
+        # a cellZone of a blockMesh block has no counterpart: reported
+        body_case(self.d)
+        bm = os.path.join(self.d, "system", "blockMeshDict")
+        with open(bm) as f:
+            text = f.read()
+        with open(bm, "w") as f:
+            f.write(text.replace("hex (0 1 2 3 4 5 6 7) (", "hex (0 1 2 3 4 5 6 7) fluid ("))
+        cfg, notes, _ = self.convert(self.d)
+        self.assertAlmostEqual(cfg["baseCellSize"], 0.2)
+        lost = [n["message"] for n in notes if not n["converted"]]
+        self.assertTrue(any("the cellZone fluid of the blocks is not converted" in m for m in lost), lost)
+
     def test_external_box_sides_not_converted(self):
         # a side split between two patches, and a cyclic pair: reported, not passed on half done
         body_case(self.d)
@@ -381,6 +394,8 @@ defaultPatch { name sides; type wall; }
             {"name": "porous", "box": {"min": [0.3, 0.3, 0.3], "max": [0.7, 0.7, 0.7]}, "surfaceLevel": 2}])
         lost = {n["where"].split()[-1]: n["message"] for n in notes if not n["converted"]}
         self.assertIn("the cellZone bead of a searchableSphere is not converted", lost["ball"])
+        # the faceZone of a region is rotor_interface in cutmesh: another name is reported
+        self.assertIn("the faceZone rotor of the cellZone rotor is named rotor_interface here", lost["rotor"])
         self.assertIn("a baffle", lost["baffle"])
         self.assertIn("inside the domain surface duct", lost["pin"])
         self.assertNotIn("pin", cfg["surfaceRefinement"])

@@ -129,11 +129,13 @@ def _block_mesh(case, notes):
     blocks = d.get("blocks")
     if not isinstance(blocks, list):
         raise ConfigError(f"{rel}: blocks: a list of hex blocks was expected")
-    sizes, vol = [], 0.0
+    sizes, vol, zones = [], 0.0, []
     for i, w in enumerate(blocks):
         if w == "hex":
             # hex (vertices) [zone] (nx ny nz) [simpleGrading | edgeGrading (...)]
             j = i + 2 + (i + 2 < len(blocks) and isinstance(blocks[i + 2], str))
+            if j == i + 3 and blocks[i + 2] not in zones:
+                zones.append(blocks[i + 2])
             idx, n = blocks[i + 1], blocks[j] if j < len(blocks) else None
             grading = [1]
             if j + 2 < len(blocks) and blocks[j + 1] in ("simpleGrading", "edgeGrading"):
@@ -216,7 +218,8 @@ def _block_mesh(case, notes):
                     names[a + side] = nm
                     types[nm] = typ
     return {"min": lo.tolist(), "max": hi.tolist(), "h": h, "names": names, "types": types, "file": rel,
-            "split": {k: v for k, v in split.items() if len(v) > 1}, "groups": groups, "notBox": box}
+            "split": {k: v for k, v in split.items() if len(v) > 1}, "groups": groups, "notBox": box,
+            "zones": zones}
 
 
 def _hex_volume(P):
@@ -365,6 +368,9 @@ def convert(case, log=print):
     if not isinstance(cmc, dict):
         raise ConfigError(f"{SNAPPY}: no castellatedMeshControls")
     cfg = {"//": f"converted from a snappyHexMesh case by cutmesh convert ({SNAPPY}, {bm['file']})"}
+    for z in bm["zones"]:
+        N.lost(f"{bm['file']} blocks", f"the cellZone {z} of the blocks is not converted (a region is a surface "
+               "file, a cylinder or a box)")
     for f in sd.etc:
         N.note(f"{SNAPPY} #includeEtc", f"{f} is not read (the settings it holds have no counterpart, "
                                         "or cutmesh's defaults are used)")
@@ -395,6 +401,13 @@ def convert(case, log=print):
         if bad:
             N.lost(where, f"{what} {bad[0]!r} of {pn} is not an OpenFOAM word: not converted")
         return not bad
+
+    def face_zone(s, where):
+        """the faceZone of a region is <cellZone>_interface in cutmesh: another name is lost"""
+        fz, cz = s.get("faceZone"), str(s["cellZone"])
+        if fz and str(fz) != cz + "_interface":
+            N.lost(where, f"the faceZone {fz} of the cellZone {cz} is named {cz}_interface here (cutmesh names "
+                   f"the faceZone of a region so): settings that name {fz} need the new name")
 
     def zone_level(s, where):
         """the surfaceLevel of a region from the level (min max) of its surface"""
@@ -432,6 +445,7 @@ def convert(case, log=print):
                     if not zone_inside(s, g, where):
                         continue
                     regions_out.append({"name": str(s["cellZone"]), **g["shape"], **zone_level(s, where)})
+                    face_zone(s, where)
                     N.note(where, f"cellZone {s['cellZone']} becomes the region {s['cellZone']} (regions; for a "
                            "rotating zone use rotatingZones instead)")
                 else:
@@ -447,6 +461,7 @@ def convert(case, log=print):
                 if not zone_inside(s, g, where):
                     continue
                 regions_out.append({"name": str(s["cellZone"]), "stl": g["file"], **zone_level(s, where)})
+                face_zone(s, where)
                 N.note(where, f"cellZone {s['cellZone']} becomes the region {s['cellZone']} (regions; for a "
                        "rotating zone use rotatingZones instead)")
             else:
