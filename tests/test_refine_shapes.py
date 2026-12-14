@@ -14,7 +14,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from cutmesh import quality                                            # noqa: E402
+from cutmesh import quality, readfoam, report                          # noqa: E402
 from cutmesh.config import ConfigError, validate_config                # noqa: E402
 from cutmesh.geometry import Cone, Polyline, RegionMode, Sphere, write_stl_ascii   # noqa: E402
 from cutmesh.mesher import generate, load_config, run                  # noqa: E402
@@ -198,6 +198,42 @@ class PatchNames(unittest.TestCase):
         self.assertEqual(len(w), 1, w)
         self.assertIn("patchNames names 'side'", w[0])
         self.assertIn("did you mean 'sides'", w[0])
+
+    def test_groups(self):
+        R, logs, boundary = self.run_case({"top": "walls", "sides": "walls"},
+                                          patchGroups={"walls": ["shell", "wall"], "inlet": ["ports"], "x": ["a"]},
+                                          patchTypes={"inlet": "patch"})
+        self.assertIn("walls\n    {\n        type            wall;\n        inGroups        List<word> 2(wall shell);",
+                      boundary)
+        self.assertIn("inlet\n    {\n        type            patch;\n        inGroups        List<word> 1(ports);",
+                      boundary)
+        self.assertIn("ground\n    {\n        type            wall;\n        inGroups        List<word> 1(wall);",
+                      boundary)
+        w = [m for m in logs if "WARNING" in m]
+        self.assertEqual(len(w), 1, w)
+        self.assertIn("patchGroups names 'x'", w[0])
+        self.assertEqual(report.classify(w[0])[0], "meshDict.unknownSolid")
+        with tempfile.TemporaryDirectory() as d:       # read back (ami and layers alone keep them)
+            os.makedirs(os.path.join(d, "constant", "polyMesh"))
+            with open(os.path.join(d, "constant", "polyMesh", "boundary"), "w") as f:
+                f.write(boundary)
+            g = {p["name"]: p.get("groups") for p in readfoam.read_boundary(d)}
+            self.assertEqual(g, {"ground": None, "inlet": ["ports"], "walls": ["shell"]})
+        with tempfile.TemporaryDirectory() as d:
+            p = _case(d, [], patchGroups={"walls": ["two words"]})
+            with self.assertRaisesRegex(ConfigError, "patchGroups.walls"):
+                validate_config(load_config(p), None)
+
+    def test_empty_patches(self):
+        from cutmesh.mesher import final_patches
+        P = [dict(name="a", type="wall", startFace=5, nFaces=3), dict(name="b", type="wall", startFace=8, nFaces=0),
+             dict(name="c", type="cyclicAMI", startFace=8, nFaces=0), dict(name="d", type="patch", startFace=8,
+                                                                            nFaces=2)]
+        self.assertEqual(final_patches(P, {}, lambda s: None), P)
+        logs = []
+        out = final_patches(P, {"keepEmptyPatches": False, "patchGroups": {"d": ["g"]}}, logs.append)
+        self.assertEqual([(p["name"], p.get("groups")) for p in out], [("a", None), ("c", None), ("d", ["g"])])
+        self.assertEqual(logs, ["patches without faces not written (keepEmptyPatches false): b"])
 
     def test_bad_name(self):
         with tempfile.TemporaryDirectory() as d:

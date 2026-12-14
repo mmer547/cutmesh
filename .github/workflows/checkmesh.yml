@@ -9,6 +9,8 @@
 # checkMesh -parallel, and the heat-transfer run is repeated in parallel on the case cutmesh
 # writes decomposed ("decompose": {"n": 4}).  #81: once more with an MRF rotor in the fluid
 # (regions with rotatingZones, split by regionZones).
+# v2.3.0: snappyHexMesh cases of the OpenFOAM tutorials, copied out of the image, meshed with
+# cutmesh mesh -case DIR --snappy and checked (benchmark/check_snappy.py).
 name: checkMesh
 
 on:
@@ -64,6 +66,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python benchmark/check_cht.py --docker opencfd/openfoam-default:2512 --out cht_rot_out --rotor
 
+      - name: snappyHexMesh tutorials of OpenFOAM (cutmesh mesh --snappy, checkMesh, patch names of 0/U)
+        if: ${{ !cancelled() }}
+        run: python benchmark/check_snappy.py --docker opencfd/openfoam-default:2512 --out snappy_out
+
       - name: Summary
         if: always()
         run: |
@@ -71,6 +77,7 @@ jobs:
           cat cht_out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
           cat cht_par_out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
           cat cht_rot_out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          cat snappy_out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Keep the logs
         if: always()
@@ -89,4 +96,7 @@ jobs:
             cht_rot_out/*.log
             cht_rot_out/summary.md
             cht_rot_out/case/log.*
+            snappy_out/summary.md
+            snappy_out/*/*.log
+            snappy_out/*/cutmesh_report.json
           if-no-files-found: ignore

@@ -28,7 +28,8 @@ FORMAT = 1
 # keys of the meshDict that do not change the mesh before the layers
 POST_KEYS = ("addLayers", "meshQuality", "writeFormat", "decompose", "writeMRFProperties",
              "writeDynamicMeshDict", "writeRegionProperties", "amiExactRims", "openfoam", "defaultRegionType",
-             "case")
+             "case", "patchGroups",
+             "keepEmptyPatches")
 
 
 class PreLayersError(ConfigError):

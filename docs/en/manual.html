@@ -47,6 +47,7 @@
     <li><a href="#checks">Configuration and input checks</a></li>
     <li><a href="#compat">meshDict compatibility</a></li>
     <li><a href="#agents">Templates and AI agents</a></li>
+    <li><a href="#snappy">From a snappyHexMesh case</a></li>
     <li><a href="#tools">Commands and options</a>
       <ol>
         <li><a href="#cmd-cutmesh">cutmesh</a></li>
@@ -131,6 +132,8 @@ python run.py                         # Also plot cross-sections → slice_z.png
   <tr><td><code>case</code></td><td>Output case directory</td><td><code>.</code></td></tr>
   <tr><td><code>patchTypes</code></td><td>Patch name → type (for example, <code>wall</code> or <code>patch</code>)</td><td>All <code>wall</code></td></tr>
   <tr><td><code>patchNames</code></td><td>Solid name → patch name. Renames solids; solids given the same name make one patch (for example <code>{"top": "walls", "sides": "walls", "inlet": "in"}</code>). The other keys (<code>patchTypes</code>, <code>surfaceRefinement</code>, <code>addLayers</code>, ...) use the new names. A name that is not a solid of the STL is warned (<code>meshDict.unknownSolid</code>). Also works on the box faces of <code>externalFlow</code>. Since v2.3.0</td><td><code>{}</code></td></tr>
+  <tr><td><code>patchGroups</code></td><td>Patch name → list of group names (for example <code>{"wheel": ["motorBikeGroup"], "frame": ["motorBikeGroup"]}</code>). They are written in <code>inGroups</code> of <code>constant/polyMesh/boundary</code>, so the boundary conditions in <code>0/</code> can name a group. Patches of type <code>wall</code> are in the group <code>wall</code> anyway. A name that is not a patch is warned (<code>meshDict.unknownSolid</code>). Since v2.3.0</td><td><code>{}</code></td></tr>
+  <tr><td><code>keepEmptyPatches</code></td><td>Write patches that have no faces too. <code>false</code>: they are not written (as snappyHexMesh does, so that no patch is left that the boundary conditions in <code>0/</code> do not name). <code>cutmesh convert</code> writes <code>false</code>, following snappyHexMesh's <code>keepPatches</code>. Since v2.3.0</td><td><code>true</code></td></tr>
   <tr><td><code>padding</code></td><td>Number of base cells added around the STL bounding box</td><td>1</td></tr>
   <tr><td><code>rotatingZones</code></td><td>List of <a href="#zones">rotating zones</a></td><td><code>[]</code></td></tr>
   <tr><td><code>baseMesh</code></td><td>Base mesh (see <a href="#cylbase">Cylindrical base mesh</a>)</td><td>Cartesian grid</td></tr>
@@ -506,11 +509,32 @@ cutmesh mesh mycase/meshDict.json</code></pre>
   <li>The <code>--json</code> result, <code>cutmesh_report.json</code>, the warning codes and the exit codes are under <a href="#cmd-cutmesh">Commands and options</a>.</li>
 </ul>
 
+<h2 id="snappy">From a snappyHexMesh case</h2>
+<p>cutmesh makes a meshDict from a snappyHexMesh case: <code>system/snappyHexMeshDict</code>, <code>system/blockMeshDict</code> and the surfaces in <code>constant/triSurface</code> (since v2.3.0). The surfaces can be STL, OBJ or VTK, also gzipped (<code>.gz</code>).</p>
+<pre><code>cutmesh convert -case motorBike          # writes motorBike/meshDict.json (-o: elsewhere)
+cutmesh mesh motorBike/meshDict.json     # meshes with the meshDict written
+cutmesh mesh -case motorBike --snappy    # converts and meshes in one go (writes no meshDict)</code></pre>
+<p>The patches have snappyHexMesh's names (the name a region is given under <code>geometry</code>, else the surface's name for a surface of one region, else <code>surface_region</code>), and the groups of <code>patchInfo</code>'s <code>inGroups</code> (<code>patchGroups</code>), so the boundary conditions in <code>0/</code> fit. What has no counterpart is listed, with the file and the line, in the log lines <code>convert:</code> and in the meshDict's <code>"//convert"</code>. Settings that would change the mesh's boundary or zones and cannot be converted are warnings (<code>convert.notConverted</code>).</p>
+<div class="table-wrap"><table>
+  <tr><th>snappyHexMesh</th><th>meshDict</th></tr>
+  <tr><td><code>blockMeshDict</code></td><td><code>baseCellSize</code> (the edge of a cube of a block cell's volume). For external flow also the box (<code>externalFlow.box</code>) and the names and types of its faces (<code>boundary</code>, <code>defaultPatch</code>). The grading is not read.</td></tr>
+  <tr><td><code>locationInMesh</code></td><td>Inside a closed surface: that surface is the <code>domain</code>. Outside them all: <code>externalFlow</code> (the box with the surfaces taken out, <code>seed</code> at the point). A surface that is not closed around the point (an open surface such as terrain, or interfaces between regions) is not converted (a warning).</td></tr>
+  <tr><td><code>geometry</code></td><td><code>triSurfaceMesh</code> (a file in <code>constant/triSurface</code> or <code>constant/geometry</code>), <code>searchableBox</code>, <code>searchableCylinder</code>, <code>searchableSphere</code>, <code>searchableCone</code></td></tr>
+  <tr><td><code>refinementSurfaces</code></td><td><code>level (min max)</code>: min to <code>surfaceRefinement</code>, max to <code>featureRefinement</code> (when max &gt; min). The values per region (<code>regions</code>), the <code>type</code> and <code>inGroups</code> of <code>patchInfo</code> (<code>patchTypes</code>, <code>patchGroups</code>), <code>gapLevel</code> (<code>autoGapRefinement</code>). The <code>cellZone</code> of a closed surface becomes a region of <code>regions</code>.</td></tr>
+  <tr><td><code>refinementRegions</code></td><td><code>inside</code> and <code>outside</code>: the shape in <code>refinementRegions</code> (at the highest level). <code>distance</code>: one entry per distance and level (<code>distanceRefinement</code> for a surface of the boundary).</td></tr>
+  <tr><td><code>features</code>, <code>resolveFeatureAngle</code>, <code>nCellsBetweenLevels</code></td><td><code>featureLevel</code>, <code>featureAngle</code>, <code>bufferLayers</code> (cutmesh finds the feature edges itself: the <code>.eMesh</code> files are not read)</td></tr>
+  <tr><td><code>addLayers</code>, <code>addLayersControls</code></td><td><code>addLayers</code> (the patches with <code>nSurfaceLayers</code>; <code>expansionRatio</code>, <code>finalLayerThickness</code>, <code>firstLayerThickness</code>, <code>minThickness</code>, <code>relativeSizes</code>; the values per patch in <code>patchLayers</code>)</td></tr>
+  <tr><td><code>meshQualityControls</code></td><td><code>maxNonOrtho</code>, <code>maxSkewness</code> (<code>maxInternalSkewness</code>) and <code>relaxed</code> of <code>meshQuality</code></td></tr>
+</table></div>
+<p>Not converted: <code>snapControls</code> (cutmesh cuts the cells with the surface), the other entries of <code>meshQualityControls</code>, <code>maxGlobalCells</code> and the like, the files of <code>#includeEtc</code> (not read, so that no OpenFOAM installation is needed), baffles (a <code>faceZone</code> without a <code>cellZone</code>), other surfaces inside the <code>domain</code> surface (put them into it as holes), and other shapes such as <code>searchablePlate</code>. <code>#calc</code> and <code>#codeStream</code> in a dictionary are errors that give the file and the line (write the values).</p>
+
 <h2 id="tools">Commands and options</h2>
 <p>These paths are relative to the repository root. After <code>pip install -e .</code>, you can run <code>cutmesh</code> and <code>python -m cutmesh.*</code> from any directory.</p>
 
 <h3 id="cmd-cutmesh">Generating and checking a mesh with <code>cutmesh</code></h3>
 <pre><code>cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report] [--layers-only]
+cutmesh mesh -case DIR --snappy [-noCheck] [--json] [--no-report] [--layers-only]
+cutmesh convert -case DIR [-o meshDict.json] [--force] [--json]
 cutmesh validate meshDict.json [--json]
 cutmesh check [meshDict.json] [-case DIR] [--json]
 cutmesh schema [--lang ja|en] [--report]
@@ -520,6 +544,7 @@ cutmesh meshDict.json ...        # the same as mesh (the 1.x form); python -m cu
 <div class="table-wrap"><table>
   <tr><th>Subcommand</th><th>Description</th></tr>
   <tr><td><code>mesh</code></td><td>Generate the mesh. Also writes the result to <code>CASE/cutmesh_report.json</code> (since v2.0.0).</td></tr>
+  <tr><td><code>convert</code></td><td>Write a meshDict from the snappyHexMesh case of <code>-case</code> (<code>-o</code>: the file, default <code>DIR/meshDict.json</code>; <code>--force</code>: over an existing file). See <a href="#snappy">From a snappyHexMesh case</a>. Since v2.3.0.</td></tr>
   <tr><td><code>validate</code></td><td>Check the input without meshing: the meshDict, reading and repairing the STL files, the names, the refinement levels and a lower bound of the cell count.</td></tr>
   <tr><td><code>check</code></td><td>Check a written mesh (the case of <code>-case</code>, or the meshDict's <code>case</code>): checkMesh-like figures, and with a meshDict also its <code>meshQuality</code> criteria and the leak check.</td></tr>
   <tr><td><code>schema</code></td><td>Print the JSON schema of the meshDict (<code>--report</code>: of the JSON result).</td></tr>
@@ -533,6 +558,7 @@ cutmesh meshDict.json ...        # the same as mesh (the 1.x form); python -m cu
   <tr><td><code>--json</code></td><td>Print the result as one JSON object on stdout (the log goes to stderr).</td></tr>
   <tr><td><code>--no-report</code></td><td>Do not write <code>cutmesh_report.json</code>.</td></tr>
   <tr><td><code>--layers-only</code></td><td>Make the boundary layers again, from the mesh before the layers that an earlier run left in the case (<code>cutmesh_prelayers.npz</code>); only <code>addLayers</code>, <code>meshQuality</code> and the output settings may change (<a href="#layers-only">The layers alone again</a>; since v2.2.0).</td></tr>
+  <tr><td><code>--snappy</code></td><td>With <code>mesh</code>: convert the snappyHexMesh case of <code>-case</code> and mesh it, instead of a meshDict (<a href="#snappy">From a snappyHexMesh case</a>; since v2.3.0).</td></tr>
   <tr><td><code>--lang ja|en</code></td><td>Language of the schema's descriptions.</td></tr>
   <tr><td><code>-h</code>, <code>--help</code></td><td>Show usage.</td></tr>
   <tr><td><code>--version</code></td><td>Show the version (also the first line of the log).</td></tr>
@@ -558,6 +584,7 @@ cutmesh meshDict.json ...        # the same as mesh (the 1.x form); python -m cu
   <tr><td><code>fluid.separateRegions</code></td><td>The fluid is split into separate regions</td></tr>
   <tr><td><code>volume.mismatch</code></td><td>The mesh volume differs from the STL volume</td></tr>
   <tr><td><code>boundary.farFromSTL</code></td><td>Boundary faces far from the STL (the STL is not closed)</td></tr>
+  <tr><td><code>boundary.symmetryPlaneNotPlanar</code></td><td>A patch of type symmetryPlane is not planar (a body, or a feature thinner than the cells, meets the plane and bends its faces). OpenFOAM does not read the mesh: refine where the log says, or use the type symmetry. Since v2.3.0</td></tr>
   <tr><td><code>leak.throughWall</code></td><td>Fluid joined through a solid wall (with positions)</td></tr>
   <tr><td><code>leak.fillThinWallsExhausted</code></td><td>fillThinWalls used all its passes</td></tr>
   <tr><td><code>zone.notRevolution</code></td><td>A sliding interface is not a surface of revolution</td></tr>

@@ -1,0 +1,641 @@
+"""A meshDict from a snappyHexMesh case (v2.3.0): cutmesh convert -case DIR writes it, and
+cutmesh mesh -case DIR --snappy meshes with it.
+
+    cfg, notes = convert("case")      # system/snappyHexMeshDict and system/blockMeshDict
+
+What is read, and what it becomes:
+
+    blockMeshDict             the box (externalFlow.box, its faces named after the blockMesh
+                              patches) and baseCellSize (the cube root of a block cell's volume)
+    geometry                  triSurfaceMesh (constant/triSurface or constant/geometry: STL,
+                              OBJ, VTK, also .gz), searchableBox, searchableCylinder,
+                              searchableSphere, searchableCone
+    locationInMesh            inside a closed surface: that surface is the domain; outside them
+                              all: externalFlow (the box with the surfaces taken out, seed there)
+    refinementSurfaces        level (min max): surfaceRefinement min, featureRefinement max
+                              (where max > min); regions, patchInfo type (patchTypes) and inGroups
+                              (patchGroups), gapLevel
+                              (autoGapRefinement); a cellZone of a closed surface becomes a region
+    refinementRegions         inside / outside: the shape's refinementRegions entry at the
+                              highest level; distance: one entry per (distance level), or
+                              distanceRefinement for a surface of the boundary
+    features                  featureLevel (cutmesh finds the feature edges itself: the .eMesh
+                              files are not read)
+    resolveFeatureAngle       featureAngle
+    nCellsBetweenLevels       bufferLayers
+    addLayers, addLayersControls   addLayers (patches, nLayers and the rest per patch)
+    meshQualityControls       meshQuality maxNonOrtho, maxSkewness (maxInternalSkewness)
+
+Patches are named as snappyHexMesh names them: the surface's name (a surface of one region),
+surface_region, or the name a region is given in geometry (patchNames renames the solids).  The rest (snapControls, most of meshQualityControls,
+maxGlobalCells, ...) has no counterpart: each such entry is listed in the notes.  Entries that
+change the mesh's boundary or zones and cannot be converted (baffles, other searchable shapes,
+bodies inside the domain surface) are WARNING lines (code convert.notConverted).
+"""
+import os
+
+import numpy as np
+
+from . import foamdict
+from .config import ConfigError
+from .geometry import read_surface
+
+SNAPPY = "system/snappyHexMeshDict"
+# the searchable shapes cutmesh has, by their names in OpenFOAM (the short ones since v1906)
+SHAPES = {"searchableBox": "box", "box": "box", "searchableCylinder": "cylinder", "cylinder": "cylinder",
+          "searchableSphere": "sphere", "sphere": "sphere", "searchableCone": "cone", "cone": "cone"}
+
+
+class _Notes:
+    def __init__(self, log):
+        self.items, self.log = [], log
+
+    def note(self, where, msg):
+        self.items.append({"where": where, "message": msg, "converted": True})
+        self.log(f"convert: {where}: {msg}")
+
+    def lost(self, where, msg):
+        self.items.append({"where": where, "message": msg, "converted": False})
+        self.log(f"WARNING: convert: {where}: {msg}")
+
+
+def _where(d, key, rel):
+    w = d.where.get(key, "") if isinstance(d, foamdict.FoamDict) else ""
+    if not w:
+        return f"{rel} {key}"
+    path, line = w.rsplit(":", 1)
+    return f"{rel}:{line} {key}"
+
+
+def _vec(v, what):
+    try:
+        a = [float(x) for x in v]
+    except (TypeError, ValueError):
+        a = []
+    if len(a) != 3:
+        raise ConfigError(f"{what}: a vector (x y z) was expected, got {v!r}")
+    return a
+
+
+def _num(v, what):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise ConfigError(f"{what}: a number was expected, got {v!r}")
+    return v
+
+
+def _flag(v):
+    return str(v).lower() in ("true", "on", "yes", "1")
+
+
+def _lookup(d, name):
+    return d.lookup(name) if isinstance(d, foamdict.FoamDict) else None
+
+
+# --------------------------------------------------------------------------- blockMesh
+def _flat(v):
+    return [y for x in v for y in _flat(x)] if isinstance(v, list) else [v]
+
+
+def _block_mesh(case, notes):
+    for rel in ("system/blockMeshDict", "constant/polyMesh/blockMeshDict"):
+        p = os.path.join(case, rel)
+        if os.path.isfile(p):
+            break
+    else:
+        raise ConfigError(f"{case}: no system/blockMeshDict (cutmesh takes the base cell size and the box from it)")
+    d = foamdict.read(p)
+    scale = d.get("convertToMeters", d.get("scale", 1))
+    scale = _num(scale, f"{rel}: scale")
+    V, raw, i = [], d.get("vertices"), 0
+    try:
+        while i < len(raw):                           # (x y z), name n (x y z), project (x y z) (surfaces)
+            w = raw[i]
+            if w == "name":
+                i += 2
+                continue
+            if w == "project":
+                V.append([float(x) for x in raw[i + 1]])
+                i += 3
+                continue
+            V.append([float(x) for x in w])
+            i += 1
+        V = np.array(V) * scale
+    except (TypeError, ValueError, IndexError):
+        raise ConfigError(f"{rel}: vertices: a list of points (x y z) was expected") from None
+    if V.ndim != 2 or V.shape[1] != 3 or len(V) < 8:
+        raise ConfigError(f"{rel}: vertices: 8 or more points (x y z) were expected")
+    blocks = d.get("blocks")
+    if not isinstance(blocks, list):
+        raise ConfigError(f"{rel}: blocks: a list of hex blocks was expected")
+    sizes = []
+    for i, w in enumerate(blocks):
+        if w == "hex":
+            # hex (vertices) [zone] (nx ny nz) [simpleGrading | edgeGrading (...)]
+            j = i + 2 + (i + 2 < len(blocks) and isinstance(blocks[i + 2], str))
+            idx, n = blocks[i + 1], blocks[j] if j < len(blocks) else None
+            grading = [1]
+            if j + 2 < len(blocks) and blocks[j + 1] in ("simpleGrading", "edgeGrading"):
+                grading = blocks[j + 2]
+            try:
+                P = V[[int(j) for j in idx]]
+                n = [int(x) for x in n]
+            except (TypeError, ValueError, IndexError):
+                raise ConfigError(f"{rel}: blocks: hex (8 vertex numbers) (nx ny nz) was expected") from None
+            ext = np.array([np.linalg.norm(P[1] - P[0]), np.linalg.norm(P[3] - P[0]),
+                            np.linalg.norm(P[4] - P[0])]) / np.array(n, float)
+            sizes.append(ext)
+            if any(g != 1 for g in _flat(grading) if isinstance(g, (int, float))):
+                notes.note(f"{rel} blocks", "the grading is not read: cutmesh's base cells are cubes")
+    if not sizes:
+        raise ConfigError(f"{rel}: blocks: no hex block")
+    ext = sizes[0]
+    h = float(np.prod(ext) ** (1 / 3))
+    if ext.max() > 1.1 * ext.min():
+        notes.note(f"{rel} blocks", f"the block cells are {ext[0]:.4g} x {ext[1]:.4g} x {ext[2]:.4g}: "
+                   f"baseCellSize {h:.4g} (cubes of the same volume)")
+    if len(sizes) > 1:
+        notes.note(f"{rel} blocks", f"{len(sizes)} blocks: baseCellSize from the first, the box from all")
+    lo, hi = V.min(0), V.max(0)
+    # the box faces of the blockMesh patches
+    tol = 1e-9 * float(np.linalg.norm(hi - lo))
+    names, types = {}, {}
+    bnd = d.get("boundary")
+    entries = []
+    if isinstance(bnd, list):
+        for j in range(0, len(bnd) - 1, 2):
+            if isinstance(bnd[j], str) and isinstance(bnd[j + 1], dict):
+                entries.append((bnd[j], bnd[j + 1].get("type", "patch"), bnd[j + 1].get("faces", [])))
+    elif isinstance(d.get("patches"), list):          # the old form: type name (faces)
+        pl = d["patches"]
+        for j in range(0, len(pl) - 2, 3):
+            entries.append((pl[j + 1], pl[j], pl[j + 2]))
+    for nm, typ, faces in entries:
+        for f in faces if isinstance(faces, list) else []:
+            try:
+                Q = V[[int(j) for j in f]]
+            except (TypeError, ValueError, IndexError):
+                continue
+            for ax, a in enumerate("xyz"):
+                for side, val in (("min", lo[ax]), ("max", hi[ax])):
+                    if np.all(np.abs(Q[:, ax] - val) <= tol):
+                        names[a + side] = nm
+        types[nm] = typ
+    if names and len(names) < 6:                      # the other faces: defaultPatch
+        dp = d.get("defaultPatch") if isinstance(d.get("defaultPatch"), dict) else {}
+        nm, typ = str(dp.get("name", "defaultFaces")), str(dp.get("type", "empty"))
+        if typ == "empty":
+            notes.note(f"{rel} defaultPatch", f"{nm} is of type empty in blockMesh (a 2D case): type patch here")
+            typ = "patch"
+        for a in "xyz":
+            for side in ("min", "max"):
+                if a + side not in names:
+                    names[a + side] = nm
+                    types[nm] = typ
+    return {"min": lo.tolist(), "max": hi.tolist(), "h": h, "names": names, "types": types, "file": rel}
+
+
+# --------------------------------------------------------------------------- geometry
+def _surface_file(case, f):
+    for sub in ("constant/triSurface", "constant/geometry"):
+        for g in (f, f + ".gz"):                       # (OpenFOAM reads x.obj.gz for x.obj too)
+            if os.path.isfile(os.path.join(case, sub, g)):
+                return f"{sub}/{g}"
+    return None
+
+
+# rays of the inside test: a surface that is not closed around the point (an open surface,
+# interfaces between regions, a hole) gives them different parities
+_RAYS = np.array([[0.578, 0.579, 0.5774], [-0.31, 0.82, -0.47], [0.71, -0.33, -0.62], [-0.6, -0.5, 0.62]])
+
+
+def _inside(tris, p):
+    """True if p is inside the surface tris (an odd number of crossings on every ray), False
+    if outside (even on every ray), None if the rays disagree (not closed around p)"""
+    odd = {_crossings(tris, p, d / np.linalg.norm(d)) % 2 for d in _RAYS}
+    return bool(odd.pop()) if len(odd) == 1 else None
+
+
+def _crossings(tris, p, d):
+    a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
+    e1, e2 = b - a, c - a
+    q = np.cross(d, e2)
+    det = np.einsum("ij,ij->i", e1, q)
+    ok = np.abs(det) > 1e-30
+    inv = np.where(ok, 1 / np.where(ok, det, 1), 0)
+    s = p - a
+    u = np.einsum("ij,ij->i", s, q) * inv
+    r = np.cross(s, e1)
+    v = (r @ d) * inv
+    t = np.einsum("ij,ij->i", e2, r) * inv
+    hit = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0)
+    return int(hit.sum())
+
+
+def _geometry(case, snappy, notes):
+    geo = snappy.get("geometry")
+    if not isinstance(geo, dict):
+        raise ConfigError(f"{SNAPPY}: no geometry dictionary")
+    out = {}
+    for key, g in geo.items():
+        where = _where(geo, key, SNAPPY)
+        if not isinstance(g, dict):
+            continue
+        typ = g.get("type")
+        name = str(g.get("name", key))
+        if typ in ("triSurfaceMesh", "distributedTriSurfaceMesh", "closedTriSurfaceMesh", "triSurface"):
+            f = str(g.get("file", key))
+            rel = _surface_file(case, f)
+            if rel is None:
+                raise ConfigError(f"{where}: no file {f} in constant/triSurface (or constant/geometry)")
+            solids = read_surface(os.path.join(case, rel))
+            regs = g.get("regions") if isinstance(g.get("regions"), dict) else {}
+            if g.get("scale", 1) != 1 or "transform" in g:
+                notes.lost(where, "scale / transform is not converted: scale the surface file")
+            out[name] = {"kind": "stl", "file": rel, "solids": [s for s, _ in solids],
+                         "tris": np.concatenate([t for _, t in solids]),
+                         "regionNames": {r: str(v["name"]) for r, v in regs.items()
+                                         if isinstance(v, dict) and "name" in v},
+                         "where": where}
+        elif typ in SHAPES:
+            kind = SHAPES[typ]
+            try:
+                if kind == "box":
+                    shape = {"box": {"min": _vec(g["min"], where), "max": _vec(g["max"], where)}}
+                elif kind == "cylinder":
+                    shape = {"cylinder": {"point1": _vec(g["point1"], where), "point2": _vec(g["point2"], where),
+                                          "radius": _num(g["radius"], where)}}
+                elif kind == "sphere":
+                    r = g.get("radius")
+                    if isinstance(r, list):
+                        notes.lost(where, "a sphere with three radii (an ellipsoid) is converted as a sphere of"
+                                   " the largest one")
+                        r = max(r)
+                    shape = {"sphere": {"centre": _vec(g.get("centre", g.get("origin")), where),
+                                        "radius": _num(r, where)}}
+                else:
+                    shape = {"cone": {"point1": _vec(g["point1"], where), "point2": _vec(g["point2"], where),
+                                      "radius1": _num(g["radius1"], where), "radius2": _num(g["radius2"], where)}}
+                    for k in ("innerRadius1", "innerRadius2"):
+                        if g.get(k):
+                            shape["cone"][k] = _num(g[k], where)
+            except KeyError as e:
+                raise ConfigError(f"{where}: {typ} needs {e.args[0]}") from None
+            out[name] = {"kind": "shape", "shape": shape, "type": typ, "where": where}
+        else:
+            out[name] = {"kind": "other", "type": typ, "where": where}
+    return out
+
+
+def _patches(name, geom):
+    """solid -> patch name as snappyHexMesh names them: the name the region is given in
+    geometry, else the surface's name for a surface of one region, else surface_region"""
+    one = len(geom["solids"]) == 1
+    return {s: geom["regionNames"].get(s, name if one else f"{name}_{s}") for s in geom["solids"]}
+
+
+def _levels(v, where):
+    if isinstance(v, list) and len(v) == 2 and all(isinstance(x, int) for x in v):
+        return v
+    if isinstance(v, int):
+        return [v, v]
+    raise ConfigError(f"{where}: level (min max) was expected, got {v!r}")
+
+
+# --------------------------------------------------------------------------- convert
+def convert(case, log=print):
+    """(meshDict, notes) of the snappyHexMesh case in the folder case; the paths of the meshDict
+    are relative to case (write it there)"""
+    p = os.path.join(case, SNAPPY)
+    if not os.path.isfile(p):
+        raise ConfigError(f"{case}: no {SNAPPY}")
+    sd = foamdict.read(p)
+    N = _Notes(log)
+    bm = _block_mesh(case, N)
+    geo = _geometry(case, sd, N)
+    cmc = sd.get("castellatedMeshControls")
+    if not isinstance(cmc, dict):
+        raise ConfigError(f"{SNAPPY}: no castellatedMeshControls")
+    cfg = {"//": f"converted from a snappyHexMesh case by cutmesh convert ({SNAPPY}, {bm['file']})"}
+    for f in sd.etc:
+        N.note(f"{SNAPPY} #includeEtc", f"{f} is not read (the settings it holds have no counterpart, "
+                                        "or cutmesh's defaults are used)")
+
+    # ---- the point in the mesh
+    loc = cmc.get("locationInMesh")
+    if loc is None and isinstance(cmc.get("locationsInMesh"), list) and cmc["locationsInMesh"]:
+        first = cmc["locationsInMesh"][0]
+        loc = first[0] if isinstance(first, list) and isinstance(first[0], list) else first
+        if len(cmc["locationsInMesh"]) > 1:
+            N.lost(_where(cmc, "locationsInMesh", SNAPPY), "only the first point is used (cutmesh meshes one "
+                   "fluid; use regions for the others)")
+    if loc is None:
+        raise ConfigError(f"{SNAPPY}: castellatedMeshControls: no locationInMesh")
+    loc = np.array(_vec(loc, "locationInMesh"))
+    for k in ("locationsOutsideMesh", "faceZoneControls"):
+        if k in cmc:
+            N.lost(_where(cmc, k, SNAPPY), "not converted")
+
+    # ---- the surfaces of the boundary and their patches
+    rs = cmc.get("refinementSurfaces") or foamdict.FoamDict()
+    patch_names, patch_types, surf_level, feat_level, patch_groups = {}, {}, {}, {}, {}
+    boundary, regions_out, gap = [], [], None
+    for name, g in geo.items():
+        s = _lookup(rs, name)
+        if s is None:
+            continue
+        where = f"{SNAPPY} refinementSurfaces {name}"
+        if g["kind"] != "stl":
+            if g["kind"] == "shape" and isinstance(s, dict) and s.get("cellZone"):
+                regions_out.append({"name": str(s["cellZone"]), **g["shape"]})
+                N.note(where, f"cellZone {s['cellZone']} becomes the region {s['cellZone']} (regions; for a "
+                       "rotating zone use rotatingZones instead)")
+            else:
+                N.lost(where, f"a {g.get('type')} as a boundary is not converted (only surface files are)")
+            continue
+        if not isinstance(s, dict):
+            s = foamdict.FoamDict()
+        if s.get("faceZone") or s.get("cellZone"):
+            if s.get("cellZone") and str(s.get("cellZoneInside", "inside")) in ("inside", "insidePoint"):
+                regions_out.append({"name": str(s["cellZone"]), "stl": g["file"]})
+                N.note(where, f"cellZone {s['cellZone']} becomes the region {s['cellZone']} (regions; for a "
+                       "rotating zone use rotatingZones instead)")
+            else:
+                N.lost(where, "a faceZone without a cellZone inside (a baffle) is not converted")
+            continue
+        lv = _levels(s.get("level", [0, 0]), where)
+        pinfo = s.get("patchInfo") if isinstance(s.get("patchInfo"), dict) else {}
+        per = s.get("regions") if isinstance(s.get("regions"), dict) else foamdict.FoamDict()
+        names = _patches(name, g)
+        for solid, pn in names.items():
+            r = _lookup(per, g["regionNames"].get(solid, solid))      # the region's new name, or its own
+            if not isinstance(r, dict):
+                r = _lookup(per, solid)
+            r = r if isinstance(r, dict) else {}
+            lr = _levels(r["level"], f"{where} regions {solid}") if "level" in r else lv
+            surf_level[pn] = lr[0]
+            if lr[1] > lr[0]:
+                feat_level[pn] = lr[1]
+            info = r.get("patchInfo") if isinstance(r.get("patchInfo"), dict) else pinfo
+            if info.get("type", "wall") != "wall":
+                patch_types[pn] = str(info["type"])
+            grp = info.get("inGroups")
+            grp = [str(x) for x in (grp if isinstance(grp, list) else [grp] if grp else [])]
+            if grp:
+                patch_groups[pn] = grp
+            if solid != pn:
+                patch_names[solid] = pn
+        if "gapLevel" in s:
+            gl = s["gapLevel"]
+            if isinstance(gl, list) and len(gl) == 3:
+                gap = {"cellsAcross": gl[0], "maxLevel": max(gl[2], (gap or {}).get("maxLevel", 0))}
+                N.note(where, f"gapLevel {gl}: autoGapRefinement (cellsAcross {gl[0]}, maxLevel {gl[2]})")
+        boundary.append(name)
+
+    seen = {}
+    for name in boundary:
+        for solid in geo[name]["solids"]:
+            if solid in seen and seen[solid] != name:
+                N.lost(f"{SNAPPY} refinementSurfaces", f"the solid {solid!r} is in {seen[solid]} and {name}: in "
+                       "cutmesh they make one patch (rename the solid in one of the files)")
+            seen[solid] = name
+
+    # ---- domain or external flow
+    def drop(n):                                      # a surface left out: its patches' settings too
+        for solid in geo[n]["solids"]:
+            pn = patch_names.pop(solid, solid)
+            for m in (surf_level, feat_level, patch_types, patch_groups):
+                m.pop(pn, None)
+
+    side = {n: _inside(geo[n]["tris"], loc) for n in boundary}
+    for n in [n for n in boundary if side[n] is None]:
+        # inside along some rays, outside along others: interfaces between regions, or a hole
+        N.lost(f"{SNAPPY} refinementSurfaces {n}", "the surface is not closed around locationInMesh (rays from it "
+               "cross it an odd number of times in some directions, even in others: an open surface, interfaces "
+               "between regions, or a hole): not converted; give the fluid a closed surface, and each other region one (regions)")
+        boundary.remove(n)
+        drop(n)
+    inside = [n for n in boundary if side[n]]
+    if len(inside) > 1:
+        raise ConfigError(f"{SNAPPY}: locationInMesh is inside {', '.join(inside)}: cutmesh meshes the inside of"
+                          " one closed surface or the outside of all")
+    if inside:
+        dom = inside[0]
+        cfg["domain"] = geo[dom]["file"]
+        rest = [n for n in boundary if n != dom]
+        for n in rest:
+            N.lost(f"{SNAPPY} refinementSurfaces {n}", f"a surface inside the domain surface {dom} is not "
+                   "converted: cutmesh meshes the inside of one closed surface (make one surface file with it "
+                   "as a hole)")
+        for n in rest:
+            drop(n)
+    else:
+        ext = {"box": {"min": bm["min"], "max": bm["max"]}, "bodies": [geo[n]["file"] for n in boundary],
+               "seed": loc.tolist()}
+        if bm["names"]:
+            ext["names"] = bm["names"]
+        for nm, typ in bm["types"].items():
+            if typ != "patch" and nm in bm["names"].values():
+                patch_types[nm] = str(typ)
+        cfg["externalFlow"] = ext
+        if not boundary:
+            N.note(f"{SNAPPY} refinementSurfaces", "no surface: the mesh is the blockMesh box")
+    # snappyHexMesh leaves out the patches without faces (unless keepPatches)
+    if str(sd.get("keepPatches", "false")).lower() not in ("true", "on", "yes", "1"):
+        cfg["keepEmptyPatches"] = False
+    cfg["baseCellSize"] = float(f"{bm['h']:.12g}")
+    cfg["case"] = "."
+    if patch_names:
+        cfg["patchNames"] = patch_names
+    if patch_types:
+        cfg["patchTypes"] = patch_types
+    if patch_groups:
+        cfg["patchGroups"] = patch_groups
+    if surf_level:
+        cfg["surfaceRefinement"] = surf_level
+    if feat_level:
+        cfg["featureRefinement"] = feat_level
+    if gap:
+        cfg["autoGapRefinement"] = gap
+
+    # ---- features, angles, buffer layers
+    feats = cmc.get("features")
+    if isinstance(feats, list) and feats:
+        lv = [f.get("level") for f in feats if isinstance(f, dict) and isinstance(f.get("level"), int)]
+        if lv:
+            cfg["featureLevel"] = max(lv)
+        N.note(_where(cmc, "features", SNAPPY), "featureLevel " + (str(max(lv)) if lv else "(none)") +
+               ": cutmesh finds the feature edges itself (featureAngle); the .eMesh files are not read")
+    if isinstance(cmc.get("resolveFeatureAngle"), (int, float)):
+        a = float(cmc["resolveFeatureAngle"])
+        if 0 < a < 180:
+            cfg["featureAngle"] = a
+    if isinstance(cmc.get("nCellsBetweenLevels"), int):
+        cfg["bufferLayers"] = max(cmc["nCellsBetweenLevels"], 0)
+
+    # ---- refinement regions
+    rr = cmc.get("refinementRegions") or {}
+    out_r, out_d = [], []
+    boundary_patches = {n: list(_patches(n, geo[n]).values()) for n in boundary}
+    for name, r in rr.items():
+        where = _where(rr, name, SNAPPY)
+        g = geo.get(name)
+        if g is None:
+            matches = [n for n in geo if rr.lookup(n) is r]
+            if not matches:
+                N.lost(where, "no geometry of this name")
+                continue
+            g, name = geo[matches[0]], matches[0]
+        if not isinstance(r, dict):
+            continue
+        mode = str(r.get("mode", "inside"))
+        levels = r.get("levels", [])
+        if not (isinstance(levels, list) and all(isinstance(x, list) and len(x) == 2 for x in levels) and levels):
+            N.lost(where, f"levels {levels!r} not understood")
+            continue
+        for k in ("levelIncrement", "gapLevel", "gapMode", "cellZone"):
+            if k in r:
+                N.lost(where, f"{k} is not converted")
+        if g["kind"] == "stl":
+            shape = {"stl": g["file"]}
+        elif g["kind"] == "shape":
+            shape = g["shape"]
+        else:
+            N.lost(where, f"a {g.get('type')} is not converted (box, cylinder, sphere, cone and surface files are)")
+            continue
+        if mode in ("inside", "outside"):
+            lv = max(int(x[1]) for x in levels)
+            out_r.append({**shape, "level": lv, **({"mode": "outside"} if mode == "outside" else {})})
+        elif mode == "distance":
+            if name in boundary_patches:
+                out_d.append({"patches": boundary_patches[name],
+                              "levels": [[float(x[0]), int(x[1])] for x in levels]})
+            else:
+                for dist, lv in levels:
+                    out_r.append({**shape, "level": int(lv), "mode": "distance", "distance": float(dist)})
+        else:
+            N.lost(where, f"mode {mode} is not converted")
+    if out_r:
+        cfg["refinementRegions"] = out_r
+    if out_d:
+        cfg["distanceRefinement"] = out_d
+    if regions_out:
+        cfg["regions"] = regions_out
+
+    ignored = [k for k in ("maxLocalCells", "maxGlobalCells", "minRefinementCells", "maxLoadUnbalance",
+                           "allowFreeStandingZoneFaces", "planarAngle", "useTopologicalSnapDetection",
+                           "handleSnapProblems", "interfaceRefine", "nCellZoneErodeIter")
+               if k in cmc]
+    if ignored:
+        N.note(f"{SNAPPY} castellatedMeshControls", "no counterpart, not read: " + ", ".join(ignored))
+    if _flag(sd.get("snap", "true")) and isinstance(sd.get("snapControls"), dict) and sd["snapControls"]:
+        N.note(f"{SNAPPY} snapControls", "no counterpart, not read: cutmesh cuts the cells with the surface "
+               "(snapTolerance and featureSnapTolerance set how far points move to it)")
+
+    # ---- layers
+    alc = sd.get("addLayersControls") if isinstance(sd.get("addLayersControls"), dict) else foamdict.FoamDict()
+    if _flag(sd.get("addLayers", "false")):
+        cfg["addLayers"] = _layers(alc, cfg, geo, boundary, bm, N)
+    # ---- quality
+    mq = sd.get("meshQualityControls") if isinstance(sd.get("meshQualityControls"), dict) else None
+    if mq is not None:
+        q = {}
+        if isinstance(mq.get("maxNonOrtho"), (int, float)) and 0 < mq["maxNonOrtho"] <= 90:
+            q["maxNonOrtho"] = float(mq["maxNonOrtho"])
+        if isinstance(mq.get("maxInternalSkewness"), (int, float)) and mq["maxInternalSkewness"] > 0:
+            q["maxSkewness"] = float(mq["maxInternalSkewness"])
+        rel = mq.get("relaxed")
+        if isinstance(rel, dict):
+            rq = {}
+            if isinstance(rel.get("maxNonOrtho"), (int, float)) and 0 < rel["maxNonOrtho"] <= 90:
+                rq["maxNonOrtho"] = float(rel["maxNonOrtho"])
+            if isinstance(rel.get("maxInternalSkewness"), (int, float)) and rel["maxInternalSkewness"] > 0:
+                rq["maxSkewness"] = float(rel["maxInternalSkewness"])
+            if rq and q:
+                q["relaxed"] = rq
+        if q:
+            cfg["meshQuality"] = q
+        rest = [k for k in mq if k not in ("maxNonOrtho", "maxInternalSkewness", "relaxed", "FoamFile")]
+        if rest:
+            N.note(f"{SNAPPY} meshQualityControls", "no counterpart, not read: " + ", ".join(rest))
+    cfg["//convert"] = [f"{n['where']}: {n['message']}" for n in N.items]
+    return cfg, N.items
+
+
+def _layers(alc, cfg, geo, boundary, bm, N):
+    """addLayers of addLayersControls"""
+    where = f"{SNAPPY} addLayersControls"
+    patches = set(cfg.get("surfaceRefinement", {}))
+    patches |= set((cfg.get("externalFlow") or {}).get("names", {}).values())
+    lay = alc.get("layers") if isinstance(alc.get("layers"), dict) else foamdict.FoamDict()
+    out = {"patches": [], "relativeSizes": _flag(alc.get("relativeSizes", "true"))}
+    glob = {}
+    for k, nk in (("expansionRatio", "expansionRatio"), ("finalLayerThickness", "finalLayerThickness"),
+                  ("firstLayerThickness", "firstLayerThickness"), ("minThickness", "minThickness")):
+        if isinstance(alc.get(k), (int, float)) and alc[k] > 0:
+            glob[nk] = float(alc[k])
+    if "thickness" in alc:
+        N.lost(where, "thickness (the total) is not converted: give finalLayerThickness or firstLayerThickness")
+    if "firstLayerThickness" in glob and "finalLayerThickness" in glob:
+        del glob["finalLayerThickness"]
+        N.note(where, "firstLayerThickness and finalLayerThickness: firstLayerThickness is used")
+    out.update(glob)
+    per, counts = {}, []
+    for pn in sorted(patches):
+        e = _lookup(lay, pn)
+        if not isinstance(e, dict) or not isinstance(e.get("nSurfaceLayers"), int) or e["nSurfaceLayers"] < 1:
+            continue
+        out["patches"].append(pn)
+        counts.append(e["nSurfaceLayers"])
+        p = {"nLayers": e["nSurfaceLayers"]}
+        for k in ("expansionRatio", "finalLayerThickness", "firstLayerThickness"):
+            if isinstance(e.get(k), (int, float)) and e[k] > 0 and e[k] != glob.get(k):
+                p[k] = float(e[k])
+        per[pn] = p
+    if not out["patches"]:
+        N.lost(where, "addLayers true, but no patch has nSurfaceLayers: no layers")
+        return None
+    n0 = max(set(counts), key=lambda c: (counts.count(c), c))      # the most common, else the most
+    out["nLayers"] = n0
+    per = {k: {kk: vv for kk, vv in v.items() if not (kk == "nLayers" and vv == n0)} for k, v in per.items()}
+    per = {k: v for k, v in per.items() if v}
+    if per:
+        out["patchLayers"] = per
+    rest = [k for k in alc if k not in ("layers", "relativeSizes", "expansionRatio", "finalLayerThickness",
+                                        "firstLayerThickness", "minThickness", "thickness")]
+    if rest:
+        N.note(where, "no counterpart, not read: " + ", ".join(rest))
+    return out
+
+
+def dumps(v, indent=0, width=110):
+    """JSON with short lists and objects on one line (as examples/all_options)"""
+    import json
+    flat = json.dumps(v, ensure_ascii=False)
+    if not isinstance(v, (dict, list)) or len(flat) + indent <= width:
+        return flat
+    pad = " " * (indent + 2)
+    if isinstance(v, list):
+        return "[\n" + ",\n".join(pad + dumps(x, indent + 2, width) for x in v) + "\n" + " " * indent + "]"
+    items = [pad + json.dumps(k, ensure_ascii=False) + ": " + dumps(x, indent + 2, width) for k, x in v.items()]
+    return "{\n" + ",\n".join(items) + "\n" + " " * indent + "}"
+
+
+def relocate(cfg, case, folder):
+    """the meshDict with its paths (relative to the case) made relative to folder, where it is
+    written"""
+    case, folder = os.path.abspath(case), os.path.abspath(folder)
+    if case == folder:
+        return cfg
+
+    def mv(p):
+        return os.path.relpath(os.path.join(case, p), folder).replace(os.sep, "/")
+    cfg = dict(cfg)
+    if "domain" in cfg:
+        cfg["domain"] = mv(cfg["domain"])
+    if cfg.get("externalFlow"):
+        cfg["externalFlow"] = dict(cfg["externalFlow"], bodies=[mv(b) for b in cfg["externalFlow"]["bodies"]])
+    for k in ("refinementRegions", "regions"):
+        if cfg.get(k):
+            cfg[k] = [dict(r, stl=mv(r["stl"])) if "stl" in r else r for r in cfg[k]]
+    cfg["case"] = mv(".")
+    return cfg

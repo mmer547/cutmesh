@@ -181,13 +181,15 @@ class _Parser:
             if t.kind == "dir":
                 i = self.directive(toks, i, d)
                 continue
-            if t.kind == "var" and i + 1 < len(toks) and toks[i + 1].text == ";":
+            if t.kind == "var" and i + 1 < len(toks) and (toks[i + 1].text == ";" or (
+                    isinstance(_resolve(self.varname(t), d), dict) and toks[i + 1].text != "{")):
+                # $name; or $name alone: the entries of the dictionary name here
                 v = self.variable(t, d)
                 if not isinstance(v, dict):
                     raise self.err(t, f"{t.text} is not a dictionary (to merge its entries here)")
                 for k, x in v.items():
                     self.put(d, k, copy.deepcopy(x), k in getattr(v, "patterns", ()), t)
-                i += 2
+                i += 1 + (toks[i + 1].text == ";")
                 continue
             if t.kind not in ("word", "str", "var"):
                 raise self.err(t, f"a key was expected, got {t.text!r}")
@@ -274,10 +276,13 @@ class _Parser:
             i += 1
         raise self.err(toks[-1] if toks else None, f"{end!r} was expected before the end of the file")
 
-    def variable(self, t, scope):
+    @staticmethod
+    def varname(t):
         name = t.text[1:]
-        if name.startswith("{") and name.endswith("}"):
-            name = name[1:-1]
+        return name[1:-1] if name.startswith("{") and name.endswith("}") else name
+
+    def variable(self, t, scope):
+        name = self.varname(t)
         v = _resolve(name, scope)
         if v is None:
             raise self.err(t, f"variable ${name} is not defined before this line")

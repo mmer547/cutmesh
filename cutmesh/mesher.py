@@ -53,6 +53,8 @@ DEFAULTS = {
     "distanceRefinement": [],   # [{patches, levels: [[distance, level], ...]}]: bands around patches
     "patchTypes": {},
     "patchNames": {},           # solid -> patch name (v2.3.0): renames solids, merges those given one name
+    "patchGroups": {},          # patch name -> [group, ...] (v2.3.0): written in the boundary's inGroups
+    "keepEmptyPatches": True,   # false: patches without faces are not written (v2.3.0; snappyHexMesh's way)
     "rotatingZones": [],
     "regions": [],              # named regions (solids, heaters): [{name, stl | cylinder | box, type}]
     "defaultRegion": "fluid",   # with regions: the cell zone of the cells outside them
@@ -104,14 +106,19 @@ class Timer:
 
 
 def load_config(path):
-    with open(path, encoding="utf-8-sig") as f:      # editors on Windows may add a BOM
-        try:
-            cfg = json.load(f)
-        except json.JSONDecodeError as e:
-            raise ConfigError(f"{path}: not valid JSON: {e}") from None
-    if not isinstance(cfg, dict):
-        raise ConfigError(f"{path}: a meshDict is a JSON object {{...}}, got {type(cfg).__name__}")
-    base = os.path.dirname(os.path.abspath(path))
+    """the meshDict of a file, or of a dict with its folder as "_base" (cutmesh mesh --snappy)"""
+    if isinstance(path, dict):
+        cfg = dict(path)
+        base = os.path.abspath(cfg.pop("_base"))
+    else:
+        with open(path, encoding="utf-8-sig") as f:      # editors on Windows may add a BOM
+            try:
+                cfg = json.load(f)
+            except json.JSONDecodeError as e:
+                raise ConfigError(f"{path}: not valid JSON: {e}") from None
+        if not isinstance(cfg, dict):
+            raise ConfigError(f"{path}: a meshDict is a JSON object {{...}}, got {type(cfg).__name__}")
+        base = os.path.dirname(os.path.abspath(path))
     cfg, dep = upgrade_keys(cfg)           # renamed / retired keys (config.DEPRECATED_KEYS)
     full = dict(DEFAULTS); full.update(cfg)
     full["_base"] = base
@@ -4268,10 +4275,33 @@ def _n_cells(R):
     return int(max(R["owner"].max(), nei.max() if len(nei) else 0)) + 1
 
 
-def run(config_path, case_dir=None, log=print, check=True, report=True, layers_only=False):
+def patch_groups(patches, groups, log=print):
+    """the patches with the groups patchGroups gives them (written in inGroups of the boundary)"""
+    names = [p["name"] for p in patches]
+    for k in groups:
+        if k not in names and not k.startswith(("_", "//")):
+            log(f"WARNING: meshDict: patchGroups names {k!r}, which is not a solid of the domain STL nor a"
+                f" patch of the mesh (patches: {', '.join(names)}); it is ignored")
+    return [dict(p, groups=list(groups[p["name"]])) if groups.get(p["name"]) else p for p in patches]
+
+
+def final_patches(patches, cfg, log=print):
+    """the patches as written: with their groups (patchGroups), and without those that have no
+    faces where keepEmptyPatches is false (but the coupled ones)"""
+    patches = patch_groups(patches, cfg.get("patchGroups") or {}, log)
+    if not cfg.get("keepEmptyPatches", True):
+        empty = [p["name"] for p in patches if not p["nFaces"] and p["type"] not in ("cyclicAMI", "cyclic", "processor")]
+        if empty:
+            log(f"patches without faces not written (keepEmptyPatches false): {', '.join(empty)}")
+            patches = [p for p in patches if p["name"] not in empty]
+    return patches
+
+
+def run(config_path, case_dir=None, log=print, check=True, report=True, layers_only=False, snappy=False):
     """mesh the case of a meshDict: generate, layers, sliding interfaces, write, decompose, check.
     layers_only: the mesh before the layers from an earlier run of the case (prelayers.py)
-    instead of generate, for other addLayers settings.
+    instead of generate, for other addLayers settings.  snappy: config_path None, the meshDict
+    made from the snappyHexMesh case case_dir (snappy.py; the report's convert holds it and its notes).
     Also builds the JSON report of the run (report.py): R["report"], or the .report of the
     exception that stopped it (a MeshQualityError also carries the mesh as .result); report True
     writes it to CASE/cutmesh_report.json when the case directory is known"""
@@ -4282,19 +4312,27 @@ def run(config_path, case_dir=None, log=print, check=True, report=True, layers_o
         lines.append(str(s))
         log(s)
     try:
+        if snappy:
+            from .snappy import convert
+            log_all(f"cutmesh {__version__}: the meshDict from the snappyHexMesh case {case_dir}")
+            d, notes = convert(case_dir, log_all)
+            ctx["convert"] = {"file": None, "meshDict": dict(d), "notes": notes}
+            config_path = dict(d, _base=case_dir)
         R = _run(config_path, case_dir, log_all, check, ctx, layers_only)
     except Exception as e:
         R = ctx.get("R")
         if isinstance(e, MeshQualityError):
             e.result = R
         try:                             # never hide the error behind one of the report
-            e.report = rpt.build("mesh", lines, R=R, case=ctx["case"], exc=e, seconds=time.time() - t0)
+            e.report = rpt.build("mesh", lines, R=R, case=ctx["case"], exc=e, seconds=time.time() - t0,
+                                 extra={"convert": ctx["convert"]} if ctx.get("convert") else None)
             if report and ctx["case"] and os.path.isdir(ctx["case"]):
                 rpt.write(ctx["case"], e.report)
         except Exception as e2:          # noqa: BLE001
             log(f"note: the JSON report was not written ({type(e2).__name__}: {e2})")
         raise
-    R["report"] = rpt.build("mesh", lines, R=R, case=ctx["case"], seconds=time.time() - t0)
+    R["report"] = rpt.build("mesh", lines, R=R, case=ctx["case"], seconds=time.time() - t0,
+                            extra={"convert": ctx["convert"]} if ctx.get("convert") else None)
     if report:
         try:
             rpt.write(ctx["case"], R["report"])
@@ -4375,6 +4413,7 @@ def _run(config_path, case_dir, log, check, ctx, layers_only=False):
                 + " / ".join(ami.patch_names(z["name"], cfg["openfoam"]))
                 + f", {st['points']} points duplicated on the zone side")
         T("sliding-mesh interfaces")
+    R["patches"] = final_patches(R["patches"], cfg, log)
     # one flattening of the face lists serves the binary writer and the quality check
     ff = quality.FlatFaces(R["faces"]) if (check or cfg["writeFormat"] == "binary") else None
     write_polymesh(case_dir, R["points"], (ff.n, ff.v) if cfg["writeFormat"] == "binary" else R["faces"],
@@ -4454,6 +4493,7 @@ def _run(config_path, case_dir, log, check, ctx, layers_only=False):
         R["quality"] = quality.check(R["points"], ff, R["owner"], R["neighbour"], log=log if check else (lambda s: None),
                                      geom=(g["Cf"], g["Sf"], g["C"], g["V"]) if same else None)
         T("quality check")
+        quality.symmetry_planes(R["patches"], R["quality"]["_Cf"], R["quality"]["_Sf"], log)
     R.pop("geometry", None)              # (memory)
     # the layers before the quality criteria, which may stop the run (the report keeps them)
     if R.get("layer_stats"):

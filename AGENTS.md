@@ -22,6 +22,11 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
 - It does not repair badly broken STLs (holes, self-intersections). Fix those in a CAD or STL tool first.
   It does not set up boundary conditions or solver settings, write 2D or pure tetrahedral meshes, or
   read blockMesh input.
+- From a snappyHexMesh case (`system/snappyHexMeshDict`, `system/blockMeshDict`, the surfaces in
+  `constant/triSurface`), `cutmesh convert -case DIR` writes a meshDict with snappyHexMesh's patch
+  names, and `cutmesh mesh -case DIR --snappy` meshes it in one go. What has no counterpart is in the
+  log (`convert:` lines), in the meshDict's `"//convert"` and in the report's `convert.notes`; entries
+  that would change the boundary or zones are warnings (`convert.notConverted`).
 
 ## Workflow
 
@@ -132,6 +137,7 @@ between versions, even when the log text does.
 | `fluid.separateRegions` | Check for gaps closed by the mesh: refine there (gapRefinement, autoGapRefinement) or check the STL. |
 | `volume.mismatch` | Check that the STL is closed and not self-intersecting, or refine where fluid thinner than the cells was lost. |
 | `boundary.farFromSTL` | The STL is probably not watertight: close it. |
+| `boundary.symmetryPlaneNotPlanar` | Refine where the log says (a body, or a feature thinner than the cells, meets the plane and bends its faces), or give the patch the type symmetry. |
 | `leak.throughWall` | Fluid on both sides of a solid wall is joined: refine that solid at the positions given (surfaceRefinement of that solid, refinementRegions) to cells about as thick as the wall. Raise fillThinWalls only when leak.fillThinWallsExhausted is reported too. |
 | `leak.fillThinWallsExhausted` | Raise fillThinWalls, or refine the thin walls. |
 | `zone.notRevolution` | Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them). |
@@ -141,6 +147,7 @@ between versions, even when the log text does.
 | `regions.regionPropertiesMissing` | Add the regions the message lists to the hand-written constant/regionProperties. |
 | `decompose.staleProcessors` | Remove the processor directories left from an earlier mesh or run. |
 | `layers.invalidCells` | Lower the layer thickness or the number of layers, or relax meshQuality. |
+| `convert.notConverted` | The snappyHexMesh entry the message names is not in the meshDict: add its effect by hand (or change the case as the message says), or keep it out if the mesh does not need it. |
 <!-- end of warning codes -->
 
 ## Working on cutmesh itself

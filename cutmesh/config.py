@@ -387,7 +387,7 @@ def validate_config(cfg, log=None, layer_keys=None):
     if cfg["checkLeaks"] != "error":
         c.bool_(cfg["checkLeaks"], "checkLeaks", also='"error"')
     for k in ("strictInput", "writeMRFProperties", "mergeWallFaces", "writeDynamicMeshDict",
-              "exactFeatureCut", "amiExactRims", "writeRegionProperties"):
+              "exactFeatureCut", "amiExactRims", "writeRegionProperties", "keepEmptyPatches"):
         c.bool_(cfg[k], k)
     if cfg["defaultRegionType"] not in ("fluid", "solid"):
         c.err(f"defaultRegionType must be \"fluid\" or \"solid\", got {cfg['defaultRegionType']!r}")
@@ -432,6 +432,12 @@ def validate_config(cfg, log=None, layer_keys=None):
         for k, v in pn.items():
             if not _is_comment(k) and (not isinstance(v, str) or not v or any(ch.isspace() for ch in v)):
                 c.err(f"patchNames.{k} must be a patch name (a word without spaces), got {v!r}")
+    pg = cfg.get("patchGroups", {})
+    if c.dict_(pg, "patchGroups"):
+        for k, v in pg.items():
+            if not _is_comment(k) and (not isinstance(v, list) or not all(
+                    isinstance(x, str) and x and not any(ch.isspace() or ch in "();{}" for ch in x) for x in v)):
+                c.err(f"patchGroups.{k} must be a list of group names (words), got {v!r}")
 
     gr = cfg.get("gapRefinement")
     if gr is not None and c.dict_(gr, "gapRefinement"):

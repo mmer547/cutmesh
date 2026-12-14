@@ -171,8 +171,10 @@ def write_polymesh(case_dir, points, faces, owner, neighbour, patches,
         f.write(f"{len(patches)}\n(\n")
         for p in patches:
             f.write(f"    {p['name']}\n    {{\n        type            {p['type']};\n")
-            if p["type"] in ("wall", "cyclicAMI", "processor"):
-                f.write(f"        inGroups        List<word> 1({p['type']});\n")
+            g = [p["type"]] if p["type"] in ("wall", "cyclicAMI", "processor") else []
+            g += [x for x in p.get("groups", ()) if x not in g]
+            if g:
+                f.write(f"        inGroups        List<word> {len(g)}({' '.join(g)});\n")
             f.write(f"        nFaces          {p['nFaces']};\n        startFace       {p['startFace']};\n")
             for k, v in (p.get("extra") or {}).items():      # e.g. neighbourPatch of a cyclicAMI
                 f.write(f"        {k:<15} {v};\n")

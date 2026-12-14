@@ -156,6 +156,13 @@ c
         self.assertIs(d["m"][0].parent, d)
         self.assertIs(d["u"]["in"]["deep"].parent, d["u"]["in"])
 
+    def test_dictionary_spliced_without_semicolon(self):
+        # ${name} of a dictionary at a key's place, without ";" (as in the tutorials' ${_decomp})
+        d = parse("_d { method scotch; n 4; }\nnumberOfSubdomains 2;\n${_d}\nn 8;")
+        self.assertEqual(d["method"], "scotch")
+        self.assertEqual(d["n"], 8)
+        self.assertEqual(d["numberOfSubdomains"], 2)
+
     def test_undefined(self):
         with self.assertRaisesRegex(FoamDictError, r"f:2: variable \$b is not defined"):
             parse("a 1;\nc $b;\nb 2;", "f")

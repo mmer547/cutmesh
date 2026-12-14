@@ -152,6 +152,29 @@
    "x-advanced": true,
    "x-doc": "md-basic"
   },
+  "patchGroups": {
+   "type": "object",
+   "description": "Patch name → list of group names, written in inGroups of the boundary, so that the boundary conditions in 0/ can name a group (patches of type wall are in the group wall anyway). Since v2.3.0.",
+   "default": {},
+   "additionalProperties": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "pattern": "^[^\\s(){};]+$"
+    }
+   },
+   "x-group": "basic",
+   "x-advanced": true,
+   "x-doc": "md-basic"
+  },
+  "keepEmptyPatches": {
+   "type": "boolean",
+   "description": "Write patches that have no faces too. false: they are not written (as snappyHexMesh does, so that no patch is left that the boundary conditions in 0/ do not name). Since v2.3.0.",
+   "default": true,
+   "x-group": "basic",
+   "x-advanced": true,
+   "x-doc": "md-basic"
+  },
   "padding": {
    "type": "integer",
    "description": "Number of base cells to add around the STL bounding box",

@@ -220,6 +220,22 @@ def _top(D):
                          D["patchNames"], group="basic", advanced=True,
                          additionalProperties={"type": "string", "pattern": r"^\S+$"},
                          doc="md-basic"))
+    add("patchGroups", _p("object", (
+        "パッチ名 → グループ名のリスト。boundary の inGroups に書き、0/ の境界条件をグループ名でまとめて"
+        "指定できる（wall タイプのパッチは書かなくても wall グループに入る）。v2.3.0 から",
+        "Patch name → list of group names, written in inGroups of the boundary, so that the boundary"
+        " conditions in 0/ can name a group (patches of type wall are in the group wall anyway). Since v2.3.0.",
+    ),
+                         D["patchGroups"], group="basic", advanced=True,
+                         additionalProperties={"type": "array",
+                                               "items": {"type": "string", "pattern": r"^[^\s(){};]+$"}},
+                         doc="md-basic"))
+    add("keepEmptyPatches", _p("boolean", (
+        "面のないパッチも書く。false なら書かない（snappyHexMesh と同じ。0/ の境界条件にないパッチが残らない）。"
+        "v2.3.0 から",
+        "Write patches that have no faces too. false: they are not written (as snappyHexMesh does, so that no"
+        " patch is left that the boundary conditions in 0/ do not name). Since v2.3.0.",
+    ), D["keepEmptyPatches"], group="basic", advanced=True, doc="md-basic"))
     add("padding", _p("integer", (
         "STL の外接箱の周りに足すベースセルの数",
         "Number of base cells to add around the STL bounding box",

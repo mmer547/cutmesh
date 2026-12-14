@@ -1,0 +1,316 @@
+"""A meshDict from a snappyHexMesh case: cutmesh convert and cutmesh mesh -case DIR --snappy
+(v2.3.0).  The cases are written here (no OpenFOAM tutorial is copied)."""
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from cutmesh import report                                    # noqa: E402
+from cutmesh.__main__ import main as cli                      # noqa: E402
+from cutmesh.config import ConfigError                        # noqa: E402
+from cutmesh.geometry import write_stl_ascii                  # noqa: E402
+from cutmesh.snappy import convert                            # noqa: E402
+from test_refinement_box import box_tris                      # noqa: E402
+
+try:
+    import jsonschema
+except ImportError:                                           # pragma: no cover
+    jsonschema = None
+
+HEAD = "FoamFile { version 2.0; format ascii; class dictionary; object %s; }\n"
+
+
+def block_mesh(d, lo, hi, n, boundary=""):
+    v = [(lo[0], lo[1], lo[2]), (hi[0], lo[1], lo[2]), (hi[0], hi[1], lo[2]), (lo[0], hi[1], lo[2]),
+         (lo[0], lo[1], hi[2]), (hi[0], lo[1], hi[2]), (hi[0], hi[1], hi[2]), (lo[0], hi[1], hi[2])]
+    with open(os.path.join(d, "system", "blockMeshDict"), "w") as f:
+        f.write(HEAD % "blockMeshDict" + "convertToMeters 0.5;\n"
+                "nx %d;\nvertices (%s);\n" % (n[0], " ".join("(%g %g %g)" % tuple(2 * x for x in p) for p in v)) +
+                "blocks ( hex (0 1 2 3 4 5 6 7) ($nx %d %d) simpleGrading (1 1 1) );\n" % (n[1], n[2]) +
+                boundary)
+
+
+def snappy(d, geometry, refinement_surfaces, location, extra_cmc="", rest=""):
+    with open(os.path.join(d, "system", "snappyHexMeshDict"), "w") as f:
+        f.write(HEAD % "snappyHexMeshDict" + "castellatedMesh true;\nsnap true;\n" + rest +
+                "geometry\n{\n%s\n}\n" % geometry +
+                "castellatedMeshControls\n{\n    maxGlobalCells 2000000;\n    nCellsBetweenLevels 2;\n"
+                "    refinementSurfaces { %s }\n    locationInMesh %s;\n%s}\n"
+                % (refinement_surfaces, location, extra_cmc) +
+                "snapControls { nSmoothPatch 3; tolerance 2.0; }\n")
+
+
+def duct_case(d, layers=True):
+    """the inside of a duct 2 x 1 x 1 (solids inlet, outlet, walls), a box and a sphere"""
+    os.makedirs(os.path.join(d, "system")), os.makedirs(os.path.join(d, "constant", "triSurface"))
+    T = box_tris([0, 0, 0], [2, 1, 1])
+    x0 = np.all(np.abs(T[:, :, 0]) < 1e-12, axis=1)
+    x1 = np.all(np.abs(T[:, :, 0] - 2) < 1e-12, axis=1)
+    write_stl_ascii(os.path.join(d, "constant", "triSurface", "duct.stl"),
+                    [("inlet", T[x0]), ("outlet", T[x1]), ("walls", T[~x0 & ~x1])])
+    block_mesh(d, (-0.2, -0.2, -0.2), (2.2, 1.2, 1.2), (12, 7, 7))
+    rest = ""
+    if layers:
+        rest = ("addLayers true;\naddLayersControls { relativeSizes true; layers { \"duct_wal.*\" { nSurfaceLayers"
+                " 2; } in { nSurfaceLayers 1; expansionRatio 1.1; } } expansionRatio 1.2; finalLayerThickness"
+                " 0.4; minThickness 0.1; nGrow 0; }\n"
+                "meshQualityControls { #includeEtc \"caseDicts/mesh/generation/meshQualityDict\"\n"
+                "    maxNonOrtho 65; maxInternalSkewness 4; maxConcave 80; }\n")
+    snappy(d, """    duct.stl { type triSurfaceMesh; name duct; regions { inlet { name in; } } }
+    box1 { type searchableBox; min (0.3 0.3 0.3); max (0.7 0.7 0.7); }
+    ball { type searchableSphere; centre (1.5 0.5 0.5); radius 0.15; }
+    disc { type searchableDisk; origin (0 0 0); normal (0 0 1); radius 0.1; }""",
+           "duct { level (1 2); regions { in { level (1 1); patchInfo { type patch; } }"
+           " \"out.*\" { level (1 1); patchInfo { type patch; inGroups (ports); } } } }",
+           "(1.01 0.51 0.52)",
+           """    features ( { file "duct.eMesh"; level 2; } );
+    resolveFeatureAngle 35;
+    refinementRegions
+    {
+        box1 { mode inside; levels ((1e15 2)); }
+        ball { mode distance; levels ((0.05 2) (0.1 1)); }
+        duct { mode distance; levels ((0.1 2)); }
+        disc { mode inside; levels ((1 1)); }
+    }
+""", rest)
+
+
+def body_case(d):
+    """a body (one solid) in the blockMesh box: external flow"""
+    os.makedirs(os.path.join(d, "system")), os.makedirs(os.path.join(d, "constant", "triSurface"))
+    write_stl_ascii(os.path.join(d, "constant", "triSurface", "body.stl"),
+                    [("skin", box_tris([0.8, 0.3, 0.3], [1.2, 0.7, 0.7]))])
+    block_mesh(d, (0, 0, 0), (2, 1, 1), (10, 5, 5), """boundary
+(
+    inlet { type patch; faces ((0 4 7 3)); }
+    outlet { type patch; faces ((1 2 6 5)); }
+    ground { type wall; faces ((0 1 5 4)); }
+);
+defaultPatch { name sides; type symmetryPlane; }
+""")
+    snappy(d, "    body.stl { type triSurfaceMesh; name body; }", "body { level (1 1); }", "(0.2 0.1 0.1)")
+
+
+class Convert(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def convert(self, d):
+        lines = []
+        cfg, notes = convert(d, lines.append)
+        return cfg, notes, lines
+
+    def test_duct(self):
+        duct_case(self.d)
+        cfg, notes, lines = self.convert(self.d)
+        self.assertEqual(cfg["domain"], "constant/triSurface/duct.stl")
+        self.assertAlmostEqual(cfg["baseCellSize"], 0.2)             # (2.4 x 0.5) / 12 * 2... = 0.2
+        # snappyHexMesh's patch names: surface_region, or the region's name in geometry
+        self.assertEqual(cfg["patchNames"], {"inlet": "in", "outlet": "duct_outlet", "walls": "duct_walls"})
+        self.assertEqual(cfg["patchGroups"], {"duct_outlet": ["ports"]})
+        self.assertEqual(cfg["patchTypes"], {"in": "patch", "duct_outlet": "patch"})
+        self.assertEqual(cfg["surfaceRefinement"], {"in": 1, "duct_outlet": 1, "duct_walls": 1})
+        self.assertEqual(cfg["featureRefinement"], {"duct_walls": 2})
+        self.assertEqual(cfg["featureLevel"], 2)
+        self.assertEqual(cfg["featureAngle"], 35)
+        self.assertEqual(cfg["bufferLayers"], 2)
+        self.assertEqual(cfg["refinementRegions"], [
+            {"box": {"min": [0.3, 0.3, 0.3], "max": [0.7, 0.7, 0.7]}, "level": 2},
+            {"sphere": {"centre": [1.5, 0.5, 0.5], "radius": 0.15}, "level": 2, "mode": "distance", "distance": 0.05},
+            {"sphere": {"centre": [1.5, 0.5, 0.5], "radius": 0.15}, "level": 1, "mode": "distance", "distance": 0.1}])
+        # a distance from a surface of the boundary: distanceRefinement of its patches
+        self.assertEqual(cfg["distanceRefinement"], [{"patches": ["in", "duct_outlet", "duct_walls"],
+                                                      "levels": [[0.1, 2]]}])
+        self.assertEqual(cfg["addLayers"], {"patches": ["duct_walls", "in"], "relativeSizes": True,
+                                            "expansionRatio": 1.2, "finalLayerThickness": 0.4, "minThickness": 0.1,
+                                            "nLayers": 2, "patchLayers": {"in": {"nLayers": 1, "expansionRatio": 1.1}}})
+        self.assertEqual(cfg["meshQuality"], {"maxNonOrtho": 65.0, "maxSkewness": 4.0})
+        # what is not converted, with the file and the line
+        lost = [n for n in notes if not n["converted"]]
+        self.assertEqual(len(lost), 1)
+        self.assertRegex(lost[0]["where"], r"^system/snappyHexMeshDict:\d+ disc$")
+        self.assertIn("searchableDisk is not converted", lost[0]["message"])
+        self.assertTrue(any(s.startswith("WARNING: convert: system/snappyHexMeshDict:") for s in lines))
+        self.assertEqual(report.classify([s for s in lines if "WARNING" in s][0])[0], "convert.notConverted")
+        text = " | ".join(cfg["//convert"])
+        for s in ("#includeEtc: caseDicts/mesh/generation/meshQualityDict is not read", "maxGlobalCells",
+                  "snapControls", "nGrow", "maxConcave", ".eMesh files are not read"):
+            self.assertIn(s, text)
+
+    def test_external(self):
+        body_case(self.d)
+        cfg, notes, _ = self.convert(self.d)
+        self.assertNotIn("domain", cfg)
+        self.assertEqual(cfg["externalFlow"], {
+            "box": {"min": [0, 0, 0], "max": [2, 1, 1]}, "bodies": ["constant/triSurface/body.stl"],
+            "seed": [0.2, 0.1, 0.1],
+            "names": {"xmin": "inlet", "xmax": "outlet", "ymin": "ground", "ymax": "sides", "zmin": "sides",
+                      "zmax": "sides"}})
+        self.assertEqual(cfg["patchNames"], {"skin": "body"})
+        self.assertEqual(cfg["patchTypes"], {"ground": "wall", "sides": "symmetryPlane"})
+        self.assertEqual(cfg["baseCellSize"], 0.2)
+        self.assertIs(cfg["keepEmptyPatches"], False)          # as snappyHexMesh (keepPatches false)
+        self.assertNotIn("addLayers", cfg)
+        self.assertEqual([n for n in notes if not n["converted"]], [])
+
+    def test_surface_not_closed_around_the_point(self):
+        # an open sheet across the box (terrain) and the body: the sheet is left out, with a warning
+        body_case(self.d)
+        sheet = np.array([[[-1, -1, 0.15], [3, -1, 0.15], [3, 2, 0.15]], [[-1, -1, 0.15], [3, 2, 0.15], [-1, 2, 0.15]]])
+        write_stl_ascii(os.path.join(self.d, "constant", "triSurface", "ground.stl"), [("g", sheet)])
+        p = os.path.join(self.d, "system", "snappyHexMeshDict")
+        with open(p) as f:
+            s = f.read()
+        s = s.replace("    body.stl {", "    ground.stl { type triSurfaceMesh; name ground; }\n    body.stl {")
+        s = s.replace("body { level (1 1); }", "body { level (1 1); } ground { level (2 2); }")
+        with open(p, "w") as f:
+            f.write(s)
+        cfg, notes, _ = self.convert(self.d)
+        self.assertEqual(cfg["externalFlow"]["bodies"], ["constant/triSurface/body.stl"])
+        self.assertNotIn("ground", cfg["surfaceRefinement"])
+        lost = {n["where"].split()[-1]: n["message"] for n in notes if not n["converted"]}
+        self.assertIn("not closed around locationInMesh", lost["ground"])
+
+    def test_zones_and_surfaces_inside_the_domain(self):
+        duct_case(self.d, layers=False)
+        write_stl_ascii(os.path.join(self.d, "constant", "triSurface", "rotor.stl"),
+                        [("r", box_tris([1.3, 0.3, 0.3], [1.7, 0.7, 0.7]))])
+        write_stl_ascii(os.path.join(self.d, "constant", "triSurface", "pin.stl"),
+                        [("p", box_tris([0.2, 0.1, 0.1], [0.3, 0.2, 0.2]))])
+        write_stl_ascii(os.path.join(self.d, "constant", "triSurface", "baffle.stl"),
+                        [("b", box_tris([0.5, 0.1, 0.1], [0.6, 0.2, 0.2]))])
+        p = os.path.join(self.d, "system", "snappyHexMeshDict")
+        with open(p) as f:
+            s = f.read()
+        s = s.replace("    duct.stl {", "    rotor.stl { type triSurfaceMesh; name rotor; }\n"
+                      "    pin.stl { type triSurfaceMesh; name pin; }\n"
+                      "    baffle.stl { type triSurfaceMesh; name baffle; }\n    duct.stl {")
+        s = s.replace("refinementSurfaces { ", "refinementSurfaces { rotor { level (1 1); faceZone rotor; cellZone"
+                      " rotor; cellZoneInside inside; } pin { level (2 2); } baffle { level (1 1); faceZone b; } ")
+        with open(p, "w") as f:
+            f.write(s)
+        cfg, notes, _ = self.convert(self.d)
+        self.assertEqual(cfg["regions"], [{"name": "rotor", "stl": "constant/triSurface/rotor.stl"}])
+        lost = {n["where"].split()[-1]: n["message"] for n in notes if not n["converted"]}
+        self.assertIn("a baffle", lost["baffle"])
+        self.assertIn("inside the domain surface duct", lost["pin"])
+        self.assertNotIn("pin", cfg["surfaceRefinement"])
+
+    def test_errors(self):
+        with self.assertRaisesRegex(ConfigError, "no system/snappyHexMeshDict"):
+            convert(self.d, lambda s: None)
+        duct_case(self.d)
+        os.remove(os.path.join(self.d, "system", "blockMeshDict"))
+        with self.assertRaisesRegex(ConfigError, "no system/blockMeshDict"):
+            convert(self.d, lambda s: None)
+        block_mesh(self.d, (-0.2, -0.2, -0.2), (2.2, 1.2, 1.2), (12, 7, 7))
+        os.rename(os.path.join(self.d, "constant", "triSurface", "duct.stl"),
+                  os.path.join(self.d, "constant", "triSurface", "duct2.stl"))
+        with self.assertRaisesRegex(ConfigError, r"snappyHexMeshDict:\d+ duct.stl: no file duct.stl in "
+                                                 r"constant/triSurface"):
+            convert(self.d, lambda s: None)
+        # an OpenFOAM dictionary that cannot be read: its file and line
+        with open(os.path.join(self.d, "system", "snappyHexMeshDict"), "a") as f:
+            f.write("\nx #calc \"1 + 2\";\n")
+        with self.assertRaisesRegex(ConfigError, r"snappyHexMeshDict:\d+: #calc is not supported"):
+            convert(self.d, lambda s: None)
+
+
+def run_cli(*args):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        rc = cli(list(args))
+    return rc, out.getvalue(), err.getvalue()
+
+
+class CLI(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def json_of(self, *args):
+        rc, out, err = run_cli(*args, "--json")
+        rep = json.loads(out)
+        self.assertEqual(rep["exitCode"], rc, err)
+        if jsonschema is not None:
+            jsonschema.validate(rep, report.REPORT_SCHEMA)
+        return rc, rep
+
+    def test_convert_and_mesh(self):
+        case = os.path.join(self.d, "case")
+        duct_case(case)
+        rc, rep = self.json_of("convert", "-case", case)
+        self.assertEqual(rc, 0)
+        self.assertEqual(rep["command"], "convert")
+        self.assertEqual(rep["status"], "warn")                 # the disc
+        self.assertEqual([w["code"] for w in rep["warnings"]], ["convert.notConverted"])
+        md = os.path.join(case, "meshDict.json")
+        self.assertEqual(rep["convert"]["file"], os.path.abspath(md))
+        with open(md) as f:
+            written = json.load(f)
+        self.assertEqual(written, rep["convert"]["meshDict"])
+        # not over an existing file without --force
+        rc, rep = self.json_of("convert", "-case", case)
+        self.assertEqual(rc, 1)
+        self.assertIn("exists", rep["errors"][0]["message"])
+        # mesh --snappy: the same mesh as meshing the meshDict convert writes, with the snappyHexMesh
+        # patch names
+        rc, rep = self.json_of("mesh", "-case", case, "--snappy", "--no-report")
+        self.assertEqual(rc, 0)
+        self.assertEqual([p["name"] for p in rep["mesh"]["patches"]], ["in", "duct_outlet", "duct_walls"])
+        self.assertEqual([p["type"] for p in rep["mesh"]["patches"]], ["patch", "patch", "wall"])
+        self.assertEqual(rep["quality"]["nNegVol"], 0)
+        self.assertEqual(rep["convert"]["meshDict"], written)
+        self.assertIn("convert.notConverted", [w["code"] for w in rep["warnings"]])
+        self.assertEqual(rep["layers"]["patches"]["duct_walls"]["coverage"]["full"] > 0.9, True)
+        mesh_files = ("points", "faces", "owner", "neighbour", "boundary")
+        before = {}
+        for fn in mesh_files:
+            with open(os.path.join(case, "constant", "polyMesh", fn), "rb") as f:
+                before[fn] = f.read()
+        rc2, out, err = run_cli("mesh", md, "--no-report")
+        self.assertEqual(rc2, 0, err)
+        for fn in mesh_files:
+            with open(os.path.join(case, "constant", "polyMesh", fn), "rb") as f:
+                self.assertEqual(f.read(), before[fn], fn)
+
+    def test_output_elsewhere(self):
+        case = os.path.join(self.d, "case")
+        body_case(case)
+        out = os.path.join(self.d, "other", "m.json")
+        rc, _, err = run_cli("convert", "-case", case, "-o", out)
+        self.assertEqual(rc, 0, err)
+        with open(out) as f:
+            cfg = json.load(f)
+        self.assertEqual(cfg["externalFlow"]["bodies"], ["../case/constant/triSurface/body.stl"])
+        self.assertEqual(cfg["case"], "../case")
+        rc, rep = self.json_of("validate", out)
+        self.assertEqual(rc, 0)
+
+    def test_usage(self):
+        rc, _, err = run_cli("convert")
+        self.assertEqual(rc, 1)
+        self.assertIn("give -case DIR", err)
+        rc, _, err = run_cli("mesh", "m.json", "--snappy", "-case", self.d)
+        self.assertEqual(rc, 1)
+        self.assertIn("--snappy meshes the snappyHexMesh case", err)
+        rc, rep = self.json_of("mesh", "-case", self.d, "--snappy")
+        self.assertEqual(rc, 1)
+        self.assertIn("no system/snappyHexMeshDict", rep["errors"][0]["message"])
+
+
+if __name__ == "__main__":
+    unittest.main()

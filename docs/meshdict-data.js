@@ -153,6 +153,29 @@ window.MESHDICT_SCHEMA = {
    "x-advanced": true,
    "x-doc": "md-basic"
   },
+  "patchGroups": {
+   "type": "object",
+   "description": "パッチ名 → グループ名のリスト。boundary の inGroups に書き、0/ の境界条件をグループ名でまとめて指定できる（wall タイプのパッチは書かなくても wall グループに入る）。v2.3.0 から",
+   "default": {},
+   "additionalProperties": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "pattern": "^[^\\s(){};]+$"
+    }
+   },
+   "x-group": "basic",
+   "x-advanced": true,
+   "x-doc": "md-basic"
+  },
+  "keepEmptyPatches": {
+   "type": "boolean",
+   "description": "面のないパッチも書く。false なら書かない（snappyHexMesh と同じ。0/ の境界条件にないパッチが残らない）。v2.3.0 から",
+   "default": true,
+   "x-group": "basic",
+   "x-advanced": true,
+   "x-doc": "md-basic"
+  },
   "padding": {
    "type": "integer",
    "description": "STL の外接箱の周りに足すベースセルの数",
@@ -1743,6 +1766,15 @@ window.MESHDICT_EXAMPLES = {
    "inlet": "in",
    "outlet": "out"
   },
+  "//patchGroups": "Patch name → list of group names, written in inGroups of the boundary, so that the boundary conditions in 0/ can name a group (patches of type wall are in the group wall anyway). Since v2.3.0. (to use it, copy the value of \"//patchGroups (example)\" here)",
+  "patchGroups": {},
+  "//patchGroups (example)": {
+   "walls": [
+    "solidWalls"
+   ]
+  },
+  "//keepEmptyPatches": "Write patches that have no faces too. false: they are not written (as snappyHexMesh does, so that no patch is left that the boundary conditions in 0/ do not name). Since v2.3.0.",
+  "keepEmptyPatches": true,
   "//padding": "Number of base cells to add around the STL bounding box",
   "padding": 1,
   "//surfaceRefinement": "Solid name → refinement level. Set default for all remaining solids.",
@@ -2226,6 +2258,15 @@ window.MESHDICT_EXAMPLES = {
    "inlet": "in",
    "outlet": "out"
   },
+  "//patchGroups": "パッチ名 → グループ名のリスト。boundary の inGroups に書き、0/ の境界条件をグループ名でまとめて指定できる（wall タイプのパッチは書かなくても wall グループに入る）。v2.3.0 から（使うときは「//patchGroups (例)」の値をここに写す）",
+  "patchGroups": {},
+  "//patchGroups (例)": {
+   "walls": [
+    "solidWalls"
+   ]
+  },
+  "//keepEmptyPatches": "面のないパッチも書く。false なら書かない（snappyHexMesh と同じ。0/ の境界条件にないパッチが残らない）。v2.3.0 から",
+  "keepEmptyPatches": true,
   "//padding": "STL の外接箱の周りに足すベースセルの数",
   "padding": 1,
   "//surfaceRefinement": "solid 名 → 細分化レベル。default で残りの solid の既定値",
