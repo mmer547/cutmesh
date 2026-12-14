@@ -237,6 +237,15 @@ class Polygons(unittest.TestCase):
             self.assertEqual(len(b["owner"]), len(a["owner"]))
             np.testing.assert_allclose(b["points"], a["points"], atol=1e-9)
 
+    def test_far_from_origin(self):
+        # the same U a long way off: split the same (the normal is not lost to cancellation)
+        P, faces = u_polygons(4)
+        v = "\n".join(f"v {x + 1e9!r} {y + 1e9!r} {z!r}" for x, y, z in P)
+        with tempfile.TemporaryDirectory() as d:
+            (_, T), = read_surface(write(d, "far.obj", v + "\n" + "\n".join(
+                "f " + " ".join(str(i + 1) for i in f) for f in faces)))
+        self.assertAlmostEqual(area(T), 2 * 7 + 16)
+
     def test_self_crossing(self):
         star = np.deg2rad(90 + 72 * np.array([0, 2, 4, 1, 3]))
         v = "\n".join(f"v {float(np.cos(a))!r} {float(np.sin(a))!r} 0" for a in star)

@@ -84,6 +84,9 @@ _TOKEN = re.compile(r'''
 ''', re.X | re.S)
 
 
+_WORD_REST = re.compile(r'[^\s;{}()\[\]"]*')
+
+
 class _Tok:
     __slots__ = ("kind", "text", "line", "glued")
 
@@ -100,14 +103,40 @@ def _tokens(text, path):
             raise FoamDictError(f"{path}:{line}: cannot read {text[pos:pos + 20]!r}")
         kind = m.lastgroup
         s = m.group()
+        if kind == "word" and _number(s) is None:
+            # div(phi,U), div((nuEff*dev2(T(grad(U))))): one word, as OpenFOAM reads it
+            w = m.end()
+            while text.startswith("(", w):
+                e = _paren_word(text, w)
+                if e is None:
+                    break
+                w = _WORD_REST.match(text, e).end()
+            s = text[m.start():w]
         if kind == "bc" and (len(s) < 4 or not s.endswith("*/")):
             raise FoamDictError(f"{path}:{line}: a /* comment is not closed")
         if kind not in ("ws", "lc", "bc"):
             out.append(_Tok(kind, s, line, m.start() == end))
-            end = m.end()
+            end = m.start() + len(s)
         line += s.count("\n")
-        pos = m.end()
+        pos = m.start() + len(s)
     return out
+
+
+def _paren_word(text, i):
+    """the end of the parentheses at text[i] that belong to the word before them (balanced, with
+    no space, ; { } " [ ] in them), as OpenFOAM reads a word; None if they are not (hex(0 1 ...)"""
+    depth = 0
+    for j in range(i, len(text)):
+        c = text[j]
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return j + 1
+        elif c.isspace() or c in ';{}"[]':
+            return None
+    return None
 
 
 def _number(s):

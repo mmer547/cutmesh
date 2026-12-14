@@ -145,6 +145,7 @@ def _fan(polys, P, path, where=None):
             continue
         ids = [i for i, p in enumerate(polys) if len(p) == m]
         Q = P[np.array([polys[i] for i in ids], np.int64)]            # (k, m, 3)
+        Q = Q - Q[:, :1]                              # from its first point: no cancellation far out
         nrm = np.cross(Q, np.roll(Q, -1, axis=1)).sum(axis=1)          # Newell normal (x 2)
         e = np.roll(Q, -1, axis=1) - Q
         turn = np.einsum("kmj,kj->km", np.cross(e, np.roll(e, -1, axis=1)), nrm)
@@ -173,6 +174,7 @@ def _ear_clip(Q):
     """triangles (local indices) of the polygon Q (m, 3) by ear clipping in the plane of its
     Newell normal; None if it cannot be split (it crosses itself)"""
     m = len(Q)
+    Q = Q - Q[0]                                      # from its first point: no cancellation far out
     nrm = np.cross(Q, np.roll(Q, -1, axis=0)).sum(axis=0)
     ln = np.linalg.norm(nrm)
     if ln == 0:                                       # no area: the fan (its triangles have none)

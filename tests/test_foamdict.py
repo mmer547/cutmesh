@@ -63,6 +63,16 @@ empty  ();
         self.assertEqual(d["c"], [1, 2, 3])
         self.assertEqual(d["e"], [[1, 2, 3]])
 
+    def test_words_with_parentheses(self):
+        # div(phi,U) is one word (keys of fvSchemes), but a ( after a space or a number starts a list
+        d = parse("div { default none; div(phi,U) Gauss linear; div(phi,h) Gauss upwind;"
+                  " div((nuEff*dev2(T(grad(U))))) Gauss linear; } g grad(U); f fn(a)b(c);"
+                  " h hex (0 1); k hex(0 1); n 2(1 1);")
+        self.assertEqual(list(d["div"]), ["default", "div(phi,U)", "div(phi,h)",
+                                          "div((nuEff*dev2(T(grad(U)))))"])
+        self.assertEqual((d["g"], d["f"]), ("grad(U)", "fn(a)b(c)"))
+        self.assertEqual((d["h"], d["k"], d["n"]), (["hex", [0, 1]], ["hex", [0, 1]], [1, 1]))
+
     def test_dictionaries(self):
         d = parse("""
 geometry
