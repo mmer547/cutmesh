@@ -209,6 +209,16 @@ class Directives(unittest.TestCase):
                 self.assertNotIn("s3cret", str(e.exception))
             finally:
                 del os.environ["CUTMESH_TEST_SECRET"]
+            # only files in the case: not ../, not an absolute path, not a link out of it
+            with tempfile.TemporaryDirectory() as out:
+                with open(os.path.join(out, "secrets"), "w") as f:
+                    f.write("secret proof;\n")
+                os.symlink(os.path.join(out, "secrets"), os.path.join(t, "system", "link"))
+                for inc in ("../../" + os.path.basename(out) + "/secrets", os.path.join(out, "secrets"), "link"):
+                    with open(p, "w") as f:
+                        f.write('#includeIfPresent "%s"\nx $secret;\n' % inc)
+                    with self.assertRaisesRegex(FoamDictError, "is outside the case"):
+                        read(p)
 
     def test_ignored(self):
         d = parse("#inputMode merge\na 1; b 2; c 3;\n#remove (a b)\n#includeFunc streamlines\nd 4;")

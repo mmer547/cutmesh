@@ -15,7 +15,8 @@ of them.  The common ways of writing are read:
     $name $../name $:a.b $/a/b ${name} $a.b     variables (copies of entries in scope)
     $name;                  a dictionary's entries merged into this one
     #include "file"         #includeIfPresent, #sinclude: files read in place ($FOAM_CASE is
-                            the case; no other variable of the environment is expanded)
+                            the case; no other variable of the environment is expanded); only
+                            files in the case (the folder above system/) are read
     #includeEtc "file"      not read (the OpenFOAM installation is not needed): kept in
                             FoamDict.etc of the top dictionary, for the caller to report
     #remove name            #inputMode, #includeFunc and #includeModel are ignored
@@ -307,6 +308,9 @@ class _Parser:
                 return i + 2
             f = _expand_env(f, self.case)
             p = f if os.path.isabs(f) else os.path.join(os.path.dirname(self.path), f)
+            if not _within(p, self.case):
+                raise self.err(t, f"{name} {f!r}: the file is outside the case {self.case}: not read (copy it "
+                                  "into the case)")
             if not os.path.isfile(p):
                 if name == "#include":
                     raise self.err(t, f"#include {f!r}: no file {p}")
@@ -351,6 +355,16 @@ def _top(d):
     while d.parent is not None:
         d = d.parent
     return d
+
+
+def _within(p, root):
+    """True if the file p (symbolic links followed) is in the folder root: a case's includes stay in it,
+    so that converting a case cannot copy values of other files into the meshDict or a message"""
+    real, root = os.path.realpath(p), os.path.realpath(root)
+    try:
+        return os.path.commonpath([real, root]) == root
+    except ValueError:                                # (another drive)
+        return False
 
 
 def _expand_env(f, case):
