@@ -163,6 +163,37 @@ class Convert(unittest.TestCase):
         self.assertNotIn("addLayers", cfg)
         self.assertEqual([n for n in notes if not n["converted"]], [])
 
+    def test_external_default_patch_only(self):
+        # boundary (): every side of the box is defaultPatch, with its name and type
+        body_case(self.d)
+        block_mesh(self.d, (0, 0, 0), (2, 1, 1), (10, 5, 5), "boundary ();\ndefaultPatch { name outer; type wall; }\n")
+        cfg, _, _ = self.convert(self.d)
+        self.assertEqual(cfg["externalFlow"]["names"], {s: "outer" for s in
+                                                        ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")})
+        self.assertEqual(cfg["patchTypes"], {"outer": "wall"})
+
+    def test_region_key_matching_several_geometries(self):
+        # a regular-expression key of refinementRegions: every geometry it matches (and no later key)
+        duct_case(self.d, layers=False)
+        p = os.path.join(self.d, "system", "snappyHexMeshDict")
+        with open(p) as f:
+            text = f.read()
+        text = text.replace("disc { type searchableDisk; origin (0 0 0); normal (0 0 1); radius 0.1; }",
+                            "box2 { type searchableBox; min (1.2 0.2 0.2); max (1.4 0.4 0.4); }\n"
+                            "    box3 { type searchableBox; min (0.1 0.1 0.1); max (0.2 0.2 0.2); }")
+        text = text.replace("box1 { mode inside; levels ((1e15 2)); }",
+                            '"box.*" { mode inside; levels ((1e15 2)); } box3 { mode inside; levels ((1e15 1)); }')
+        text = text.replace("disc { mode inside; levels ((1 1)); }", "")
+        with open(p, "w") as f:
+            f.write(text)
+        cfg, notes, _ = self.convert(self.d)
+        boxes = [r for r in cfg["refinementRegions"] if "box" in r]
+        self.assertEqual(boxes, [
+            {"box": {"min": [0.3, 0.3, 0.3], "max": [0.7, 0.7, 0.7]}, "level": 2},
+            {"box": {"min": [1.2, 0.2, 0.2], "max": [1.4, 0.4, 0.4]}, "level": 2},
+            {"box": {"min": [0.1, 0.1, 0.1], "max": [0.2, 0.2, 0.2]}, "level": 1}])
+        self.assertEqual([n for n in notes if not n["converted"]], [])
+
     def test_surface_not_closed_around_the_point(self):
         # an open sheet across the box (terrain) and the body: the sheet is left out, with a warning
         body_case(self.d)

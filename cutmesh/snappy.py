@@ -180,11 +180,13 @@ def _block_mesh(case, notes):
                     if np.all(np.abs(Q[:, ax] - val) <= tol):
                         names[a + side] = nm
         types[nm] = typ
-    if names and len(names) < 6:                      # the other faces: defaultPatch
+    named = bool(names)
+    if len(names) < 6:                                # the other faces (all, with boundary ()): defaultPatch
         dp = d.get("defaultPatch") if isinstance(d.get("defaultPatch"), dict) else {}
         nm, typ = str(dp.get("name", "defaultFaces")), str(dp.get("type", "empty"))
         if typ == "empty":
-            notes.note(f"{rel} defaultPatch", f"{nm} is of type empty in blockMesh (a 2D case): type patch here")
+            if dp or named:                           # (not for the default of a box no face of which is named)
+                notes.note(f"{rel} defaultPatch", f"{nm} is of type empty in blockMesh (a 2D case): type patch here")
             typ = "patch"
         for a in "xyz":
             for side in ("min", "max"):
@@ -476,15 +478,13 @@ def convert(case, log=print):
     rr = cmc.get("refinementRegions") or {}
     out_r, out_d = [], []
     boundary_patches = {n: list(_patches(n, geo[n]).values()) for n in boundary}
-    for name, r in rr.items():
-        where = _where(rr, name, SNAPPY)
-        g = geo.get(name)
-        if g is None:
-            matches = [n for n in geo if rr.lookup(n) is r]
-            if not matches:
-                N.lost(where, "no geometry of this name")
-                continue
-            g, name = geo[matches[0]], matches[0]
+    for key, r in rr.items():
+        where = _where(rr, key, SNAPPY)
+        # the geometries of this entry: its name, or those a regular expression key matches (and no later key)
+        matches = [key] if key in geo else [n for n in geo if rr.lookup(n) is r]
+        if not matches:
+            N.lost(where, "no geometry of this name")
+            continue
         if not isinstance(r, dict):
             continue
         mode = str(r.get("mode", "inside"))
@@ -495,25 +495,28 @@ def convert(case, log=print):
         for k in ("levelIncrement", "gapLevel", "gapMode", "cellZone"):
             if k in r:
                 N.lost(where, f"{k} is not converted")
-        if g["kind"] == "stl":
-            shape = {"stl": g["file"]}
-        elif g["kind"] == "shape":
-            shape = g["shape"]
-        else:
-            N.lost(where, f"a {g.get('type')} is not converted (box, cylinder, sphere, cone and surface files are)")
+        if mode not in ("inside", "outside", "distance"):
+            N.lost(where, f"mode {mode} is not converted")
             continue
-        if mode in ("inside", "outside"):
-            lv = max(int(x[1]) for x in levels)
-            out_r.append({**shape, "level": lv, **({"mode": "outside"} if mode == "outside" else {})})
-        elif mode == "distance":
-            if name in boundary_patches:
+        for name in matches:
+            g = geo[name]
+            if g["kind"] == "stl":
+                shape = {"stl": g["file"]}
+            elif g["kind"] == "shape":
+                shape = g["shape"]
+            else:
+                N.lost(where, f"{name}: a {g.get('type')} is not converted "
+                       "(box, cylinder, sphere, cone and surface files are)")
+                continue
+            if mode in ("inside", "outside"):
+                lv = max(int(x[1]) for x in levels)
+                out_r.append({**shape, "level": lv, **({"mode": "outside"} if mode == "outside" else {})})
+            elif name in boundary_patches:
                 out_d.append({"patches": boundary_patches[name],
                               "levels": [[float(x[0]), int(x[1])] for x in levels]})
             else:
                 for dist, lv in levels:
                     out_r.append({**shape, "level": int(lv), "mode": "distance", "distance": float(dist)})
-        else:
-            N.lost(where, f"mode {mode} is not converted")
     if out_r:
         cfg["refinementRegions"] = out_r
     if out_d:
