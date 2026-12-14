@@ -105,7 +105,7 @@ def _block_mesh(case, notes):
             break
     else:
         raise ConfigError(f"{case}: no system/blockMeshDict (cutmesh takes the base cell size and the box from it)")
-    d = foamdict.read(p)
+    d = foamdict.read(p, case)                  # (constant/polyMesh/blockMeshDict is a level deeper)
     scale = d.get("convertToMeters", d.get("scale", 1))
     scale = _num(scale, f"{rel}: scale")
     V, raw, i = [], d.get("vertices"), 0
@@ -380,7 +380,7 @@ def convert(case, log=print):
     p = os.path.join(case, SNAPPY)
     if not os.path.isfile(p):
         raise ConfigError(f"{case}: no {SNAPPY}")
-    sd = foamdict.read(p)
+    sd = foamdict.read(p, case)
     N = _Notes(log)
     bm = _block_mesh(case, N)
     geo = _geometry(case, sd, N)

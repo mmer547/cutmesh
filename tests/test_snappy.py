@@ -349,6 +349,21 @@ defaultPatch { name sides; type wall; inGroups (farfield); }
         finally:
             os.chdir(cwd)
 
+    def test_legacy_block_mesh_dict_includes(self):
+        # constant/polyMesh/blockMeshDict, with an include from system/: in the case, read
+        duct_case(self.d, layers=False)
+        os.makedirs(os.path.join(self.d, "constant", "polyMesh"))
+        src = os.path.join(self.d, "system", "blockMeshDict")
+        with open(src) as f:
+            text = f.read()
+        os.remove(src)
+        with open(os.path.join(self.d, "system", "nx"), "w") as f:
+            f.write("nx 12;\n")
+        with open(os.path.join(self.d, "constant", "polyMesh", "blockMeshDict"), "w") as f:
+            f.write(text.replace("nx 12;\n", '#include "../../system/nx"\n'))
+        cfg, notes, _ = self.convert(self.d)
+        self.assertAlmostEqual(cfg["baseCellSize"], 0.2)
+
     def test_single_region_name_false(self):
         # singleRegionName false: surface_region also for a surface of one region
         body_case(self.d)

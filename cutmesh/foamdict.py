@@ -156,7 +156,8 @@ class _Parser:
     def __init__(self, path, case=None):
         self.path = path
         # $FOAM_CASE: the folder above system/ or constant/ of the first file, also in the files it includes
-        self.case = case if case is not None else os.path.dirname(os.path.dirname(os.path.abspath(path)))
+        self.case = (os.path.abspath(case) if case is not None
+                     else os.path.dirname(os.path.dirname(os.path.abspath(path))))
 
     def err(self, tok, msg):
         line = tok.line if tok is not None else "end"
@@ -409,14 +410,15 @@ def _walk(d, parts):
     return d
 
 
-def parse(text, path="<string>"):
-    """the dictionary of text (path: for #include and the error messages)"""
-    return _Parser(path).parse_file(text, FoamDict())
+def parse(text, path="<string>", case=None):
+    """the dictionary of text (path: for #include and the error messages; case: the case folder, which
+    the includes stay in and $FOAM_CASE names, by default the folder above the one of path)"""
+    return _Parser(path, case).parse_file(text, FoamDict())
 
 
-def read(path):
+def read(path, case=None):
     """the dictionary of an OpenFOAM dictionary file (FoamDictError if it cannot be read)"""
     if not os.path.isfile(path):
         raise FoamDictError(f"{path}: no such file")
     with open(path, encoding="utf-8", errors="replace") as f:
-        return parse(f.read(), path)
+        return parse(f.read(), path, case)
