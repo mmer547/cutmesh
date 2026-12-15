@@ -180,8 +180,12 @@ class FloodSign:
         if s_leaf < 0:
             raise STLError(f"{what} {seed.tolist()} is outside the bounding box of the surface")
         if not free[s_leaf]:
-            raise STLError(f"{what} {seed.tolist()} is closer to the surface than a cell of the fill"
-                           f" ({oc.leaf_sizes()[s_leaf]:g}): move it farther into the fluid")
+            # near the surface: the nearest free leaf joined to the point without a crossing
+            s_leaf = self._free_near(seed, free, c)
+            if s_leaf < 0:
+                raise STLError(f"{what} {seed.tolist()} is closer to the surface than a cell of the fill, and no"
+                               f" cell nearby is joined to it without crossing the surface: move it farther into"
+                               " the fluid")
         sc = comp[s_leaf]
         if sc in out_comp:
             order, pred = breadth_first_order(G, s_leaf, directed=False, return_predecessors=True)
@@ -219,6 +223,17 @@ class FloodSign:
             f" {len(pockets)} pockets " + ("outside (only the region of the point is fluid)" if self.exclusive
                                            else "labelled by crossings"))
         self.ijk, self.lev = oc.ijk, oc.lev
+
+    def _free_near(self, p, free, c, k=64):
+        """the free leaf nearest to p (of the k nearest) joined to it by a segment without a
+        crossing, -1 if none"""
+        from scipy.spatial import cKDTree
+        fi = np.nonzero(free)[0]
+        _, nn = cKDTree(c[fi]).query(p, k=min(k, len(fi)))
+        cand = fi[np.atleast_1d(nn)]
+        _, bad, zero = self._crossings(np.repeat(p[None], len(cand), 0), c[cand])
+        ok = np.nonzero(zero & ~bad)[0]
+        return int(cand[ok[0]]) if len(ok) else -1
 
     def _mark_holes(self, lab, ea, eb, et, tri_level, c):
         """NEAR_HOLE: the blocked leaves from which a way out (up to STEPS leaves long) may

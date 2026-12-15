@@ -14,3 +14,7 @@ cutmesh/_core*.so
 # local instruction files of coding agents: not committed (AGENTS.md is the guide for agents
 # that use cutmesh, committed since v2.0.0)
 CLAUDE.md
+# examples/scooter: made by make_case.py, and the mesh cutmesh writes there
+examples/scooter/system/
+examples/scooter/constant/
+examples/scooter/cutmesh_*

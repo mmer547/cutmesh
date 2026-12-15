@@ -12,7 +12,8 @@ What is read, and what it becomes:
                               OBJ, VTK, also .gz), searchableBox, searchableCylinder,
                               searchableSphere, searchableCone
     locationInMesh            inside a closed surface: that surface is the domain; outside them
-                              all: externalFlow (the box with the surfaces taken out, seed there)
+                              all: externalFlow (the box with the surfaces taken out, seed there;
+                              with a surface that is not closed, method fill)
     refinementSurfaces        level (min max): surfaceRefinement min, featureRefinement max
                               (where max > min); regions, patchInfo type (patchTypes) and inGroups
                               (patchGroups), gapLevel (autoGapRefinement); a cellZone of a closed
