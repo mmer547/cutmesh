@@ -247,7 +247,7 @@ POCKET_RATIO = 0.01
 
 def wall_pockets(owner, neighbour, V, C, patches, ratio=POCKET_RATIO):
     """groups of small cells against a wall that the rest of the mesh reaches through one cell
-    only (#111): pressure in them is held by little more than that one face, and solvers can
+    only (v2.4.1, #111): pressure in them is held by little more than that one face, and solvers can
     give extreme values there.  A cell is small when its volume is below ratio x that of its
     largest neighbour; a group is the small cells joined by their internal faces; it is a
     pocket when all its other internal faces go to one cell and it has faces on wall patches

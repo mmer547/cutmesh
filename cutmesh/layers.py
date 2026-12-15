@@ -582,7 +582,7 @@ RATIO_OVER = (10, 100, 1000)
 
 def _ratio_stats(r, at):
     """median, 95th percentile and largest of the thickness ratios r, where the largest is,
-    and the faces over 10, 100 and 1000 (over, #111)"""
+    and the faces over 10, 100 and 1000 (over, v2.4.1, #111)"""
     if not len(r):
         return None
     i = int(np.argmax(r))
@@ -600,7 +600,7 @@ def layer_report(stats, geom=None):
     thickness of the cell outside the layers over that of the outermost layer cell, both as
     twice the distance of their centre from the face along its normal (1 to expansionRatio is
     a smooth transition).  With the cell volumes (a sixth item of geom), thicknessRatio.worst
-    lists the faces of the largest ratios (#111): the ratio, where, the patch, the cells
+    lists the faces of the largest ratios (v2.4.1, #111): the ratio, where, the patch, the cells
     (outside, outermost layer), their thicknesses and volume ratio (layer over outside)."""
     def frac(c):
         n = max(c["wallPoints"], 1)

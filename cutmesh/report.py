@@ -348,7 +348,7 @@ _RATIO = {"type": ["object", "null"], "description": "at each layer face, the th
           " patch) the 10 faces of the largest ratios (worst: the ratio, where, the patch, the cells outside and"
           " of the outermost layer, their thicknesses and the volume of the layer cell over the outside one; a"
           " large ratio is a jump from the layers to the cells outside, also where layers taper off; over and"
-          " worst since #111); not with -noCheck",
+          " worst since v2.4.1); not with -noCheck",
           "properties": {"faces": {"type": "integer"}, "median": {"type": "number"}, "p95": {"type": "number"},
                          "max": {"type": "number"}, "maxAt": {"type": "array", "items": {"type": "number"}},
                          "over": {"type": "object", "additionalProperties": {"type": "integer"}},
@@ -410,7 +410,7 @@ REPORT_SCHEMA = {
             "boundaryDistance": {"type": "object"},
             "wallPockets": {"type": "object", "description": "groups of cells below ratio x the volume of their"
                             " largest neighbour, against a wall, that only one cell (joinedTo) joins to the rest"
-                            " of the mesh, before the layers (#111): their number and up to 10, the smallest"
+                            " of the mesh, before the layers (since v2.4.1): their number and up to 10, the smallest"
                             " volumeRatio (of the group over joinedTo) first; the cell numbers are those of the"
                             " written mesh", "properties": {
                 "count": {"type": "integer"}, "ratio": {"type": "number"},

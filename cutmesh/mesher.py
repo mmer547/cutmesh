@@ -4529,7 +4529,7 @@ def generate(cfg, log=print):
 
 def wall_pocket_check(points, faces, owner, neighbour, patches, geom=None, log=print):
     """the pockets of small cells at walls joined to the fluid through one cell only
-    (quality.wall_pockets, #111) of the mesh before the layers: logged (a warning when there
+    (quality.wall_pockets, v2.4.1, #111) of the mesh before the layers: logged (a warning when there
     are any) and returned for the report's checks.wallPockets: {count, ratio, items (up to
     10, the smallest volume ratio first)}.  geom: the leak check's face and cell geometry of
     this mesh, if there is one"""
