@@ -367,6 +367,9 @@ def validate_config(cfg, log=None, layer_keys=None):
             if not _is_comment(k) and isinstance(v, str) and not FOAM_WORD.fullmatch(v):
                 c.err(f"externalFlow.names.{k} must be a patch name (a word: no spaces, quotes, /, ;, braces or "
                       f"brackets, $ or #), got {v!r}")
+    ip = cfg.get("insidePoint")
+    if ip is not None and c.vec3(ip, "insidePoint") and ext is not None:
+        c.err("insidePoint is for a domain STL; externalFlow keeps the fluid of externalFlow.seed")
     if "baseCellSize" in cfg:
         c.num(cfg["baseCellSize"], "baseCellSize", lo=0, lo_open=True)
     if not isinstance(cfg.get("case", "."), str):

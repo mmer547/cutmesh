@@ -247,9 +247,8 @@ def check_case(case, cfg=None, log=print):
                 problems.append("the mesh breaks meshQuality")
         from .diagnose import through_wall, wall_ends
         from .mesher import write_leak_lines
-        from .external import domain_solids
-        from .geometry import Surface
-        dom = Surface(domain_solids(cfg)[0], log=log, what="domain STL")
+        from .mesher import domain_surface
+        dom = domain_surface(cfg, log)
         st = {}
         n, X, S = through_wall(dom, m["points"], m["faces"], m["owner"], m["neighbour"],
                                ends=wall_ends(dom, cfg["featureAngle"]), stats=st, segments=True)

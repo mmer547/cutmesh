@@ -37,6 +37,7 @@ DEFAULTS = {
     "fillThinGaps": 2,          # passes splitting cells with fluid inside but no fluid corner (Cartesian base; 0 = off)
     "checkLeaks": True,         # check the final mesh for fluid joined through a solid wall
     "strictInput": False,       # stop on open / non-manifold STL edges instead of warning
+    "insidePoint": None,        # a point in the fluid of an STL not closed: the sides by a flood fill from it (v2.4.0)
     "volumeCheckTolerance": 0.05,  # warn when the mesh volume differs more from the STL's
     "minRegionVolume": 1e-3,    # remove fluid regions cut off from the rest below this volume fraction
     "fillThinWalls": 3,         # passes splitting cells with solid inside but no solid corner (Cartesian base; 0 = off)
@@ -2436,17 +2437,45 @@ def _all_zero_leaves(dom, cls, neg, vptr, pts, fverts):
     return allz, ~dom.inside(cen)
 
 
+def domain_surface(cfg, log=print):
+    """the domain STL (or externalFlow) as a Surface, with the sides of insidePoint"""
+    from .external import domain_solids
+    dom = Surface(domain_solids(cfg)[0], log=log, what="domain STL", open_ok=cfg.get("insidePoint") is not None)
+    set_inside_point(cfg, dom, log)
+    return dom
+
+
+def set_inside_point(cfg, dom, log=print, region_level=None):
+    """with insidePoint (a surface that is not closed): the sides of dom by a fill from it,
+    down to the cells of each solid's surface level (flood.py).  A fill that leaves the
+    surface stops (OpenSurfaceLeak), its path written to the case (cfg["_case"])."""
+    ip = cfg.get("insidePoint")
+    if ip is None:
+        return
+    if region_level is None:
+        sref = cfg["surfaceRefinement"]
+        region_level = np.array([int(sref.get(n, int(sref.get("default", 0)))) for n in dom.names])
+    from .flood import FloodSign, OpenSurfaceLeak, write_path
+    try:
+        dom.set_flood(FloodSign(dom, ip, float(cfg["baseCellSize"]), np.asarray(region_level)[dom.region], log=log))
+    except OpenSurfaceLeak as e:
+        if cfg.get("_case"):
+            e.file = write_path(cfg["_case"], e.path, log)
+        raise
+
+
 def read_input(cfg, log=print):
     """the input checked and read: the meshDict validated, the domain STL read and repaired, the
     names checked, the zones built, the refinement levels and a lower bound of the cell count
     (stops with ConfigError / STLError where generate would; `cutmesh validate`)"""
     validate_config(cfg, log)
     solids, dom_types = domain_solids(cfg, log)
-    dom = Surface(solids, log=log, what="domain STL")
+    ip = cfg.get("insidePoint")
+    dom = Surface(solids, log=log, what="domain STL", open_ok=ip is not None)
     del solids
     check_names(cfg, dom.names, log)
     rp = dom.repair
-    if cfg["strictInput"] and (rp["openEdges"] or rp["nonManifoldEdges"]):
+    if cfg["strictInput"] and ((rp["openEdges"] and ip is None) or rp["nonManifoldEdges"]):
         raise STLError(f"strictInput: the domain STL has {rp['openEdges']} open and "
                          f"{rp['nonManifoldEdges']} non-manifold edges (see the log)")
     zones = build_zones(cfg, log)
@@ -2468,6 +2497,7 @@ def read_input(cfg, log=print):
                    + ([_auto_gap_spec(cfg, sref)[1]] if cfg.get("autoGapRefinement") else [])
                    + [lv for _, lv in regions]))
     hmin = h0 / 2 ** Lmax
+    set_inside_point(cfg, dom, log, region_level)
     for g, _ in regions:
         if isinstance(getattr(g, "g", None), SurfaceZone):
             g.g.s.build_search(2 * hmin)        # (the cell estimate below measures distances)
@@ -4146,7 +4176,10 @@ def generate(cfg, log=print):
     # the wrong inside) or fluid lost to features thinner than the cells
     vmesh = float(np.einsum("ij,ij->", bC, bS)) / 3.0
     vstl = abs(dom.repair["volume"])
-    if dom.repair["inconsistentEdges"] or vstl <= 0:
+    if cfg.get("insidePoint") is not None and dom.repair["openEdges"]:
+        log(f"volume check: skipped (the STL is not closed); mesh volume {vmesh:.6g}")
+        checks["volume"] = {"mesh": vmesh, "stl": None, "difference": None}
+    elif dom.repair["inconsistentEdges"] or vstl <= 0:
         log(f"volume check: skipped (STL orientation inconsistent); mesh volume {vmesh:.6g}")
         checks["volume"] = {"mesh": vmesh, "stl": None, "difference": None}
     else:
@@ -4345,6 +4378,7 @@ def _run(config_path, case_dir, log, check, ctx, layers_only=False):
     cfg = load_config(config_path)
     case_dir = case_dir or _rel(cfg, cfg.get("case", "."))
     ctx["case"] = case_dir
+    cfg["_case"] = case_dir          # (where read_input writes the path of an insidePoint leak)
     if os.path.exists(case_dir) and not os.path.isdir(case_dir):
         raise ConfigError(f"the case must be a directory, but {case_dir} is a file")
     if cfg.get("decompose"):

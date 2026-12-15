@@ -128,6 +128,7 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <tr><th>キー</th><th>意味</th><th>既定値</th></tr>
   <tr><td><code>domain</code></td><td>流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。ASCII・バイナリどちらも可。Wavefront OBJ（<code>.obj</code>。グループ <code>g</code>・<code>o</code> が solid）、レガシー VTK のポリデータ（<code>.vtk</code>。セルの配列 <code>region</code> の値 <i>n</i> が solid <code>region<i>n</i></code>、配列がなければ 1 つの solid <code>walls</code>）、gzip で圧縮したファイル（<code>.stl.gz</code> など）も読む（多角形の面は三角形に分ける。自分と交差する多角形はエラー）。STL を指すほかのキー（<code>externalFlow.bodies</code>・<code>refinementRegions</code>・<code>rotatingZones</code>・<code>regions</code>）も同じ。v2.3.0 から</td><td><code>domain</code> か <code>externalFlow</code> のどちらかが必須</td></tr>
   <tr><td><code>externalFlow</code></td><td>外部流れの領域：外側の箱から物体を除いた領域（<a href="#md-external">外部流れ</a>）。<code>domain</code> の代わりに与える。v1.2.0 から</td><td>なし</td></tr>
+  <tr><td><code>insidePoint</code></td><td><code>domain</code> の STL が閉じていない（穴や面の間の隙間がある）ときの流体の中の点 [m]。この点から STL を越えずに流体を塗って内外を決める。塗りには専用の八分木を使い、各 solid の <code>surfaceRefinement</code> のレベルのセルまで細かくする。そのセルの約 1.5 倍より小さい穴は閉じたものとして扱い（切断は穴の上を通り、穴の隣の頂点は穴の縁に移る）、それより大きい穴からは塗りが面の外へ出る。そのときはエラー <code>insidePoint.leak</code>（終了コード 1）で止まる。<code>at</code> が穴の近くの点で、点から面の外までの経路を <code>CASE/cutmesh_hole_path.vtk</code>（<code>file</code>。STL と一緒に ParaView で開く）に書く。その穴を閉じるか、その solid を細分化する。開いた辺は警告にせず、体積チェックは省く。閉じた STL では、なしのときと同じメッシュになる。<code>externalFlow</code> とは併用しない（その <code>seed</code> が流体を選ぶ）。v2.4.0 から</td><td>なし（STL は閉じているものとして光線の交差の偶奇で内外を決める）</td></tr>
   <tr><td><code>baseCellSize</code></td><td>レベル 0 のセルの辺長 [m]。レベル L のセルは <code>baseCellSize / 2^L</code></td><td>必須</td></tr>
   <tr><td><code>case</code></td><td>出力先のケースディレクトリ</td><td><code>.</code></td></tr>
   <tr><td><code>patchTypes</code></td><td>パッチ名 → タイプ（<code>wall</code>, <code>patch</code> など）</td><td>すべて <code>wall</code></td></tr>
@@ -665,7 +666,7 @@ python benchmark/run_bench.py benchmark/suites/synthetic.json [オプション]<
 
 <h2 id="limits">既知の制約</h2>
 <ul>
-  <li>STL は水密（閉じた・向きの揃った）である必要がある。開いた辺・自己交差は直さない（開いた辺は警告、自己交差は体積チェックの警告で分かることが多い）。</li>
+  <li>STL は水密（閉じた・向きの揃った）である必要がある。ただし <code>insidePoint</code> を与えれば、面のレベルのセルの約 1.5 倍より小さい穴は閉じたものとして扱う（v2.4.0 から）。自己交差は直さない（<code>insidePoint</code> なしの開いた辺は警告、自己交差は体積チェックの警告で分かることが多い）。</li>
   <li>セルより薄い形状（薄翼・バッフル板）は、その厚さ程度まで細分化が必要。</li>
   <li>二重面（同じ位置に向きの逆な三角形の対）で表した厚さゼロの仕切板は、STL の修復で取り除かれる（ログに <code>zero-thickness membranes</code> と出る。パッチにならず、両側の流体はつながる）。板は厚さを持たせて STL に入れる。厚さゼロのバッフルを別の入力として扱うことは、計画（<a href="https://github.com/mmer547/cutmesh/issues/68">#68</a>）の改修アイデアにあり、版はまだ決まっていない（<a href="https://github.com/mmer547/cutmesh/issues/83">#83</a>）。</li>
   <li><code>fillThinGaps</code>・<code>fillThinWalls</code>・<code>thinCutCells</code> は直交格子のベースだけで働く。円筒ベースで指定すると警告を出して使わない（狭い隙間や薄い壁は <code>surfaceRefinement</code> や <code>gapRefinement</code> で細かくする。<a href="https://github.com/mmer547/cutmesh/issues/84">#84</a>）。同軸の環状の隙間と薄い円筒の壁で測ると、円筒ベースは、その場のセル寸法 h に対して隙間が h より狭いと閉じることがあり（体積の警告が出る）、厚さ h/4 の壁は越えてつながる（リーク検査が警告する）。表面を 1 段細かくして隙間 0.6 h・壁 0.5 h 以上にすると、測った全部の組み合わせで隙間が開き、つながりもなかった。</li>

@@ -105,6 +105,23 @@
    "x-group": "basic",
    "x-doc": "md-external"
   },
+  "insidePoint": {
+   "type": [
+    "array",
+    "null"
+   ],
+   "description": "A point in the fluid, for a domain STL that is not closed (holes or gaps): the fluid is filled from it without crossing the STL to tell inside from outside. A hole smaller than about 1.5 cells of the surface's refinement level is taken as closed; through a larger one the fill leaves the surface, and meshing stops with the path written to CASE/cutmesh_hole_path.vtk. null (default): the STL is taken as closed and the sides go by the parity of ray crossings (since v2.4.0).",
+   "default": null,
+   "items": {
+    "type": "number"
+   },
+   "minItems": 3,
+   "maxItems": 3,
+   "x-group": "basic",
+   "x-widget": "vec3",
+   "x-unit": "m",
+   "x-doc": "md-basic"
+  },
   "baseCellSize": {
    "type": "number",
    "description": "Level 0 cell edge length. The size at level L is baseCellSize / 2^L.",

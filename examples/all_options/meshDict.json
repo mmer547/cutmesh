@@ -10,6 +10,8 @@
     "names": {"xmin": "inlet", "xmax": "outlet", "ymin": "sides", "ymax": "sides", "zmin": "ground", "zmax": "top"},
     "seed": [-0.9, 0.0, 0.5]
   },
+  "//insidePoint": "domain の STL が閉じていない（穴や隙間がある）ときの流体の中の点。この点から STL を越えずに流体を塗って内外を決める。穴が面の細分化レベルのセルの約 1.5 倍より小さければ塞いだものとして扱い、それより大きければ流体が外へ抜ける経路を CASE/cutmesh_hole_path.vtk に書いて止める。null（既定）なら STL は閉じているものとして光線の交差の偶奇で決める（v2.4.0 から）",
+  "insidePoint": null,
   "//baseCellSize": "レベル 0 のセルの辺長。レベル L のセルは baseCellSize / 2^L",
   "baseCellSize": 0.02,
   "//case": "出力先のケースディレクトリ",

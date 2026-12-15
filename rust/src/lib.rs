@@ -421,6 +421,56 @@ struct TriMesh {
     pert: V3,
     tol: f64,
     yz: YzGrid,
+    /// the sides by a flood fill from a point (cutmesh/flood.py), once set_flood is called
+    flood: std::sync::OnceLock<Flood>,
+}
+
+/// FloodSign of cutmesh/flood.py: the leaves of its octree by level and key, and their
+/// states (0 blocked: near the surface, 1 inside, 2 outside)
+struct Flood {
+    o: V3,
+    hk: f64,
+    n: [i64; 3],
+    k: u32,
+    maps: Vec<cut::FxMap<i64, u32>>,
+    lev: Vec<u8>,
+    state: Vec<u8>,
+}
+
+const FLOOD_STEPS: usize = 4;
+const FLOOD_DEGENERATE: f64 = 1e-7;
+const FLOOD_ON_SURFACE: f64 = 1e-8;
+
+impl Flood {
+    /// the leaf holding p (FloodSign.locate)
+    fn locate(&self, p: V3) -> Option<u32> {
+        let kk = self.k;
+        let mut q = [0i64; 3];
+        for a in 0..3 {
+            let f = ((p[a] - self.o[a]) / self.hk).floor();
+            let nk = (self.n[a] << kk) as f64;
+            if !(f >= 0.0 && f < nk) {
+                return None;
+            }
+            q[a] = f as i64;
+        }
+        for c in (0..=kk).rev() {
+            let s = kk - c;
+            let (q0, q1, q2) = (q[0] >> s, q[1] >> s, q[2] >> s);
+            let key = (q0 * (self.n[1] << c) + q1) * (self.n[2] << c) + q2;
+            if let Some(&i) = self.maps[c as usize].get(&key) {
+                return Some(i);
+            }
+        }
+        None
+    }
+
+    fn state_at(&self, p: V3) -> u8 {
+        match self.locate(p) {
+            Some(i) => self.state[i as usize],
+            None => 2,
+        }
+    }
 }
 
 /// the BVH's leaves by their (y, z) boxes on a grid: the leaves a +x ray from q can
@@ -639,6 +689,85 @@ impl TriMesh {
     }
 
     fn inside_one(&self, p: V3) -> bool {
+        if let Some(f) = self.flood.get() {
+            return self.flood_inside(f, p);
+        }
+        self.parity_inside(p)
+    }
+
+    /// FloodSign.inside of one point: the label of its leaf, or (near the surface) of a free
+    /// leaf a few cells away, flipped by the crossings on the way
+    fn flood_inside(&self, f: &Flood, p: V3) -> bool {
+        let leaf = match f.locate(p) {
+            Some(i) => i as usize,
+            None => return false,
+        };
+        match f.state[leaf] {
+            1 => return true,
+            2 => return false,
+            _ => {}
+        }
+        // moved as the parity moves it; a point on the surface takes the parity's side
+        // (FloodSign.inside)
+        let q = [p[0] + self.pert[0], p[1] + self.pert[1], p[2] + self.pert[2]];
+        let (_, cp, _) = self.closest_one(q);
+        let u = sub(q, cp);
+        let nu = (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt();
+        let s = f.hk * (1u64 << (f.k - f.lev[leaf] as u32)) as f64;
+        if nu <= FLOOD_ON_SURFACE * s {
+            return self.parity_inside(p);
+        }
+        let nn = nu.max(1e-300);
+        let u = [u[0] / nn, u[1] / nn, u[2] / nn];
+        let dirs: [V3; 7] = [u, [1.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, -1.0, 0.0],
+                             [0.0, 0.0, 1.0], [0.0, 0.0, -1.0]];
+        for d in dirs.iter() {
+            for k in 1..=FLOOD_STEPS {
+                let ks = k as f64 * s;
+                let r = [q[0] + d[0] * ks, q[1] + d[1] * ks, q[2] + d[2] * ks];
+                let st = f.state_at(r);
+                if st == 0 {
+                    continue;
+                }
+                if let Some(par) = self.crossing_parity(q, r) {
+                    return (st == 1) != par;
+                }
+            }
+        }
+        self.parity_inside(p)
+    }
+
+    /// odd number of crossings of the segment a -> b; None if it passes through an edge or
+    /// a corner of a triangle (FloodSign._crossings)
+    fn crossing_parity(&self, a: V3, b: V3) -> Option<bool> {
+        let d = sub(b, a);
+        let mut par = false;
+        let mut bad = false;
+        self.visit_segment_hits(a, d, |t, i| {
+            par = !par;
+            let [t0, t1, t2] = self.t[i as usize];
+            let x = [a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]];
+            let v0 = sub(t1, t0);
+            let v1 = sub(t2, t0);
+            let w = sub(x, t0);
+            let d00 = dot(v0, v0);
+            let d01 = dot(v0, v1);
+            let d11 = dot(v1, v1);
+            let d20 = dot(w, v0);
+            let d21 = dot(w, v1);
+            let den = d00 * d11 - d01 * d01;
+            let den = if den != 0.0 { den } else { 1.0 };
+            let bv = (d11 * d20 - d01 * d21) / den;
+            let bw = (d00 * d21 - d01 * d20) / den;
+            if bv.min(bw).min(1.0 - bv - bw) < FLOOD_DEGENERATE {
+                bad = true;
+            }
+        });
+        if bad { None } else { Some(par) }
+    }
+
+    /// parity of +x ray crossings (the side without a flood)
+    fn parity_inside(&self, p: V3) -> bool {
         if self.yz.n[0] == 0 {
             return self.inside_one_bvh(p); // no grid (leaves overlapping too much)
         }
@@ -750,7 +879,7 @@ impl TriMesh {
         let pert = [len * 0.0, len * 3.14159265e-7, len * 2.71828183e-7];
         let bvh = Bvh::build(&lo, &hi);
         let yz = YzGrid::build(&bvh.nodes);
-        Ok(TriMesh { t, bvh, pert, tol: 1e-9 * len, yz })
+        Ok(TriMesh { t, bvh, pert, tol: 1e-9 * len, yz, flood: std::sync::OnceLock::new() })
     }
 
     /// Index the centroids of Surface.build_search's longest-edge subdivision.
@@ -927,6 +1056,45 @@ impl TriMesh {
     fn inside<'py>(&self, py: Python<'py>, p: PyReadonlyArray2<'py, f64>) -> PyResult<Bound<'py, PyArray1<bool>>> {
         let pts = points(&p)?;
         let r: Vec<bool> = py.detach(|| pts.par_iter().map(|&q| self.inside_one(q)).collect());
+        Ok(r.into_pyarray(py))
+    }
+
+    /// set_flood(origin, h0, n, K, ijk[m, 3], lev[m], state[m]): from now on
+    /// inside() and everything built on it go by the flood fill (cutmesh/flood.py)
+    fn set_flood(&self, origin: [f64; 3], h0: f64, n: [i64; 3], k: u32,
+                 ijk: PyReadonlyArray2<'_, i64>, lev: PyReadonlyArray1<'_, i64>,
+                 state: PyReadonlyArray1<'_, i8>) -> PyResult<()> {
+        let ijk = ijk.as_array();
+        let lev = lev.as_slice()?;
+        let state = state.as_slice()?;
+        if ijk.shape()[0] != lev.len() || lev.len() != state.len() || ijk.shape()[1] != 3 || k > 40 {
+            return Err(pyo3::exceptions::PyValueError::new_err("set_flood: arrays of different lengths"));
+        }
+        let mut maps: Vec<cut::FxMap<i64, u32>> = (0..=k).map(|_| cut::FxMap::default()).collect();
+        for (i, &l) in lev.iter().enumerate() {
+            if l < 0 || l as u32 > k {
+                return Err(pyo3::exceptions::PyValueError::new_err("set_flood: level out of range"));
+            }
+            let c = l as u32;
+            let key = (ijk[[i, 0]] * (n[1] << c) + ijk[[i, 1]]) * (n[2] << c) + ijk[[i, 2]];
+            maps[c as usize].insert(key, i as u32);
+        }
+        let f = Flood {
+            o: origin,
+            hk: h0 / (1u64 << k) as f64,
+            n,
+            k,
+            maps,
+            lev: lev.iter().map(|&l| l as u8).collect(),
+            state: state.iter().map(|&v| v as u8).collect(),
+        };
+        self.flood.set(f).map_err(|_| pyo3::exceptions::PyValueError::new_err("set_flood: already set"))
+    }
+
+    /// inside() without the flood (the +x ray parity)
+    fn inside_parity<'py>(&self, py: Python<'py>, p: PyReadonlyArray2<'py, f64>) -> PyResult<Bound<'py, PyArray1<bool>>> {
+        let pts = points(&p)?;
+        let r: Vec<bool> = py.detach(|| pts.par_iter().map(|&q| self.parity_inside(q)).collect());
         Ok(r.into_pyarray(py))
     }
 
