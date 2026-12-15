@@ -172,7 +172,8 @@ class Config(unittest.TestCase):
                         ([{"angle": 0, "maxLevel": 3}], r"angle must be in \(0, 90\]"),
                         ([{"angle": 120, "maxLevel": 3}], r"angle must be in \(0, 90\]"),
                         ([{"angle": 10, "maxLevel": -1}], "maxLevel must be an integer"),
-                        ([{"angle": 10, "maxLevel": 3, "patches": []}], "patches must be a non-empty list")):
+                        ([{"angle": 10, "maxLevel": 3, "patches": []}], "patches must be a non-empty list"),
+                        ([{"angle": 10, "maxLevel": 3, "patches": None}], "patches must be a non-empty list")):
             with self.assertRaisesRegex(ConfigError, msg):
                 self.check(cr)
 

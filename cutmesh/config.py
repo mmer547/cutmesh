@@ -516,7 +516,7 @@ def validate_config(cfg, log=None, layer_keys=None):
                 if k not in cr:
                     c.err(f"{nm}: {k} is required")
             p = cr.get("patches")
-            if p is not None and not (isinstance(p, list) and p and all(isinstance(x, str) and x for x in p)):
+            if "patches" in cr and not (isinstance(p, list) and p and all(isinstance(x, str) and x for x in p)):
                 c.err(f"{nm}.patches must be a non-empty list of patch names, got {p!r}")
             if "angle" in cr:
                 c.num(cr["angle"], f"{nm}.angle", lo=0, hi=90, lo_open=True)
