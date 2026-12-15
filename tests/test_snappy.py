@@ -301,6 +301,22 @@ defaultPatch { name sides; type wall; inGroups (farfield); }
         lost = [n["message"] for n in notes if not n["converted"]]
         self.assertTrue(any("the cellZone fluid of the blocks is not converted" in m for m in lost), lost)
 
+    def test_domain_out_of_skewed_blocks(self):
+        # a skewed block: the surface (0..2 x 0..1 x 0..1) within its bounds, clipped by it or not
+        duct_case(self.d, layers=False)
+
+        def skewed(x0, x1, k):          # x0 + k y <= x <= x1 + k y, y and z in [-0.2, 1.2]
+            v = [((x0, x1)[i] + k * y, y, z) for z in (-0.2, 1.2) for (y, i) in ((-0.2, 0), (-0.2, 1), (1.2, 1), (1.2, 0))]
+            with open(os.path.join(self.d, "system", "blockMeshDict"), "w") as f:
+                f.write(HEAD % "blockMeshDict" + "vertices (%s);\n" % " ".join("(%g %g %g)" % p for p in v) +
+                        "blocks ( hex (0 1 2 3 4 5 6 7) (12 7 7) simpleGrading (1 1 1) );\n")
+            cfg, notes, _ = self.convert(self.d)
+            return [n["message"] for n in notes if not n["converted"]]
+        lost = skewed(-0.2, 2.2, 0.5)                  # at y = 1: 0.3 <= x, the surface reaches x = 0
+        self.assertTrue(any("the surface reaches out of the blockMesh blocks (the blocks fill" in m for m in lost), lost)
+        lost = skewed(-0.5, 2.3, 0.2)                  # the surface in the block
+        self.assertFalse(any("blockMesh b" in m for m in lost), lost)
+
     def test_domain_beyond_box_and_default_region(self):
         # a domain surface longer than the blockMesh box (snappyHexMesh clips it there): reported
         duct_case(self.d, layers=False)

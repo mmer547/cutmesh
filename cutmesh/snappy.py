@@ -130,7 +130,7 @@ def _block_mesh(case, notes):
     blocks = d.get("blocks")
     if not isinstance(blocks, list):
         raise ConfigError(f"{rel}: blocks: a list of hex blocks was expected")
-    sizes, vol, zones = [], 0.0, []
+    sizes, vol, zones, hexes = [], 0.0, [], []
     for i, w in enumerate(blocks):
         if w == "hex":
             # hex (vertices) [zone] (nx ny nz) [simpleGrading | edgeGrading (...)]
@@ -150,6 +150,7 @@ def _block_mesh(case, notes):
                             np.linalg.norm(P[4] - P[0])]) / np.array(n, float)
             sizes.append(ext)
             vol += _hex_volume(P)
+            hexes.append(P)
             if any(g != 1 for g in _flat(grading) if isinstance(g, (int, float))):
                 notes.note(f"{rel} blocks", "the grading is not read: cutmesh's base cells are cubes")
     if not sizes:
@@ -230,7 +231,7 @@ def _block_mesh(case, notes):
                     split[a + side].append(nm)
     return {"min": lo.tolist(), "max": hi.tolist(), "h": h, "names": names, "types": types, "file": rel,
             "split": {k: v for k, v in split.items() if len(v) > 1}, "groups": groups, "notBox": box,
-            "zones": zones}
+            "zones": zones, "hexes": hexes}
 
 
 def _plane_area(q):
@@ -249,10 +250,30 @@ def _in_case(p, case, rel):
                           "(copy it into the case)")
 
 
+_HEX_TETS = ((0, 1, 2), (0, 2, 3), (0, 3, 7), (0, 7, 4), (0, 4, 5), (0, 5, 1))   # with the vertex 6
+
+
 def _hex_volume(P):
     """the volume of a hex block (OpenFOAM's vertex order): 6 tets about the diagonal 0-6"""
-    t = ((0, 1, 2), (0, 2, 3), (0, 3, 7), (0, 7, 4), (0, 4, 5), (0, 5, 1))
-    return abs(sum(np.dot(np.cross(P[b] - P[a], P[c] - P[a]), P[6] - P[a]) for a, b, c in t) / 6)
+    return abs(sum(np.dot(np.cross(P[b] - P[a], P[c] - P[a]), P[6] - P[a]) for a, b, c in _HEX_TETS) / 6)
+
+
+def _outside_blocks(X, hexes, tol):
+    """the points of X in none of the hex blocks (straight edges: 6 tets about the diagonal 0-6 each)"""
+    out = np.ones(len(X), bool)
+    for P in hexes:
+        for a, b, c in _HEX_TETS:
+            idx = np.flatnonzero(out)
+            if not len(idx):
+                return out
+            M = np.stack([P[b] - P[a], P[c] - P[a], P[6] - P[a]], axis=1)
+            if abs(np.linalg.det(M)) <= 1e-300:
+                continue
+            lam = np.linalg.solve(M, (X[idx] - P[a]).T).T          # barycentric (b, c, 6)
+            scale = tol / max(float(np.linalg.norm(M, axis=0).min()), 1e-300)
+            inside = np.all(lam >= -scale, axis=1) & (lam.sum(1) <= 1 + scale)
+            out[idx[inside]] = False
+    return out
 
 
 # patch types that need more than a type (a neighbour patch, a transform, a mapping)
@@ -622,6 +643,15 @@ def convert(case, log=print):
             N.lost(f"{SNAPPY} refinementSurfaces {dom}", f"the surface reaches beyond the blockMesh box {bm['min']} - "
                    f"{bm['max']}, which clips it in snappyHexMesh (with the box patches there): here the whole surface "
                    "is meshed (cut the surface to the box)")
+        elif bm["notBox"]:
+            # blocks that do not fill their bounds: the surface's points (corners, edge midpoints, centres) in them
+            # (curved edges and faces taken straight)
+            tr = geo[dom]["tris"]
+            X = np.concatenate([T, tr.mean(1), (tr + np.roll(tr, -1, axis=1)).reshape(-1, 3) / 2])
+            if _outside_blocks(X, bm["hexes"], tol).any():
+                N.lost(f"{SNAPPY} refinementSurfaces {dom}", f"the surface reaches out of the blockMesh blocks "
+                       f"({'; '.join(bm['notBox'])}), which clip it in snappyHexMesh (with the block patches there): "
+                       "here the whole surface is meshed (cut the surface to the blocks)")
     else:
         ext = {"box": {"min": bm["min"], "max": bm["max"]}, "bodies": [geo[n]["file"] for n in boundary],
                "seed": loc.tolist()}
