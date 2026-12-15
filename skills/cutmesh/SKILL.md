@@ -27,7 +27,8 @@ that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip
      solids given one name); the other keys then use the new names.
    - An STL with holes (not watertight, 2.4.0 or later): set `insidePoint` to a point in the fluid.
      Holes smaller than about 1.5 cells of the surface level are closed; a larger one stops meshing with
-     the error `insidePoint.leak` (`at` near the hole, `file` the path out): close it or refine that solid.
+     the error `insidePoint.leak` (`at` near the hole, `file` the path out): close it in the STL, or lower that solid's
+     `surfaceRefinement` level (coarser cells close it; refining does not).
    - `baseCellSize` is the level-0 cell. Level L is `baseCellSize / 2^L`. Start from about 1/20 of the
      passage or body size, with surfaces 1 to 3 levels finer.
    - `examples/all_options/meshDict.en.json` in the repository shows every key, and

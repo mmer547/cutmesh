@@ -22,7 +22,8 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
 - An STL with holes (not watertight) meshes with `insidePoint`, a point in the fluid: the fluid is filled
   from it without crossing the STL. Holes smaller than about 1.5 cells of the surface level are closed; through
   a larger one meshing stops with the error `insidePoint.leak` (`at`: near the hole, `file`: the path out, VTK).
-  Close that hole or refine that solid. It does not repair self-intersections: fix those in a CAD or STL tool.
+  Close that hole in the STL. Lowering that solid's `surfaceRefinement` level (coarser cells) also closes it;
+  refining makes it larger in cells. It does not repair self-intersections: fix those in a CAD or STL tool.
   It does not set up boundary conditions or solver settings, write 2D or pure tetrahedral meshes, or
   read blockMesh input.
 - From a snappyHexMesh case (`system/snappyHexMeshDict`, `system/blockMeshDict`, the surfaces in

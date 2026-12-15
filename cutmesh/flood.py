@@ -187,9 +187,10 @@ class FloodSign:
             near = P[int(np.argmin(dp))]
             e = OpenSurfaceLeak(
                 f"{what}: the fluid joined to {seed.tolist()} goes out of the surface through a hole larger than"
-                f" the cells there, near {np.round(near, 6).tolist()}: close the hole in the STL, refine the"
-                " surface there (a hole smaller than about one and a half cells of its surfaceRefinement level"
-                " is closed), or check that the point is in the fluid", P, near)
+                f" the cells there, near {np.round(near, 6).tolist()}: close the hole in the STL, or, if coarser"
+                " cells are acceptable there, lower the surfaceRefinement level of that solid (a hole smaller"
+                " than about one and a half cells of its level is closed; finer cells do not close it), and"
+                " check that the point is in the fluid", P, near)
             raise e
         lab = np.full(nleaf, BLOCKED, np.int8)
         lab[free & (comp == sc)] = INSIDE

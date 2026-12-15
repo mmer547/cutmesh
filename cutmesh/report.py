@@ -161,9 +161,10 @@ def errors_of(exc):
         return [{"code": "insidePoint.leak", "path": "insidePoint", "message": str(exc),
                  "at": [float(v) for v in exc.near], "file": getattr(exc, "file", None),
                  "hint": "The fill from insidePoint leaves the surface through a hole near `at` (the path out is"
-                         " in `file`, VTK for ParaView): close the hole in the STL, or refine that solid"
-                         " (surfaceRefinement) until the hole is smaller than about 1.5 cells; check that"
-                         " insidePoint is in the fluid."}]
+                         " in `file`, VTK for ParaView): close the hole in the STL; or, if coarser cells"
+                         " are acceptable there, lower that solid's surfaceRefinement level until the hole is"
+                         " smaller than about 1.5 cells (refining makes the cells smaller and the hole larger in"
+                         " cells); check that insidePoint is in the fluid."}]
     if isinstance(exc, STLError):
         return [{"code": "stl.invalid", "path": None, "message": str(exc),
                  "hint": ("Check the surface file: it must be a closed surface of triangles (STL, ASCII or"
