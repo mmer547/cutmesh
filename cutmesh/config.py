@@ -505,6 +505,23 @@ def validate_config(cfg, log=None, layer_keys=None):
             else:
                 c.int_(r["level"], f"{nm}.level")
 
+    crs = cfg["curvatureRefinement"]
+    if c.list_(crs, "curvatureRefinement"):
+        for i, cr in enumerate(crs):
+            nm = f"curvatureRefinement[{i}]"
+            if not c.dict_(cr, nm):
+                continue
+            c.unknown(cr, {"patches", "angle", "maxLevel"}, f"in {nm}: ")
+            for k in ("angle", "maxLevel"):
+                if k not in cr:
+                    c.err(f"{nm}: {k} is required")
+            p = cr.get("patches")
+            if p is not None and not (isinstance(p, list) and p and all(isinstance(x, str) and x for x in p)):
+                c.err(f"{nm}.patches must be a non-empty list of patch names, got {p!r}")
+            if "angle" in cr:
+                c.num(cr["angle"], f"{nm}.angle", lo=0, hi=90, lo_open=True)
+            if "maxLevel" in cr:
+                c.int_(cr["maxLevel"], f"{nm}.maxLevel")
     drs = cfg["distanceRefinement"]
     if c.list_(drs, "distanceRefinement"):
         for i, dr in enumerate(drs):
@@ -752,3 +769,7 @@ def check_names(cfg, names, log):
         for k in dr.get("patches") or []:
             if k not in have:
                 warn("distanceRefinement.patches", k)
+    for cr in cfg.get("curvatureRefinement") or []:
+        for k in cr.get("patches") or []:
+            if k not in have:
+                warn("curvatureRefinement.patches", k)

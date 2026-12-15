@@ -52,6 +52,7 @@ DEFAULTS = {
     "surfaceRefinement": {},
     "refinementRegions": [],
     "distanceRefinement": [],   # [{patches, levels: [[distance, level], ...]}]: bands around patches
+    "curvatureRefinement": [],  # [{patches, angle, maxLevel}]: curved surfaces to cells turning them <= angle (v2.4.0)
     "patchTypes": {},
     "patchNames": {},           # solid -> patch name (v2.3.0): renames solids, merges those given one name
     "patchGroups": {},          # patch name -> [group, ...] (v2.3.0): written in the boundary's inGroups
@@ -224,7 +225,7 @@ _BYTES_PER_CELL = 1000.0
 _MAX_CELLS = 1e10            # beyond any machine, whatever its memory
 
 
-def _min_cells(cfg, dom, zones, regions, h0, region_level, n_axis=32, cartesian=True):
+def _min_cells(cfg, dom, zones, regions, h0, region_level, n_axis=32, cartesian=True, tri_level=None):
     """a lower bound of the cell count the settings ask for: each STL region's area in cells
     of its level, and the fluid volume in cells of the finest volume level over it (base
     cells, the rotating zones' volumeLevel, the refinement regions), sampled on an n_axis^3
@@ -232,12 +233,17 @@ def _min_cells(cfg, dom, zones, regions, h0, region_level, n_axis=32, cartesian=
     the sampled volume to keep below the true one).  Buffer layers, feature edges, gaps and
     the zones' surfaces are left out, so the mesh has more cells (1.3 to 30 x on the
     examples).  cartesian False (a cylindrical base, whose cells are not baseCellSize):
-    only what is refined (levels above 0) counts."""
+    only what is refined (levels above 0) counts.  tri_level: the level of each triangle
+    (curvatureRefinement), instead of its region's."""
     t = dom.tris
     area = 0.5 * np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1)
-    A = np.bincount(dom.region, weights=area, minlength=len(dom.names))
-    lv_ok = region_level > 0 if not cartesian else np.ones(len(region_level), bool)
-    n = float(np.sum((A / (h0 / 2.0 ** region_level) ** 2)[lv_ok]))
+    if tri_level is not None:
+        ok = tri_level > 0 if not cartesian else np.ones(len(t), bool)
+        n = float(np.sum((area / (h0 / 2.0 ** tri_level) ** 2)[ok]))
+    else:
+        A = np.bincount(dom.region, weights=area, minlength=len(dom.names))
+        lv_ok = region_level > 0 if not cartesian else np.ones(len(region_level), bool)
+        n = float(np.sum((A / (h0 / 2.0 ** region_level) ** 2)[lv_ok]))
     lo, hi = dom.bbmin, dom.bbmax
     g = [lo[k] + (np.arange(n_axis) + 0.5) * (hi[k] - lo[k]) / n_axis for k in range(3)]
     X = np.stack(np.meshgrid(*g, indexing="ij"), -1).reshape(-1, 3)
@@ -2293,6 +2299,79 @@ def _thin_wall_cells(dom, c, h, cache=None):
     return out
 
 
+def surface_curvature(dom, feature_angle, regions=None):
+    """the largest curvature of the surface at each triangle [1/m] (0 where flat), for
+    curvatureRefinement.  Each edge between two triangles bends the surface by its dihedral
+    angle phi (the edges sharper than feature_angle are feature edges, not curvature, and the
+    open ones are left out); phi |e| / 2 e e^T of the edge direction e goes to each of its two
+    triangles.  The curvature at a triangle is the largest eigenvalue of the sum of these over
+    the triangle and its neighbours, over their area: 1 / R on a sphere or a cylinder of
+    radius R, however they are split into triangles (strips of a cylinder, slivers next to
+    large triangles).  regions: only the triangles of these regions (the others 0)."""
+    T = dom.tris
+    nT = len(T)
+    tol = 1e-9 * dom.L
+    _, vid = np.unique(np.round(T.reshape(-1, 3) / tol).astype(np.int64), axis=0, return_inverse=True)
+    vid = vid.reshape(-1, 3)
+    e = np.concatenate([vid[:, [0, 1]], vid[:, [1, 2]], vid[:, [2, 0]]])
+    et = np.tile(np.arange(nT), 3)
+    ea = np.concatenate([T[:, 0], T[:, 1], T[:, 2]])
+    eb = np.concatenate([T[:, 1], T[:, 2], T[:, 0]])
+    ec = np.concatenate([T[:, 2], T[:, 0], T[:, 1]])
+    t = eb - ea
+    elen = np.linalg.norm(t, axis=1)
+    t /= np.maximum(elen, 1e-300)[:, None]
+    dv = ec - ea
+    dv -= (dv * t).sum(1)[:, None] * t
+    dv /= np.maximum(np.linalg.norm(dv, axis=1), 1e-300)[:, None]
+    _, inv, cnt = np.unique(np.sort(e, 1), axis=0, return_inverse=True, return_counts=True)
+    inv = inv.ravel()
+    o = np.argsort(inv, kind="stable")
+    starts = np.searchsorted(inv[o], np.arange(len(cnt)))
+    g = np.nonzero(cnt == 2)[0]
+    i1, i2 = o[starts[g]], o[starts[g] + 1]
+    # the angle between the normals (pi minus the wedge between the in-plane directions away
+    # from the edge: whatever the triangles' winding)
+    phi = np.pi - np.arccos(np.clip((dv[i1] * dv[i2]).sum(1), -1.0, 1.0))
+    ok = (phi < np.radians(feature_angle)) & (et[i1] != et[i2])
+    i1, i2, phi = i1[ok], i2[ok], phi[ok]
+    w = 0.5 * phi * elen[i1]
+    M = np.zeros((nT, 3, 3))
+    ee = w[:, None, None] * t[i1][:, :, None] * t[i1][:, None, :]
+    np.add.at(M, et[i1], ee)
+    np.add.at(M, et[i2], ee)
+    area = 0.5 * np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1)
+    # with the neighbours across those edges (not across feature edges: a flat face next to a
+    # curved one keeps its 0)
+    a1, a2 = et[i1], et[i2]
+    Ms, As = M.copy(), area.copy()
+    np.add.at(Ms, a1, M[a2]); np.add.at(Ms, a2, M[a1])
+    np.add.at(As, a1, area[a2]); np.add.at(As, a2, area[a1])
+    k = np.zeros(nT)
+    sel = np.ones(nT, bool) if regions is None else np.isin(dom.region, regions)
+    sel &= As > 0
+    if sel.any():
+        k[sel] = np.linalg.eigvalsh(Ms[sel] / As[sel, None, None])[:, -1]
+    return np.maximum(k, 0.0)
+
+
+def curvature_levels(cfg, dom, h0):
+    """per triangle, the level of curvatureRefinement (0 where none): the cells whose size h
+    turns the surface by at most `angle` (h * curvature <= angle in radians), up to maxLevel;
+    the entry asking the highest level wins where entries overlap"""
+    lv = np.zeros(len(dom.tris), np.int64)
+    for c in cfg.get("curvatureRefinement") or []:
+        rr = [dom.names.index(n) for n in c.get("patches", dom.names) if n in dom.names]
+        if not rr:
+            continue
+        k = surface_curvature(dom, float(cfg["featureAngle"]), rr)
+        th = np.radians(float(c["angle"]))
+        with np.errstate(divide="ignore"):
+            need = np.ceil(np.log2(np.maximum(h0 * k / th, 1.0)) - 1e-9)
+        lv = np.maximum(lv, np.minimum(need, int(c["maxLevel"])).astype(np.int64))
+    return lv
+
+
 def _auto_gap_spec(cfg, sref):
     """(cells across a gap, highest level) of autoGapRefinement (true = defaults)"""
     ag = cfg["autoGapRefinement"]
@@ -2598,7 +2677,22 @@ def read_input(cfg, log=print):
     flevel = int(frf.get("default", flevel))          # the lines featureRefinement does not name
     regions = refinement_regions(cfg, log)
     dist_levels = [int(lv) for dr in cfg["distanceRefinement"] for _, lv in dr["levels"]]
+    curv_level = None
+    if cfg.get("curvatureRefinement"):
+        # the triangles curvatureRefinement takes above their surface level
+        curv_level = curvature_levels(cfg, dom, h0)
+        base = region_level[dom.region]
+        for lv in np.unique(curv_level[curv_level > base]).tolist():
+            sel = (curv_level == lv) & (curv_level > base)
+            log(f"curvature refinement: {int(sel.sum())} triangles of {sorted({dom.names[r] for r in np.unique(dom.region[sel])})}"
+                f" -> level {lv}")
+        if not (curv_level > base).any():
+            log("curvature refinement: no triangle curved enough to go above its surface level")
+            curv_level = None
+        else:
+            curv_level = np.maximum(curv_level, base)
     Lmax = int(max([region_level.max(), flevel] + dist_levels + [int(v) for v in frf.values()]
+                   + ([int(curv_level.max())] if curv_level is not None else [])
                    + [max(z["surfaceLevel"], z["volumeLevel"]) for z in zones]
                    + [int(z["wallProximity"]["level"]) for z in zones if z["wallProximity"]]
                    + ([int(cfg["gapRefinement"]["level"])] if cfg.get("gapRefinement") else [])
@@ -2612,10 +2706,12 @@ def read_input(cfg, log=print):
     log(f"domain: {len(dom.tris)} triangles, regions {dom.names}")
     log(f"base cell {h0:g}, max level {Lmax} (smallest cell {hmin:g})")
     n_min = _min_cells(cfg, dom, zones, regions, h0, region_level,
-                       cartesian=(cfg.get("baseMesh") or {}).get("type", "cartesian") != "cylindrical")
+                       cartesian=(cfg.get("baseMesh") or {}).get("type", "cartesian") != "cylindrical",
+                       tri_level=curv_level)
     _check_size(n_min, log)
     return dict(dom=dom, dom_types=dom_types, zones=zones, h0=h0, sref=sref, region_level=region_level,
-                flevel=flevel, frf=frf, regions=regions, Lmax=Lmax, hmin=hmin, n_min=n_min)
+                flevel=flevel, frf=frf, regions=regions, Lmax=Lmax, hmin=hmin, n_min=n_min,
+                curv_level=curv_level)
 
 
 @paused_gc
@@ -2628,6 +2724,7 @@ def generate(cfg, log=print):
     dom, dom_types, zones, h0, sref = I["dom"], I["dom_types"], I["zones"], I["h0"], I["sref"]
     region_level, flevel, frf, regions = I["region_level"], I["flevel"], I["frf"], I["regions"]
     Lmax, hmin = I["Lmax"], I["hmin"]
+    curv_level = I["curv_level"]
     del I
     bm = cfg.get("baseMesh") or {}
     cyl = None
@@ -2670,6 +2767,17 @@ def generate(cfg, log=print):
                 p, _ = dom.samples(h0 / 2 ** region_level[r] / 2, regions=[r], ordered=False)
                 src = _points_kd(p)
             ssrc.append((src, int(region_level[r]), nbuf))
+    if curv_level is not None:
+        # curvatureRefinement: the curved triangles at their level (above their surface's)
+        base = region_level[dom.region]
+        for lv in np.unique(curv_level[curv_level > base]).tolist():
+            sel = np.nonzero((curv_level == lv) & (curv_level > base))[0]
+            if exact_src:
+                src = _NearSource(_core.TriMesh(np.ascontiguousarray(dom.tris[sel])).distance_below)
+            else:
+                p, _ = dom.samples(h0 / 2 ** lv / 2, triangles=sel, ordered=False)
+                src = _points_kd(p)
+            ssrc.append((src, int(lv), nbuf))
     for dr in cfg["distanceRefinement"]:
         # bands around patches: within each distance, that level
         rr = [dom.names.index(n) for n in dr["patches"] if n in dom.names]

@@ -52,6 +52,7 @@
 | `minRegionVolume` | 流体の本体とつながっていない領域（鋭角の溝の先端がセルより細くなって切り離された断片など）のうち、体積が全体のこの割合未満のものを削除する。それ以上の領域は削除せず、警告を出す。削除した領域ごとにセル数・体積・中心・範囲をログに出す（本体と別の流路を残すなら 0） | 1e-3 |
 | `refinementRegions` | 体積細分化領域 `[{"cylinder": {...}, "level": n}]` または `[{"box": {"min": [x, y, z], "max": [x, y, z]}, "level": n}]`（座標軸に沿う直方体、v1.1.0 から。両方を書くと両方） | `[]` |
 | `distanceRefinement` | パッチからの距離帯別の細分化 `[{"patches": ["car"], "levels": [[0.05, 5], [0.2, 4]]}]`（各距離以内をそのレベルまで。v1.2.0 から） | `[]` |
+| `curvatureRefinement` | 曲率による細分化 `[{"patches": ["ball"], "angle": 10, "maxLevel": 5}]`（1 セルで面の向きが angle 度より大きく変わらないレベルまで。特徴線は対象外。v2.4.0 から） | `[]` |
 | `featureCaps` | 凸の鋭角部でカット面を特徴線に沿わせる（`"domain"`/`"zone"`/`"both"`/`false`。`"zone"` は回転ゾーンだけ、`"both"` は両方） | `"domain"` |
 | `exactFeatureCut` | 凸の鋭角エッジの近くのセルを、STL の平面で直接切る（下記「アルゴリズム」4）。格子に沿わないエッジがギザギザにならない。`featureCaps` が `"domain"`/`"both"` のときだけ働く | true |
 | `patchTypes` | パッチ名→タイプ（`wall`,`patch`,…） | 全て `wall` |

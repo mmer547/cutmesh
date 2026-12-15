@@ -52,6 +52,7 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `minRegionVolume` | Remove disconnected fluid regions below this fraction of the total volume, such as fragments at groove tips thinner than a cell. Larger regions produce a warning. Each removed region is logged with its cell count, volume, centre and extent (set 0 to keep a channel of its own). | 1e-3 |
 | `refinementRegions` | Volume refinement regions `[{"cylinder": {...}, "level": n}]` or `[{"box": {"min": [x, y, z], "max": [x, y, z]}, "level": n}]` (an axis-aligned box, since v1.1.0; both if both are given) | `[]` |
 | `distanceRefinement` | Refinement in distance bands around patches `[{"patches": ["car"], "levels": [[0.05, 5], [0.2, 4]]}]` (within each distance, that level; since v1.2.0) | `[]` |
+| `curvatureRefinement` | Refinement by curvature `[{"patches": ["ball"], "angle": 10, "maxLevel": 5}]` (to the level at which a cell turns the surface by at most angle degrees; feature edges are not curvature; since v2.4.0) | `[]` |
 | `featureCaps` | Align cut faces with sharp convex feature edges. Use `"domain"`, `"zone"` for rotating zones only, `"both"`, or `false`. | `"domain"` |
 | `exactFeatureCut` | Cut cells near sharp convex edges directly with STL planes to keep off-grid edges straight. Works with `featureCaps` set to `"domain"` or `"both"`. See step 4 of [Algorithm](#algorithm). | true |
 | `patchTypes` | Patch name → type (`wall`, `patch`, etc.) | All `wall` |

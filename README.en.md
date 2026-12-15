@@ -10,6 +10,7 @@ The documentation site includes a manual and mesh images from the examples. [Eng
 ## Features
 
 - **Meshing inside an STL.** Create a wall patch per solid name and choose refinement levels by patch, feature edge, and volume region.
+  On curved surfaces, `curvatureRefinement` chooses the level from the largest angle a cell may turn the surface by.
 - **Sharp edge preservation.** Bend cut faces along convex and concave feature lines and snap vertices onto the edges.
 - **Thin geometry.** Detect and refine gaps and walls thinner than a cell to prevent blocked flow paths and leaks through missing walls.
   `autoGapRefinement` can choose refinement based on the width of each gap.
