@@ -9,7 +9,9 @@ cutmesh (https://github.com/mmer547/cutmesh) reads one JSON settings file, the m
 more closed STL files, and writes an OpenFOAM case. Each STL solid becomes a patch. From 2.3.0 it
 also reads OBJ (each group a solid), legacy VTK and gzipped (`.gz`) surface files. Install it with
 `pip install cutmesh-*.whl` from the GitHub release, or with `pip install -e .` in a clone, and check
-that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip install manifold3d`.
+that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip install manifold3d`
+(from 2.4.0, bodies with holes do without it: they need `externalFlow.seed`, a point in the fluid, and
+are filled from it).
 
 ## Steps
 

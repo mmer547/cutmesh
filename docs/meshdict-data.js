@@ -22,7 +22,7 @@ window.MESHDICT_SCHEMA = {
     "object",
     "null"
    ],
-   "description": "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から、manifold3d が要る）",
+   "description": "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から。method boolean には manifold3d が要る）",
    "additionalProperties": false,
    "required": [
     "box"
@@ -63,7 +63,7 @@ window.MESHDICT_SCHEMA = {
     },
     "bodies": {
      "type": "array",
-     "description": "取り除く物体の STL（閉曲面。solid 名が壁のパッチ名。箱の面にかかっても、物体どうしが重なってもよい）",
+     "description": "取り除く物体の STL（solid 名が壁のパッチ名。箱の面にかかっても、物体どうしが重なってもよい。method boolean では閉曲面、fill では穴があってもよい）",
      "default": [],
      "items": {
       "type": "string",
@@ -101,6 +101,16 @@ window.MESHDICT_SCHEMA = {
      "maxItems": 3,
      "x-widget": "vec3",
      "x-unit": "m"
+    },
+    "method": {
+     "type": "string",
+     "description": "物体を取り除く方法。boolean：メッシュのブーリアン演算で 1 つの閉曲面にする（manifold3d が要り、物体は閉曲面）。fill：箱の面と物体の三角形をそのまま使い、seed から面を越えずに流体を塗る（seed が要る。物体は閉じていなくてよく、面の細分化レベルのセルの約 1.5 倍より小さい穴は塞いだものとして扱う。それより大きい穴からは物体の中も流体になる）。auto：manifold3d があり物体がすべて閉じていれば boolean、そうでなければ fill（v2.4.0 から）",
+     "default": "auto",
+     "enum": [
+      "auto",
+      "boolean",
+      "fill"
+     ]
     }
    },
    "x-group": "basic",
@@ -1735,7 +1745,7 @@ window.MESHDICT_EXAMPLES = {
   "//": "Every key of a cutmesh meshDict (examples/all_options). The values are the defaults, except a few such as domain and baseCellSize set for this example's duct. Change the STL and the cell size and it is ready to use. Features that are off by default (null or []) have a complete example with every sub-key under \"//key (example)\": copy its value into the key to turn the feature on. Keys starting with // are comments and can be removed. See the meshDict reference in the manual. Mesh with python -m cutmesh meshDict.en.json; check without meshing with cutmesh validate meshDict.en.json.",
   "//domain": "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch names. The path is relative to meshDict.json. Either domain or externalFlow is required. OBJ (the groups are the solids), legacy VTK and gzipped (.gz) files are read too (since v2.3.0; so are the other keys that name an STL).",
   "domain": "model.stl",
-  "//externalFlow": "External-flow domain: the outer box with the bodies taken out, given instead of domain (since v1.2.0; needs manifold3d). (to use it, copy the value of \"//externalFlow (example)\" here)",
+  "//externalFlow": "External-flow domain: the outer box with the bodies taken out, given instead of domain (since v1.2.0; method boolean needs manifold3d). (to use it, copy the value of \"//externalFlow (example)\" here)",
   "externalFlow": null,
   "//externalFlow (example)": {
    "box": {
@@ -1765,7 +1775,8 @@ window.MESHDICT_EXAMPLES = {
     -0.9,
     0.0,
     0.5
-   ]
+   ],
+   "method": "auto"
   },
   "//insidePoint": "A point in the fluid, for a domain STL that is not closed (holes or gaps): the fluid is filled from it without crossing the STL to tell inside from outside. A hole smaller than about 1.5 cells of the surface's refinement level is taken as closed; through a larger one the fill leaves the surface, and meshing stops with the path written to CASE/cutmesh_hole_path.vtk. null (default): the STL is taken as closed and the sides go by the parity of ray crossings (since v2.4.0).",
   "insidePoint": null,
@@ -2229,7 +2240,7 @@ window.MESHDICT_EXAMPLES = {
   "//": "cutmesh の meshDict の全項目（examples/all_options）。値は既定値（domain・baseCellSize などこの例のダクトに合わせた数項目を除く）。STL とセル寸法を書き換えればそのまま使えます。既定で使わない機能（null や []）は「//キー (例)」に全部の項目を書いた例があり、その値をキーに写すと有効になります。// で始まるキーはコメントで、消してもかまいません。詳しくはマニュアルの meshDict リファレンス。python -m cutmesh meshDict.json でメッシュを作り、cutmesh validate meshDict.json で作らずに検査できます。",
   "//domain": "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス。domain か externalFlow のどちらかが要る。OBJ（グループが solid）・レガシー VTK・gzip（.gz）も読む（v2.3.0 から。ほかの STL を指すキーも同じ）",
   "domain": "model.stl",
-  "//externalFlow": "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から、manifold3d が要る）（使うときは「//externalFlow (例)」の値をここに写す）",
+  "//externalFlow": "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から。method boolean には manifold3d が要る）（使うときは「//externalFlow (例)」の値をここに写す）",
   "externalFlow": null,
   "//externalFlow (例)": {
    "box": {
@@ -2259,7 +2270,8 @@ window.MESHDICT_EXAMPLES = {
     -0.9,
     0.0,
     0.5
-   ]
+   ],
+   "method": "auto"
   },
   "//insidePoint": "domain の STL が閉じていない（穴や隙間がある）ときの流体の中の点。この点から STL を越えずに流体を塗って内外を決める。穴が面の細分化レベルのセルの約 1.5 倍より小さければ塞いだものとして扱い、それより大きければ流体が外へ抜ける経路を CASE/cutmesh_hole_path.vtk に書いて止める。null（既定）なら STL は閉じているものとして光線の交差の偶奇で決める（v2.4.0 から）",
   "insidePoint": null,

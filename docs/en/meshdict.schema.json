@@ -21,7 +21,7 @@
     "object",
     "null"
    ],
-   "description": "External-flow domain: the outer box with the bodies taken out, given instead of domain (since v1.2.0; needs manifold3d).",
+   "description": "External-flow domain: the outer box with the bodies taken out, given instead of domain (since v1.2.0; method boolean needs manifold3d).",
    "additionalProperties": false,
    "required": [
     "box"
@@ -62,7 +62,7 @@
     },
     "bodies": {
      "type": "array",
-     "description": "STLs of the bodies to take out (watertight; solid names become wall patches; they may cut the box faces and each other)",
+     "description": "STLs of the bodies to take out (solid names become wall patches; they may cut the box faces and each other; watertight for method boolean, with holes allowed for fill)",
      "default": [],
      "items": {
       "type": "string",
@@ -100,6 +100,16 @@
      "maxItems": 3,
      "x-widget": "vec3",
      "x-unit": "m"
+    },
+    "method": {
+     "type": "string",
+     "description": "How the bodies are taken out. boolean: a mesh boolean makes one closed surface (needs manifold3d and watertight bodies). fill: the box faces and the bodies' triangles as they are, the fluid filled from seed without crossing them (needs seed; the bodies need not be closed: a hole smaller than about 1.5 cells of the surface level is taken as closed, through a larger one the inside of the body is fluid too). auto: boolean if manifold3d is installed and every body is closed, else fill (since v2.4.0)",
+     "default": "auto",
+     "enum": [
+      "auto",
+      "boolean",
+      "fill"
+     ]
     }
    },
    "x-group": "basic",

@@ -3,14 +3,19 @@
     "externalFlow": {"box": {"min": [x, y, z], "max": [x, y, z]},
                      "bodies": ["car.stl", ...],
                      "names": {"xmin": "inlet", "xmax": "outlet", "zmin": "ground", ...},
-                     "seed": [x, y, z]}
+                     "seed": [x, y, z], "method": "auto"}
 
 (instead of "domain", which stays an STL path).
 
-The fluid is the box minus the union of the bodies, made into one closed triangulated
-surface by a mesh boolean (manifold3d), so bodies may touch or cut the box faces (a car
-on the ground, a building sunk into it) and each other; the lines where they meet are
-edges of the result (feature edges for the mesher).  The box faces become the patches
+The fluid is the box minus the union of the bodies, so bodies may touch or cut the box
+faces (a car on the ground, a building sunk into it) and each other.  method "boolean":
+the fluid made into one closed triangulated surface by a mesh boolean (manifold3d); the
+lines where they meet are edges of the result (feature edges for the mesher).  method
+"fill" (v2.4.0): the box faces and the bodies' triangles as they are, the fluid filled from
+seed without crossing them (flood.py, exclusive: only the seed's region is fluid), so the
+bodies need not be closed (a hole smaller than about 1.5 cells of its level is closed).
+"auto" (the default): boolean if manifold3d is installed and every body is closed, else
+fill.  The box faces become the patches
 xmin, xmax, ymin, ymax, zmin, zmax (renamed by names; faces given one name make one
 patch, of type patch unless patchTypes says otherwise); the solids of the body STLs keep
 their names (walls).  seed: only the fluid region holding this point is kept (mesher).
@@ -60,6 +65,13 @@ def _indexed(tris, L):
     return v[first], inv.reshape(-1, 3)
 
 
+class NotClosed(STLError):
+    """a body the boolean cannot take (not closed or not consistently oriented)"""
+
+
+METHODS = ("auto", "boolean", "fill")
+
+
 def _manifold(m3, V, F, fid, what):
     mesh = m3.Mesh64(vert_properties=np.ascontiguousarray(V, float),
                      tri_verts=np.ascontiguousarray(F, np.uint64),
@@ -67,28 +79,115 @@ def _manifold(m3, V, F, fid, what):
     m = m3.Manifold(mesh)
     st = m.status()
     if st != m3.Error.NoError:
-        raise STLError(f"{what}: not a closed, consistently oriented surface ({st.name}); the boolean"
-                       " that takes the bodies out of the box needs watertight bodies")
+        raise NotClosed(f"{what}: not a closed, consistently oriented surface ({st.name}); the boolean"
+                        " that takes the bodies out of the box needs watertight bodies (method \"fill\" does not)")
     return m
 
 
 def external_solids(cfg, log=None):
     """[(patch name, triangles)] of the fluid surface of externalFlow, and the
-    patch types it suggests ({name: "patch"} for the box faces)"""
-    try:
-        import manifold3d as m3
-    except ImportError:
-        raise STLError("externalFlow (a box with bodies taken out) needs the package manifold3d:"
-                       " pip install manifold3d") from None
+    patch types it suggests ({name: "patch"} for the box faces).  cfg["_externalFill"]:
+    True if the fill from seed decides the sides (method fill, mesher.fill_point)"""
     d = cfg["externalFlow"]
+    method = d.get("method", "auto")
+    read = [(path, read_surface(_rel(cfg, path))) for path in d.get("bodies", [])]
+    cfg["_externalFill"] = False
+    why = "method \"fill\""
+    if method != "fill":
+        try:
+            import manifold3d as m3
+            return _boolean(m3, d, read, log)
+        except ImportError:
+            if method == "boolean":
+                raise STLError("externalFlow (a box with bodies taken out) needs the package manifold3d:"
+                               " pip install manifold3d (or method \"fill\", with seed)") from None
+            why = "manifold3d is not installed"
+        except NotClosed as e:
+            if method == "boolean":
+                raise
+            why = str(e)
+    return _fill(cfg, d, read, log, why)
+
+
+def _box_names(d):
+    rename = d.get("names") or {}
+    return [rename.get(n, n) for n in BOX_FACES]
+
+
+def _clip(t, lo, hi):
+    """the triangles t cut to the box lo - hi: those inside kept, those beyond left out, the
+    others clipped by the box's planes (Sutherland-Hodgman) and fanned into triangles"""
+    inside = ((t >= lo) & (t <= hi)).all((1, 2))
+    beyond = ((t < lo).all(1) | (t > hi).all(1)).any(1)
+    out = [t[inside]]
+    for tri in t[~inside & ~beyond]:
+        poly = list(tri)
+        for ax in range(3):
+            for bound, keep in ((lo[ax], lambda v, b: v >= b), (hi[ax], lambda v, b: v <= b)):
+                if not poly:
+                    break
+                new = []
+                for k in range(len(poly)):
+                    a, b = poly[k], poly[(k + 1) % len(poly)]
+                    ia, ib = keep(a[ax], bound), keep(b[ax], bound)
+                    if ia:
+                        new.append(a)
+                    if ia != ib:
+                        x = a + (b - a) * ((bound - a[ax]) / (b[ax] - a[ax]))
+                        x[ax] = bound
+                        new.append(x)
+                poly = new
+        out += [np.array([poly[0], poly[k], poly[k + 1]])[None] for k in range(1, len(poly) - 1)]
+    T = np.concatenate(out) if len(out) > 1 else out[0]
+    area = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1)
+    return T[area > 1e-14 * float(np.sum((hi - lo) ** 2))], int((~inside).sum())
+
+
+def _fill(cfg, d, read, log, why):
+    """the box faces and the bodies' triangles as they are, cut to the box; the fill from
+    seed decides the sides"""
+    lo, hi = np.asarray(d["box"]["min"], float), np.asarray(d["box"]["max"], float)
+    if d.get("seed") is None:
+        raise STLError(f"externalFlow: the fluid is filled from seed ({why}): give externalFlow.seed, a point"
+                       " in the fluid (outside the bodies, inside the box)")
+    seed = np.asarray(d["seed"], float)
+    tol = 1e-9 * float(np.linalg.norm(hi - lo))
+    if np.any(seed <= lo + tol) or np.any(seed >= hi - tol):
+        raise STLError(f"externalFlow.seed {seed.tolist()} is not inside the box {lo.tolist()} - {hi.tolist()}")
+    V, F, fid = _box(lo, hi)
+    bn = _box_names(d)
+    parts = {}
+    for k, n in enumerate(bn):
+        parts.setdefault(n, []).append(V[F[fid == k]])
+    nb = nt = 0
+    for path, solids in read:
+        for n, t in solids:
+            t, k = _clip(np.asarray(t, float), lo, hi)
+            nt += k
+            parts.setdefault(n, []).append(t)
+            nb += 1
+    solids = [(n, np.concatenate(v)) for n, v in parts.items() if sum(len(x) for x in v)]
+    types = {n: "patch" for n in bn}
+    for _, sl in read:
+        for n, _ in sl:
+            types.pop(n, None)                   # a body solid named like a box face: a wall
+    cfg["_externalFill"] = True
+    if log:
+        log(f"externalFlow: box {lo.tolist()} - {hi.tolist()} and {len(read)} bodies ({nb} solids) as they are,"
+            f" the fluid filled from seed {seed.tolist()} ({why})"
+            + (f"; {nt} triangles beyond the box cut off" if nt else "")
+            + f": patches {[n for n, _ in solids]}")
+    return solids, types
+
+
+def _boolean(m3, d, read, log):
     lo, hi = np.asarray(d["box"]["min"], float), np.asarray(d["box"]["max"], float)
     L = float(np.linalg.norm(hi - lo))
     V, F, fid = _box(lo, hi)
     fluid = _manifold(m3, V, F, fid, "externalFlow box")
     names = list(BOX_FACES)                       # face id -> solid name
     bodies = []
-    for path in d.get("bodies", []):
-        solids = read_surface(_rel(cfg, path))
+    for path, solids in read:
         tris = np.concatenate([t for _, t in solids])
         fid = np.concatenate([np.full(len(t), len(names) + k) for k, (_, t) in enumerate(solids)])
         names += [n for n, _ in solids]

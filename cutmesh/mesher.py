@@ -2440,18 +2440,32 @@ def _all_zero_leaves(dom, cls, neg, vptr, pts, fverts):
 def domain_surface(cfg, log=print):
     """the domain STL (or externalFlow) as a Surface, with the sides of insidePoint"""
     from .external import domain_solids
-    dom = Surface(domain_solids(cfg)[0], log=log, what="domain STL", open_ok=cfg.get("insidePoint") is not None)
+    solids = domain_solids(cfg)[0]
+    dom = Surface(solids, log=log, what="domain STL", open_ok=fill_point(cfg) is not None)
     set_inside_point(cfg, dom, log)
     return dom
 
 
+def fill_point(cfg):
+    """(point, its key, exclusive) of the fill that decides the sides, or None (the parity):
+    insidePoint, or externalFlow.seed with method fill (external.external_solids, after
+    domain_solids); exclusive: only the point's region is fluid"""
+    if cfg.get("insidePoint") is not None:
+        return cfg["insidePoint"], "insidePoint", False
+    if cfg.get("_externalFill"):
+        return cfg["externalFlow"]["seed"], "externalFlow.seed", True
+    return None
+
+
 def set_inside_point(cfg, dom, log=print, region_level=None):
-    """with insidePoint (a surface that is not closed): the sides of dom by a fill from it,
-    down to the cells of each solid's surface level (flood.py).  A fill that leaves the
-    surface stops (OpenSurfaceLeak), its path written to the case (cfg["_case"])."""
-    ip = cfg.get("insidePoint")
-    if ip is None:
+    """with insidePoint (a surface that is not closed) or externalFlow filled from its seed:
+    the sides of dom by a fill from it, down to the cells of each solid's surface level
+    (flood.py).  A fill that leaves the surface stops (OpenSurfaceLeak), its path written to
+    the case (cfg["_case"])."""
+    fp = fill_point(cfg)
+    if fp is None:
         return
+    ip, what, exclusive = fp
     if region_level is None:
         sref = cfg["surfaceRefinement"]
         region_level = np.array([int(sref.get(n, int(sref.get("default", 0)))) for n in dom.names])
@@ -2465,13 +2479,13 @@ def set_inside_point(cfg, dom, log=print, region_level=None):
     gb = lambda b: f"{b / 2 ** 30:.3g} GB"
     hint = " Lower the refinement levels or use a larger baseCellSize."
     if n > _MAX_CELLS or (total and need > total):
-        raise ConfigError(f"insidePoint: the fill from it needs about {n:.3g} cells, about {gb(need)} of memory"
+        raise ConfigError(f"{what}: the fill from it needs about {n:.3g} cells, about {gb(need)} of memory"
                           + (f"; this machine has {gb(total)}." if total else ".") + hint)
     if avail is not None and need > avail:
-        log(f"WARNING: insidePoint: the fill from it needs about {n:.3g} cells, about {gb(need)} of memory;"
+        log(f"WARNING: {what}: the fill from it needs about {n:.3g} cells, about {gb(need)} of memory;"
             f" {gb(avail)} is free now." + hint)
     try:
-        dom.set_flood(FloodSign(dom, ip, h0, tl, log=log))
+        dom.set_flood(FloodSign(dom, ip, h0, tl, log=log, what=what, exclusive=exclusive))
     except OpenSurfaceLeak as e:
         if cfg.get("_case"):
             e.file = write_path(cfg["_case"], e.path, log)
@@ -2484,7 +2498,7 @@ def read_input(cfg, log=print):
     (stops with ConfigError / STLError where generate would; `cutmesh validate`)"""
     validate_config(cfg, log)
     solids, dom_types = domain_solids(cfg, log)
-    ip = cfg.get("insidePoint")
+    ip = fill_point(cfg)
     dom = Surface(solids, log=log, what="domain STL", open_ok=ip is not None)
     del solids
     check_names(cfg, dom.names, log)
@@ -4190,8 +4204,9 @@ def generate(cfg, log=print):
     # the wrong inside) or fluid lost to features thinner than the cells
     vmesh = float(np.einsum("ij,ij->", bC, bS)) / 3.0
     vstl = abs(dom.repair["volume"])
-    if cfg.get("insidePoint") is not None and dom.repair["openEdges"]:
-        log(f"volume check: skipped (the STL is not closed); mesh volume {vmesh:.6g}")
+    if cfg.get("_externalFill") or (cfg.get("insidePoint") is not None and dom.repair["openEdges"]):
+        log(f"volume check: skipped (the STL is not closed{', or the bodies are filled around' if cfg.get('_externalFill') else ''});"
+            f" mesh volume {vmesh:.6g}")
         checks["volume"] = {"mesh": vmesh, "stl": None, "difference": None}
     elif dom.repair["inconsistentEdges"] or vstl <= 0:
         log(f"volume check: skipped (STL orientation inconsistent); mesh volume {vmesh:.6g}")

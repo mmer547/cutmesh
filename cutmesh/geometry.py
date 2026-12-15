@@ -703,8 +703,8 @@ def log_repair(rep, log, what="STL", open_ok=False):
     fmt = lambda k: (" e.g. at " + ", ".join("(" + " ".join(f"{x:.6g}" for x in p) + ")" for p in ex[k][:2])
                      if ex.get(k) else "")
     if rep["openEdges"] and open_ok:
-        log(f"{what}: {rep['openEdges']} open edges (not closed: the sides go by the fill from insidePoint)"
-            f"{fmt('open')}")
+        log(f"{what}: {rep['openEdges']} open edges (not closed: the sides go by the fill from insidePoint"
+            f" or externalFlow.seed){fmt('open')}")
     elif rep["openEdges"]:
         log(f"WARNING: {what}: {rep['openEdges']} open edges (the surface is not closed; inside/outside"
             f" may be wrong near them){fmt('open')}")

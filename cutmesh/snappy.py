@@ -603,13 +603,23 @@ def convert(case, log=print):
                 m.pop(pn, None)
 
     side = {n: _inside(geo[n]["tris"], loc) for n in boundary}
-    for n in [n for n in boundary if side[n] is None]:
-        # inside along some rays, outside along others: interfaces between regions, or a hole
-        N.lost(f"{SNAPPY} refinementSurfaces {n}", "the surface is not closed around locationInMesh (rays from it "
-               "cross it an odd number of times in some directions, even in others: an open surface, interfaces "
-               "between regions, or a hole): not converted; give the fluid a closed surface, and each other region one (regions)")
-        boundary.remove(n)
-        drop(n)
+    open_ = [n for n in boundary if side[n] is None]
+    if any(side[n] for n in boundary):
+        for n in open_:
+            # inside along some rays, outside along others: interfaces between regions, or a hole
+            N.lost(f"{SNAPPY} refinementSurfaces {n}", "the surface is not closed around locationInMesh (rays from it "
+                   "cross it an odd number of times in some directions, even in others: an open surface, interfaces "
+                   "between regions, or a hole), inside the domain surface: not converted; give the fluid a closed "
+                   "surface, and each other region one (regions)")
+            boundary.remove(n)
+            drop(n)
+        open_ = []
+    for n in open_:
+        # outside every closed surface: a body of externalFlow, filled around from locationInMesh
+        N.note(f"{SNAPPY} refinementSurfaces {n}", "the surface is not closed (rays from locationInMesh cross it an "
+               "odd number of times in some directions, even in others): a body of externalFlow with method fill (the "
+               "fluid filled from locationInMesh without crossing the surfaces, as snappyHexMesh keeps the region of "
+               "the point); a sheet with fluid on both sides makes no faces (baffles are not converted)")
     inside = [n for n in boundary if side[n]]
     if len(inside) > 1:
         raise ConfigError(f"{SNAPPY}: locationInMesh is inside {', '.join(inside)}: cutmesh meshes the inside of"
@@ -655,6 +665,8 @@ def convert(case, log=print):
     else:
         ext = {"box": {"min": bm["min"], "max": bm["max"]}, "bodies": [geo[n]["file"] for n in boundary],
                "seed": loc.tolist()}
+        if open_:
+            ext["method"] = "fill"
         if bm["notBox"]:
             N.lost(f"{bm['file']} blocks", f"the blockMesh domain is not a box ({'; '.join(bm['notBox'])}): "
                    f"here the box {bm['min']} - {bm['max']} around it")

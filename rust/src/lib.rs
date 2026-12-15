@@ -436,9 +436,30 @@ struct Flood {
     lev: Vec<u8>,
     state: Vec<u8>,
     orient: i8,
+    exclusive: bool,
 }
 
 const FLOOD_STEPS: usize = 4;
+
+/// exclusive: the diagonals too, 12 along the edges of a cube then 8 to its corners
+/// (flood._DIAG, the same order)
+static FLOOD_DIAG: std::sync::LazyLock<Vec<V3>> = std::sync::LazyLock::new(|| {
+    let mut v: Vec<[f64; 3]> = Vec::new();
+    for want in [2, 3] {
+        for a in [-1.0f64, 0.0, 1.0] {
+            for b in [-1.0f64, 0.0, 1.0] {
+                for c in [-1.0f64, 0.0, 1.0] {
+                    let n = (a != 0.0) as i32 + (b != 0.0) as i32 + (c != 0.0) as i32;
+                    if n == want {
+                        let l = (a * a + b * b + c * c).sqrt();
+                        v.push([a / l, b / l, c / l]);
+                    }
+                }
+            }
+        }
+    }
+    v
+});
 const FLOOD_DEGENERATE: f64 = 1e-7;
 const FLOOD_ON_SURFACE: f64 = 1e-8;
 
@@ -715,16 +736,20 @@ impl TriMesh {
         let u = sub(q, cp);
         let nu = (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt();
         let s = f.hk * (1u64 << (f.k - f.lev[leaf] as u32)) as f64;
-        if nu <= FLOOD_ON_SURFACE * s {
+        if nu <= FLOOD_ON_SURFACE * s && !f.exclusive {
             return self.parity_inside(p);
         }
         let nn = nu.max(1e-300);
         let du = [u[0] / nn, u[1] / nn, u[2] / nn];
-        let dirs: [V3; 7] = [du, [1.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, -1.0, 0.0],
-                             [0.0, 0.0, 1.0], [0.0, 0.0, -1.0]];
-        // near a closed hole (state 3) every direction, else the first with a side
+        let mut dirs: Vec<V3> = vec![du, [1.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, -1.0, 0.0],
+                                     [0.0, 0.0, 1.0], [0.0, 0.0, -1.0]];
+        if f.exclusive {
+            dirs.extend_from_slice(&FLOOD_DIAG[..]);
+        }
+        // near a closed hole (state 3) every direction, else the first with a side (exclusive:
+        // the first without a crossing; FloodSign.inside)
         let hole = f.state[leaf] == 3;
-        let (mut first, mut n_in, mut n_out) = (None, 0, 0);
+        let (mut first, mut n_in, mut n_out, mut z_in, mut z_out) = (None, 0, 0, 0, 0);
         for d in dirs.iter() {
             for k in 1..=FLOOD_STEPS {
                 let ks = k as f64 * s;
@@ -733,18 +758,25 @@ impl TriMesh {
                 if st != 1 && st != 2 {
                     continue;
                 }
-                if let Some(par) = self.crossing_parity(q, r) {
-                    let side = (st == 1) != par;
-                    if !hole {
+                if let Some(cnt) = self.crossing_count(q, r) {
+                    let side = (st == 1) != (cnt % 2 == 1);
+                    if !hole && (!f.exclusive || cnt == 0) {
                         return side;
                     }
                     first.get_or_insert(side);
                     if side { n_in += 1 } else { n_out += 1 }
+                    if cnt == 0 {
+                        if side { z_in += 1 } else { z_out += 1 }
+                    }
                     break;
                 }
             }
         }
-        if hole && f.orient != 0 && (first.is_none() || (n_in > 0 && n_out > 0)) {
+        if hole && f.exclusive && first.is_some() {
+            // the side most ways without a crossing take (else most ways); a tie outside
+            return if z_in + z_out > 0 { z_in > z_out } else { n_in > n_out };
+        }
+        if hole && !f.exclusive && f.orient != 0 && (first.is_none() || (n_in > 0 && n_out > 0)) {
             // the ways disagree (one went through the hole): the side of the closest
             // triangle's plane (FloodSign.inside)
             let [a, b, c] = self.t[ti];
@@ -757,14 +789,14 @@ impl TriMesh {
         }
     }
 
-    /// odd number of crossings of the segment a -> b; None if it passes through an edge or
-    /// a corner of a triangle (FloodSign._crossings)
-    fn crossing_parity(&self, a: V3, b: V3) -> Option<bool> {
+    /// number of crossings of the segment a -> b; None if it passes through an edge or a
+    /// corner of a triangle (FloodSign._crossings)
+    fn crossing_count(&self, a: V3, b: V3) -> Option<u32> {
         let d = sub(b, a);
-        let mut par = false;
+        let mut cnt = 0u32;
         let mut bad = false;
         self.visit_segment_hits(a, d, |t, i| {
-            par = !par;
+            cnt += 1;
             let [t0, t1, t2] = self.t[i as usize];
             let x = [a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]];
             let v0 = sub(t1, t0);
@@ -783,7 +815,7 @@ impl TriMesh {
                 bad = true;
             }
         });
-        if bad { None } else { Some(par) }
+        if bad { None } else { Some(cnt) }
     }
 
     /// parity of +x ray crossings (the side without a flood)
@@ -1083,7 +1115,8 @@ impl TriMesh {
     /// inside() and everything built on it go by the flood fill (cutmesh/flood.py)
     fn set_flood(&self, origin: [f64; 3], h0: f64, n: [i64; 3], k: u32,
                  ijk: PyReadonlyArray2<'_, i64>, lev: PyReadonlyArray1<'_, i64>,
-                 state: PyReadonlyArray1<'_, i8>, orient: i64) -> PyResult<()> {
+                 state: PyReadonlyArray1<'_, i8>, orient: i64,
+                 exclusive: bool) -> PyResult<()> {
         let ijk = ijk.as_array();
         let lev = lev.as_slice()?;
         let state = state.as_slice()?;
@@ -1108,6 +1141,7 @@ impl TriMesh {
             lev: lev.iter().map(|&l| l as u8).collect(),
             state: state.iter().map(|&v| v as u8).collect(),
             orient: orient.signum() as i8,
+            exclusive,
         };
         self.flood.set(f).map_err(|_| pyo3::exceptions::PyValueError::new_err("set_flood: already set"))
     }

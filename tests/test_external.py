@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from cutmesh import quality                                   # noqa: E402
 from cutmesh.config import ConfigError, validate_config       # noqa: E402
-from cutmesh.geometry import write_stl_ascii                  # noqa: E402
+from cutmesh.geometry import STLError, _core, write_stl_ascii  # noqa: E402
 from cutmesh.mesher import DEFAULTS, load_config, generate    # noqa: E402
 
 try:
@@ -84,6 +84,109 @@ class ExternalFlow(unittest.TestCase):
             self.assertAlmostEqual(q["totalVol"], outside, places=9)
             _, q, _ = mesh(d, dict(ext, seed=[2.0, 2.0, 2.0]), minRegionVolume=0)
             self.assertAlmostEqual(q["totalVol"], cavity, places=9)
+
+
+class ExternalFill(unittest.TestCase):
+    """method fill (v2.4.0): the box faces and the bodies as they are, the fluid filled from
+    seed; bodies that are not closed, without manifold3d"""
+
+    def test_building_as_with_the_boolean(self):
+        with tempfile.TemporaryDirectory() as d:
+            write_stl_ascii(os.path.join(d, "bld.stl"), [("building", box_tris([1, 0.6, -0.3], [1.6, 1.4, 1.0]))])
+            ext = {"box": {"min": [0, 0, 0], "max": [4, 2, 2]}, "bodies": ["bld.stl"], "names": NAMES,
+                   "seed": [0.3, 0.3, 1.5], "method": "fill"}
+            M, q, msgs = mesh(d, ext, patchTypes={"ground": "wall"})
+            self.assertEqual({p["name"]: p["type"] for p in M["patches"]},
+                             {"inlet": "patch", "outlet": "patch", "sides": "patch", "ground": "wall",
+                              "top": "patch", "building": "wall"})
+            self.assertTrue(all(p["nFaces"] > 0 for p in M["patches"]))
+            self.assertAlmostEqual(q["totalVol"], 16 - 0.6 * 0.8 * 1.0, places=9)
+            self.assertEqual(q["nNegVol"], 0)
+            self.assertTrue(any("the fluid filled from seed" in m for m in msgs))
+            self.assertTrue(any("volume check: skipped" in m for m in msgs))
+
+    def test_open_and_overlapping_bodies(self):
+        from test_open_surface import box_tris as grid_box
+        with tempfile.TemporaryDirectory() as d:
+            # a body with a hole smaller than the cells, one overlapping it, one sunk into the
+            # ground with its bottom (below the box) missing
+            write_stl_ascii(os.path.join(d, "a.stl"), [("a", grid_box((1, 0.6, 0.6), (2, 1.4, 1.4), n=10, skip={(1, 4, 4)}))])
+            write_stl_ascii(os.path.join(d, "b.stl"), [("b", grid_box((1.6, 0.8, 0.8), (2.6, 1.2, 1.6), n=10))])
+            write_stl_ascii(os.path.join(d, "c.stl"), [("c", grid_box((3, 0.4, -0.4), (3.4, 0.8, 0.6), n=10,
+                                                                      skip={(4, i, j) for i in range(10) for j in range(10)}))])
+            ext = {"box": {"min": [0, 0, 0], "max": [4, 2, 2]}, "bodies": ["a.stl", "b.stl", "c.stl"],
+                   "seed": [0.3, 0.3, 1.5]}
+            M, q, msgs = mesh(d, ext, surfaceRefinement={"default": 1})
+            self.assertTrue(any("method fill" in m or "not a closed" in m or "manifold3d is not installed" in m
+                                for m in msgs if m.startswith("externalFlow:")))
+            vol = 16 - 1 * 0.8 * 0.8 - 1.0 * 0.4 * 0.8 + 0.4 * 0.4 * 0.6 - 0.4 * 0.4 * 0.6
+            vol = 16 - (0.8 * 0.8 * 1.0 + 1.0 * 0.4 * 0.8 - 0.4 * 0.4 * 0.6) - 0.4 * 0.4 * 0.6
+            self.assertAlmostEqual(q["totalVol"], vol, delta=0.01)
+            self.assertEqual(q["nNegVol"], 0)
+            names = {p["name"] for p in M["patches"]}
+            self.assertTrue({"a", "b", "c"} <= names)
+
+    @unittest.skipIf(_core is None, "needs the Rust extension")
+    def test_sides_of_open_and_overlapping_bodies(self):
+        """the sides by the fill, in Rust and in Python, against the boxes: only the seed's
+        region is fluid, though the parity of crossings is wrong where bodies overlap or cut
+        the box"""
+        from test_open_surface import box_tris as grid_box
+        from cutmesh.mesher import domain_surface
+        with tempfile.TemporaryDirectory() as d:
+            boxes = [((2, 2, 2), (6, 6, 6), {(1, 3, 3)}), ((4.3, 4.3, 4.3), (8.1, 8.1, 8.1), set()),
+                     ((7.1, 1.1, -1.3), (9.3, 3.2, 2.2), {(4, 2, 2)})]
+            for k, (lo, hi, skip) in enumerate(boxes):
+                write_stl_ascii(os.path.join(d, f"{k}.stl"), [(f"b{k}", grid_box(lo, hi, n=8, skip=skip))])
+            with open(os.path.join(d, "m.json"), "w") as f:
+                json.dump({"externalFlow": {"box": {"min": [0, 0, 0], "max": [10, 10, 10]},
+                                            "bodies": ["0.stl", "1.stl", "2.stl"], "seed": [1, 1, 9],
+                                            "method": "fill"},
+                           "baseCellSize": 1.0, "surfaceRefinement": {"default": 2}}, f)
+            dom = domain_surface(load_config(os.path.join(d, "m.json")), log=lambda s: None)
+            Q = np.random.default_rng(0).uniform(-0.5, 10.5, (40000, 3))
+            truth = ((Q > 0) & (Q < 10)).all(1)
+            for lo, hi, _ in boxes:
+                truth &= ~((Q > lo) & (Q < hi)).all(1)
+            planes = np.array([0, 10] + [v for lo, hi, _ in boxes for v in lo + hi])
+            far = np.abs(Q[:, :, None] - planes).min((1, 2)) > 0.05     # (the sides in a closed hole may go either way)
+            rs = dom.inside(Q)
+            np.testing.assert_array_equal(rs, dom._flood.inside(Q, parity=dom._rs.inside_parity))
+            np.testing.assert_array_equal(rs[far], truth[far])
+
+    def test_seed(self):
+        with tempfile.TemporaryDirectory() as d:
+            write_stl_ascii(os.path.join(d, "bld.stl"), [("building", box_tris([1, 0.6, 0], [1.6, 1.4, 1.0]))])
+            ext = {"box": {"min": [0, 0, 0], "max": [4, 2, 2]}, "bodies": ["bld.stl"], "method": "fill"}
+            with self.assertRaises(STLError) as cm:
+                mesh(d, ext)
+            self.assertIn("give externalFlow.seed", str(cm.exception))
+            with self.assertRaises(STLError) as cm:
+                mesh(d, dict(ext, seed=[5, 1, 1]))
+            self.assertIn("is not inside the box", str(cm.exception))
+
+    def test_without_manifold3d(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(sys.modules, {"manifold3d": None}):
+            write_stl_ascii(os.path.join(d, "bld.stl"), [("building", box_tris([1, 0.6, 0], [1.6, 1.4, 1.0]))])
+            ext = {"box": {"min": [0, 0, 0], "max": [4, 2, 2]}, "bodies": ["bld.stl"], "seed": [0.3, 0.3, 1.5]}
+            _, q, msgs = mesh(d, ext)
+            self.assertAlmostEqual(q["totalVol"], 16 - 0.6 * 0.8 * 1.0, places=9)
+            self.assertTrue(any("manifold3d is not installed" in m for m in msgs))
+            with self.assertRaises(STLError) as cm:
+                mesh(d, dict(ext, method="boolean"))
+            self.assertIn("pip install manifold3d", str(cm.exception))
+
+    @unittest.skipUnless(HAVE_M3, "manifold3d is not installed")
+    def test_boolean_needs_closed_bodies(self):
+        from test_open_surface import box_tris as grid_box
+        with tempfile.TemporaryDirectory() as d:
+            write_stl_ascii(os.path.join(d, "a.stl"), [("a", grid_box((1, 0.6, 0.6), (2, 1.4, 1.4), n=10, skip={(1, 4, 4)}))])
+            ext = {"box": {"min": [0, 0, 0], "max": [4, 2, 2]}, "bodies": ["a.stl"], "seed": [0.3, 0.3, 1.5],
+                   "method": "boolean"}
+            with self.assertRaises(STLError) as cm:
+                mesh(d, ext)
+            self.assertIn('method "fill" does not', str(cm.exception))
 
 
 class SeedCell(unittest.TestCase):

@@ -39,7 +39,7 @@ WARNING_CODES = [
      "Repair the STL so that each edge has two triangles; strictInput true stops here."),
     ("stl.inconsistentOrientation", r"disagree on orientation",
      "Orient all triangles of the STL consistently (normals out of the fluid); the volume check is skipped."),
-    ("size.memory", r"the settings ask for at least|insidePoint: the fill from it needs about",
+    ("size.memory", r"the settings ask for at least|: the fill from it needs about",
      "Lower the refinement levels or raise baseCellSize, or mesh on a machine with more memory."),
     ("cylindricalBase.cartesianOnly", r"work on a Cartesian base only",
      "Remove fillThinGaps / fillThinWalls / thinCutCells, or refine the surfaces one level more (see the manual)."),
