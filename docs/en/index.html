@@ -40,6 +40,9 @@
 
 <h2 id="news">News</h2>
 <ul class="news">
+  <li><time datetime="2026-12-16">2026-12-16</time><span class="ver">v2.4.1</span>
+    <p><strong>Where solvers tend to blow up.</strong> In the mesh before the layers, groups of small cells against a wall that only one cell joins to the rest of the fluid are warned of (<code>mesh.wallPockets</code>) and listed in <code>checks.wallPockets</code> of the JSON result (<a href="https://github.com/mmer547/cutmesh/issues/111">#111</a>; such as the 2 cells at a rear wheel of the DrivAer half car where the pressure ran to extremes).
+    The layer thickness ratio, <code>layers.thicknessRatio</code>, gives the faces over 10, 100 and 1000 and the 10 faces of the largest ratios (their cells, thicknesses and volume ratio). Meshes do not change.</p></li>
   <li><time datetime="2026-12-15">2026-12-15</time><span class="ver">v2.4.0</span>
     <p><strong>STLs that are not closed, and refinement by curvature.</strong> With <code>insidePoint</code>, a point in the fluid, an STL with holes or gaps is meshed by filling the fluid from the point without crossing the surface (<a href="https://github.com/mmer547/cutmesh/issues/97">#97</a>). A hole larger than the cells is an error that gives where it is and the path out. <code>"method": "fill"</code> of <code>externalFlow</code> meshes the flow around bodies with holes, without manifold3d (snappyHexMesh's motor bike converts and meshes).
     <code>curvatureRefinement</code> refines curved surfaces to the level at which a cell turns the surface by no more than a given angle (snappyHexMesh's <code>curvatureLevel</code> converts to it). Faces folded onto a point or a line are removed. Other meshes do not change unless a new key is set.</p></li>
