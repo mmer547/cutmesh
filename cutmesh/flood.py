@@ -32,6 +32,8 @@ BLOCKED, INSIDE, OUTSIDE = 0, 1, 2
 _DIRS = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)], np.int64)
 STEPS = 4           # steps of one cell away from the surface, then along each axis
 DEGENERATE = 1e-7   # a crossing this close (barycentric) to a triangle's edge: another way
+# moves of the ends of a pocket's crossings, in leaf sizes (the first try does not move them)
+_JITTER = np.array([(0.0, 0.0, 0.0), (0.27, -0.19, 0.11), (-0.13, 0.23, -0.29), (0.31, 0.07, -0.17)])
 ON_SURFACE = 1e-8   # x the leaf size: a point this close to the surface is on it (the ray parity)
 
 
@@ -62,6 +64,19 @@ def _dist_below(tris, spacing):
         d = np.maximum(d - spacing, 0.0)
         return np.where(d < r, d, np.inf)
     return f
+
+
+BYTES_PER_LEAF = 400.0   # memory of the fill per octree leaf, at its peak (measured: about 250)
+
+
+def estimate_leaves(dom, h0, tri_level, pad=2):
+    """about how many leaves FloodSign makes (before making them): the base cells of the box
+    and, near each triangle, a band of about 8 cells of its level per cell of area"""
+    n = np.maximum(np.ceil((dom.bbmax - dom.bbmin) / float(h0)).astype(np.int64), 1) + 2 * pad
+    t = dom.tris
+    area = 0.5 * np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1)
+    h = float(h0) / 2.0 ** np.asarray(tri_level, float)
+    return float(np.prod(n.astype(float))) + 8.0 * float((area / h ** 2).sum())
 
 
 class FloodSign:
@@ -161,10 +176,14 @@ class FloodSign:
 
     def _vote(self, lab, comp, free, pockets, c, log):
         """label the free leaves neither joined to the point nor to the box's boundary: from
-        up to 3 of their largest leaves, the crossings to the 3 nearest labelled leaves"""
+        up to 3 of their largest leaves, the crossings to the 3 nearest labelled leaves.  A
+        pocket without a usable crossing (every way through an edge of a triangle) tries
+        again with both ends moved within their leaves (to the 8 nearest), then takes the
+        ray parity"""
         from scipy.spatial import cKDTree
         known = np.nonzero(lab != BLOCKED)[0]
         kd = cKDTree(c[known])
+        size = self.oc.leaf_sizes()
         fi = np.nonzero(free & np.isin(comp, pockets))[0]
         o = np.lexsort((fi, self.oc.lev[fi], comp[fi]))
         fi = fi[o]
@@ -176,17 +195,36 @@ class FloodSign:
             m = cnt > k
             reps.append(fi[first[m] + k]); rp.append(np.nonzero(m)[0])
         reps = np.concatenate(reps); rp = np.concatenate(rp)
-        _, nn = kd.query(c[reps], k=min(3, len(known)))
-        nn = np.asarray(nn).reshape(len(reps), -1)
-        A = np.repeat(c[reps], nn.shape[1], axis=0)
-        tg = known[nn.ravel()]
-        par, bad = self._crossings(A, c[tg])
-        val = np.where(par, 3 - lab[tg], lab[tg]).astype(np.int64)     # INSIDE <-> OUTSIDE
-        pk = np.repeat(rp, nn.shape[1])
-        vin = np.bincount(pk[~bad], weights=(val[~bad] == INSIDE), minlength=len(pockets))
-        vout = np.bincount(pk[~bad], weights=(val[~bad] == OUTSIDE), minlength=len(pockets))
+        vin = np.zeros(len(pockets))
+        vout = np.zeros(len(pockets))
+        for r, jit in enumerate(_JITTER):
+            sel = np.nonzero(vin[rp] + vout[rp] == 0)[0]
+            if not len(sel):
+                break
+            R, RP = reps[sel], rp[sel]
+            k = min(3 if r == 0 else 8, len(known))
+            _, nn = kd.query(c[R], k=k)
+            nn = np.asarray(nn).reshape(len(R), -1)
+            tg = known[nn.ravel()]
+            # (moved by less than half a leaf: the ends stay in their leaves)
+            A = np.repeat(c[R] + np.outer(size[R], jit), nn.shape[1], axis=0)
+            B = c[tg] - np.outer(size[tg], jit[::-1])
+            par, bad = self._crossings(A, B)
+            val = np.where(par, 3 - lab[tg], lab[tg]).astype(np.int64)     # INSIDE <-> OUTSIDE
+            pk = np.repeat(RP, nn.shape[1])
+            vin += np.bincount(pk[~bad], weights=(val[~bad] == INSIDE), minlength=len(pockets))
+            vout += np.bincount(pk[~bad], weights=(val[~bad] == OUTSIDE), minlength=len(pockets))
         pl = np.where(vin > vout, INSIDE, OUTSIDE).astype(np.int8)
-        lab[free & np.isin(comp, pockets)] = pl[np.searchsorted(pockets, comp[free & np.isin(comp, pockets)])]
+        none = np.nonzero(vin + vout == 0)[0]
+        if len(none):
+            q = c[fi[first[none]]]
+            par = self.dom._rs.inside_parity(np.ascontiguousarray(q)) if self.dom._rs is not None \
+                else self.dom._parity_inside(q)
+            pl[none] = np.where(par, INSIDE, OUTSIDE)
+            log(f"insidePoint: {len(none)} pockets labelled by the ray parity (no crossing clear of"
+                " the triangles' edges)")
+        inp = free & np.isin(comp, pockets)
+        lab[inp] = pl[np.searchsorted(pockets, comp[inp])]
 
     # ------------------------------------------------------------------ queries
     def locate(self, p):

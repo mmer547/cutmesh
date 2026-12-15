@@ -2455,9 +2455,23 @@ def set_inside_point(cfg, dom, log=print, region_level=None):
     if region_level is None:
         sref = cfg["surfaceRefinement"]
         region_level = np.array([int(sref.get(n, int(sref.get("default", 0)))) for n in dom.names])
-    from .flood import FloodSign, OpenSurfaceLeak, write_path
+    from .flood import BYTES_PER_LEAF, FloodSign, OpenSurfaceLeak, estimate_leaves, write_path
+    h0 = float(cfg["baseCellSize"])
+    tl = np.asarray(region_level)[dom.region]
+    # (its octree is made before the cell count is checked: the same limits, for its own size)
+    n = estimate_leaves(dom, h0, tl)
+    total, avail = _memory()
+    need = n * BYTES_PER_LEAF
+    gb = lambda b: f"{b / 2 ** 30:.3g} GB"
+    hint = " Lower the refinement levels or use a larger baseCellSize."
+    if n > _MAX_CELLS or (total and need > total):
+        raise ConfigError(f"insidePoint: the fill from it needs about {n:.3g} cells, about {gb(need)} of memory"
+                          + (f"; this machine has {gb(total)}." if total else ".") + hint)
+    if avail is not None and need > avail:
+        log(f"WARNING: insidePoint: the fill from it needs about {n:.3g} cells, about {gb(need)} of memory;"
+            f" {gb(avail)} is free now." + hint)
     try:
-        dom.set_flood(FloodSign(dom, ip, float(cfg["baseCellSize"]), np.asarray(region_level)[dom.region], log=log))
+        dom.set_flood(FloodSign(dom, ip, h0, tl, log=log))
     except OpenSurfaceLeak as e:
         if cfg.get("_case"):
             e.file = write_path(cfg["_case"], e.path, log)

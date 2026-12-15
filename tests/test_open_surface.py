@@ -128,6 +128,16 @@ class Sides(unittest.TestCase):
         P = np.array([[0.45, 0.5, 0.55], [0.8, 0.8, 0.8], [0.15, 0.5, 0.5], [1.2, 0.5, 0.5]])
         np.testing.assert_array_equal(dom.inside(P), [False, True, True, False])
 
+    def test_pocket_through_triangle_diagonals(self):
+        """a pocket whose straight ways to the labelled leaves all cross faces on their
+        diagonals: tried again with moved ends (it was taken as outside)"""
+        T = np.concatenate([box_tris((0, 0, 0), (3, 3, 3), n=1), box_tris((6, 0, 0), (9, 3, 3), n=1)])
+        dom = G.Surface([("w", T)])
+        F = FloodSign(dom, (1.5, 1.5, 1.5), 1.0, np.zeros(len(dom.tris), int), log=quiet)
+        dom.set_flood(F)
+        np.testing.assert_array_equal(dom.inside(np.array([[7.5, 1.5, 1.5], [1.5, 1.5, 1.5], [4.5, 1.5, 1.5]])),
+                                      [True, True, False])
+
     def test_large_hole_stops_with_the_path(self):
         skip = {(1, i, j) for i in range(7, 11) for j in range(7, 11)}
         with self.assertRaises(OpenSurfaceLeak) as cm:
@@ -245,6 +255,18 @@ class Config(unittest.TestCase):
     def test_invalid(self):
         with self.assertRaisesRegex(ConfigError, "insidePoint must be a list of 3 numbers"):
             self.check({"insidePoint": [0.5, 0.5]})
+
+    def test_fill_too_large_for_memory(self):
+        """the fill's octree is checked against the memory before it is made"""
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            write_stl(os.path.join(d, "a.stl"), box_tris((0, 0, 0), HI, n=2))
+            cfg = mesher.load_config({"domain": "a.stl", "baseCellSize": 0.001, "insidePoint": [0.5, 0.5, 0.5],
+                                      "_base": d})
+            with mock.patch.object(mesher, "_memory", return_value=(8 * 2 ** 30, 4 * 2 ** 30)), \
+                    mock.patch("cutmesh.flood.Octree", side_effect=AssertionError("made")):
+                with self.assertRaisesRegex(ConfigError, "insidePoint: the fill from it needs about"):
+                    mesher.read_input(cfg, quiet)
 
     def test_not_with_external_flow(self):
         with self.assertRaisesRegex(ConfigError, "insidePoint is for a domain STL"):
