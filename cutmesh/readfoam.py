@@ -194,7 +194,7 @@ def read_boundary(case):
     one of the type, which the writer sets from the type"""
     t = _strip_header(os.path.join(case, "constant", "polyMesh", "boundary"))
     out = []
-    for m in re.finditer(r"(\w[\w.:-]*)\s*\{([^{}]*)\}", t):
+    for m in re.finditer(r'([^\s{}();"]+)\s*\{([^{}]*)\}', t):
         body = m.group(2)
         ent = {k: v.strip() for k, v in re.findall(r"(\w+)\s+([^;]+);", body)}
         p = dict(name=m.group(1), type=ent.pop("type"), nFaces=int(ent.pop("nFaces")),

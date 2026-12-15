@@ -219,6 +219,10 @@ class PatchNames(unittest.TestCase):
                 f.write(boundary)
             g = {p["name"]: p.get("groups") for p in readfoam.read_boundary(d)}
             self.assertEqual(g, {"ground": None, "inlet": ["ports"], "walls": ["shell"]})
+            # names with other characters of an OpenFOAM word (snappyHexMesh's motorBike_frame:016%13)
+            with open(os.path.join(d, "constant", "polyMesh", "boundary"), "w") as f:
+                f.write(boundary.replace("walls\n", "motorBike_frame:016%13\n"))
+            self.assertEqual([p["name"] for p in readfoam.read_boundary(d)], ["ground", "inlet", "motorBike_frame:016%13"])
         with tempfile.TemporaryDirectory() as d:
             p = _case(d, [], patchGroups={"walls": ["two words"]})
             with self.assertRaisesRegex(ConfigError, "patchGroups.walls"):
