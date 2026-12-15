@@ -40,6 +40,9 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-15">2026-12-15</time><span class="ver">v2.4.0</span>
+    <p><strong>閉じていない STL と曲率による細分化。</strong><code>insidePoint</code> に流体の中の点を与えると、穴や隙間のある STL でも、その点から面を越えずに流体を塗ってメッシュを作ります（<a href="https://github.com/mmer547/cutmesh/issues/97">#97</a>）。セルより大きい穴は、穴の近くの位置と外への経路を示してエラーにします。<code>externalFlow</code> の <code>"method": "fill"</code> は、穴のある物体の外部流れを、manifold3d なしで作ります（snappyHexMesh のモーターバイクも変換してメッシュにできます）。
+    <code>curvatureRefinement</code> は、曲がった面を、1 セルで面の向きが指定の角度より大きく変わらないレベルまで細かくします（snappyHexMesh の <code>curvatureLevel</code> も変換）。点や線につぶれた面も取り除きます。新しいキーを書かなければ、ほかのメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-14">2026-12-14</time><span class="ver">v2.3.0</span>
     <p><strong>snappyHexMesh のケースから作る。</strong><code>cutmesh convert -case DIR</code> が snappyHexMesh のケース（<code>snappyHexMeshDict</code>・<code>blockMeshDict</code>・<code>constant/triSurface</code>）から meshDict を書き、<code>cutmesh mesh -case DIR --snappy</code> は変換とメッシュの生成を一度にします（<a href="https://github.com/mmer547/cutmesh/issues/97">#97</a>）。パッチ名とグループは snappyHexMesh と同じなので、<code>0/</code> の境界条件がそのまま使えます。対応のない設定はファイルと行を付けて並べます。
     そのために、細分化の形（球・円錐・線・閉じた STL と、内・外・距離のモード）、パッチ名の付け替え（<code>patchNames</code>・<code>patchGroups</code>）、OBJ・VTK・gzip の入力を加えました。平面でない対称面も警告します。新しいキーを書かなければメッシュは変わりません。</p></li>

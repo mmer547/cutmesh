@@ -62,6 +62,8 @@ are filled from it).
 
 - Each extra surface level gives about 4x the cells near that surface, and each extra volume level
   about 8x in that volume. Refine locally with `refinementRegions` and `distanceRefinement`.
+- Curved surfaces of many radii: `curvatureRefinement` (`angle` per cell, `maxLevel`) refines each one
+  only as far as its radius needs, instead of one high `surfaceRefinement` level for the whole solid.
 - Gaps need about 3 cells across. Use `autoGapRefinement` or `gapRefinement`.
 - Thin walls need cells about as thick as the wall, or fluid joins across them (`leak.throughWall`):
   refine that solid. Raise `fillThinWalls` only when `leak.fillThinWallsExhausted` is reported.

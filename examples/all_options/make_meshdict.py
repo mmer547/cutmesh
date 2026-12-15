@@ -51,6 +51,7 @@ EXAMPLES = {
     "patchNames": {"inlet": "in", "outlet": "out"},
     "patchGroups": {"walls": ["solidWalls"]},
     "distanceRefinement": [{"patches": ["walls"], "levels": [[0.01, 2], [0.03, 1]]}],
+    "curvatureRefinement": [{"patches": ["walls"], "angle": 10, "maxLevel": 3}],
     "gapRefinement": {"thickness": 0.03, "level": 2},
     "autoGapRefinement": {"cellsAcross": 3, "maxLevel": 3},
     "rotatingZones": [

@@ -14,8 +14,8 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
   (each group a solid), legacy VTK polydata and gzipped files (`.stl.gz`) are read as well as STL.
 - Refinement: per surface (`surfaceRefinement`), feature edges (`featureLevel`, `featureRefinement`),
   boxes, cylinders, spheres, cones, lines and closed STLs (`refinementRegions`: inside, outside or near
-  them), distance bands from patches (`distanceRefinement`) and narrow gaps (`gapRefinement`,
-  `autoGapRefinement`).
+  them), distance bands from patches (`distanceRefinement`), curved surfaces (`curvatureRefinement`:
+  cells that turn the surface by at most an angle) and narrow gaps (`gapRefinement`, `autoGapRefinement`).
 - Rotating zones cut into the mesh: MRF (cellZone + `MRFProperties`) or a sliding mesh (`"ami": true`:
   two cyclicAMI patches + `dynamicMeshDict`). It also does named regions for conjugate heat transfer
   (`regions`), a cylindrical base mesh (`baseMesh`), prism layers (`addLayers`) and a decomposed case

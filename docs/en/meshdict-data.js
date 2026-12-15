@@ -552,6 +552,45 @@ window.MESHDICT_SCHEMA = {
    "x-group": "refine",
    "x-doc": "md-refine"
   },
+  "curvatureRefinement": {
+   "type": "array",
+   "description": "Refinement by curvature: curved surfaces are refined until a cell turns them by at most angle degrees (cells of R x angle [rad] at most on a surface of radius R), up to maxLevel. Without patches, all patches. Feature edges are not curvature. Since v2.4.0.",
+   "default": [],
+   "items": {
+    "type": "object",
+    "required": [
+     "angle",
+     "maxLevel"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "patches": {
+      "type": "array",
+      "description": "Patches to refine (default: all)",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      },
+      "minItems": 1,
+      "x-widget": "solidList"
+     },
+     "angle": {
+      "type": "number",
+      "description": "Largest angle a cell may turn the surface by",
+      "exclusiveMinimum": 0,
+      "maximum": 90,
+      "x-unit": "deg"
+     },
+     "maxLevel": {
+      "type": "integer",
+      "description": "Maximum level",
+      "minimum": 0
+     }
+    }
+   },
+   "x-group": "refine",
+   "x-doc": "md-refine"
+  },
   "bufferLayers": {
    "type": "integer",
    "description": "Number of buffer cells at each level transition. Set to 1 to reduce the cell count.",
@@ -1937,6 +1976,17 @@ window.MESHDICT_EXAMPLES = {
     ]
    }
   ],
+  "//curvatureRefinement": "Refinement by curvature: curved surfaces are refined until a cell turns them by at most angle degrees (cells of R x angle [rad] at most on a surface of radius R), up to maxLevel. Without patches, all patches. Feature edges are not curvature. Since v2.4.0. (to use it, copy the value of \"//curvatureRefinement (example)\" here)",
+  "curvatureRefinement": [],
+  "//curvatureRefinement (example)": [
+   {
+    "patches": [
+     "walls"
+    ],
+    "angle": 10,
+    "maxLevel": 3
+   }
+  ],
   "//bufferLayers": "Number of buffer cells at each level transition. Set to 1 to reduce the cell count.",
   "bufferLayers": 2,
   "//gapRefinement": "Refine walls to level where the fluid is thinner than thickness (for example, at slot tips or in narrow channels). (to use it, copy the value of \"//gapRefinement (example)\" here)",
@@ -2430,6 +2480,17 @@ window.MESHDICT_EXAMPLES = {
       1
      ]
     ]
+   }
+  ],
+  "//curvatureRefinement": "曲率による細分化：曲がった面を、1 セルで面の向きが angle 度以上変わらないレベル（上限 maxLevel）まで細かくする（半径 R の面はセル幅 R × angle [rad] 以下。patches を省くと全パッチ。特徴線は対象外。v2.4.0 から）（使うときは「//curvatureRefinement (例)」の値をここに写す）",
+  "curvatureRefinement": [],
+  "//curvatureRefinement (例)": [
+   {
+    "patches": [
+     "walls"
+    ],
+    "angle": 10,
+    "maxLevel": 3
    }
   ],
   "//bufferLayers": "レベルの遷移ごとのバッファセルの数。1 にするとセル数が減る",

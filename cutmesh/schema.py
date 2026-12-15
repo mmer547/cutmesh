@@ -351,6 +351,26 @@ def _top(D):
                        items={"type": "array", "minItems": 2, "maxItems": 2,
                               "prefixItems": [{"type": "number", "exclusiveMinimum": 0},
                                               {"type": "integer", "minimum": 0}]})}}))
+    add("curvatureRefinement", _p("array", (
+        "曲率による細分化：曲がった面を、1 セルで面の向きが angle 度以上変わらないレベル（上限 maxLevel）まで細かくする"
+        "（半径 R の面はセル幅 R × angle [rad] 以下。patches を省くと全パッチ。特徴線は対象外。v2.4.0 から）",
+        "Refinement by curvature: curved surfaces are refined until a cell turns them by at most angle degrees "
+        "(cells of R x angle [rad] at most on a surface of radius R), up to maxLevel. Without patches, all "
+        "patches. Feature edges are not curvature. Since v2.4.0.",
+    ), D["curvatureRefinement"], group="refine", doc="md-refine",
+        items={"type": "object", "required": ["angle", "maxLevel"], "additionalProperties": False,
+               "properties": {
+                   "patches": _p("array", ("対象のパッチ名（既定: すべて）", "Patches to refine (default: all)"),
+                                 has_default=False, items={"type": "string", "minLength": 1}, minItems=1,
+                                 widget="solidList"),
+                   "angle": _p("number", (
+                       "1 セルで面の向きが変わる角度の上限",
+                       "Largest angle a cell may turn the surface by",
+                   ), has_default=False, exclusiveMinimum=0, maximum=90, unit="deg"),
+                   "maxLevel": _p("integer", (
+                       "レベルの上限",
+                       "Maximum level",
+                   ), has_default=False, minimum=0)}}))
     add("bufferLayers", _p("integer", (
         "レベルの遷移ごとのバッファセルの数。1 にするとセル数が減る",
         "Number of buffer cells at each level transition. Set to 1 to reduce the cell count.",
