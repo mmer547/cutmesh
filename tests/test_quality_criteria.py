@@ -120,6 +120,14 @@ class SymmetryPlanes(unittest.TestCase):
         # within OpenFOAM's tolerance (1e-15 on the squared difference of the unit normals)
         Sf[2] = [0, 1, 1e-8]
         self.assertEqual(quality.symmetry_planes(patches, Cf, Sf, logs.append), [])
+        # opposite sides of a box in one patch: the normals cancel, no plane
+        Sf = np.array([[0, 1, 0], [0, 1, 0], [0, -1, 0], [0, -1, 0]], float)
+        Cf = np.arange(12, dtype=float).reshape(4, 3)
+        logs = []
+        out = quality.symmetry_planes([{"name": "sides", "type": "symmetryPlane", "startFace": 0,
+                                        "nFaces": 4}], Cf, Sf, logs.append)
+        self.assertEqual([(o["patch"], o["faces"]) for o in out], [("sides", 2)])
+        self.assertEqual(report.classify(logs[0])[0], "boundary.symmetryPlaneNotPlanar")
 
 
 if __name__ == "__main__":
