@@ -449,6 +449,30 @@ defaultPatch { name sides; type wall; }
                       "here all of it is inletHigh", lost[0])
         self.assertTrue(all("type cyclic needs entries that are not converted" in m for m in lost[1:]))
         self.assertTrue(all(report.classify(s)[0] == "convert.notConverted" for s in lines if "WARNING" in s))
+        # the upper half of xmin left to defaultPatch: split too
+        bm = os.path.join(self.d, "system", "blockMeshDict")
+        with open(bm) as f:
+            text = f.read()
+        with open(bm, "w") as f:
+            f.write(text.replace("    inletHigh { type patch; faces ((3 7 11 9)); }\n", "")
+                    .replace("type cyclic; neighbourPatch back;", "type patch;")
+                    .replace("type cyclic; neighbourPatch front;", "type patch;"))
+        cfg, notes, lines = self.convert(self.d)
+        self.assertEqual(cfg["externalFlow"]["names"]["xmin"], "inletLow")
+        lost = [n["message"] for n in notes if not n["converted"]]
+        self.assertEqual(len(lost), 1, lost)
+        self.assertIn("the side xmin of the box is split between the patches inletLow, sides: "
+                      "here all of it is inletLow", lost[0])
+        # the faces in any order (blockMesh takes a face by its vertices): (0 4 3 7) is (0 4 7 3)
+        from cutmesh.snappy import _plane_area
+        self.assertAlmostEqual(_plane_area(np.array([[0, 0], [0, 1], [0.5, 0], [0.5, 1]])), 0.5)
+        with open(bm) as f:
+            text = f.read()
+        with open(bm, "w") as f:
+            f.write(text.replace("inletLow { type patch; faces ((0 4 7 3)); }",
+                                 "inletLow { type patch; faces ((0 4 3 7) (3 7 11 9)); }"))
+        cfg, notes, lines = self.convert(self.d)
+        self.assertEqual([n for n in notes if not n["converted"]], [])
 
     def test_region_key_matching_several_geometries(self):
         # a regular-expression key of refinementRegions: every geometry it matches (and no later key)

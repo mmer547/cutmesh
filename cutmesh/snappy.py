@@ -172,7 +172,7 @@ def _block_mesh(case, notes):
         box.append("vertices are projected on surfaces")
     # the box faces of the blockMesh patches
     tol = 1e-9 * float(np.linalg.norm(hi - lo))
-    names, types, split, groups = {}, {}, {}, {}
+    names, types, split, groups, area = {}, {}, {}, {}, {}
     bnd = d.get("boundary")
     entries = []
     if isinstance(bnd, list):
@@ -197,11 +197,19 @@ def _block_mesh(case, notes):
                 for side, val in (("min", lo[ax]), ("max", hi[ax])):
                     if np.all(np.abs(Q[:, ax] - val) <= tol):
                         names[a + side] = nm
+                        area[a + side] = area.get(a + side, 0.0) + _plane_area(np.delete(Q, ax, axis=1))
                         if nm not in split.setdefault(a + side, []):
                             split[a + side].append(nm)
         types[nm] = typ
     named = bool(names)
-    if len(names) < 6:                                # the other faces (all, with boundary ()): defaultPatch
+    # a side only partly named: the rest of it is the defaultPatch's
+    part = []
+    for ax, a in enumerate("xyz"):
+        full = float(np.prod(np.delete(hi - lo, ax)))
+        for side in ("min", "max"):
+            if a + side in names and area.get(a + side, 0.0) < (1 - 1e-6) * full:
+                part.append(a + side)
+    if len(names) < 6 or part:                        # the other faces (all, with boundary ()): defaultPatch
         dp = d.get("defaultPatch") if isinstance(d.get("defaultPatch"), dict) else {}
         nm, typ = str(dp.get("name", "defaultFaces")), str(dp.get("type", "empty"))
         if typ == "empty":
@@ -217,9 +225,20 @@ def _block_mesh(case, notes):
                 if a + side not in names:
                     names[a + side] = nm
                     types[nm] = typ
+                elif a + side in part and nm not in split.setdefault(a + side, []):
+                    split[a + side].append(nm)
     return {"min": lo.tolist(), "max": hi.tolist(), "h": h, "names": names, "types": types, "file": rel,
             "split": {k: v for k, v in split.items() if len(v) > 1}, "groups": groups, "notBox": box,
             "zones": zones}
+
+
+def _plane_area(q):
+    """the area of a block face given by its points (x y) in its plane, in any order (blockMesh takes
+    a face by its vertices)"""
+    c = q.mean(0)
+    q = q[np.argsort(np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0]))]
+    x, y = q[:, 0], q[:, 1]
+    return 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
 
 
 def _hex_volume(P):
