@@ -150,6 +150,39 @@ class Sides(unittest.TestCase):
         self.assertTrue(7 / 20 * HI[1] - 0.03 < e.near[1] < 11 / 20 * HI[1] + 0.03)
         self.assertTrue(7 / 20 * HI[2] - 0.03 < e.near[2] < 11 / 20 * HI[2] + 0.03)
 
+    def test_slit_by_position(self):
+        """a slit 1.75 cells wide (the manual's example): open centred on a row of cells, closed
+        centred between two rows; 1.25 always closed, 2.5 always open"""
+        def cube_with_slit(w, yc):
+            T = []
+
+            def face(ax, val, out, rects):
+                a, b = [k for k in range(3) if k != ax]
+                for u0, u1, v0, v1 in rects:
+                    q = []
+                    for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1)):
+                        x = np.zeros(3); x[ax] = val; x[a] = u; x[b] = v
+                        q.append(x)
+                    if out != (ax == 1):          # (u, v) is right-handed about +x and +z only
+                        q = q[::-1]
+                    T.extend([[q[0], q[1], q[2]], [q[0], q[2], q[3]]])
+            for ax in range(3):
+                face(ax, 0.0, False, [(0, 8, 0, 8)])
+            face(0, 8.0, True, [(0, yc - w / 2, 0, 8), (yc + w / 2, 8, 0, 8), (yc - w / 2, yc + w / 2, 0, 2),
+                                (yc - w / 2, yc + w / 2, 6, 8)])
+            face(1, 8.0, True, [(0, 8, 0, 8)])
+            face(2, 8.0, True, [(0, 8, 0, 8)])
+            return np.array(T)
+        for w, yc, leak in ((1.25, 3.5, False), (1.25, 4.0, False), (1.75, 3.5, True), (1.75, 4.0, False),
+                            (2.5, 3.5, True), (2.5, 4.0, True)):
+            dom = G.Surface([("w", cube_with_slit(w, yc))])
+            try:
+                FloodSign(dom, (2.5, 2.5, 2.5), 1.0, np.zeros(len(dom.tris), int), log=quiet)
+                got = False
+            except OpenSurfaceLeak:
+                got = True
+            self.assertEqual(got, leak, (w, yc))
+
     def test_seed_checks(self):
         T = box_tris((0, 0, 0), HI)
         with self.assertRaisesRegex(G.STLError, "closer to the surface"):
