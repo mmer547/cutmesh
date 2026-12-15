@@ -105,6 +105,7 @@ def _block_mesh(case, notes):
             break
     else:
         raise ConfigError(f"{case}: no system/blockMeshDict (cutmesh takes the base cell size and the box from it)")
+    _in_case(p, case, rel)
     d = foamdict.read(p, case)                  # (constant/polyMesh/blockMeshDict is a level deeper)
     scale = d.get("convertToMeters", d.get("scale", 1))
     scale = _num(scale, f"{rel}: scale")
@@ -239,6 +240,13 @@ def _plane_area(q):
     q = q[np.argsort(np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0]))]
     x, y = q[:, 0], q[:, 1]
     return 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
+
+
+def _in_case(p, case, rel):
+    """ConfigError unless the file p (symbolic links followed) is in the case"""
+    if not foamdict._within(p, case):
+        raise ConfigError(f"{rel}: the file is outside the case {case} (a symbolic link out of it?): not read "
+                          "(copy it into the case)")
 
 
 def _hex_volume(P):
@@ -399,6 +407,7 @@ def convert(case, log=print):
     p = os.path.join(case, SNAPPY)
     if not os.path.isfile(p):
         raise ConfigError(f"{case}: no {SNAPPY}")
+    _in_case(p, case, SNAPPY)
     sd = foamdict.read(p, case)
     N = _Notes(log)
     bm = _block_mesh(case, N)

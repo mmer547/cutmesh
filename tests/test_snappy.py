@@ -382,6 +382,25 @@ defaultPatch { name sides; type wall; inGroups (farfield); }
         cfg, notes, _ = self.convert(self.d)
         self.assertEqual(cfg["externalFlow"]["bodies"], ["constant/triSurface/body.stl"])
 
+    @unittest.skipUnless(hasattr(os, "symlink") and os.name != "nt", "symbolic links")
+    def test_dictionaries_in_the_case(self):
+        # system/snappyHexMeshDict or the blockMeshDict a symbolic link out of the case: not read
+        case = os.path.join(self.d, "case")
+        duct_case(case, layers=False)
+        for rel in ("system/snappyHexMeshDict", "system/blockMeshDict"):
+            p = os.path.join(case, rel)
+            out = os.path.join(self.d, os.path.basename(rel))
+            os.replace(p, out)
+            os.symlink(out, p)
+            with self.assertRaisesRegex(ConfigError, rel + ": the file is outside the case"):
+                self.convert(case)
+            os.remove(p)
+            os.replace(out, p)
+        # a link in the case is read
+        os.replace(os.path.join(case, "system", "blockMeshDict"), os.path.join(case, "system", "bm"))
+        os.symlink("bm", os.path.join(case, "system", "blockMeshDict"))
+        self.convert(case)
+
     def test_surface_files_in_the_case(self):
         # a surface file out of the case (../, or a link) is not read
         body_case(self.d)
