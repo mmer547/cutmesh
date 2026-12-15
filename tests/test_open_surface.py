@@ -169,9 +169,11 @@ class Sides(unittest.TestCase):
         self.assertTrue(7 / 20 * HI[2] - 0.03 < e.near[2] < 11 / 20 * HI[2] + 0.03)
 
     def test_slit_by_position(self):
-        """a slit 1.75 cells wide (the manual's example): open centred on a row of cells, closed
-        centred between two rows; 1.25 always closed, 2.5 always open"""
-        def cube_with_slit(w, yc):
+        """a slit in a wall on cell faces (x = 8), as in the manual: closed below sqrt(2) = 1.41
+        cells wherever it is, open from 1 + sqrt(2) = 2.41; in between, open centred on a row of
+        cells and closed centred between two rows (1.5 and 1.75 cells, issue #114).  With the wall
+        through cell centres (x = 8.5) the bounds are about 1.73 and 1 + sqrt(3) = 2.73 cells."""
+        def cube_with_slit(w, yc, X=8.0):
             T = []
 
             def face(ax, val, out, rects):
@@ -184,22 +186,27 @@ class Sides(unittest.TestCase):
                     if out != (ax == 1):          # (u, v) is right-handed about +x and +z only
                         q = q[::-1]
                     T.extend([[q[0], q[1], q[2]], [q[0], q[2], q[3]]])
-            for ax in range(3):
-                face(ax, 0.0, False, [(0, 8, 0, 8)])
-            face(0, 8.0, True, [(0, yc - w / 2, 0, 8), (yc + w / 2, 8, 0, 8), (yc - w / 2, yc + w / 2, 0, 2),
-                                (yc - w / 2, yc + w / 2, 6, 8)])
-            face(1, 8.0, True, [(0, 8, 0, 8)])
-            face(2, 8.0, True, [(0, 8, 0, 8)])
+            face(0, 0.0, False, [(0, 8, 0, 8)])
+            face(1, 0.0, False, [(0, X, 0, 8)])
+            face(2, 0.0, False, [(0, X, 0, 8)])
+            face(0, X, True, [(0, yc - w / 2, 0, 8), (yc + w / 2, 8, 0, 8), (yc - w / 2, yc + w / 2, 0, 2),
+                              (yc - w / 2, yc + w / 2, 6, 8)])
+            face(1, 8.0, True, [(0, X, 0, 8)])
+            face(2, 8.0, True, [(0, X, 0, 8)])
             return np.array(T)
-        for w, yc, leak in ((1.25, 3.5, False), (1.25, 4.0, False), (1.75, 3.5, True), (1.75, 4.0, False),
-                            (2.5, 3.5, True), (2.5, 4.0, True)):
-            dom = G.Surface([("w", cube_with_slit(w, yc))])
+        for w, yc, X, leak in ((1.25, 3.5, 8.0, False), (1.25, 4.0, 8.0, False), (1.35, 3.5, 8.0, False),
+                               (1.5, 3.5, 8.0, True), (1.5, 4.0, 8.0, False),
+                               (1.75, 3.5, 8.0, True), (1.75, 4.0, 8.0, False),
+                               (2.5, 3.5, 8.0, True), (2.5, 4.0, 8.0, True),
+                               (1.5, 3.5, 8.5, False), (2.6, 3.5, 8.5, True), (2.6, 4.0, 8.5, False),
+                               (2.85, 4.0, 8.5, True)):
+            dom = G.Surface([("w", cube_with_slit(w, yc, X))])
             try:
                 FloodSign(dom, (2.5, 2.5, 2.5), 1.0, np.zeros(len(dom.tris), int), log=quiet)
                 got = False
             except OpenSurfaceLeak:
                 got = True
-            self.assertEqual(got, leak, (w, yc))
+            self.assertEqual(got, leak, (w, yc, X))
 
     def test_seed_checks(self):
         T = box_tris((0, 0, 0), HI)
