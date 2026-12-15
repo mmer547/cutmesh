@@ -11,7 +11,8 @@ with the surfaces their Allrun takes from resources/geometry.  For each case:
 A case can instead expect a warning code: then the report must have it, and checkMesh is not
 required to pass (DTCHull: its hull is thinner than the base cells where it meets the symmetry
 plane, so the plane bends there, which cutmesh reports as boundary.symmetryPlaneNotPlanar and
-checkMesh rejects).  Any other outcome fails: exit code 1.
+checkMesh rejects; motorBike: its surfaces are not closed, and plates of the bike thinner than
+its cells give leak.throughWall).  Any other outcome fails: exit code 1.
 
     python benchmark/check_snappy.py [--out DIR] [--docker IMAGE] [--only NAME ...]
 
@@ -41,6 +42,9 @@ CASES = [
     ("simpleCarSolarPanel", "heatTransfer/buoyantSimpleFoam/simpleCarSolarPanel", "ok"),
     ("sloshingCylinder", "multiphase/interFoam/laminar/sloshingCylinder", "ok"),
     ("DTCHull", "multiphase/interFoam/RAS/DTCHull", "boundary.symmetryPlaneNotPlanar"),
+    # surfaces not closed (externalFlow with method fill, from locationInMesh); thin plates of
+    # the bike are thinner than its cells (level 5-6), so fluid leaks across them
+    ("motorBike", "incompressible/simpleFoam/motorBike", "leak.throughWall"),
 ]
 CONSTRAINT = {"symmetryPlane", "symmetry", "empty", "wedge", "cyclic", "cyclicAMI", "cyclicACMI", "processor"}
 

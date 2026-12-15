@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from cutmesh.geometry import Surface               # noqa: E402
 from cutmesh.mesher import (_thin_gap, _thin_gap_py, merge_coplanar_wall_faces,   # noqa: E402
-                            _gap_refinement_samples, _wall_into, _wall_skewness)
+                            drop_degenerate_faces, _gap_refinement_samples, _wall_into, _wall_skewness)
 
 
 def merge(P, faces):
@@ -78,6 +78,41 @@ def box(lo, hi):
 
 def flip(t):
     return t[:, [0, 2, 1]]
+
+
+class DegenerateFaces(unittest.TestCase):
+    def test_faces_on_a_point_or_a_line_go(self):
+        # points 4, 5, 6 are copies of point 2 (a corner the cut reached from several cells)
+        P = np.array([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (1, 1, 0), (1, 1, 0), (1, 1, 0), (2, 0, 0)], float)
+        faces = [[0, 1, 2, 3],          # internal 0 -> 1
+                 [1, 7, 4],             # internal 0 -> 2
+                 [4, 5, 6],             # internal 1 -> 2: on a point, goes
+                 [0, 1, 4, 3],          # wall: kept, its vertex 4 -> 2
+                 [2, 5, 1],             # wall: on a line (2 = 5), goes
+                 [1, 7, 2, 6]]          # outlet: 2 = 6 joined, a triangle left
+        nn = np.array([len(q) for q in faces]); vv = np.array([v for q in faces for v in q])
+        owner = np.array([0, 0, 1, 0, 1, 2]); neighbour = np.array([1, 2, 2])
+        patches = [dict(name="wall", type="wall", startFace=3, nFaces=2),
+                   dict(name="outlet", type="patch", startFace=5, nFaces=1)]
+        nn2, vv2, ow2, nb2, p2, nd, nw = drop_degenerate_faces(P, nn, vv, owner, neighbour, patches, 1e-12)
+        self.assertEqual((nd, nw), (2, 3))
+        st = np.concatenate([[0], np.cumsum(nn2)])
+        self.assertEqual([vv2[st[i]:st[i + 1]].tolist() for i in range(len(nn2))],
+                         [[0, 1, 2, 3], [1, 7, 2], [0, 1, 2, 3], [1, 7, 2]])
+        self.assertEqual(ow2.tolist(), [0, 0, 0, 2])
+        self.assertEqual(nb2.tolist(), [1, 2])
+        self.assertEqual([(p["startFace"], p["nFaces"]) for p in p2], [(2, 1), (3, 1)])
+        # in chunks of two faces: the same
+        r2 = drop_degenerate_faces(P, nn, vv, owner, neighbour, patches, 1e-12, chunk=2)
+        self.assertEqual((r2[0].tolist(), r2[1].tolist(), r2[5:]), (nn2.tolist(), vv2.tolist(), (nd, nw)))
+        # a face with its vertices in a row (and apart) goes too
+        Q = np.array([(0, 0, 0), (1, 0, 0), (2, 0, 0), (0, 1, 0)], float)
+        r = drop_degenerate_faces(Q, np.array([3, 3]), np.array([0, 1, 2, 0, 1, 3]), np.array([0, 0]),
+                                  np.zeros(0, int), [dict(name="w", type="wall", startFace=0, nFaces=2)], 1e-12)
+        self.assertEqual((r[0].tolist(), r[1].tolist(), r[4][0]["nFaces"], r[5:]), ([3], [0, 1, 3], 1, (1, 0)))
+        # nothing to do: the same arrays
+        r = drop_degenerate_faces(P[:4], np.array([4]), np.array([0, 1, 2, 3]), owner[:1], neighbour[:0], [], 1e-12)
+        self.assertEqual(r[5:], (0, 0))
 
 
 class ThinGap(unittest.TestCase):

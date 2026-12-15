@@ -849,6 +849,82 @@ def _join_cell_faces(P, polys, cmin, cpart, flat_tol):
     return res, joined
 
 
+def drop_degenerate_faces(P, nn, vv, owner, neighbour, patches, tol, chunk=1 << 20):
+    """Faces folded onto a point or a line: vertices next to each other in a face and within
+    tol of each other become one (in every face), and faces left with fewer than three
+    vertices or with their vertices in a row go (their area is nil, so the cells stay
+    closed).  Returns (nn, vv, owner, neighbour, patches, number of faces dropped, number of
+    vertices joined).  In chunks of faces (memory: the mesh's largest arrays)."""
+    nn = np.asarray(nn, np.int64)
+    vv = np.asarray(vv, np.int64)
+    if not len(nn):
+        return nn, vv, owner, neighbour, patches, 0, 0
+    st = np.concatenate([[0], np.cumsum(nn)])
+    nF = len(nn)
+
+    def faces(f0, f1):
+        """the vertex range of faces f0:f1, each vertex's face (local) and next vertex (local)"""
+        a, b = st[f0], st[f1]
+        n_ = nn[f0:f1]
+        fid = np.repeat(np.arange(f1 - f0), n_)
+        nxt = np.arange(b - a) + 1
+        e = st[f0 + 1:f1 + 1] - a
+        nxt[e - 1] = e - n_
+        return a, b, fid, nxt
+
+    pairs = []
+    for f0 in range(0, nF, chunk):
+        a, b, _, nxt = faces(f0, min(f0 + chunk, nF))
+        v = vv[a:b]
+        c = (np.abs(P[v] - P[v[nxt]]).max(1) <= tol) & (v != v[nxt])
+        if c.any():
+            pairs.append(np.stack([v[c], v[nxt][c]], 1))
+    nw = 0
+    m = None
+    if pairs:
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        e = np.concatenate(pairs)
+        ids, inv = np.unique(e.ravel(), return_inverse=True)
+        inv = inv.reshape(-1, 2)
+        ncomp, lab = connected_components(coo_matrix((np.ones(len(e)), (inv[:, 0], inv[:, 1])),
+                                                     shape=(len(ids), len(ids))), directed=False)
+        rep = np.full(ncomp, np.iinfo(np.int64).max)
+        np.minimum.at(rep, lab, ids)
+        m = np.arange(int(vv.max()) + 1)
+        m[ids] = rep[lab]
+        nw = len(ids) - ncomp
+    keep = np.ones(len(vv), bool)
+    good = np.ones(nF, bool)
+    cnt = nn.copy()
+    w_all = m[vv] if m is not None else vv
+    for f0 in range(0, nF, chunk):
+        f1 = min(f0 + chunk, nF)
+        a, b, fid, nxt = faces(f0, f1)
+        w = w_all[a:b]
+        k = w != w[nxt]
+        keep[a:b] = k
+        cnt[f0:f1] = np.bincount(fid[k], minlength=f1 - f0)
+        # faces on a line (their vertices in a row): the area vector (Newell's sum) against
+        # the face's size
+        X = P[w] - P[w[st[f0:f1] - a]][fid]
+        S = np.add.reduceat(np.cross(X, X[nxt]), st[f0:f1] - a)
+        ext = np.maximum.reduceat(np.abs(X).max(1), st[f0:f1] - a)
+        good[f0:f1] = (cnt[f0:f1] >= 3) & (np.linalg.norm(S, axis=1) > 1e-12 * ext * ext)
+    if good.all() and not nw:
+        return nn, vv, owner, neighbour, patches, 0, 0
+    vv2 = w_all[keep & np.repeat(good, nn)]
+    nn2 = cnt[good]
+    nI = len(neighbour)
+    patches2, start = [], int(good[:nI].sum())
+    for p in patches:                                # (the patches follow each other)
+        n = int(good[p["startFace"]:p["startFace"] + p["nFaces"]].sum())
+        patches2.append(dict(p, startFace=start, nFaces=n))
+        start += n
+    return (nn2, vv2, np.asarray(owner)[good], np.asarray(neighbour)[good[:nI]], patches2,
+            int((~good).sum()), nw)
+
+
 def merge_coplanar_wall_faces(P, nn, vv, owner, nI, patches, max_angle=5.0):
     """Join the boundary faces of one cell that lie in one plane (see
     _merge_coplanar_wall_faces_py; the Rust kernel gives the same faces)."""
@@ -4244,6 +4320,11 @@ def generate(cfg, log=print):
     nn_, vv = gather(all_occ)
     del o_verts
     o_ptr = o_n = all_occ = i_occ = b_occ = b_own = b_order = reg = vol = bC = tid = dd = None
+    nn_, vv, owner, neighbour, patches, nd, nw = drop_degenerate_faces(P, nn_, vv, owner, neighbour, patches,
+                                                                       1e-9 * hmin)
+    if nd or nw:
+        log(f"degenerate faces: {nw} vertices joined to a vertex at the same point, {nd} faces folded onto a"
+            " point or a line dropped")
     if cfg["mergeWallFaces"]:
         nn_, vv, owner, patches, nj = merge_coplanar_wall_faces(P, nn_, vv, owner, len(neighbour), patches)
         log(f"wall faces: {nj} coplanar pieces joined to their neighbour in the same cell")
@@ -4265,8 +4346,8 @@ def generate(cfg, log=print):
     cell_zones, face_zones = {}, {}
     for zi, z in enumerate(zones):
         cell_zones[z["name"]] = np.nonzero(cell_zone == zi)[0]
-        zo = cell_zone[i_own] == zi
-        zn = cell_zone[i_nei] == zi
+        zo = cell_zone[owner[:len(neighbour)]] == zi
+        zn = cell_zone[neighbour] == zi
         fz = np.nonzero(zo != zn)[0]
         face_zones[z["name"] + "_interface"] = (fz, ~zo[fz])   # flip: normal points into zone
     region_zones = None
