@@ -14,7 +14,9 @@ of them.  The common ways of writing are read:
     "(inlet|outlet).*"      a key in quotes is a regular expression (lookup matches it)
     $name $../name $:a.b $/a/b ${name} $a.b     variables (copies of entries in scope)
     $name;                  a dictionary's entries merged into this one
-    #include "file"         #includeIfPresent, #sinclude: files read in place
+    #include "file"         #includeIfPresent, #sinclude: files read in place ($FOAM_CASE is
+                            the case; no other variable of the environment is expanded); only
+                            files in the case (the folder above system/) are read
     #includeEtc "file"      not read (the OpenFOAM installation is not needed): kept in
                             FoamDict.etc of the top dictionary, for the caller to report
     #remove name            #inputMode, #includeFunc and #includeModel are ignored
@@ -154,7 +156,8 @@ class _Parser:
     def __init__(self, path, case=None):
         self.path = path
         # $FOAM_CASE: the folder above system/ or constant/ of the first file, also in the files it includes
-        self.case = case if case is not None else os.path.dirname(os.path.dirname(os.path.abspath(path)))
+        self.case = (os.path.abspath(case) if case is not None
+                     else os.path.dirname(os.path.dirname(os.path.abspath(path))))
 
     def err(self, tok, msg):
         line = tok.line if tok is not None else "end"
@@ -181,13 +184,15 @@ class _Parser:
             if t.kind == "dir":
                 i = self.directive(toks, i, d)
                 continue
-            if t.kind == "var" and i + 1 < len(toks) and toks[i + 1].text == ";":
+            if t.kind == "var" and i + 1 < len(toks) and (toks[i + 1].text == ";" or (
+                    isinstance(_resolve(self.varname(t), d), dict) and toks[i + 1].text != "{")):
+                # $name; or $name alone: the entries of the dictionary name here
                 v = self.variable(t, d)
                 if not isinstance(v, dict):
                     raise self.err(t, f"{t.text} is not a dictionary (to merge its entries here)")
                 for k, x in v.items():
                     self.put(d, k, copy.deepcopy(x), k in getattr(v, "patterns", ()), t)
-                i += 2
+                i += 1 + (toks[i + 1].text == ";")
                 continue
             if t.kind not in ("word", "str", "var"):
                 raise self.err(t, f"a key was expected, got {t.text!r}")
@@ -274,10 +279,13 @@ class _Parser:
             i += 1
         raise self.err(toks[-1] if toks else None, f"{end!r} was expected before the end of the file")
 
-    def variable(self, t, scope):
+    @staticmethod
+    def varname(t):
         name = t.text[1:]
-        if name.startswith("{") and name.endswith("}"):
-            name = name[1:-1]
+        return name[1:-1] if name.startswith("{") and name.endswith("}") else name
+
+    def variable(self, t, scope):
+        name = self.varname(t)
         v = _resolve(name, scope)
         if v is None:
             raise self.err(t, f"variable ${name} is not defined before this line")
@@ -295,8 +303,15 @@ class _Parser:
             if name == "#includeEtc":
                 top.etc.append(f)
                 return i + 2
+            if "$" in _expand_env(f, ""):
+                if name == "#include":
+                    raise self.err(t, f"#include {f!r}: only $FOAM_CASE is expanded in a file name")
+                return i + 2
             f = _expand_env(f, self.case)
             p = f if os.path.isabs(f) else os.path.join(os.path.dirname(self.path), f)
+            if not _within(p, self.case):
+                raise self.err(t, f"{name} {f!r}: the file is outside the case {self.case}: not read (copy it "
+                                  "into the case)")
             if not os.path.isfile(p):
                 if name == "#include":
                     raise self.err(t, f"#include {f!r}: no file {p}")
@@ -343,10 +358,20 @@ def _top(d):
     return d
 
 
+def _within(p, root):
+    """True if the file p (symbolic links followed) is in the folder root: a case's includes stay in it,
+    so that converting a case cannot copy values of other files into the meshDict or a message"""
+    real, root = os.path.realpath(p), os.path.realpath(root)
+    try:
+        return os.path.commonpath([real, root]) == root
+    except ValueError:                                # (another drive)
+        return False
+
+
 def _expand_env(f, case):
-    """$FOAM_CASE (the case folder) and the environment"""
-    f = f.replace("$FOAM_CASE", case).replace("${FOAM_CASE}", case)
-    return os.path.expandvars(f)
+    """$FOAM_CASE (the case folder); no other variable is expanded (the environment is not read:
+    a case could put a secret into a file name, and so into an error message)"""
+    return f.replace("${FOAM_CASE}", case).replace("$FOAM_CASE", case)
 
 
 def _resolve(name, scope):
@@ -385,14 +410,15 @@ def _walk(d, parts):
     return d
 
 
-def parse(text, path="<string>"):
-    """the dictionary of text (path: for #include and the error messages)"""
-    return _Parser(path).parse_file(text, FoamDict())
+def parse(text, path="<string>", case=None):
+    """the dictionary of text (path: for #include and the error messages; case: the case folder, which
+    the includes stay in and $FOAM_CASE names, by default the folder above the one of path)"""
+    return _Parser(path, case).parse_file(text, FoamDict())
 
 
-def read(path):
+def read(path, case=None):
     """the dictionary of an OpenFOAM dictionary file (FoamDictError if it cannot be read)"""
     if not os.path.isfile(path):
         raise FoamDictError(f"{path}: no such file")
     with open(path, encoding="utf-8", errors="replace") as f:
-        return parse(f.read(), path)
+        return parse(f.read(), path, case)

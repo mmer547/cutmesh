@@ -177,7 +177,8 @@ def read_polymesh(case, with_format=False):
 
 
 def _strip_header(path):
-    t = open(path).read()
+    with open(path) as f:
+        t = f.read()
     t = re.sub(r"/\*.*?\*/", "", t, flags=re.S)
     t = re.sub(r"//[^\n]*", "", t)
     m = re.search(r"FoamFile\s*\{", t)
@@ -189,8 +190,8 @@ def _strip_header(path):
 
 def read_boundary(case):
     """[dict(name, type, nFaces, startFace[, extra])]: extra holds the other entries
-    (neighbourPatch, transform, ... of coupled patches; inGroups is left out: the writer
-    sets it from the type)"""
+    (neighbourPatch, transform, ... of coupled patches); groups the groups of inGroups but the
+    one of the type, which the writer sets from the type"""
     t = _strip_header(os.path.join(case, "constant", "polyMesh", "boundary"))
     out = []
     for m in re.finditer(r"(\w[\w.:-]*)\s*\{([^{}]*)\}", t):
@@ -198,7 +199,10 @@ def read_boundary(case):
         ent = {k: v.strip() for k, v in re.findall(r"(\w+)\s+([^;]+);", body)}
         p = dict(name=m.group(1), type=ent.pop("type"), nFaces=int(ent.pop("nFaces")),
                  startFace=int(ent.pop("startFace")))
-        ent.pop("inGroups", None)
+        g = re.findall(r"[^\s()]+", re.sub(r"^\s*(List<word>)?\s*\d*", "", ent.pop("inGroups", "")))
+        g = [x for x in g if x != p["type"]]
+        if g:
+            p["groups"] = g
         if ent:
             p["extra"] = ent
         out.append(p)

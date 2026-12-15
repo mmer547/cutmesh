@@ -48,6 +48,7 @@ EXAMPLES = {
         {"stl": "block.stl", "level": 1, "mode": "distance", "distance": 0.01},
     ],
     "patchNames": {"inlet": "in", "outlet": "out"},
+    "patchGroups": {"walls": ["solidWalls"]},
     "distanceRefinement": [{"patches": ["walls"], "levels": [[0.01, 2], [0.03, 1]]}],
     "gapRefinement": {"thickness": 0.03, "level": 2},
     "autoGapRefinement": {"cellsAcross": 3, "maxLevel": 3},

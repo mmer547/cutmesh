@@ -1,4 +1,6 @@
 """cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report] [--layers-only]
+cutmesh mesh -case DIR --snappy [-noCheck] [--json] [--no-report] [--layers-only]
+cutmesh convert -case DIR [-o meshDict.json] [--force] [--json]
 cutmesh validate meshDict.json [--json]
 cutmesh check [meshDict.json] [-case DIR] [--json]
 cutmesh schema [--lang ja|en] [--report]
@@ -9,7 +11,12 @@ cutmesh --version
   mesh      mesh the case (`cutmesh meshDict.json ...` without the word means the same);
             writes CASE/cutmesh_report.json (--no-report: not); with addLayers also
             CASE/cutmesh_prelayers.npz, the mesh before the layers, from which
-            --layers-only makes the layers again (after a change of addLayers or meshQuality)
+            --layers-only makes the layers again (after a change of addLayers or meshQuality);
+            --snappy: the snappyHexMesh case DIR (system/snappyHexMeshDict, blockMeshDict)
+            meshed with the meshDict convert makes of it
+  convert   write a meshDict from a snappyHexMesh case (-o: the file, default
+            DIR/meshDict.json; --force: over an existing file); what has no counterpart
+            is listed in the log and in the meshDict's "//convert"
   validate  check the input without meshing: the meshDict, the STL files, the names,
             the refinement levels and a lower bound of the cell count
   check     check a written mesh (CASE, or the meshDict's case): the checkMesh-like figures,
@@ -36,9 +43,10 @@ from .config import ConfigError
 from .geometry import STLError
 from .mesher import MeshQualityError
 
-COMMANDS = ("mesh", "validate", "check", "schema", "templates", "init")
+COMMANDS = ("mesh", "convert", "validate", "check", "schema", "templates", "init")
 _OPTIONS = {  # command: (options with a value, flags)
-    "mesh": ({"-case"}, {"-noCheck", "--json", "--no-report", "--layers-only"}),
+    "mesh": ({"-case"}, {"-noCheck", "--json", "--no-report", "--layers-only", "--snappy"}),
+    "convert": ({"-case", "-o"}, {"--force", "--json"}),
     "validate": (set(), {"--json"}),
     "check": ({"-case"}, {"--json"}),
     "schema": ({"--lang"}, {"--report"}),
@@ -99,17 +107,83 @@ def _fail(e, as_json):
 def cmd_mesh(argv):
     from .mesher import run
     opts, files = _parse("mesh", argv)
-    path = _one_file(files)
+    snappy = bool(opts.get("--snappy"))
+    if snappy and (files or not opts.get("-case")):
+        raise UsageError("--snappy meshes the snappyHexMesh case of -case DIR: give -case DIR and no meshDict")
+    path = None if snappy else _one_file(files)
     as_json = bool(opts.get("--json"))
     log = (lambda s: print(s, file=sys.stderr)) if as_json else print
     try:
         R = run(path, opts.get("-case"), log=log, check=not opts.get("-noCheck"),
-                report=not opts.get("--no-report"), layers_only=bool(opts.get("--layers-only")))
+                report=not opts.get("--no-report"), layers_only=bool(opts.get("--layers-only")), snappy=snappy)
     except Exception as e:
         _fail(e, as_json)
         rep = getattr(e, "report", None) or rpt.build("mesh", [], exc=e)
         return _emit(rep, as_json)
     return _emit(R["report"], as_json)
+
+
+def _write_new(path, text):
+    """write text to path through a new file in its folder, which then replaces path: a symbolic link
+    put at path meanwhile is replaced, and the file it points to is not changed"""
+    import tempfile
+    fd, tmp = tempfile.mkstemp(prefix=".cutmesh-", suffix=".tmp", dir=os.path.dirname(os.path.abspath(path)))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.chmod(tmp, 0o666 & ~_umask())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
+def _umask():
+    m = os.umask(0)
+    os.umask(m)
+    return m
+
+
+def cmd_convert(argv):
+    from .config import validate_config
+    from .mesher import load_config
+    from .snappy import convert, dumps, relocate
+    opts, files = _parse("convert", argv)
+    case = opts.get("-case")
+    if files or not case:
+        raise UsageError("give -case DIR (the snappyHexMesh case)")
+    out = opts.get("-o") or os.path.join(case, "meshDict.json")
+    as_json = bool(opts.get("--json"))
+    lines = []
+
+    def log(s):
+        lines.append(str(s))
+        print(s, file=sys.stderr if as_json else sys.stdout)
+    cfg, notes = None, []
+    try:
+        if os.path.islink(out):               # (it could point out of the case: a file there is not changed)
+            raise ConfigError(f"{out} is a symbolic link: not written (remove it, or give -o FILE)")
+        if os.path.exists(out) and not opts.get("--force"):
+            raise ConfigError(f"{out} exists (--force writes over it)")
+        cfg, notes = convert(case, log)
+        folder = os.path.dirname(os.path.abspath(out))
+        cfg = relocate(cfg, case, folder)
+        os.makedirs(folder, exist_ok=True)
+        # the meshDict as cutmesh validate reads it (an error here is one of convert)
+        validate_config(load_config(dict(cfg, _base=folder)), log)
+        _write_new(out, dumps(cfg) + "\n")
+        n = sum(1 for x in notes if not x["converted"])
+        log(f"wrote {out}" + (f" ({n} {'entry' if n == 1 else 'entries'} of the case not in it: see above)"
+                              if n else "") +
+            f"\nthen: cutmesh validate {out}, cutmesh mesh {out}")
+        rep = rpt.build("convert", lines, case=case,
+                        extra={"convert": {"file": os.path.abspath(out), "meshDict": cfg, "notes": notes}})
+    except Exception as e:
+        _fail(e, as_json)
+        rep = rpt.build("convert", lines, case=case, exc=e,
+                        extra={"convert": {"file": None, "meshDict": cfg, "notes": notes}})
+    return _emit(rep, as_json)
 
 
 def _input_summary(cfg, I):
@@ -159,6 +233,7 @@ def check_case(case, cfg=None, log=print):
     m = read_mesh(case)
     ff = quality.FlatFaces(m["faces"])
     m["quality"] = quality.check(m["points"], ff, m["owner"], m["neighbour"], log=log)
+    quality.symmetry_planes(m["patches"], m["quality"]["_Cf"], m["quality"]["_Sf"], log)
     problems = []
     if m["quality"]["nNegVol"] > 0:
         problems.append(f"{m['quality']['nNegVol']} cells with no positive volume")
@@ -302,11 +377,12 @@ def main(argv=None):
         print(__doc__)
         return 0
     try:
-        return {"mesh": cmd_mesh, "validate": cmd_validate, "check": cmd_check, "schema": cmd_schema,
+        return {"mesh": cmd_mesh, "convert": cmd_convert, "validate": cmd_validate, "check": cmd_check, "schema": cmd_schema,
                 "templates": cmd_templates, "init": cmd_init}[cmd](rest)
     except UsageError as e:
-        print(f"cutmesh {cmd}: {e}\nusage:\n  " + "\n  ".join(__doc__.splitlines()[:6]), file=sys.stderr)
-        if "--json" in rest and cmd in ("mesh", "validate", "check"):
+        usage = __doc__.split("\n\n")[0].splitlines()
+        print(f"cutmesh {cmd}: {e}\nusage:\n  " + "\n  ".join(usage), file=sys.stderr)
+        if "--json" in rest and cmd in ("mesh", "convert", "validate", "check"):
             rep = rpt.build(cmd, [], exc=e)
             rep["errors"] = [{"code": "usage", "path": None, "message": str(e), "hint": "cutmesh --help"}]
             rep["exitCode"] = rpt.EXIT_INPUT

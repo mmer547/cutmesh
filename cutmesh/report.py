@@ -56,6 +56,9 @@ WARNING_CODES = [
      "Check that the STL is closed and not self-intersecting, or refine where fluid thinner than the cells was lost."),
     ("boundary.farFromSTL", r"boundary faces far from the STL",
      "The STL is probably not watertight: close it."),
+    ("boundary.symmetryPlaneNotPlanar", r"of type symmetryPlane is not planar",
+     "Refine where the log says (a body, or a feature thinner than the cells, meets the plane and bends its faces),"
+     " or give the patch the type symmetry."),
     ("leak.throughWall", r"leak check: \d+ lines within cells cross a solid wall",
      "Fluid on both sides of a solid wall is joined: refine that solid at the positions given (surfaceRefinement of"
      " that solid, refinementRegions) to cells about as thick as the wall. Raise fillThinWalls only when"
@@ -76,6 +79,9 @@ WARNING_CODES = [
      "Remove the processor directories left from an earlier mesh or run."),
     ("layers.invalidCells", r"addLayers: WARNING",
      "Lower the layer thickness or the number of layers, or relax meshQuality."),
+    ("convert.notConverted", r"WARNING: convert: ",
+     "The snappyHexMesh entry the message names is not in the meshDict: add its effect by hand (or change the"
+     " case as the message says), or keep it out if the mesh does not need it."),
 ]
 _COMPILED = [(c, re.compile(p), h) for c, p, h in WARNING_CODES]
 
@@ -332,7 +338,7 @@ REPORT_SCHEMA = {
     "properties": {
         "cutmesh": {"type": "string", "description": "version of cutmesh"},
         "reportVersion": {"const": REPORT_VERSION},
-        "command": {"enum": ["mesh", "validate", "check"]},
+        "command": {"enum": ["mesh", "validate", "check", "convert"]},
         "status": {"enum": ["ok", "warn", "error"]},
         "exitCode": {"enum": [EXIT_OK, EXIT_INPUT, EXIT_QUALITY, EXIT_FAILED],
                      "description": "0 ok, 1 input error, 2 meshQuality error (mesh written), 3 failure"},
@@ -395,5 +401,15 @@ REPORT_SCHEMA = {
         "errors": {"type": "array", "items": _ENTRY},
         "timings": {"type": "object", "additionalProperties": {"type": "number"}},
         "seconds": {"type": "number"},
+        "convert": {"type": "object", "description": "cutmesh convert, and cutmesh mesh --snappy: the meshDict made"
+                    " from the snappyHexMesh case (since v2.3.0)", "properties": {
+            "file": {"type": ["string", "null"], "description": "the meshDict written (convert)"},
+            "meshDict": {"type": ["object", "null"], "description": "null when convert stopped before it"},
+            "notes": {"type": "array", "items": {
+                "type": "object", "required": ["where", "message", "converted"],
+                "properties": {"where": {"type": "string", "description": "file:line and key"},
+                               "message": {"type": "string"},
+                               "converted": {"type": "boolean", "description": "false: the entry is not in"
+                                             " the meshDict (a WARNING convert.notConverted)"}}}}}},
     },
 }

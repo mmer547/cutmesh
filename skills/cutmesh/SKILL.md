@@ -17,6 +17,9 @@ that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip
    mrf, ami, cylindrical_base, regions_cht), then run
    `cutmesh init --template NAME -o CASEDIR/meshDict.json`. The output says which STL files and solids
    the template expects and what to edit.
+   For a snappyHexMesh case (system/snappyHexMeshDict), run `cutmesh convert -case DIR` instead
+   (2.3.0 or later): it writes DIR/meshDict.json with snappyHexMesh's patch names. Fix what its
+   `convert.notConverted` warnings name.
 2. **Edit.**
    - `domain` (or `externalFlow`) is the STL path, relative to the meshDict.
    - Use the STL's solid names in `patchTypes` and `surfaceRefinement`. If you do not know the names,
@@ -83,6 +86,7 @@ that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip
 | `fluid.separateRegions` | Check for gaps closed by the mesh: refine there (gapRefinement, autoGapRefinement) or check the STL. |
 | `volume.mismatch` | Check that the STL is closed and not self-intersecting, or refine where fluid thinner than the cells was lost. |
 | `boundary.farFromSTL` | The STL is probably not watertight: close it. |
+| `boundary.symmetryPlaneNotPlanar` | Refine where the log says (a body, or a feature thinner than the cells, meets the plane and bends its faces), or give the patch the type symmetry. |
 | `leak.throughWall` | Fluid on both sides of a solid wall is joined: refine that solid at the positions given (surfaceRefinement of that solid, refinementRegions) to cells about as thick as the wall. Raise fillThinWalls only when leak.fillThinWallsExhausted is reported too. |
 | `leak.fillThinWallsExhausted` | Raise fillThinWalls, or refine the thin walls. |
 | `zone.notRevolution` | Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them). |
@@ -92,3 +96,4 @@ that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip
 | `regions.regionPropertiesMissing` | Add the regions the message lists to the hand-written constant/regionProperties. |
 | `decompose.staleProcessors` | Remove the processor directories left from an earlier mesh or run. |
 | `layers.invalidCells` | Lower the layer thickness or the number of layers, or relax meshQuality. |
+| `convert.notConverted` | The snappyHexMesh entry the message names is not in the meshDict: add its effect by hand (or change the case as the message says), or keep it out if the mesh does not need it. |

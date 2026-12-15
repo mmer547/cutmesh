@@ -201,6 +201,47 @@ def bad_tet_faces(points, ff, owner, neighbour, Cf, C):
     return tuple(np.concatenate(x) for x in zip(*out))
 
 
+def symmetry_planes(patches, Cf, Sf, log=print):
+    """the symmetryPlane patches that OpenFOAM does not take as planar: a face's unit normal
+    differs from the patch's area-weighted normal by more than 1e-15 (squared), as
+    symmetryPlanePolyPatch checks.  [{patch, at, deviation}], each also a warning"""
+    out = []
+    for p in patches:
+        if p["type"] != "symmetryPlane" or not p["nFaces"]:
+            continue
+        s = slice(int(p["startFace"]), int(p["startFace"]) + int(p["nFaces"]))
+        A = np.asarray(Sf[s], float)
+        a = np.linalg.norm(A, axis=1)
+        n = A.sum(axis=0)
+        if a.sum() <= 1e-150:
+            continue
+        # normals that cancel (opposite sides of a box in one patch): no plane, every face is off it
+        n = n / np.linalg.norm(n) if np.linalg.norm(n) > 1e-9 * a.sum() else np.zeros(3)
+        ok = a > 1e-150
+        u = A[ok] / a[ok, None]
+        d = np.sum((u - n) ** 2, axis=1)
+        if d.size and d.max() > 1e-15:
+            # the bent faces: off the plane of most faces (the few bent ones tilt the average)
+            m = np.median(u, axis=0)
+            m = m / np.linalg.norm(m) if np.linalg.norm(m) > 1e-9 else u[0]
+            dm = np.zeros(len(A))
+            dm[ok] = np.sum((u - m) ** 2, axis=1)
+            k = int(np.argmax(dm))
+            at = [float(x) for x in np.asarray(Cf[s][k], float)]
+            out.append({"patch": p["name"], "at": at, "deviation": float(d.max()), "faces": int(np.sum(dm > 1e-15))})
+            if not n.any():
+                log(f"WARNING: patch {p['name']!r} of type symmetryPlane is not planar: its faces face opposite"
+                    f" ways ({out[-1]['faces']} of them against the rest, one at"
+                    f" ({' '.join(f'{x:.4g}' for x in at)})); OpenFOAM stops on it. Give each side its own patch"
+                    " or use the type symmetry")
+                continue
+            log(f"WARNING: patch {p['name']!r} of type symmetryPlane is not planar: {out[-1]['faces']} faces"
+                f" bent off its plane, the worst at ({' '.join(f'{x:.4g}' for x in at)}); OpenFOAM stops on"
+                " it. Refine there (a body or a feature thinner than the cells meets the plane) or use the"
+                " type symmetry")
+    return out
+
+
 def check(points, faces, owner, neighbour, log=print, geom=None):
     """geom: (Cf, Sf, C, V) of this mesh if known (face_geometry / cell_geometry)"""
     nI = len(neighbour)

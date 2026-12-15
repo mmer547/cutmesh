@@ -18,7 +18,11 @@ import math
 import os
 import re
 
-from .schema import REGION_NAME
+from .schema import FOAM_WORD as _FOAM_WORD, REGION_NAME
+
+# a word in an OpenFOAM dictionary (patch names, types and groups in constant/polyMesh/boundary):
+# nothing that ends or opens an entry, a list, a string, a comment, a variable or a directive
+FOAM_WORD = re.compile(_FOAM_WORD[1:-1])
 
 
 class ConfigError(ValueError):
@@ -359,6 +363,10 @@ def validate_config(cfg, log=None, layer_keys=None):
             c.box(b, "externalFlow.box")
         for i, f in enumerate(ext.get("bodies", [])):
             c.file(cfg, f, f"externalFlow.bodies[{i}]")
+        for k, v in (ext.get("names") or {}).items():
+            if not _is_comment(k) and isinstance(v, str) and not FOAM_WORD.fullmatch(v):
+                c.err(f"externalFlow.names.{k} must be a patch name (a word: no spaces, quotes, /, ;, braces or "
+                      f"brackets, $ or #), got {v!r}")
     if "baseCellSize" in cfg:
         c.num(cfg["baseCellSize"], "baseCellSize", lo=0, lo_open=True)
     if not isinstance(cfg.get("case", "."), str):
@@ -387,7 +395,7 @@ def validate_config(cfg, log=None, layer_keys=None):
     if cfg["checkLeaks"] != "error":
         c.bool_(cfg["checkLeaks"], "checkLeaks", also='"error"')
     for k in ("strictInput", "writeMRFProperties", "mergeWallFaces", "writeDynamicMeshDict",
-              "exactFeatureCut", "amiExactRims", "writeRegionProperties"):
+              "exactFeatureCut", "amiExactRims", "writeRegionProperties", "keepEmptyPatches"):
         c.bool_(cfg[k], k)
     if cfg["defaultRegionType"] not in ("fluid", "solid"):
         c.err(f"defaultRegionType must be \"fluid\" or \"solid\", got {cfg['defaultRegionType']!r}")
@@ -425,13 +433,20 @@ def validate_config(cfg, log=None, layer_keys=None):
     pt = cfg["patchTypes"]
     if c.dict_(pt, "patchTypes"):
         for k, v in pt.items():
-            if not _is_comment(k) and (not isinstance(v, str) or not v):
-                c.err(f"patchTypes.{k} must be a patch type name (wall, patch, ...), got {v!r}")
+            if not _is_comment(k) and (not isinstance(v, str) or not FOAM_WORD.fullmatch(v)):
+                c.err(f"patchTypes.{k} must be a patch type name (wall, patch, ...: a word), got {v!r}")
     pn = cfg.get("patchNames", {})
     if c.dict_(pn, "patchNames"):
         for k, v in pn.items():
-            if not _is_comment(k) and (not isinstance(v, str) or not v or any(ch.isspace() for ch in v)):
-                c.err(f"patchNames.{k} must be a patch name (a word without spaces), got {v!r}")
+            if not _is_comment(k) and (not isinstance(v, str) or not FOAM_WORD.fullmatch(v)):
+                c.err(f"patchNames.{k} must be a patch name (a word: no spaces, quotes, /, ;, braces or "
+                      f"brackets, $ or #), got {v!r}")
+    pg = cfg.get("patchGroups", {})
+    if c.dict_(pg, "patchGroups"):
+        for k, v in pg.items():
+            if not _is_comment(k) and (not isinstance(v, list) or not all(
+                    isinstance(x, str) and FOAM_WORD.fullmatch(x) for x in v)):
+                c.err(f"patchGroups.{k} must be a list of group names (words), got {v!r}")
 
     gr = cfg.get("gapRefinement")
     if gr is not None and c.dict_(gr, "gapRefinement"):

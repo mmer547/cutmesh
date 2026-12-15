@@ -102,5 +102,33 @@ class RelaxedLayers(unittest.TestCase):
         self.assertEqual(R["layer_relaxed"], sum(per))
 
 
+class SymmetryPlanes(unittest.TestCase):
+    def test_bent_face(self):
+        import numpy as np
+        from cutmesh import quality, report
+        # four faces of the plane y = 0 (normal +y) and, from 1, one bent a little off it
+        Sf = np.array([[0, 1, 0], [0, 2, 0], [0, 1, 1e-6], [0, 1, 0], [1, 0, 0]], float)
+        Cf = np.arange(15, dtype=float).reshape(5, 3)
+        patches = [{"name": "mid", "type": "symmetryPlane", "startFace": 0, "nFaces": 2},
+                   {"name": "bent", "type": "symmetryPlane", "startFace": 1, "nFaces": 3},
+                   {"name": "wall", "type": "wall", "startFace": 4, "nFaces": 1}]
+        logs = []
+        out = quality.symmetry_planes(patches, Cf, Sf, logs.append)
+        self.assertEqual([(o["patch"], o["faces"], o["at"]) for o in out], [("bent", 1, [6.0, 7.0, 8.0])])
+        self.assertEqual(len(logs), 1)
+        self.assertEqual(report.classify(logs[0])[0], "boundary.symmetryPlaneNotPlanar")
+        # within OpenFOAM's tolerance (1e-15 on the squared difference of the unit normals)
+        Sf[2] = [0, 1, 1e-8]
+        self.assertEqual(quality.symmetry_planes(patches, Cf, Sf, logs.append), [])
+        # opposite sides of a box in one patch: the normals cancel, no plane
+        Sf = np.array([[0, 1, 0], [0, 1, 0], [0, -1, 0], [0, -1, 0]], float)
+        Cf = np.arange(12, dtype=float).reshape(4, 3)
+        logs = []
+        out = quality.symmetry_planes([{"name": "sides", "type": "symmetryPlane", "startFace": 0,
+                                        "nFaces": 4}], Cf, Sf, logs.append)
+        self.assertEqual([(o["patch"], o["faces"]) for o in out], [("sides", 2)])
+        self.assertEqual(report.classify(logs[0])[0], "boundary.symmetryPlaneNotPlanar")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -40,6 +40,9 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-14">2026-12-14</time><span class="ver">v2.3.0</span>
+    <p><strong>snappyHexMesh のケースから作る。</strong><code>cutmesh convert -case DIR</code> が snappyHexMesh のケース（<code>snappyHexMeshDict</code>・<code>blockMeshDict</code>・<code>constant/triSurface</code>）から meshDict を書き、<code>cutmesh mesh -case DIR --snappy</code> は変換とメッシュの生成を一度にします（<a href="https://github.com/mmer547/cutmesh/issues/97">#97</a>）。パッチ名とグループは snappyHexMesh と同じなので、<code>0/</code> の境界条件がそのまま使えます。対応のない設定はファイルと行を付けて並べます。
+    そのために、細分化の形（球・円錐・線・閉じた STL と、内・外・距離のモード）、パッチ名の付け替え（<code>patchNames</code>・<code>patchGroups</code>）、OBJ・VTK・gzip の入力を加えました。平面でない対称面も警告します。新しいキーを書かなければメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-13">2026-12-13</time><span class="ver">v2.2.0</span>
     <p><strong>境界層を楽に。</strong><code>addLayers.yPlus</code> に目標の y⁺・流速・代表長さ・動粘度を書くと、平板の乱流境界層の式から第一層の厚さを決めます（<a href="https://github.com/mmer547/cutmesh/issues/97">#97</a>）。JSON の結果の <code>layers</code> に、層の被覆率と、層の外のセルと一番外の層の厚さの比を、パッチごとに出します。
     <code>cutmesh mesh --layers-only</code> で、前の実行が残した層の前のメッシュから層だけを作り直せます（メッシュは全部を作り直した場合とバイト単位で同じ）。新しいキーを書かなければメッシュは変わりません。</p></li>

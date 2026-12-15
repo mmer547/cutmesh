@@ -146,8 +146,31 @@
    "default": {},
    "additionalProperties": {
     "type": "string",
-    "pattern": "^\\S+$"
+    "pattern": "^[^\\s\"\\'\\\\/;{}()\\[\\]$#]+$"
    },
+   "x-group": "basic",
+   "x-advanced": true,
+   "x-doc": "md-basic"
+  },
+  "patchGroups": {
+   "type": "object",
+   "description": "パッチ名 → グループ名のリスト。boundary の inGroups に書き、0/ の境界条件をグループ名でまとめて指定できる（wall タイプのパッチは書かなくても wall グループに入る）。v2.3.0 から",
+   "default": {},
+   "additionalProperties": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "pattern": "^[^\\s\"\\'\\\\/;{}()\\[\\]$#]+$"
+    }
+   },
+   "x-group": "basic",
+   "x-advanced": true,
+   "x-doc": "md-basic"
+  },
+  "keepEmptyPatches": {
+   "type": "boolean",
+   "description": "面のないパッチも書く。false なら書かない（snappyHexMesh と同じ。0/ の境界条件にないパッチが残らない）。v2.3.0 から",
+   "default": true,
    "x-group": "basic",
    "x-advanced": true,
    "x-doc": "md-basic"

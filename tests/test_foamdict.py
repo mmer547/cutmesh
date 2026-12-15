@@ -156,6 +156,13 @@ c
         self.assertIs(d["m"][0].parent, d)
         self.assertIs(d["u"]["in"]["deep"].parent, d["u"]["in"])
 
+    def test_dictionary_spliced_without_semicolon(self):
+        # ${name} of a dictionary at a key's place, without ";" (as in the tutorials' ${_decomp})
+        d = parse("_d { method scotch; n 4; }\nnumberOfSubdomains 2;\n${_d}\nn 8;")
+        self.assertEqual(d["method"], "scotch")
+        self.assertEqual(d["n"], 8)
+        self.assertEqual(d["numberOfSubdomains"], 2)
+
     def test_undefined(self):
         with self.assertRaisesRegex(FoamDictError, r"f:2: variable \$b is not defined"):
             parse("a 1;\nc $b;\nb 2;", "f")
@@ -191,6 +198,27 @@ class Directives(unittest.TestCase):
             with open(p, "w") as f:
                 f.write('#include "sub/inc"\nx $size;\n')
             self.assertEqual(read(p)["x"], 0.5)
+            # no other variable is expanded: the environment does not reach a file name or a message
+            os.environ["CUTMESH_TEST_SECRET"] = "s3cret"
+            try:
+                with open(p, "w") as f:
+                    f.write('#includeIfPresent "$CUTMESH_TEST_SECRET"\nx 1;\n#include "${CUTMESH_TEST_SECRET}"\n')
+                with self.assertRaises(FoamDictError) as e:
+                    read(p)
+                self.assertIn("only $FOAM_CASE is expanded", str(e.exception))
+                self.assertNotIn("s3cret", str(e.exception))
+            finally:
+                del os.environ["CUTMESH_TEST_SECRET"]
+            # only files in the case: not ../, not an absolute path, not a link out of it
+            with tempfile.TemporaryDirectory() as out:
+                with open(os.path.join(out, "secrets"), "w") as f:
+                    f.write("secret proof;\n")
+                os.symlink(os.path.join(out, "secrets"), os.path.join(t, "system", "link"))
+                for inc in ("../../" + os.path.basename(out) + "/secrets", os.path.join(out, "secrets"), "link"):
+                    with open(p, "w") as f:
+                        f.write('#includeIfPresent "%s"\nx $secret;\n' % inc)
+                    with self.assertRaisesRegex(FoamDictError, "is outside the case"):
+                        read(p)
 
     def test_ignored(self):
         d = parse("#inputMode merge\na 1; b 2; c 3;\n#remove (a b)\n#includeFunc streamlines\nd 4;")

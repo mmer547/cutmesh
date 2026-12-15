@@ -47,6 +47,7 @@
     <li><a href="#checks">設定と入力の検査</a></li>
     <li><a href="#compat">meshDict の互換性</a></li>
     <li><a href="#agents">ひな形と AI エージェント</a></li>
+    <li><a href="#snappy">snappyHexMesh のケースから作る</a></li>
     <li><a href="#tools">コマンドとオプション</a>
       <ol>
         <li><a href="#cmd-cutmesh">cutmesh</a></li>
@@ -131,6 +132,8 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
   <tr><td><code>case</code></td><td>出力先のケースディレクトリ</td><td><code>.</code></td></tr>
   <tr><td><code>patchTypes</code></td><td>パッチ名 → タイプ（<code>wall</code>, <code>patch</code> など）</td><td>すべて <code>wall</code></td></tr>
   <tr><td><code>patchNames</code></td><td>solid 名 → パッチ名。solid の名前を変え、同じ名前にした solid は 1 つのパッチにまとめる（例 <code>{"top": "walls", "sides": "walls", "inlet": "in"}</code>）。<code>patchTypes</code>・<code>surfaceRefinement</code>・<code>addLayers</code> などほかのキーは変えた後の名前で書く。STL にない solid 名は警告（<code>meshDict.unknownSolid</code>）。<code>externalFlow</code> の箱の面にも使える。v2.3.0 から</td><td><code>{}</code></td></tr>
+  <tr><td><code>patchGroups</code></td><td>パッチ名 → グループ名のリスト（例 <code>{"wheel": ["motorBikeGroup"], "frame": ["motorBikeGroup"]}</code>）。<code>constant/polyMesh/boundary</code> の <code>inGroups</code> に書くので、<code>0/</code> の境界条件をグループ名でまとめて指定できる。<code>wall</code> タイプのパッチは書かなくても <code>wall</code> グループに入る。パッチにない名前は警告（<code>meshDict.unknownSolid</code>）。v2.3.0 から</td><td><code>{}</code></td></tr>
+  <tr><td><code>keepEmptyPatches</code></td><td>面のないパッチも書く。<code>false</code> なら書かない（snappyHexMesh と同じ。<code>0/</code> の境界条件にないパッチが残らない）。<code>cutmesh convert</code> は snappyHexMesh の <code>keepPatches</code> に合わせて <code>false</code> を書く。v2.3.0 から</td><td><code>true</code></td></tr>
   <tr><td><code>padding</code></td><td>STL の外接箱の周りに足すベースセルの数</td><td>1</td></tr>
   <tr><td><code>rotatingZones</code></td><td>回転ゾーンのリスト（<a href="#zones">回転ゾーン</a>）</td><td><code>[]</code></td></tr>
   <tr><td><code>baseMesh</code></td><td>ベースメッシュ（<a href="#cylbase">円筒ベースメッシュ</a>）</td><td>直交格子</td></tr>
@@ -505,11 +508,32 @@ cutmesh mesh mycase/meshDict.json</code></pre>
   <li><code>--json</code> の結果と <code>cutmesh_report.json</code>、警告のコード、終了コードは「<a href="#cmd-cutmesh">コマンドとオプション</a>」にあります。</li>
 </ul>
 
+<h2 id="snappy">snappyHexMesh のケースから作る</h2>
+<p>snappyHexMesh のケース（<code>system/snappyHexMeshDict</code> と <code>system/blockMeshDict</code>、<code>constant/triSurface</code> の表面）から meshDict を作れます（v2.3.0 から）。表面は STL・OBJ・VTK と、その gzip（<code>.gz</code>）が読めます。表面と <code>#include</code> のファイルは、ケースの中のものだけを読みます（外を指すシンボリックリンクはエラー）。</p>
+<pre><code>cutmesh convert -case motorBike          # motorBike/meshDict.json を書く（-o で別の場所）
+cutmesh mesh motorBike/meshDict.json     # 書いた meshDict でメッシュを作る
+cutmesh mesh -case motorBike --snappy    # 変換とメッシュの生成を一度に（meshDict は書かない）</code></pre>
+<p>パッチ名は snappyHexMesh と同じです（<code>geometry</code> の <code>regions</code> で付けた名前、なければ領域が 1 つの面は面の名前（<code>singleRegionName false</code> なら除く）、ほかは <code>面の名前_領域の名前</code>）。<code>patchInfo</code> と、外部流れでは blockMesh のパッチの <code>inGroups</code> のグループも付けます（<code>patchGroups</code>）。<code>0/</code> の境界条件はそのまま使えます。対応のない設定は、ログの <code>convert:</code> の行と、meshDict の <code>"//convert"</code> に、ファイルと行を付けて並べます。メッシュの境界やゾーンを変えるのに変換できない設定は警告（<code>convert.notConverted</code>）になります。</p>
+<div class="table-wrap"><table>
+  <tr><th>snappyHexMesh</th><th>meshDict</th></tr>
+  <tr><td><code>blockMeshDict</code></td><td><code>baseCellSize</code>（ブロックのセルと同じ体積の立方体の辺）。外部流れでは箱（<code>externalFlow.box</code>）と、その面のパッチ名・型（<code>boundary</code>、<code>defaultPatch</code>）。箱の 1 つの面は 1 つのパッチになるため、面を複数のパッチに分けたものと、cyclic のように相手のパッチや変換が要る型は変換せず、警告します。箱でない領域（傾いたブロック、L 字のブロック、曲げた辺 <code>edges</code>）は、それを囲む箱にして警告します。ブロックの cellZone は変換せず、警告します。内部流れで、領域の面が箱からはみ出す（snappyHexMesh では箱で切られる）ときも警告します。グレーディングは読まない</td></tr>
+  <tr><td><code>locationInMesh</code></td><td>閉じた面の内側なら、その面が <code>domain</code>。どの面の外側でもあれば <code>externalFlow</code>（箱から面を取り除き、<code>seed</code> がその点）。点の周りで閉じていない面（地形のような開いた面や、領域の間の界面）は変換しない（警告）</td></tr>
+  <tr><td><code>geometry</code></td><td><code>triSurfaceMesh</code>（<code>constant/triSurface</code> か <code>constant/geometry</code> のファイル）、<code>searchableBox</code>・<code>searchableCylinder</code>・<code>searchableSphere</code>・<code>searchableCone</code></td></tr>
+  <tr><td><code>refinementSurfaces</code></td><td><code>level (min max)</code> は <code>surfaceRefinement</code> に min、<code>featureRefinement</code> に max（max &gt; min のとき）。<code>regions</code> の領域ごとの値、<code>patchInfo</code> の <code>type</code> と <code>inGroups</code>（<code>patchTypes</code>・<code>patchGroups</code>。cyclic のように相手のパッチや変換が要る型は patch にして警告）、<code>gapLevel</code>（<code>autoGapRefinement</code>）。閉じた面・箱・円筒の <code>cellZone</code> は <code>regions</code> の領域（<code>level</code> の min をその <code>surfaceLevel</code> に。内側を選ぶ <code>cellZoneInside</code> だけ。faceZone は <code>cellZone名_interface</code> の内部面になり、ほかの名前や <code>faceType</code> baffle・boundary なら警告。cellZone が <code>fluid</code> なら、ほかのセルの領域名 <code>defaultRegion</code> を <code>fluid0</code> に）</td></tr>
+  <tr><td><code>refinementRegions</code></td><td><code>inside</code>・<code>outside</code> は <code>refinementRegions</code> の形（一番高いレベル）。<code>distance</code> は距離とレベルの組ごとに 1 つ（境界の面なら <code>distanceRefinement</code>）</td></tr>
+  <tr><td><code>features</code>・<code>resolveFeatureAngle</code>・<code>nCellsBetweenLevels</code></td><td><code>featureLevel</code>・<code>featureAngle</code>・<code>bufferLayers</code>（特徴線は cutmesh が自分で見つけるので、<code>.eMesh</code> は読まない）</td></tr>
+  <tr><td><code>addLayers</code>・<code>addLayersControls</code></td><td><code>addLayers</code>（<code>nSurfaceLayers</code> のあるパッチ、<code>expansionRatio</code>・<code>finalLayerThickness</code>・<code>firstLayerThickness</code>・<code>minThickness</code>・<code>relativeSizes</code>、パッチごとの値は <code>patchLayers</code>）</td></tr>
+  <tr><td><code>meshQualityControls</code></td><td><code>meshQuality</code> の <code>maxNonOrtho</code>、<code>maxSkewness</code>（<code>maxInternalSkewness</code>）、<code>relaxed</code></td></tr>
+</table></div>
+<p>変換しないもの: <code>snapControls</code>（cutmesh はセルを面で切る）、<code>meshQualityControls</code> のほかの項目、<code>maxGlobalCells</code> など、<code>#includeEtc</code> のファイル（OpenFOAM がなくても動くように読まない）、バッフル（<code>cellZone</code> のない <code>faceZone</code>）、<code>domain</code> の面の内側にあるほかの面（1 つの面に穴として入れる）、<code>searchablePlate</code> などほかの形。辞書の <code>#calc</code>・<code>#codeStream</code> は、ファイルと行を示してエラーになります（値を書いてください）。</p>
+
 <h2 id="tools">コマンドとオプション</h2>
 <p>パスはリポジトリの直下から実行する場合のものです。<code>pip install -e .</code> をすれば <code>cutmesh</code> と <code>python -m cutmesh.*</code> はどこからでも使えます。</p>
 
 <h3 id="cmd-cutmesh">メッシュの生成と検査: <code>cutmesh</code></h3>
 <pre><code>cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report] [--layers-only]
+cutmesh mesh -case DIR --snappy [-noCheck] [--json] [--no-report] [--layers-only]
+cutmesh convert -case DIR [-o meshDict.json] [--force] [--json]
 cutmesh validate meshDict.json [--json]
 cutmesh check [meshDict.json] [-case DIR] [--json]
 cutmesh schema [--lang ja|en] [--report]
@@ -519,6 +543,7 @@ cutmesh meshDict.json ...        # mesh と同じ（1.x からの書き方）。
 <div class="table-wrap"><table>
   <tr><th>サブコマンド</th><th>意味</th></tr>
   <tr><td><code>mesh</code></td><td>メッシュを作る。結果を <code>CASE/cutmesh_report.json</code> にも書く（v2.0.0 から）</td></tr>
+  <tr><td><code>convert</code></td><td>snappyHexMesh のケース（<code>-case</code>）から meshDict を書く（<code>-o</code> で出力先。既定 <code>DIR/meshDict.json</code>。<code>--force</code> で上書き）。<a href="#snappy">snappyHexMesh のケースから作る</a>。v2.3.0 から</td></tr>
   <tr><td><code>validate</code></td><td>メッシュを作らずに入力を検査する: meshDict、STL の読み込みと修復、名前、細分化のレベル、セル数の下限の見積もり</td></tr>
   <tr><td><code>check</code></td><td>書き出したメッシュ（<code>-case</code> のケース、または meshDict の <code>case</code>）を検査する: checkMesh と同様の値。meshDict を渡すと <code>meshQuality</code> の基準とリーク検査も</td></tr>
   <tr><td><code>schema</code></td><td>meshDict の JSON スキーマを出す（<code>--report</code> で JSON の結果のスキーマ）</td></tr>
@@ -532,6 +557,7 @@ cutmesh meshDict.json ...        # mesh と同じ（1.x からの書き方）。
   <tr><td><code>--json</code></td><td>結果を 1 つの JSON として標準出力に出す（ログは標準エラー出力へ）</td></tr>
   <tr><td><code>--no-report</code></td><td><code>cutmesh_report.json</code> を書かない</td></tr>
   <tr><td><code>--layers-only</code></td><td>境界層だけを作り直す。前の実行がケースに残した層の前のメッシュ（<code>cutmesh_prelayers.npz</code>）から始め、<code>addLayers</code>・<code>meshQuality</code>・出力の設定だけを変えられる（<a href="#layers-only">層だけのやり直し</a>。v2.2.0 から）</td></tr>
+  <tr><td><code>--snappy</code></td><td><code>mesh</code> で、meshDict の代わりに <code>-case</code> の snappyHexMesh のケースを変換してメッシュを作る（<a href="#snappy">snappyHexMesh のケースから作る</a>。v2.3.0 から）</td></tr>
   <tr><td><code>--lang ja|en</code></td><td>スキーマの説明の言語</td></tr>
   <tr><td><code>-h</code>, <code>--help</code></td><td>使い方を表示する</td></tr>
   <tr><td><code>--version</code></td><td>版を表示する（ログの先頭にも出る）</td></tr>
@@ -557,6 +583,7 @@ cutmesh meshDict.json ...        # mesh と同じ（1.x からの書き方）。
   <tr><td><code>fluid.separateRegions</code></td><td>流体が複数の領域に分かれている</td></tr>
   <tr><td><code>volume.mismatch</code></td><td>メッシュの体積が STL の体積と違う</td></tr>
   <tr><td><code>boundary.farFromSTL</code></td><td>STL から離れた境界面がある（STL が閉じていない）</td></tr>
+  <tr><td><code>boundary.symmetryPlaneNotPlanar</code></td><td>symmetryPlane のパッチが平面でない（物体やセルより薄い形が面に接して、面が曲がった）。OpenFOAM はこのメッシュを読まないので、ログの位置を細かくするか、型を symmetry にする。v2.3.0 から</td></tr>
   <tr><td><code>leak.throughWall</code></td><td>固体の壁を越えて流体がつながっている（位置を示す）</td></tr>
   <tr><td><code>leak.fillThinWallsExhausted</code></td><td>fillThinWalls の回数を使い切った</td></tr>
   <tr><td><code>zone.notRevolution</code></td><td>スライディングの界面が回転面でない</td></tr>
