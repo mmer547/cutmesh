@@ -850,20 +850,20 @@ def _join_cell_faces(P, polys, cmin, cpart, flat_tol):
 
 
 def drop_degenerate_faces(P, nn, vv, owner, neighbour, patches, tol, chunk=1 << 20):
-    """Faces folded onto a point or a line: vertices next to each other in a face and within
-    tol of each other become one (in every face), and faces left with fewer than three
-    vertices or with their vertices in a row go (their area is nil, so the cells stay
-    closed).  Returns (nn, vv, owner, neighbour, patches, number of faces dropped, number of
-    vertices joined).  In chunks of faces (memory: the mesh's largest arrays)."""
+    """Faces folded onto a point or a line (their area nil against their size) go: the cells
+    stay closed.  Their vertices next to each other and within tol of each other become one,
+    in every face (an edge of nil length of the face gone is no edge of another face either).
+    Returns (nn, vv, owner, neighbour, patches, number of faces dropped, number of vertices
+    joined).  In chunks of faces (memory: the mesh's largest arrays)."""
     nn = np.asarray(nn, np.int64)
     vv = np.asarray(vv, np.int64)
-    if not len(nn):
+    nF = len(nn)
+    if not nF:
         return nn, vv, owner, neighbour, patches, 0, 0
     st = np.concatenate([[0], np.cumsum(nn)])
-    nF = len(nn)
 
     def faces(f0, f1):
-        """the vertex range of faces f0:f1, each vertex's face (local) and next vertex (local)"""
+        """the vertex range of faces f0:f1, each vertex's face and next vertex (local)"""
         a, b = st[f0], st[f1]
         n_ = nn[f0:f1]
         fid = np.repeat(np.arange(f1 - f0), n_)
@@ -872,15 +872,26 @@ def drop_degenerate_faces(P, nn, vv, owner, neighbour, patches, tol, chunk=1 << 
         nxt[e - 1] = e - n_
         return a, b, fid, nxt
 
+    good = np.ones(nF, bool)
     pairs = []
     for f0 in range(0, nF, chunk):
-        a, b, _, nxt = faces(f0, min(f0 + chunk, nF))
+        f1 = min(f0 + chunk, nF)
+        a, b, fid, nxt = faces(f0, f1)
         v = vv[a:b]
-        c = (np.abs(P[v] - P[v[nxt]]).max(1) <= tol) & (v != v[nxt])
-        if c.any():
-            pairs.append(np.stack([v[c], v[nxt][c]], 1))
+        # the area vector (Newell's sum) against the face's size
+        X = P[v] - P[v[st[f0:f1] - a]][fid]
+        S = np.add.reduceat(np.cross(X, X[nxt]), st[f0:f1] - a)
+        ext = np.maximum.reduceat(np.abs(X).max(1), st[f0:f1] - a)
+        g = np.linalg.norm(S, axis=1) > 1e-12 * ext * ext
+        good[f0:f1] = g
+        if not g.all():
+            c = ~g[fid] & (np.abs(P[v] - P[v[nxt]]).max(1) <= tol) & (v != v[nxt])
+            if c.any():
+                pairs.append(np.stack([v[c], v[nxt][c]], 1))
+    if good.all():
+        return nn, vv, owner, neighbour, patches, 0, 0
     nw = 0
-    m = None
+    w = vv
     if pairs:
         from scipy.sparse import coo_matrix
         from scipy.sparse.csgraph import connected_components
@@ -893,27 +904,20 @@ def drop_degenerate_faces(P, nn, vv, owner, neighbour, patches, tol, chunk=1 << 
         np.minimum.at(rep, lab, ids)
         m = np.arange(int(vv.max()) + 1)
         m[ids] = rep[lab]
+        w = m[vv]
         nw = len(ids) - ncomp
     keep = np.ones(len(vv), bool)
-    good = np.ones(nF, bool)
     cnt = nn.copy()
-    w_all = m[vv] if m is not None else vv
-    for f0 in range(0, nF, chunk):
-        f1 = min(f0 + chunk, nF)
-        a, b, fid, nxt = faces(f0, f1)
-        w = w_all[a:b]
-        k = w != w[nxt]
-        keep[a:b] = k
-        cnt[f0:f1] = np.bincount(fid[k], minlength=f1 - f0)
-        # faces on a line (their vertices in a row): the area vector (Newell's sum) against
-        # the face's size
-        X = P[w] - P[w[st[f0:f1] - a]][fid]
-        S = np.add.reduceat(np.cross(X, X[nxt]), st[f0:f1] - a)
-        ext = np.maximum.reduceat(np.abs(X).max(1), st[f0:f1] - a)
-        good[f0:f1] = (cnt[f0:f1] >= 3) & (np.linalg.norm(S, axis=1) > 1e-12 * ext * ext)
-    if good.all() and not nw:
-        return nn, vv, owner, neighbour, patches, 0, 0
-    vv2 = w_all[keep & np.repeat(good, nn)]
+    if nw:
+        # faces with a joined vertex lose its copies next to it
+        for f0 in range(0, nF, chunk):
+            f1 = min(f0 + chunk, nF)
+            a, b, fid, nxt = faces(f0, f1)
+            k = w[a:b] != w[a:b][nxt]
+            keep[a:b] = k
+            cnt[f0:f1] = np.bincount(fid[k], minlength=f1 - f0)
+        good &= cnt >= 3
+    vv2 = w[keep & np.repeat(good, nn)]
     nn2 = cnt[good]
     nI = len(neighbour)
     patches2, start = [], int(good[:nI].sum())
