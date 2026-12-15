@@ -980,8 +980,7 @@ class Surface:
         everything built on it (for a surface that is not watertight, insidePoint)"""
         self._flood = flood
         if self._rs is not None:
-            o, h0, n, K, ijk, lev, st = flood.arrays()
-            self._rs.set_flood(o, h0, n, K, ijk, lev, st)
+            self._rs.set_flood(*flood.arrays())
 
     def inside(self, p, chunk=100000):
         """True where p is inside: the parity of +x ray crossings of the closed surface, or

@@ -20,7 +20,10 @@ surface), moved by the perturbation of the ray parity (so a closed surface gets 
 the parity), takes the label of a free leaf a few cells away, flipped for every crossing of
 the surface on the way: the steps go away from the closest point of the surface, then along
 the axes; a way through an edge or a corner of a triangle is not used.  A point on the
-surface (closer than 1e-8 of the leaf) takes the side of the ray parity.  The same in Rust
+surface (closer than 1e-8 of the leaf) takes the side of the ray parity.  Near an open edge
+(a closed hole) a way may pass through the hole without a crossing: there every way out is
+taken, and if they disagree the point takes the side of the plane of the closest triangle
+(the hole is closed as its rim's faces go on), by the orientation of the triangles.  The same in Rust
 (TriMesh.set_flood); Surface.inside() and everything built on it (sdf, the cut, the
 checks) then use it."""
 import numpy as np
@@ -29,6 +32,7 @@ from .geometry import INSIDE_PERT, STLError, _core
 from .octree import Octree
 
 BLOCKED, INSIDE, OUTSIDE = 0, 1, 2
+NEAR_HOLE = 3       # blocked, and a way out of it may pass through a closed hole
 _DIRS = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)], np.int64)
 STEPS = 4           # steps of one cell away from the surface, then along each axis
 DEGENERATE = 1e-7   # a crossing this close (barycentric) to a triangle's edge: another way
@@ -64,6 +68,32 @@ def _dist_below(tris, spacing):
         d = np.maximum(d - spacing, 0.0)
         return np.where(d < r, d, np.inf)
     return f
+
+
+def _open_edges(tris):
+    """(a, b, triangle) of the edges with one triangle; vertices welded as repair_triangles
+    welds them"""
+    V = tris.reshape(-1, 3)
+    lo = V.min(0)
+    L = max(float(np.linalg.norm(V.max(0) - lo)), 1e-300)
+    _, vid = np.unique(np.round((V - lo) / L * 1e9).astype(np.int64), axis=0, return_inverse=True)
+    F = vid.reshape(-1, 3)
+    E = np.sort(np.stack([F.ravel(), np.roll(F, -1, 1).ravel()], 1), 1)
+    _, inv, cnt = np.unique(E, axis=0, return_inverse=True, return_counts=True)
+    one = np.nonzero(cnt[inv.ravel()] == 1)[0]
+    t, k = one // 3, one % 3
+    return tris[t, k], tris[t, (k + 1) % 3], t
+
+
+def _orientation(dom, seed):
+    """+1 if the triangles face out of the fluid (seen from the seed: positive volume), -1
+    into it, 0 if their orientation does not agree (or the volume is nearly zero)"""
+    if (getattr(dom, "repair", None) or {}).get("inconsistentEdges"):
+        return 0
+    T = dom.tris - np.asarray(seed, float)
+    v = float(np.einsum("ij,ij->i", T[:, 0], np.cross(T[:, 1], T[:, 2])).sum())
+    L = float(np.linalg.norm(dom.bbmax - dom.bbmin))
+    return 0 if abs(v) <= 1e-9 * L ** 3 else (1 if v > 0 else -1)
 
 
 BYTES_PER_LEAF = 400.0   # memory of the fill per octree leaf, at its peak (measured: about 250)
@@ -167,12 +197,39 @@ class FloodSign:
         pockets = np.setdiff1d(np.unique(comp[free]), np.append(out_comp, sc))
         if len(pockets):
             self._vote(lab, comp, free, pockets, c, log)
+        self.orient = 0
+        ea, eb, et = _open_edges(dom.tris)
+        if len(ea):
+            self._mark_holes(lab, ea, eb, et, tri_level, c)
+            self.orient = _orientation(dom, seed)
         self.state = lab
         self.nleaf = nleaf
         log(f"{what}: fill of {nleaf} cells ({int(free.sum())} off the surface, level up to {K}):"
             f" {int((lab == INSIDE).sum())} inside, {int((lab == OUTSIDE).sum())} outside,"
             f" {len(pockets)} pockets labelled by crossings")
         self.ijk, self.lev = oc.ijk, oc.lev
+
+    def _mark_holes(self, lab, ea, eb, et, tri_level, c):
+        """NEAR_HOLE: the blocked leaves from which a way out (up to STEPS leaves long) may
+        reach a hole closed by the fill (smaller than about 3 cells of its rim's level)"""
+        from scipy.spatial import cKDTree
+        he = self.h0 / 2.0 ** tri_level[et]
+        sp = float(he.min()) / 2
+        ln = np.sqrt(((eb - ea) ** 2).sum(1))
+        ns = np.maximum(np.ceil(ln / sp).astype(np.int64), 1)
+        idx = np.repeat(np.arange(len(ea)), ns + 1)
+        t = (np.arange(len(idx)) - np.repeat(np.cumsum(ns + 1) - (ns + 1), ns + 1)) / ns[idx]
+        S = ea[idx] + t[:, None] * (eb[idx] - ea[idx])
+        kd = cKDTree(S)
+        size = self.oc.leaf_sizes()
+        for l in np.unique(self.oc.lev):
+            sel = np.nonzero((lab == BLOCKED) & (self.oc.lev == l))[0]
+            if not len(sel):
+                continue
+            s = size[sel[0]]
+            r = 0.5 * np.sqrt(3) * s + (STEPS + 1) * s + 3 * float(he.max()) + sp
+            d, _ = kd.query(c[sel], distance_upper_bound=r)
+            lab[sel[np.isfinite(d)]] = NEAR_HOLE
 
     def _vote(self, lab, comp, free, pockets, c, log):
         """label the free leaves neither joined to the point nor to the box's boundary: from
@@ -264,7 +321,7 @@ class FloodSign:
         st = np.full(len(p), OUTSIDE, np.int8)
         st[ing] = self.state[leaf[ing]]
         res[st == INSIDE] = True
-        todo = np.nonzero(st == BLOCKED)[0]
+        todo = np.nonzero((st == BLOCKED) | (st == NEAR_HOLE))[0]
         if not len(todo):
             return res
         # the point moved as the ray parity moves it (so a closed surface gets the same
@@ -278,37 +335,51 @@ class FloodSign:
         on = nu <= ON_SURFACE * s
         u /= np.maximum(nu, 1e-300)[:, None]
         dirs = [u] + [np.broadcast_to(dd.astype(float), u.shape) for dd in _DIRS]
-        left = np.nonzero(~on)[0]
         if on.any():
             res[todo[on]] = parity(p[todo[on]]) if parity is not None else False
-        for D in dirs:
+        hole = st[todo] == NEAR_HOLE
+        # (direction, point): side by the first free leaf along it, -1 none
+        side = np.full((len(dirs), len(todo)), -1, np.int8)
+        for j, D in enumerate(dirs):
+            # away from holes the first direction with a side decides; near one, all of them
+            left = np.nonzero(~on & (hole | (side[:j] < 0).all(0)))[0]
             for k in range(1, STEPS + 1):
                 if not len(left):
                     break
                 R = P[left] + D[left] * (k * s[left])[:, None]
                 lr = self.locate(R)
-                sr = np.full(len(left), BLOCKED, np.int8)
+                sr = np.full(len(left), OUTSIDE, np.int8)
                 sr[lr >= 0] = self.state[lr[lr >= 0]]
-                sr[lr < 0] = OUTSIDE
-                cand = np.nonzero(sr != BLOCKED)[0]
+                cand = np.nonzero((sr == INSIDE) | (sr == OUTSIDE))[0]
                 if not len(cand):
                     continue
                 par, bad = self._crossings(P[left[cand]], R[cand])
-                ok = ~bad
-                lab = (sr[cand] == INSIDE) != par
-                res[todo[left[cand[ok]]]] = lab[ok]
-                done = np.zeros(len(left), bool)
-                done[cand[ok]] = True
-                left = left[~done]
-        if len(left) and parity is not None:
-            res[todo[left]] = parity(p[todo[left]])
+                ok = cand[~bad]
+                side[j, left[ok]] = (sr[ok] == INSIDE) != par[~bad]
+                left = np.setdiff1d(left, left[ok])
+        known = side >= 0
+        anyk = known.any(0)
+        first = side[np.argmax(known, 0), np.arange(len(todo))] == 1
+        n_in = (side == 1).sum(0)
+        n_out = (side == 0).sum(0)
+        res[todo[~on & anyk]] = first[~on & anyk]
+        # near a hole, ways that disagree (or none): the side of the closest triangle's plane
+        tie = ~on & hole & (((n_in > 0) & (n_out > 0)) | ~anyk)
+        if tie.any() and self.orient:
+            T = self.dom.tris[tri[tie]]
+            nrm = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+            res[todo[tie]] = self.orient * ((P[tie] - cp[tie]) * nrm).sum(1) < 0
+            anyk = anyk | tie
+        rest = ~on & ~anyk
+        if rest.any():
+            res[todo[rest]] = parity(p[todo[rest]]) if parity is not None else False
         return res
 
     def arrays(self):
-        """(origin, h0, n, K, ijk, lev, state): what TriMesh.set_flood takes"""
+        """(origin, h0, n, K, ijk, lev, state, orient): what TriMesh.set_flood takes"""
         return ([float(v) for v in self.lo], self.h0, [int(v) for v in self.n], int(self.K),
                 np.ascontiguousarray(self.ijk, np.int64), np.ascontiguousarray(self.lev, np.int64),
-                np.ascontiguousarray(self.state, np.int8))
+                np.ascontiguousarray(self.state, np.int8), int(self.orient))
 
 
 def write_path(case_dir, P, log=print):

@@ -15,7 +15,7 @@ sys.path.insert(0, ROOT)
 from cutmesh import geometry as G  # noqa: E402
 from cutmesh import mesher, report  # noqa: E402
 from cutmesh.config import ConfigError  # noqa: E402
-from cutmesh.flood import BLOCKED, FloodSign, OpenSurfaceLeak  # noqa: E402
+from cutmesh.flood import BLOCKED, NEAR_HOLE, FloodSign, OpenSurfaceLeak  # noqa: E402
 from cutmesh.readfoam import read_polymesh  # noqa: E402
 
 HI = (1.03, 0.97, 1.01)
@@ -106,6 +106,24 @@ class Sides(unittest.TestCase):
         off = np.abs(dom.sdf(P)) > dom.inside_shift      # (nearer: the side of the shifted point)
         np.testing.assert_array_equal(rs[off], truth[off])
         self.assertFalse((dom._rs.inside_parity(P) == truth).all())    # (the parity is wrong)
+
+    def test_point_in_a_closed_hole(self):
+        """a point in the hole (or next to it) takes the side of the plane its rim's faces
+        span, though a way along +x goes out through the hole without a crossing (Codex
+        review of #112); with either orientation of the triangles, in Rust and in Python"""
+        c = np.array([1.03, 0.36375, 0.47975])                # in the quad (1, 7, 9)
+        rng = np.random.default_rng(3)
+        Q = np.vstack([c + rng.uniform(-0.12, 0.12, (5000, 3)),
+                       [[1.0299, 0.36375, 0.47975], [1.0301, 0.36375, 0.47975]]])
+        Q = Q[np.abs(Q - HI).min(1) > 1e-6]
+        truth = ((Q > 0) & (Q < HI)).all(1)
+        for inward in (False, True):
+            dom, F = self.flood(box_tris((0, 0, 0), HI, skip={(1, 7, 9)}, inward=inward))
+            self.assertEqual(F.orient, -1 if inward else 1)
+            self.assertTrue((F.state == NEAR_HOLE).any())
+            np.testing.assert_array_equal(F.inside(Q, parity=dom._rs.inside_parity), truth)
+            dom.set_flood(F)
+            np.testing.assert_array_equal(dom.inside(Q), truth)
 
     def test_python_backend(self):
         """the flood without the Rust extension: the same sides"""
