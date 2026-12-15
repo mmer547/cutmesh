@@ -21,7 +21,7 @@
     "object",
     "null"
    ],
-   "description": "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から、manifold3d が要る）",
+   "description": "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から。method boolean には manifold3d が要る）",
    "additionalProperties": false,
    "required": [
     "box"
@@ -62,7 +62,7 @@
     },
     "bodies": {
      "type": "array",
-     "description": "取り除く物体の STL（閉曲面。solid 名が壁のパッチ名。箱の面にかかっても、物体どうしが重なってもよい）",
+     "description": "取り除く物体の STL（solid 名が壁のパッチ名。箱の面にかかっても、物体どうしが重なってもよい。method boolean では閉曲面、fill では穴があってもよい）",
      "default": [],
      "items": {
       "type": "string",
@@ -100,6 +100,16 @@
      "maxItems": 3,
      "x-widget": "vec3",
      "x-unit": "m"
+    },
+    "method": {
+     "type": "string",
+     "description": "物体を取り除く方法。boolean：メッシュのブーリアン演算で 1 つの閉曲面にする（manifold3d が要り、物体は閉曲面）。fill：箱の面と物体の三角形をそのまま使い、seed から面を越えずに流体を塗る（seed が要る。物体は閉じていなくてよく、面の細分化レベルのセルの約 1.5 倍より小さい穴は塞いだものとして扱う。それより大きい穴からは物体の中も流体になる）。auto：manifold3d があり物体がすべて閉じていれば boolean、そうでなければ fill（v2.4.0 から）",
+     "default": "auto",
+     "enum": [
+      "auto",
+      "boolean",
+      "fill"
+     ]
     }
    },
    "x-group": "basic",

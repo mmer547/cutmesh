@@ -142,7 +142,7 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
 </table></div>
 
 <h3 id="md-external">外部流れ（externalFlow）</h3>
-<p>車体や建物の周りの流れでは、流体領域の閉曲面を自分で作る代わりに、外側の箱と物体の STL を与えます（v1.2.0 から）。cutmesh が箱から物体を取り除いた閉曲面をブール演算で作り、あとは <code>domain</code> の STL と同じにメッシュを作ります。ブール演算に <code>manifold3d</code> を使うので、<code>pip install manifold3d</code> で入れてください。</p>
+<p>車体や建物の周りの流れでは、流体領域の閉曲面を自分で作る代わりに、外側の箱と物体の STL を与えます（v1.2.0 から）。cutmesh が箱から物体を取り除き、あとは <code>domain</code> の STL と同じにメッシュを作ります。取り除き方は 2 つあります（<code>method</code>、v2.4.0 から）。物体がすべて閉じていて <code>manifold3d</code>（<code>pip install manifold3d</code>）があれば、ブール演算で 1 つの閉曲面を作ります（<code>boolean</code>）。物体に穴があるとき、または manifold3d がないときは、箱の面と物体の三角形をそのまま使い、<code>seed</code> から面を越えずに流体を塗ります（<code>fill</code>。<code>seed</code> が要る）。</p>
 <pre><code>"externalFlow": {
   "box": {"min": [-5, -4, 0], "max": [15, 4, 5]},
   "bodies": ["car.stl"],
@@ -153,9 +153,14 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
 "patchTypes": {"ground": "wall"}</code></pre>
 <ul>
   <li><code>box</code>: 外側の箱（座標軸に沿う）。面は <code>xmin</code>, <code>xmax</code>, <code>ymin</code>, <code>ymax</code>, <code>zmin</code>, <code>zmax</code> のパッチになります。</li>
-  <li><code>bodies</code>: 取り除く物体の STL（閉曲面）。solid 名が壁のパッチ名になります。箱の面にかかっても（地面にめり込んだ建物、地面に接する車輪）、物体どうしが重なってもかまいません。交わる線は三角形の辺になるので、特徴線として捉えられます。</li>
+  <li><code>bodies</code>: 取り除く物体の STL。solid 名が壁のパッチ名になります。箱の面にかかっても（地面にめり込んだ建物、地面に接する車輪）、物体どうしが重なってもかまいません。<code>boolean</code> では交わる線が三角形の辺になるので、特徴線として捉えられます。</li>
   <li><code>names</code>: 箱の面のパッチ名。同じ名前にした面は 1 つのパッチになります。箱の面の型は、<code>patchTypes</code> で指定しなければ <code>patch</code>、物体は <code>wall</code> です。</li>
-  <li><code>seed</code>: 種点。この点を含む流体の領域だけを残します（物体の中の閉じた空洞などを除く）。省くと、小さい孤立領域だけを <code>minRegionVolume</code> で除きます。</li>
+  <li><code>seed</code>: 種点。この点を含む流体の領域だけを残します（物体の中の閉じた空洞などを除く）。省くと、小さい孤立領域だけを <code>minRegionVolume</code> で除きます（<code>fill</code> では必須）。</li>
+  <li><code>method</code>: 物体の取り除き方。<code>auto</code>（既定）は、manifold3d があり物体がすべて閉じていれば <code>boolean</code>、そうでなければ <code>fill</code> です（ログの <code>externalFlow:</code> の行にどちらか出ます）。
+    <ul>
+      <li><code>boolean</code>: ブール演算で箱から物体を除いた閉曲面を作ります。物体は閉曲面（水密）で、manifold3d が要ります。</li>
+      <li><code>fill</code>: 箱の面と物体の三角形を、箱で切り取ってそのまま使い、<code>seed</code> から面を越えずに流体を塗ります（<code>insidePoint</code> と同じ塗り）。流体は <code>seed</code> を含む領域だけで、物体の中、物体どうしの重なり、箱の外は流体になりません。物体の穴は、面の細分化レベルのセルの約 1.5 倍より小さければ塞いだものとして扱い（境界は穴の位置。境界が穴の縁から流体側に最大 1 セルずれることがある）、それより大きい穴からは物体の中も流体になります（snappyHexMesh と同じく、<code>seed</code> の領域に入る）。両側が流体の薄い面（シート）は面を作らずに消えます。物体どうしや物体と箱の面が交わる線は三角形の辺にならないので、特徴線としては捉えません（格子に沿わない交線では、その近くのセルの形が <code>boolean</code> より悪くなることがある）。体積チェックは省きます。</li>
+    </ul></li>
 </ul>
 <p>外側の箱の寸法だけを変えても、パッチの名前と型はそのままで作り直せます。物体の周りの細分化には、<code>surfaceRefinement</code>（物体の solid 名）、<code>distanceRefinement</code>（物体からの距離帯）、<code>refinementRegions</code> の <code>box</code>（後流の領域）を組み合わせます。</p>
 
@@ -491,7 +496,7 @@ CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Python の処理を強制�
   <tr><th>ひな形</th><th>使いどころ</th><th>読む STL</th></tr>
   <tr><td><code>internal_flow</code></td><td>内部流れ（管・ダクト・弁など、閉じた STL の内側）</td><td>model.stl（inlet・outlet・walls）</td></tr>
   <tr><td><code>boundary_layers</code></td><td>内部流れ ＋ 壁の境界層（プリズム層）</td><td>model.stl（inlet・outlet・walls）</td></tr>
-  <tr><td><code>external_flow</code></td><td>外部流れ（箱の中の物体。箱の面がパッチになる。manifold3d が要る）</td><td>body.stl（物体）</td></tr>
+  <tr><td><code>external_flow</code></td><td>外部流れ（箱の中の物体。箱の面がパッチになる。閉じた物体には manifold3d を使う。なければ seed から塗る）</td><td>body.stl（物体）</td></tr>
   <tr><td><code>mrf</code></td><td>回転体（撹拌槽・ポンプ・ファン）を回転座標系（MRF）で</td><td>tank.stl（walls・impeller など）</td></tr>
   <tr><td><code>ami</code></td><td>回転体をスライディングメッシュ（cyclicAMI）で（非定常）</td><td>tank.stl（walls・impeller など）</td></tr>
   <tr><td><code>cylindrical_base</code></td><td>丸い容器を軸まわりの円筒ベースメッシュで（MRF の回転体つき）</td><td>tank.stl（walls・impeller など）</td></tr>

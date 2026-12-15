@@ -142,7 +142,7 @@ python run.py                         # Also plot cross-sections → slice_z.png
 </table></div>
 
 <h3 id="md-external">External flow (externalFlow)</h3>
-<p>For the flow around a car or a building, give the outer box and the STLs of the bodies instead of a closed surface of the fluid domain (since v1.2.0). cutmesh takes the bodies out of the box with a mesh boolean and meshes the result as it meshes the STL of <code>domain</code>. The boolean uses <code>manifold3d</code>: install it with <code>pip install manifold3d</code>.</p>
+<p>For the flow around a car or a building, give the outer box and the STLs of the bodies instead of a closed surface of the fluid domain (since v1.2.0). cutmesh takes the bodies out of the box and meshes the result as it meshes the STL of <code>domain</code>. There are two ways to take them out (<code>method</code>, since v2.4.0). If every body is closed and <code>manifold3d</code> is installed (<code>pip install manifold3d</code>), a mesh boolean makes one closed surface (<code>boolean</code>). If a body has holes, or without manifold3d, the box faces and the bodies' triangles are used as they are, and the fluid is filled from <code>seed</code> without crossing them (<code>fill</code>; it needs <code>seed</code>).</p>
 <pre><code>"externalFlow": {
   "box": {"min": [-5, -4, 0], "max": [15, 4, 5]},
   "bodies": ["car.stl"],
@@ -153,9 +153,14 @@ python run.py                         # Also plot cross-sections → slice_z.png
 "patchTypes": {"ground": "wall"}</code></pre>
 <ul>
   <li><code>box</code>: the outer box (axis-aligned). Its faces become the patches <code>xmin</code>, <code>xmax</code>, <code>ymin</code>, <code>ymax</code>, <code>zmin</code> and <code>zmax</code>.</li>
-  <li><code>bodies</code>: STLs of the bodies to take out (watertight). Their solid names become wall patches. They may cut the box faces (a building sunk into the ground, wheels touching it) and each other; the lines where they meet become triangle edges, so they are caught as feature edges.</li>
+  <li><code>bodies</code>: STLs of the bodies to take out. Their solid names become wall patches. They may cut the box faces (a building sunk into the ground, wheels touching it) and each other; with <code>boolean</code> the lines where they meet become triangle edges, so they are caught as feature edges.</li>
   <li><code>names</code>: patch names of the box faces. Faces given one name make one patch. Box faces are of type <code>patch</code> unless <code>patchTypes</code> says otherwise; bodies are <code>wall</code>.</li>
-  <li><code>seed</code>: seed point. Only the fluid region holding it is kept (removing closed cavities in bodies and the like). Without it, only small isolated regions are removed (<code>minRegionVolume</code>).</li>
+  <li><code>seed</code>: seed point. Only the fluid region holding it is kept (removing closed cavities in bodies and the like). Without it, only small isolated regions are removed (<code>minRegionVolume</code>). Required with <code>fill</code>.</li>
+  <li><code>method</code>: how the bodies are taken out. <code>auto</code> (the default) is <code>boolean</code> if manifold3d is installed and every body is closed, else <code>fill</code> (the log line <code>externalFlow:</code> says which).
+    <ul>
+      <li><code>boolean</code>: a mesh boolean makes the closed surface of the box with the bodies taken out. The bodies must be closed (watertight), and it needs manifold3d.</li>
+      <li><code>fill</code>: the box faces and the bodies' triangles, cut to the box, are used as they are, and the fluid is filled from <code>seed</code> without crossing them (the fill of <code>insidePoint</code>). The fluid is the region holding <code>seed</code> only: the inside of the bodies, where they overlap and the outside of the box are not fluid. A hole in a body smaller than about 1.5 cells of its surface level is taken as closed (the boundary is at the hole, and may lie up to a cell to the fluid side of its rim); through a larger one the inside of the body is fluid too (it joins the region of <code>seed</code>, as in snappyHexMesh). A thin sheet with fluid on both sides makes no faces and is lost. The lines where bodies meet each other or the box faces are not triangle edges, so they are not caught as feature edges (where such a line does not follow the cells, the cells next to it can be of worse shape than with <code>boolean</code>). The volume check is skipped.</li>
+    </ul></li>
 </ul>
 <p>Changing only the size of the outer box remeshes with the same patch names and types. Refine around the bodies with <code>surfaceRefinement</code> (the bodies' solid names), <code>distanceRefinement</code> (distance bands around them) and boxes in <code>refinementRegions</code> (the wake).</p>
 
@@ -492,7 +497,7 @@ CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Force the Python path for 
   <tr><th>Template</th><th>Use</th><th>Reads</th></tr>
   <tr><td><code>internal_flow</code></td><td>flow inside a closed STL (pipe, duct, manifold, valve).</td><td>model.stl</td></tr>
   <tr><td><code>boundary_layers</code></td><td>internal flow with prism layers on the walls (wall functions or resolved near-wall flow).</td><td>model.stl</td></tr>
-  <tr><td><code>external_flow</code></td><td>flow around bodies in a box (vehicle, building, wing); the box faces become patches. Needs manifold3d (pip install manifold3d).</td><td>body.stl</td></tr>
+  <tr><td><code>external_flow</code></td><td>flow around bodies in a box (vehicle, building, wing); the box faces become patches. Closed bodies use manifold3d (pip install manifold3d); without it, or with holes, the fluid is filled from seed.</td><td>body.stl</td></tr>
   <tr><td><code>mrf</code></td><td>a rotating part in a vessel (stirred tank, pump, fan) solved in a rotating frame (MRF). The zone becomes cellZone rotor and constant/MRFProperties is written.</td><td>tank.stl</td></tr>
   <tr><td><code>ami</code></td><td>a rotating part with a sliding mesh (cyclicAMI): the rotor turns with the mesh (transient). Writes the two AMI patches and constant/dynamicMeshDict.</td><td>tank.stl</td></tr>
   <tr><td><code>cylindrical_base</code></td><td>a round vessel meshed on a cylindrical base mesh about its axis (cells follow the round wall), here with an MRF rotor.</td><td>tank.stl</td></tr>

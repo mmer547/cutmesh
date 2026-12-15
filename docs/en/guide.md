@@ -25,7 +25,7 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | Key | Description | Default |
 |---|---|---|
 | `domain` | Watertight STL of the fluid domain. Multiple solids are supported and their names become patch names. | `domain` or `externalFlow` is required |
-| `externalFlow` | External-flow domain `{"box": {"min", "max"}, "bodies": [STL], "names": {"xmin": "inlet", ...}, "seed": [x, y, z]}`: the box with the bodies taken out by a mesh boolean (manifold3d). Box faces are `xmin` ... `zmax` (renamed by `names`, type patch), the bodies' solids walls. Only the fluid region holding `seed` is kept. Since v1.2.0 | None |
+| `externalFlow` | External-flow domain `{"box": {"min", "max"}, "bodies": [STL], "names": {"xmin": "inlet", ...}, "seed": [x, y, z]}`: the box with the bodies taken out by a mesh boolean (manifold3d), or with `"method": "fill"` the bodies' triangles as they are and the fluid filled from `seed` (bodies with holes too; the default `auto` takes the boolean for closed bodies with manifold3d installed; since v2.4.0). Box faces are `xmin` ... `zmax` (renamed by `names`, type patch), the bodies' solids walls. Only the fluid region holding `seed` is kept. Since v1.2.0 | None |
 | `baseCellSize` | Level 0 cell edge length [m] | Required |
 | `surfaceRefinement` | Solid name → refinement level. Set `default` for other solids. | `{}` |
 | `featureLevel` | Refinement level near feature edges (`null` uses the maximum surface level) | `null` |

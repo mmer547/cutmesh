@@ -538,22 +538,27 @@ defaultPatch { name sides; type wall; }
         self.assertEqual(levels, [2])
 
     def test_surface_not_closed_around_the_point(self):
-        # an open sheet across the box (terrain) and the body: the sheet is left out, with a warning
+        # an open sheet across the box (terrain) and the body: a body too, filled around from
+        # locationInMesh (v2.4.0; before, the sheet was left out with a warning)
         body_case(self.d)
         sheet = np.array([[[-1, -1, 0.15], [3, -1, 0.15], [3, 2, 0.15]], [[-1, -1, 0.15], [3, 2, 0.15], [-1, 2, 0.15]]])
-        write_stl_ascii(os.path.join(self.d, "constant", "triSurface", "ground.stl"), [("g", sheet)])
+        write_stl_ascii(os.path.join(self.d, "constant", "triSurface", "terrain.stl"), [("t", sheet)])
         p = os.path.join(self.d, "system", "snappyHexMeshDict")
         with open(p) as f:
             s = f.read()
-        s = s.replace("    body.stl {", "    ground.stl { type triSurfaceMesh; name ground; }\n    body.stl {")
-        s = s.replace("body { level (1 1); }", "body { level (1 1); } ground { level (2 2); }")
+        s = s.replace("    body.stl {", "    terrain.stl { type triSurfaceMesh; name terrain; }\n    body.stl {")
+        s = s.replace("body { level (1 1); }", "body { level (1 1); } terrain { level (2 2); }")
         with open(p, "w") as f:
             f.write(s)
         cfg, notes, _ = self.convert(self.d)
-        self.assertEqual(cfg["externalFlow"]["bodies"], ["constant/triSurface/body.stl"])
-        self.assertNotIn("ground", cfg["surfaceRefinement"])
-        lost = {n["where"].split()[-1]: n["message"] for n in notes if not n["converted"]}
-        self.assertIn("not closed around locationInMesh", lost["ground"])
+        self.assertEqual(sorted(cfg["externalFlow"]["bodies"]),
+                         ["constant/triSurface/body.stl", "constant/triSurface/terrain.stl"])
+        self.assertEqual(cfg["externalFlow"]["method"], "fill")
+        self.assertEqual(cfg["externalFlow"]["seed"], [0.2, 0.1, 0.1])
+        self.assertEqual(cfg["surfaceRefinement"]["terrain"], 2)
+        self.assertEqual([n for n in notes if not n["converted"]], [])
+        kept = {n["where"].split()[-1]: n["message"] for n in notes}
+        self.assertIn("a body of externalFlow with method fill", kept["terrain"])
 
     def test_zones_and_surfaces_inside_the_domain(self):
         duct_case(self.d, layers=False)

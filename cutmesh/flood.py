@@ -34,6 +34,12 @@ from .octree import Octree
 BLOCKED, INSIDE, OUTSIDE = 0, 1, 2
 NEAR_HOLE = 3       # blocked, and a way out of it may pass through a closed hole
 _DIRS = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)], np.int64)
+# exclusive: the diagonals too (12 along the edges of a cube, 8 to its corners), where two or
+# three faces meet and the axes stay by one of them
+_DIAG = np.array([d for d in __import__("itertools").product((-1, 0, 1), repeat=3)
+                  if sum(map(abs, d)) >= 2], float)
+_DIAG = _DIAG[np.argsort(np.abs(_DIAG).sum(1), kind="stable")]
+_DIAG /= np.linalg.norm(_DIAG, axis=1)[:, None]
 STEPS = 4           # steps of one cell away from the surface, then along each axis
 DEGENERATE = 1e-7   # a crossing this close (barycentric) to a triangle's edge: another way
 # moves of the ends of a pocket's crossings, in leaf sizes (the first try does not move them)
@@ -110,11 +116,12 @@ def estimate_leaves(dom, h0, tri_level, pad=2):
 
 
 class FloodSign:
-    def __init__(self, dom, seed, h0, tri_level, pad=2, log=print, what="insidePoint"):
+    def __init__(self, dom, seed, h0, tri_level, pad=2, log=print, what="insidePoint", exclusive=False):
         tri_level = np.asarray(tri_level, np.int64)
         K = int(max(tri_level.max(), 0))
         self.dom = dom
         self.K = K
+        self.exclusive = bool(exclusive)
         self.h0 = float(h0)
         lo = dom.bbmin - pad * self.h0
         n = np.maximum(np.ceil((dom.bbmax - dom.bbmin) / self.h0).astype(np.int64), 1) + 2 * pad
@@ -173,8 +180,12 @@ class FloodSign:
         if s_leaf < 0:
             raise STLError(f"{what} {seed.tolist()} is outside the bounding box of the surface")
         if not free[s_leaf]:
-            raise STLError(f"{what} {seed.tolist()} is closer to the surface than a cell of the fill"
-                           f" ({oc.leaf_sizes()[s_leaf]:g}): move it farther into the fluid")
+            # near the surface: the nearest free leaf joined to the point without a crossing
+            s_leaf = self._free_near(seed, free, c)
+            if s_leaf < 0:
+                raise STLError(f"{what} {seed.tolist()} is closer to the surface than a cell of the fill, and no"
+                               f" cell nearby is joined to it without crossing the surface: move it farther into"
+                               " the fluid")
         sc = comp[s_leaf]
         if sc in out_comp:
             order, pred = breadth_first_order(G, s_leaf, directed=False, return_predecessors=True)
@@ -196,7 +207,9 @@ class FloodSign:
         lab[free & (comp == sc)] = INSIDE
         lab[free & np.isin(comp, out_comp)] = OUTSIDE
         pockets = np.setdiff1d(np.unique(comp[free]), np.append(out_comp, sc))
-        if len(pockets):
+        if len(pockets) and self.exclusive:
+            lab[free & np.isin(comp, pockets)] = OUTSIDE        # the fluid is the seed's region only
+        elif len(pockets):
             self._vote(lab, comp, free, pockets, c, log)
         self.orient = 0
         ea, eb, et = _open_edges(dom.tris)
@@ -207,8 +220,20 @@ class FloodSign:
         self.nleaf = nleaf
         log(f"{what}: fill of {nleaf} cells ({int(free.sum())} off the surface, level up to {K}):"
             f" {int((lab == INSIDE).sum())} inside, {int((lab == OUTSIDE).sum())} outside,"
-            f" {len(pockets)} pockets labelled by crossings")
+            f" {len(pockets)} pockets " + ("outside (only the region of the point is fluid)" if self.exclusive
+                                           else "labelled by crossings"))
         self.ijk, self.lev = oc.ijk, oc.lev
+
+    def _free_near(self, p, free, c, k=64):
+        """the free leaf nearest to p (of the k nearest) joined to it by a segment without a
+        crossing, -1 if none"""
+        from scipy.spatial import cKDTree
+        fi = np.nonzero(free)[0]
+        _, nn = cKDTree(c[fi]).query(p, k=min(k, len(fi)))
+        cand = fi[np.atleast_1d(nn)]
+        _, bad, zero = self._crossings(np.repeat(p[None], len(cand), 0), c[cand])
+        ok = np.nonzero(zero & ~bad)[0]
+        return int(cand[ok[0]]) if len(ok) else -1
 
     def _mark_holes(self, lab, ea, eb, et, tri_level, c):
         """NEAR_HOLE: the blocked leaves from which a way out (up to STEPS leaves long) may
@@ -267,7 +292,7 @@ class FloodSign:
             # (moved by less than half a leaf: the ends stay in their leaves)
             A = np.repeat(c[R] + np.outer(size[R], jit), nn.shape[1], axis=0)
             B = c[tg] - np.outer(size[tg], jit[::-1])
-            par, bad = self._crossings(A, B)
+            par, bad, _ = self._crossings(A, B)
             val = np.where(par, 3 - lab[tg], lab[tg]).astype(np.int64)     # INSIDE <-> OUTSIDE
             pk = np.repeat(RP, nn.shape[1])
             vin += np.bincount(pk[~bad], weights=(val[~bad] == INSIDE), minlength=len(pockets))
@@ -291,11 +316,13 @@ class FloodSign:
         return self.oc.find_covering(self.K, q)
 
     def _crossings(self, a, b):
-        """(odd number of crossings a -> b, a way through an edge or a corner of a triangle)"""
+        """(odd number of crossings a -> b, a way through an edge or a corner of a triangle,
+        no crossing)"""
         dom = self.dom
         n = len(a)
         seg, t, tri = dom.segment_hits(a, b)
-        par = np.bincount(seg, minlength=n) % 2 == 1
+        cnt = np.bincount(seg, minlength=n)
+        par = cnt % 2 == 1
         bad = np.zeros(n, bool)
         if len(seg):
             X = a[seg] + t[:, None] * (b[seg] - a[seg])
@@ -310,7 +337,7 @@ class FloodSign:
             bw = (d00 * d21 - d01 * d20) / den
             m = np.minimum(np.minimum(bv, bw), 1 - bv - bw) < DEGENERATE
             bad[seg[m]] = True
-        return par, bad
+        return par, bad, cnt == 0
 
     def inside(self, p, parity=None):
         """True where p is inside (Python reference of the Rust query).  parity(p): the ray
@@ -333,17 +360,27 @@ class FloodSign:
         u = P - cp
         nu = np.sqrt((u * u).sum(1))
         s = self.oc.leaf_sizes()[leaf[todo]]
-        on = nu <= ON_SURFACE * s
+        # (exclusive: no parity, wrong where bodies overlap or cut the box; the moved point is
+        # off the surface)
+        on = (nu <= ON_SURFACE * s) & (not self.exclusive)
         u /= np.maximum(nu, 1e-300)[:, None]
         dirs = [u] + [np.broadcast_to(dd.astype(float), u.shape) for dd in _DIRS]
+        if self.exclusive:
+            dirs += [np.broadcast_to(dd, u.shape) for dd in _DIAG]
         if on.any():
             res[todo[on]] = parity(p[todo[on]]) if parity is not None else False
         hole = st[todo] == NEAR_HOLE
-        # (direction, point): side by the first free leaf along it, -1 none
+        # (direction, point): side by the first free leaf along it, -1 none; zside: by the
+        # first way without a crossing (exclusive: the fluid is the seed's region only, so
+        # the parity of crossings, wrong where bodies overlap or cut the box, comes last)
         side = np.full((len(dirs), len(todo)), -1, np.int8)
+        zside = np.full(len(todo), -1, np.int8)
+        zero_d = np.zeros((len(dirs), len(todo)), bool)       # the way of that direction: no crossing
         for j, D in enumerate(dirs):
-            # away from holes the first direction with a side decides; near one, all of them
-            left = np.nonzero(~on & (hole | (side[:j] < 0).all(0)))[0]
+            # away from holes the first direction with a side decides (exclusive: the first
+            # without a crossing); near one, all of them
+            more = (zside < 0) if self.exclusive else (side[:j] < 0).all(0)
+            left = np.nonzero(~on & (hole | more))[0]
             for k in range(1, STEPS + 1):
                 if not len(left):
                     break
@@ -354,9 +391,13 @@ class FloodSign:
                 cand = np.nonzero((sr == INSIDE) | (sr == OUTSIDE))[0]
                 if not len(cand):
                     continue
-                par, bad = self._crossings(P[left[cand]], R[cand])
+                par, bad, zero = self._crossings(P[left[cand]], R[cand])
                 ok = cand[~bad]
                 side[j, left[ok]] = (sr[ok] == INSIDE) != par[~bad]
+                z = left[ok[zero[~bad]]]
+                zero_d[j, z] = True
+                z = z[zside[z] < 0]
+                zside[z] = side[j, z]
                 left = np.setdiff1d(left, left[ok])
         known = side >= 0
         anyk = known.any(0)
@@ -364,9 +405,19 @@ class FloodSign:
         n_in = (side == 1).sum(0)
         n_out = (side == 0).sum(0)
         res[todo[~on & anyk]] = first[~on & anyk]
+        if self.exclusive:
+            zk = ~on & ~hole & (zside >= 0)
+            res[todo[zk]] = zside[zk] == 1
+            # near a hole: the side most ways without a crossing take (else most ways), a tie
+            # outside (the bodies' normals and the box's point opposite ways: no plane side)
+            hz = ~on & hole & anyk
+            zin, zout = ((side == 1) & zero_d).sum(0), ((side == 0) & zero_d).sum(0)
+            use_z = zin + zout > 0
+            vin, vout = np.where(use_z, zin, n_in), np.where(use_z, zout, n_out)
+            res[todo[hz]] = (vin > vout)[hz]
         # near a hole, ways that disagree (or none): the side of the closest triangle's plane
         tie = ~on & hole & (((n_in > 0) & (n_out > 0)) | ~anyk)
-        if tie.any() and self.orient:
+        if tie.any() and self.orient and not self.exclusive:
             T = self.dom.tris[tri[tie]]
             nrm = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
             res[todo[tie]] = self.orient * ((P[tie] - cp[tie]) * nrm).sum(1) < 0
@@ -377,10 +428,10 @@ class FloodSign:
         return res
 
     def arrays(self):
-        """(origin, h0, n, K, ijk, lev, state, orient): what TriMesh.set_flood takes"""
+        """(origin, h0, n, K, ijk, lev, state, orient, exclusive): what TriMesh.set_flood takes"""
         return ([float(v) for v in self.lo], self.h0, [int(v) for v in self.n], int(self.K),
                 np.ascontiguousarray(self.ijk, np.int64), np.ascontiguousarray(self.lev, np.int64),
-                np.ascontiguousarray(self.state, np.int8), int(self.orient))
+                np.ascontiguousarray(self.state, np.int8), int(self.orient), self.exclusive)
 
 
 def write_path(case_dir, P, log=print):

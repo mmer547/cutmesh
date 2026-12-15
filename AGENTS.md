@@ -8,8 +8,9 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
 
 ## What cutmesh does and does not do
 
-- It meshes the inside of a closed (watertight) STL (`domain`), or a box with closed bodies taken out
-  (`externalFlow`, which needs `pip install manifold3d`). Each STL solid becomes a patch. Wavefront OBJ
+- It meshes the inside of a closed (watertight) STL (`domain`), or a box with bodies taken out
+  (`externalFlow`: closed bodies by a mesh boolean with `pip install manifold3d`; bodies with holes, or
+  without manifold3d, by a fill from `externalFlow.seed`, `"method": "fill"`). Each STL solid becomes a patch. Wavefront OBJ
   (each group a solid), legacy VTK polydata and gzipped files (`.stl.gz`) are read as well as STL.
 - Refinement: per surface (`surfaceRefinement`), feature edges (`featureLevel`, `featureRefinement`),
   boxes, cylinders, spheres, cones, lines and closed STLs (`refinementRegions`: inside, outside or near

@@ -36,6 +36,7 @@ EXAMPLES = {
         "names": {"xmin": "inlet", "xmax": "outlet", "ymin": "sides", "ymax": "sides",
                   "zmin": "ground", "zmax": "top"},
         "seed": [-0.9, 0.0, 0.5],
+        "method": "auto",
     },
     "featureRefinement": {"default": 1, "walls": 2, "inlet/walls": 2},
     "refinementRegions": [

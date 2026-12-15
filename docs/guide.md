@@ -25,7 +25,7 @@
 | キー | 意味 | 既定値 |
 |---|---|---|
 | `domain` | 流体領域のSTL（閉曲面、複数solid可。solid名がパッチ名） | `domain` か `externalFlow` が必須 |
-| `externalFlow` | 外部流れの領域 `{"box": {"min", "max"}, "bodies": [STL], "names": {"xmin": "inlet", ...}, "seed": [x, y, z]}`：箱から物体を除いた領域をブール演算（manifold3d）で作る。箱の面は `xmin`〜`zmax`（`names` で改名、型は patch）、物体の solid は壁。`seed` を含む流体の領域だけを残す。v1.2.0 から | なし |
+| `externalFlow` | 外部流れの領域 `{"box": {"min", "max"}, "bodies": [STL], "names": {"xmin": "inlet", ...}, "seed": [x, y, z]}`：箱から物体を除いた領域をブール演算（manifold3d）で作る（`"method": "fill"` では物体の三角形をそのまま使い `seed` から塗る。穴のある物体も可。既定の `auto` は閉じた物体と manifold3d があればブール演算。v2.4.0 から）。箱の面は `xmin`〜`zmax`（`names` で改名、型は patch）、物体の solid は壁。`seed` を含む流体の領域だけを残す。v1.2.0 から | なし |
 | `baseCellSize` | レベル0セルの辺長 [m] | 必須 |
 | `surfaceRefinement` | solid名→細分化レベル。`default` で既定値 | `{}` |
 | `featureLevel` | 特徴線近傍の細分化レベル（`null`=表面最大レベル） | `null` |

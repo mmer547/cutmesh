@@ -849,6 +849,86 @@ def _join_cell_faces(P, polys, cmin, cpart, flat_tol):
     return res, joined
 
 
+def drop_degenerate_faces(P, nn, vv, owner, neighbour, patches, tol, chunk=1 << 20):
+    """Faces folded onto a point or a line (their area nil against their size) go: the cells
+    stay closed.  Their vertices next to each other and within tol of each other become one,
+    in every face (an edge of nil length of the face gone is no edge of another face either).
+    Returns (nn, vv, owner, neighbour, patches, number of faces dropped, number of vertices
+    joined).  In chunks of faces (memory: the mesh's largest arrays)."""
+    nn = np.asarray(nn, np.int64)
+    vv = np.asarray(vv, np.int64)
+    nF = len(nn)
+    if not nF:
+        return nn, vv, owner, neighbour, patches, 0, 0
+    st = np.concatenate([[0], np.cumsum(nn)])
+
+    def faces(f0, f1):
+        """the vertex range of faces f0:f1, each vertex's face and next vertex (local)"""
+        a, b = st[f0], st[f1]
+        n_ = nn[f0:f1]
+        fid = np.repeat(np.arange(f1 - f0), n_)
+        nxt = np.arange(b - a) + 1
+        e = st[f0 + 1:f1 + 1] - a
+        nxt[e - 1] = e - n_
+        return a, b, fid, nxt
+
+    good = np.ones(nF, bool)
+    pairs = []
+    for f0 in range(0, nF, chunk):
+        f1 = min(f0 + chunk, nF)
+        a, b, fid, nxt = faces(f0, f1)
+        v = vv[a:b]
+        # the area vector (Newell's sum) against the face's size
+        X = P[v] - P[v[st[f0:f1] - a]][fid]
+        S = np.add.reduceat(np.cross(X, X[nxt]), st[f0:f1] - a)
+        ext = np.maximum.reduceat(np.abs(X).max(1), st[f0:f1] - a)
+        g = np.linalg.norm(S, axis=1) > 1e-12 * ext * ext
+        good[f0:f1] = g
+        if not g.all():
+            c = ~g[fid] & (np.abs(P[v] - P[v[nxt]]).max(1) <= tol) & (v != v[nxt])
+            if c.any():
+                pairs.append(np.stack([v[c], v[nxt][c]], 1))
+    if good.all():
+        return nn, vv, owner, neighbour, patches, 0, 0
+    nw = 0
+    w = vv
+    if pairs:
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        e = np.concatenate(pairs)
+        ids, inv = np.unique(e.ravel(), return_inverse=True)
+        inv = inv.reshape(-1, 2)
+        ncomp, lab = connected_components(coo_matrix((np.ones(len(e)), (inv[:, 0], inv[:, 1])),
+                                                     shape=(len(ids), len(ids))), directed=False)
+        rep = np.full(ncomp, np.iinfo(np.int64).max)
+        np.minimum.at(rep, lab, ids)
+        m = np.arange(int(vv.max()) + 1)
+        m[ids] = rep[lab]
+        w = m[vv]
+        nw = len(ids) - ncomp
+    keep = np.ones(len(vv), bool)
+    cnt = nn.copy()
+    if nw:
+        # faces with a joined vertex lose its copies next to it
+        for f0 in range(0, nF, chunk):
+            f1 = min(f0 + chunk, nF)
+            a, b, fid, nxt = faces(f0, f1)
+            k = w[a:b] != w[a:b][nxt]
+            keep[a:b] = k
+            cnt[f0:f1] = np.bincount(fid[k], minlength=f1 - f0)
+        good &= cnt >= 3
+    vv2 = w[keep & np.repeat(good, nn)]
+    nn2 = cnt[good]
+    nI = len(neighbour)
+    patches2, start = [], int(good[:nI].sum())
+    for p in patches:                                # (the patches follow each other)
+        n = int(good[p["startFace"]:p["startFace"] + p["nFaces"]].sum())
+        patches2.append(dict(p, startFace=start, nFaces=n))
+        start += n
+    return (nn2, vv2, np.asarray(owner)[good], np.asarray(neighbour)[good[:nI]], patches2,
+            int((~good).sum()), nw)
+
+
 def merge_coplanar_wall_faces(P, nn, vv, owner, nI, patches, max_angle=5.0):
     """Join the boundary faces of one cell that lie in one plane (see
     _merge_coplanar_wall_faces_py; the Rust kernel gives the same faces)."""
@@ -2440,18 +2520,32 @@ def _all_zero_leaves(dom, cls, neg, vptr, pts, fverts):
 def domain_surface(cfg, log=print):
     """the domain STL (or externalFlow) as a Surface, with the sides of insidePoint"""
     from .external import domain_solids
-    dom = Surface(domain_solids(cfg)[0], log=log, what="domain STL", open_ok=cfg.get("insidePoint") is not None)
+    solids = domain_solids(cfg)[0]
+    dom = Surface(solids, log=log, what="domain STL", open_ok=fill_point(cfg) is not None)
     set_inside_point(cfg, dom, log)
     return dom
 
 
+def fill_point(cfg):
+    """(point, its key, exclusive) of the fill that decides the sides, or None (the parity):
+    insidePoint, or externalFlow.seed with method fill (external.external_solids, after
+    domain_solids); exclusive: only the point's region is fluid"""
+    if cfg.get("insidePoint") is not None:
+        return cfg["insidePoint"], "insidePoint", False
+    if cfg.get("_externalFill"):
+        return cfg["externalFlow"]["seed"], "externalFlow.seed", True
+    return None
+
+
 def set_inside_point(cfg, dom, log=print, region_level=None):
-    """with insidePoint (a surface that is not closed): the sides of dom by a fill from it,
-    down to the cells of each solid's surface level (flood.py).  A fill that leaves the
-    surface stops (OpenSurfaceLeak), its path written to the case (cfg["_case"])."""
-    ip = cfg.get("insidePoint")
-    if ip is None:
+    """with insidePoint (a surface that is not closed) or externalFlow filled from its seed:
+    the sides of dom by a fill from it, down to the cells of each solid's surface level
+    (flood.py).  A fill that leaves the surface stops (OpenSurfaceLeak), its path written to
+    the case (cfg["_case"])."""
+    fp = fill_point(cfg)
+    if fp is None:
         return
+    ip, what, exclusive = fp
     if region_level is None:
         sref = cfg["surfaceRefinement"]
         region_level = np.array([int(sref.get(n, int(sref.get("default", 0)))) for n in dom.names])
@@ -2465,13 +2559,13 @@ def set_inside_point(cfg, dom, log=print, region_level=None):
     gb = lambda b: f"{b / 2 ** 30:.3g} GB"
     hint = " Lower the refinement levels or use a larger baseCellSize."
     if n > _MAX_CELLS or (total and need > total):
-        raise ConfigError(f"insidePoint: the fill from it needs about {n:.3g} cells, about {gb(need)} of memory"
+        raise ConfigError(f"{what}: the fill from it needs about {n:.3g} cells, about {gb(need)} of memory"
                           + (f"; this machine has {gb(total)}." if total else ".") + hint)
     if avail is not None and need > avail:
-        log(f"WARNING: insidePoint: the fill from it needs about {n:.3g} cells, about {gb(need)} of memory;"
+        log(f"WARNING: {what}: the fill from it needs about {n:.3g} cells, about {gb(need)} of memory;"
             f" {gb(avail)} is free now." + hint)
     try:
-        dom.set_flood(FloodSign(dom, ip, h0, tl, log=log))
+        dom.set_flood(FloodSign(dom, ip, h0, tl, log=log, what=what, exclusive=exclusive))
     except OpenSurfaceLeak as e:
         if cfg.get("_case"):
             e.file = write_path(cfg["_case"], e.path, log)
@@ -2484,7 +2578,7 @@ def read_input(cfg, log=print):
     (stops with ConfigError / STLError where generate would; `cutmesh validate`)"""
     validate_config(cfg, log)
     solids, dom_types = domain_solids(cfg, log)
-    ip = cfg.get("insidePoint")
+    ip = fill_point(cfg)
     dom = Surface(solids, log=log, what="domain STL", open_ok=ip is not None)
     del solids
     check_names(cfg, dom.names, log)
@@ -4190,8 +4284,9 @@ def generate(cfg, log=print):
     # the wrong inside) or fluid lost to features thinner than the cells
     vmesh = float(np.einsum("ij,ij->", bC, bS)) / 3.0
     vstl = abs(dom.repair["volume"])
-    if cfg.get("insidePoint") is not None and dom.repair["openEdges"]:
-        log(f"volume check: skipped (the STL is not closed); mesh volume {vmesh:.6g}")
+    if cfg.get("_externalFill") or (cfg.get("insidePoint") is not None and dom.repair["openEdges"]):
+        log(f"volume check: skipped (the STL is not closed{', or the bodies are filled around' if cfg.get('_externalFill') else ''});"
+            f" mesh volume {vmesh:.6g}")
         checks["volume"] = {"mesh": vmesh, "stl": None, "difference": None}
     elif dom.repair["inconsistentEdges"] or vstl <= 0:
         log(f"volume check: skipped (STL orientation inconsistent); mesh volume {vmesh:.6g}")
@@ -4229,6 +4324,11 @@ def generate(cfg, log=print):
     nn_, vv = gather(all_occ)
     del o_verts
     o_ptr = o_n = all_occ = i_occ = b_occ = b_own = b_order = reg = vol = bC = tid = dd = None
+    nn_, vv, owner, neighbour, patches, nd, nw = drop_degenerate_faces(P, nn_, vv, owner, neighbour, patches,
+                                                                       1e-9 * hmin)
+    if nd or nw:
+        log(f"degenerate faces: {nw} vertices joined to a vertex at the same point, {nd} faces folded onto a"
+            " point or a line dropped")
     if cfg["mergeWallFaces"]:
         nn_, vv, owner, patches, nj = merge_coplanar_wall_faces(P, nn_, vv, owner, len(neighbour), patches)
         log(f"wall faces: {nj} coplanar pieces joined to their neighbour in the same cell")
@@ -4250,8 +4350,8 @@ def generate(cfg, log=print):
     cell_zones, face_zones = {}, {}
     for zi, z in enumerate(zones):
         cell_zones[z["name"]] = np.nonzero(cell_zone == zi)[0]
-        zo = cell_zone[i_own] == zi
-        zn = cell_zone[i_nei] == zi
+        zo = cell_zone[owner[:len(neighbour)]] == zi
+        zn = cell_zone[neighbour] == zi
         fz = np.nonzero(zo != zn)[0]
         face_zones[z["name"] + "_interface"] = (fz, ~zo[fz])   # flip: normal points into zone
     region_zones = None

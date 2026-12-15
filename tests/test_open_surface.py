@@ -203,8 +203,15 @@ class Sides(unittest.TestCase):
 
     def test_seed_checks(self):
         T = box_tris((0, 0, 0), HI)
-        with self.assertRaisesRegex(G.STLError, "closer to the surface"):
-            self.flood(T, seed=(0.001, 0.5, 0.5))
+        # a seed closer to the surface than a fill cell: the free cell joined to it decides
+        P = lattice_and_random()
+        _, F0 = self.flood(T)
+        _, F1 = self.flood(T, seed=(0.001, 0.5, 0.5))
+        self.assertTrue(np.array_equal(F0.inside(P), F1.inside(P)))
+        # ...and none joined to it (a seed in a closed pocket smaller than the cells)
+        T2 = np.concatenate([T, box_tris((0.49, 0.49, 0.49), (0.51, 0.51, 0.51), n=1)])
+        with self.assertRaisesRegex(G.STLError, "no cell nearby is joined to it"):
+            self.flood(T2, seed=(0.5, 0.5, 0.5))
         with self.assertRaisesRegex(G.STLError, "outside the bounding box"):
             self.flood(T, seed=(5, 0.5, 0.5))
 

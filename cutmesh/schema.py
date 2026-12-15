@@ -169,18 +169,20 @@ def _top(D):
     ), has_default=False,
                      group="basic", widget="stl", minLength=1, doc="md-basic"))
     add("externalFlow", _p(["object", "null"], (
-        "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から、manifold3d が要る）",
+        "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から。method"
+        " boolean には manifold3d が要る）",
         "External-flow domain: the outer box with the bodies taken out, given instead of domain (since v1.2.0; "
-        "needs manifold3d).",
+        "method boolean needs manifold3d).",
     ), has_default=False, group="basic", doc="md-external",
         additionalProperties=False, required=["box"],
         properties={
             "box": _box(("外側の箱（座標軸に沿う）。面は xmin, xmax, ymin, ymax, zmin, zmax のパッチになる",
                          "Outer box (axis-aligned); its faces become the patches xmin, xmax, ymin, ymax, zmin, zmax")),
             "bodies": _p("array", (
-                "取り除く物体の STL（閉曲面。solid 名が壁のパッチ名。箱の面にかかっても、物体どうしが重なってもよい）",
-                "STLs of the bodies to take out (watertight; solid names become wall patches; they may cut the "
-                "box faces and each other)",
+                "取り除く物体の STL（solid 名が壁のパッチ名。箱の面にかかっても、物体どうしが重なってもよい。method boolean"
+                " では閉曲面、fill では穴があってもよい）",
+                "STLs of the bodies to take out (solid names become wall patches; they may cut the box faces and "
+                "each other; watertight for method boolean, with holes allowed for fill)",
             ), [], items={"type": "string", "minLength": 1}, widget="solidList"),
             "names": _p("object", (
                 "箱の面のパッチ名（xmin, xmax, ymin, ymax, zmin, zmax → 名前。同じ名前の面は 1 つのパッチ。型は"
@@ -194,6 +196,18 @@ def _top(D):
                 "Seed point: only the fluid region holding it is kept (removes closed cavities in bodies and "
                 "the like)",
             ), has_default=False, unit="m"),
+            "method": _p("string", (
+                "物体を取り除く方法。boolean：メッシュのブーリアン演算で 1 つの閉曲面にする（manifold3d が要り、物体は閉曲面）。"
+                "fill：箱の面と物体の三角形をそのまま使い、seed から面を越えずに流体を塗る（seed が要る。物体は閉じていなくて"
+                "よく、面の細分化レベルのセルの約 1.5 倍より小さい穴は塞いだものとして扱う。それより大きい穴からは物体の中も"
+                "流体になる）。auto：manifold3d があり物体がすべて閉じていれば boolean、そうでなければ fill（v2.4.0 から）",
+                "How the bodies are taken out. boolean: a mesh boolean makes one closed surface (needs manifold3d "
+                "and watertight bodies). fill: the box faces and the bodies' triangles as they are, the fluid filled "
+                "from seed without crossing them (needs seed; the bodies need not be closed: a hole smaller than "
+                "about 1.5 cells of the surface level is taken as closed, through a larger one the inside of the "
+                "body is fluid too). auto: boolean if manifold3d is installed and every body is closed, else fill "
+                "(since v2.4.0)",
+            ), "auto", enum=["auto", "boolean", "fill"]),
         }))
     add("insidePoint", _p(["array", "null"], (
         "domain の STL が閉じていない（穴や隙間がある）ときの流体の中の点。この点から STL を越えずに流体を塗って内外を決める。"
