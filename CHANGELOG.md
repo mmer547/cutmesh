@@ -2,7 +2,7 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
-## 未リリース
+## v2.4.0 (2026-12-15)
 
 **閉じていない STL（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `insidePoint` に流体の中の点を与えると、穴や面の間の隙間がある `domain` の STL でもメッシュを作ります。その点から STL を越えずに流体を塗って内外を決めます（これまでは光線の交差の偶奇で決めるため、穴があると内外を間違えることがありました）。塗りには STL の近くだけを各 solid の `surfaceRefinement` のレベルのセルまで細かくした専用の八分木を使い、そのセルの約 1.5 倍より小さい穴は閉じたものとして扱います（切断は穴の上を通り、穴の隣の頂点は穴の縁に移ります）。それより大きい穴から塗りが面の外へ出たときは、エラー `insidePoint.leak`（終了コード 1）で止まり、穴の近くの点（`at`）と、点から面の外までの経路（`CASE/cutmesh_hole_path.vtk`、`file`）を示します。`cutmesh validate` でも分かります。開いた辺は警告にせず、体積チェックは省きます。閉じた STL に `insidePoint` を与えても、メッシュは与えないときと同じです。与えなければこれまでと同じです。
 
@@ -11,6 +11,8 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 **曲率による細分化（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `curvatureRefinement` に `[{"patches": [...], "angle": 角度, "maxLevel": L}]` を書くと、曲がった面を、1 セルで面の向きが `angle` 度より大きく変わらないレベル（上限 `maxLevel`、下限は各 solid の `surfaceRefinement`）まで細かくします。半径 R の面では、セルの幅が R × angle [rad] 以下になる最も低いレベルです。曲率は三角形ごとに辺の二面角から見積もり（円筒・球の面で半径の逆数）、`featureAngle` 以上の稜線は特徴線として数えません。選んだレベルと三角形の数はログの `curvature refinement:` の行に出ます。半径の違う曲面が混じる形で、全体を高いレベルにせずに、小さい半径の所だけを細かくできます。`cutmesh convert` と `cutmesh mesh --snappy` は、snappyHexMesh の `refinementSurfaces` の `curvatureLevel (numCells minLevel maxLevel distance)` を、角度 1/numCells ラジアン・上限 maxLevel の `curvatureRefinement` に変換します（min は面のレベルで、distance は変換しません。ログと `"//convert"` に記録）。
 
 **点や線につぶれた面。** 切断で、面の頂点がすべて 1 点に集まる面や一直線に並ぶ面（面積がほぼ 0 で、歪度が非常に大きくなる）ができることがありました（細い部品の先端など）。こうした面は取り除き、その面の同じ位置の頂点は 1 つにまとめます（ログの `degenerate faces:` 行）。ほかのメッシュは変わりません。パッチ名に `%` などを含む `boundary` ファイル（snappyHexMesh のモーターバイクの `motorBike_frame:016%13` など）を `cutmesh check` が読み違えていたのも直しました。
+
+新しいキーを書かなければ、点や線につぶれた面のあるメッシュのほかは変わりません（例とショーケースの 15 のメッシュはバイト単位で同じ）。
 
 ## v2.3.0 (2026-12-14)
 

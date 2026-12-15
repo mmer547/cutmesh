@@ -40,6 +40,9 @@
 
 <h2 id="news">News</h2>
 <ul class="news">
+  <li><time datetime="2026-12-15">2026-12-15</time><span class="ver">v2.4.0</span>
+    <p><strong>STLs that are not closed, and refinement by curvature.</strong> With <code>insidePoint</code>, a point in the fluid, an STL with holes or gaps is meshed by filling the fluid from the point without crossing the surface (<a href="https://github.com/mmer547/cutmesh/issues/97">#97</a>). A hole larger than the cells is an error that gives where it is and the path out. <code>"method": "fill"</code> of <code>externalFlow</code> meshes the flow around bodies with holes, without manifold3d (snappyHexMesh's motor bike converts and meshes).
+    <code>curvatureRefinement</code> refines curved surfaces to the level at which a cell turns the surface by no more than a given angle (snappyHexMesh's <code>curvatureLevel</code> converts to it). Faces folded onto a point or a line are removed. Other meshes do not change unless a new key is set.</p></li>
   <li><time datetime="2026-12-14">2026-12-14</time><span class="ver">v2.3.0</span>
     <p><strong>From a snappyHexMesh case.</strong> <code>cutmesh convert -case DIR</code> writes a meshDict from a snappyHexMesh case (<code>snappyHexMeshDict</code>, <code>blockMeshDict</code>, <code>constant/triSurface</code>), and <code>cutmesh mesh -case DIR --snappy</code> converts and meshes in one go (<a href="https://github.com/mmer547/cutmesh/issues/97">#97</a>). The patches have snappyHexMesh's names and groups, so the boundary conditions in <code>0/</code> fit. What has no counterpart is listed with the file and the line.
     For it, cutmesh gained refinement shapes (spheres, cones, lines, closed STLs; inside, outside and distance modes), patch names and groups (<code>patchNames</code>, <code>patchGroups</code>), and OBJ, VTK and gzipped input. Symmetry planes that are not planar are warned. Meshes do not change unless a new key is set.</p></li>

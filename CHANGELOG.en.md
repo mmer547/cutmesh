@@ -2,7 +2,7 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
-## Unreleased
+## v2.4.0 (2026-12-15)
 
 **STLs that are not closed ([#97](https://github.com/mmer547/cutmesh/issues/97)).** With `insidePoint`, a point in the fluid, cutmesh meshes a `domain` STL with holes or gaps between its faces. The fluid is filled from the point without crossing the STL to tell inside from outside (the parity of ray crossings used so far can get them wrong where there is a hole). The fill runs on an octree of its own, split near the STL down to the cells of each solid's `surfaceRefinement` level; a hole smaller than about 1.5 of those cells is taken as closed (the cut passes over it, and the vertices next to it go onto its rim). If the fill leaves the surface through a larger hole, meshing stops with the error `insidePoint.leak` (exit code 1), which gives a point near the hole (`at`) and the path from the point out of the surface (`CASE/cutmesh_hole_path.vtk`, `file`). `cutmesh validate` finds it too. The open edges are then not a warning, and the volume check is skipped. On a closed STL, `insidePoint` gives the same mesh as without it; without it nothing changes.
 
@@ -11,6 +11,8 @@ Changes in each version of cutmesh, the same as the News on the documentation si
 **Refinement by curvature ([#97](https://github.com/mmer547/cutmesh/issues/97)).** With `curvatureRefinement` set to `[{"patches": [...], "angle": degrees, "maxLevel": L}]`, curved surfaces are refined to the level at which a cell turns the surface by no more than `angle` degrees (at most `maxLevel`, at least the solid's `surfaceRefinement`): on a surface of radius R, the lowest level with cells no wider than R × angle [rad]. The curvature of each triangle is estimated from the dihedral angles at its edges (the inverse of the radius on a cylinder or a sphere), and edges at `featureAngle` or more are feature edges, not curvature. The log line `curvature refinement:` gives the levels chosen and their triangles. A shape with curved surfaces of many radii gets fine cells where the radius is small without a high level everywhere. `cutmesh convert` and `cutmesh mesh --snappy` convert snappyHexMesh's `curvatureLevel (numCells minLevel maxLevel distance)` of `refinementSurfaces` into `curvatureRefinement` with an angle of 1/numCells radians, up to maxLevel (the min is the surface's level, and the distance is not converted; noted in the log and in `"//convert"`).
 
 **Faces folded onto a point or a line.** The cut could leave faces whose vertices all lie on one point or in a row (an area of almost nil, and a huge skewness), at the tips of thin parts for instance. Such faces are now removed, and their vertices at one point become one (the log line `degenerate faces:`). Other meshes do not change. `cutmesh check` also read the names of patches with `%` and the like in the `boundary` file wrong (snappyHexMesh's motor bike has `motorBike_frame:016%13`): fixed.
+
+Unless a new key is set, meshes do not change except where faces folded onto a point or a line (the 15 meshes of the examples and the showcase are byte for byte the same).
 
 ## v2.3.0 (2026-12-14)
 
