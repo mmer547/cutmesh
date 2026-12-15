@@ -66,6 +66,11 @@ WARNING_CODES = [
      " leak.fillThinWallsExhausted is reported too."),
     ("leak.fillThinWallsExhausted", r"fillThinWalls \(\d+\) used all its passes",
      "Raise fillThinWalls, or refine the thin walls."),
+    ("mesh.wallPockets", r"pockets of small cells at a wall joined to the fluid through one cell only",
+     "Tiny cells against a wall that only one cell joins to the fluid can give extreme pressures in the solver:"
+     " look at them (checks.wallPockets gives their cells and where) before running it. A refinementRegions"
+     " entry around one removes it, but the mesh changes elsewhere too and others can appear: check the"
+     " warning again."),
     ("zone.notRevolution", r"is not a surface of revolution",
      "Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them)."),
     ("zone.foreignDictionary", r"\(not written by this run\) names cellZone",
@@ -339,9 +344,19 @@ _COVERAGE = {"type": "object", "description": "the wall points (wallPoints) with
 _RATIO = {"type": ["object", "null"], "description": "at each layer face, the thickness of the cell outside the"
           " layers over that of the outermost layer cell (twice the distance of each centre from the face, along"
           " its normal; about expansionRatio is a smooth transition): the faces, median, 95th percentile (p95),"
-          " largest (max) and where it is (maxAt); not with -noCheck",
+          " largest (max) and where it is (maxAt), the faces over 10, 100 and 1000 (over), and in all (not per"
+          " patch) the 10 faces of the largest ratios (worst: the ratio, where, the patch, the cells outside and"
+          " of the outermost layer, their thicknesses and the volume of the layer cell over the outside one; a"
+          " large ratio is a jump from the layers to the cells outside, also where layers taper off; over and"
+          " worst since #111); not with -noCheck",
           "properties": {"faces": {"type": "integer"}, "median": {"type": "number"}, "p95": {"type": "number"},
-                         "max": {"type": "number"}, "maxAt": {"type": "array", "items": {"type": "number"}}}}
+                         "max": {"type": "number"}, "maxAt": {"type": "array", "items": {"type": "number"}},
+                         "over": {"type": "object", "additionalProperties": {"type": "integer"}},
+                         "worst": {"type": "array", "items": {"type": "object", "properties": {
+                             "ratio": {"type": "number"}, "at": {"type": "array", "items": {"type": "number"}},
+                             "patch": {"type": "string"}, "cells": {"type": "array", "items": {"type": "integer"}},
+                             "thickness": {"type": "array", "items": {"type": "number"}},
+                             "volumeRatio": {"type": ["number", "null"]}}}}}}
 
 REPORT_SCHEMA = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -392,7 +407,19 @@ REPORT_SCHEMA = {
                                                         "stl": {"type": ["number", "null"]},
                                                         "difference": {"type": ["number", "null"]}}},
             "fluidRegions": {"type": "integer"},
-            "boundaryDistance": {"type": "object"}}},
+            "boundaryDistance": {"type": "object"},
+            "wallPockets": {"type": "object", "description": "groups of cells below ratio x the volume of their"
+                            " largest neighbour, against a wall, that only one cell (joinedTo) joins to the rest"
+                            " of the mesh, before the layers (#111): their number and up to 10, the smallest"
+                            " volumeRatio (of the group over joinedTo) first; the cell numbers are those of the"
+                            " written mesh", "properties": {
+                "count": {"type": "integer"}, "ratio": {"type": "number"},
+                "items": {"type": "array", "items": {"type": "object", "properties": {
+                    "cells": {"type": "array", "items": {"type": "integer"}},
+                    "joinedTo": {"type": "integer"}, "volume": {"type": "number"},
+                    "volumeRatio": {"type": "number"},
+                    "patches": {"type": "array", "items": {"type": "string"}},
+                    "at": {"type": "array", "items": {"type": "number"}}}}}}}}},
         "layers": {"type": "object", "description": "the boundary layers (addLayers; since v2.2.0)", "properties": {
             "yPlus": {"type": "array", "description": "per group of patches with addLayers.yPlus: the patches,"
                       " the target y+, velocity, length and nu given, Re, Cf (turbulent flat plate), uTau, the"

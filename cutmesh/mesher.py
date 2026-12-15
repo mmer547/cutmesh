@@ -4520,9 +4520,36 @@ def generate(cfg, log=print):
         T("leak check")
     else:
         geom = leak_lines = None
+    checks["wallPockets"] = wall_pocket_check(Pout, faces, owner, neighbour, patches, geom, log)
+    T("wall pockets")
     return dict(points=Pout, faces=faces, owner=owner, neighbour=neighbour, patches=patches,
                 cell_zones=cell_zones, face_zones=face_zones, region_zones=region_zones, zones=zones, timer=T,
                 cell_zone=cell_zone, leaves=leaves_total, geometry=geom, checks=checks, leak_lines=leak_lines)
+
+
+def wall_pocket_check(points, faces, owner, neighbour, patches, geom=None, log=print):
+    """the pockets of small cells at walls joined to the fluid through one cell only
+    (quality.wall_pockets, #111) of the mesh before the layers: logged (a warning when there
+    are any) and returned for the report's checks.wallPockets: {count, ratio, items (up to
+    10, the smallest volume ratio first)}.  geom: the leak check's face and cell geometry of
+    this mesh, if there is one"""
+    if geom is not None and "V" in geom:
+        C, V = geom["C"], geom["V"]
+    else:
+        Cf, Sf = quality.face_geometry(points, quality.FlatFaces(faces))
+        nC = int(max(owner.max(), neighbour.max() if len(neighbour) else 0)) + 1
+        C, V = quality.cell_geometry(nC, owner, neighbour, Cf, Sf)
+    pk = quality.wall_pockets(owner, neighbour, V, C, patches)
+    rep = {"count": len(pk), "ratio": quality.POCKET_RATIO, "items": pk[:10]}
+    if pk:
+        log(f"WARNING: {len(pk)} pockets of small cells at a wall joined to the fluid through one cell only"
+            f" (cells below {quality.POCKET_RATIO:g} of their largest neighbour's volume; solvers can give extreme"
+            " pressures in them), e.g. " + ", ".join(
+                f"{len(p['cells'])} cells of {p['volumeRatio']:.2g} of cell {p['joinedTo']}'s volume at"
+                f" ({' '.join(f'{x:.6g}' for x in p['at'])}) on {', '.join(p['patches'])}" for p in pk[:3]))
+    else:
+        log("wall pockets: no small cells at a wall joined to the fluid through one cell only")
+    return rep
 
 
 def _n_cells(R):
@@ -4756,12 +4783,13 @@ def _run(config_path, case_dir, log, check, ctx, layers_only=False):
         from .layers import layer_report
         q = R.get("quality")
         R["layer_report"] = lr = layer_report(
-            R.pop("layer_stats"), (R["owner"], R["neighbour"], q["_C"], q["_Cf"], q["_Sf"]) if q else None)
+            R.pop("layer_stats"), (R["owner"], R["neighbour"], q["_C"], q["_Cf"], q["_Sf"], q["_V"]) if q else None)
         tr = lr.get("thicknessRatio")
         if tr:
             log(f"addLayers: thickness of the cell outside the layers over the outermost layer: median"
                 f" {tr['median']:.3g}, 95% {tr['p95']:.3g}, largest {tr['max']:.3g} at"
-                f" ({' '.join(f'{x:.4g}' for x in tr['maxAt'])})")
+                f" ({' '.join(f'{x:.4g}' for x in tr['maxAt'])}); faces over "
+                + ", ".join(f"{k}: {v}" for k, v in tr["over"].items()))
     if cfg.get("meshQuality"):
         R["quality_report"] = quality_report(cfg, R, log)
     nC = _n_cells(R)

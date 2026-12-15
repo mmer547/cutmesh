@@ -72,9 +72,12 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
      them (`checks.leak.file`, VTK in the case, for ParaView).
    - `checks.volume`: the mesh and STL volume, and their difference.
    - `checks.fluidRegions`.
+   - `checks.wallPockets`: groups of tiny cells against a wall that only one cell joins to the fluid (`count`,
+     and per group `cells`, `joinedTo`, `volumeRatio`, `at`); solvers can give extreme pressures there.
    - With `addLayers`, `layers`: per patch (`layers.patches`) the wall points with layers of full thickness,
      reduced ones and none (`coverage`), and the thickness of the cell outside the layers over the outermost
-     layer (`thicknessRatio`: `median`, `p95`, `max` and where it is, `maxAt`).
+     layer (`thicknessRatio`: `median`, `p95`, `max` and where it is, `maxAt`, the faces over 10, 100 and 1000,
+     `over`, and the 10 worst faces with their cells, `worst`).
 5. **Check and fix.**
    - Act on each entry of `warnings` by its code (table below), and mesh again.
    - Before handing the mesh to a solver, aim for:
@@ -145,6 +148,7 @@ between versions, even when the log text does.
 | `boundary.symmetryPlaneNotPlanar` | Refine where the log says (a body, or a feature thinner than the cells, meets the plane and bends its faces), or give the patch the type symmetry. |
 | `leak.throughWall` | Fluid on both sides of a solid wall is joined: refine that solid at the positions given (surfaceRefinement of that solid, refinementRegions) to cells about as thick as the wall. Raise fillThinWalls only when leak.fillThinWallsExhausted is reported too. |
 | `leak.fillThinWallsExhausted` | Raise fillThinWalls, or refine the thin walls. |
+| `mesh.wallPockets` | Tiny cells against a wall that only one cell joins to the fluid can give extreme pressures in the solver: look at them (checks.wallPockets gives their cells and where) before running it. A refinementRegions entry around one removes it, but the mesh changes elsewhere too and others can appear: check the warning again. |
 | `zone.notRevolution` | Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them). |
 | `zone.foreignDictionary` | A dictionary written by hand names a zone this mesh does not have: update or remove it. |
 | `quality.criteria` | Faces break meshQuality: refine where the log lists the worst faces, or relax the criteria. |
