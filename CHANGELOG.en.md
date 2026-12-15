@@ -2,6 +2,10 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## Unreleased
+
+**STLs that are not closed ([#97](https://github.com/mmer547/cutmesh/issues/97)).** With `insidePoint`, a point in the fluid, cutmesh meshes a `domain` STL with holes or gaps between its faces. The fluid is filled from the point without crossing the STL to tell inside from outside (the parity of ray crossings used so far can get them wrong where there is a hole). The fill runs on an octree of its own, split near the STL down to the cells of each solid's `surfaceRefinement` level; a hole smaller than about 1.5 of those cells is taken as closed (the cut passes over it, and the vertices next to it go onto its rim). If the fill leaves the surface through a larger hole, meshing stops with the error `insidePoint.leak` (exit code 1), which gives a point near the hole (`at`) and the path from the point out of the surface (`CASE/cutmesh_hole_path.vtk`, `file`). `cutmesh validate` finds it too. The open edges are then not a warning, and the volume check is skipped. On a closed STL, `insidePoint` gives the same mesh as without it; without it nothing changes.
+
 ## v2.3.0 (2026-12-14)
 
 **Shapes of refinement regions ([#97](https://github.com/mmer547/cutmesh/issues/97)).** `refinementRegions` takes a sphere (`sphere`), a cone frustum (`cone`, hollow with `innerRadius1` and `innerRadius2`), a line (`line`, within `radius` of a polyline) and the inside of a closed STL (`stl`). With `mode`, it refines outside the shape (`outside`) or within `distance` of its surface (`distance`, both sides) instead of inside it (`inside`, the default). These are snappyHexMesh's `searchableSphere`, `searchableCone` and closed surfaces, and the three modes of its `refinementRegions`.

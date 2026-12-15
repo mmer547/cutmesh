@@ -195,6 +195,18 @@ def _top(D):
                 "the like)",
             ), has_default=False, unit="m"),
         }))
+    add("insidePoint", _p(["array", "null"], (
+        "domain の STL が閉じていない（穴や隙間がある）ときの流体の中の点。この点から STL を越えずに流体を塗って内外を決める。"
+        "穴が面の細分化レベルのセルの約 1.5 倍より小さければ塞いだものとして扱い、それより大きければ流体が外へ抜ける経路を"
+        " CASE/cutmesh_hole_path.vtk に書いて止める。null（既定）なら STL は閉じているものとして光線の交差の偶奇で決める"
+        "（v2.4.0 から）",
+        "A point in the fluid, for a domain STL that is not closed (holes or gaps): the fluid is filled from it"
+        " without crossing the STL to tell inside from outside. A hole smaller than about 1.5 cells of the"
+        " surface's refinement level is taken as closed; through a larger one the fill leaves the surface, and"
+        " meshing stops with the path written to CASE/cutmesh_hole_path.vtk. null (default): the STL is taken as"
+        " closed and the sides go by the parity of ray crossings (since v2.4.0).",
+    ), D["insidePoint"], group="basic", items={"type": "number"}, minItems=3, maxItems=3, widget="vec3",
+        unit="m", doc="md-basic"))
     add("baseCellSize", _p("number", (
         "レベル 0 のセルの辺長。レベル L のセルは baseCellSize / 2^L",
         "Level 0 cell edge length. The size at level L is baseCellSize / 2^L.",

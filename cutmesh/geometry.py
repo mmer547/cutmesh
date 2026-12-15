@@ -685,8 +685,9 @@ def repair_triangles(tris, region):
     return tris, region, rep
 
 
-def log_repair(rep, log, what="STL"):
-    """Log what repair_triangles() changed (always, when anything was removed) and found."""
+def log_repair(rep, log, what="STL", open_ok=False):
+    """Log what repair_triangles() changed (always, when anything was removed) and found.
+    open_ok: open edges are expected (insidePoint): a note, not a warning"""
     if not log:
         return
     fixes = []
@@ -701,7 +702,10 @@ def log_repair(rep, log, what="STL"):
     ex = rep.get("examples", {})
     fmt = lambda k: (" e.g. at " + ", ".join("(" + " ".join(f"{x:.6g}" for x in p) + ")" for p in ex[k][:2])
                      if ex.get(k) else "")
-    if rep["openEdges"]:
+    if rep["openEdges"] and open_ok:
+        log(f"{what}: {rep['openEdges']} open edges (not closed: the sides go by the fill from insidePoint)"
+            f"{fmt('open')}")
+    elif rep["openEdges"]:
         log(f"WARNING: {what}: {rep['openEdges']} open edges (the surface is not closed; inside/outside"
             f" may be wrong near them){fmt('open')}")
     if rep["nonManifoldEdges"]:
@@ -721,12 +725,12 @@ class Surface:
     what was removed and what is still wrong is in self.repair and is logged when log
     is given."""
 
-    def __init__(self, solids, log=None, what="STL"):
+    def __init__(self, solids, log=None, what="STL", open_ok=False):
         self.names = [s[0] for s in solids]
         tris = np.concatenate([s[1] for s in solids])
         region = np.concatenate([np.full(len(s[1]), i) for i, s in enumerate(solids)])
         self.tris, self.region, self.repair = repair_triangles(tris, region)
-        log_repair(self.repair, log, what)
+        log_repair(self.repair, log, what, open_ok)
         if not len(self.tris):
             raise STLError(f"{what}: no triangles left after removing zero-area and duplicated ones")
         self.bbmin = self.tris.reshape(-1, 3).min(0)
@@ -740,6 +744,7 @@ class Surface:
         self._kd_spacing = None
         self._rs = _core.TriMesh(np.ascontiguousarray(self.tris)) if _core else None
         self._nb = None
+        self._flood = None
         if self._rs is None:
             self._build_ray_bins()
 
@@ -970,11 +975,26 @@ class Surface:
         again with the same bits gets the distance computed before"""
         return _core.PointCache() if self._rs is not None and hasattr(self._rs, "sdf_cached") else None
 
+    def set_flood(self, flood):
+        """from now on the sides by the flood fill flood (flood.FloodSign), in inside() and
+        everything built on it (for a surface that is not watertight, insidePoint)"""
+        self._flood = flood
+        if self._rs is not None:
+            self._rs.set_flood(*flood.arrays())
+
     def inside(self, p, chunk=100000):
-        """Parity of +x ray crossings. True where p is inside the closed surface."""
+        """True where p is inside: the parity of +x ray crossings of the closed surface, or
+        the flood fill of set_flood"""
         p = np.atleast_2d(p)
         if self._rs is not None:                 # same ray, perturbation and hit test
             return self._rs.inside(np.ascontiguousarray(p, float))
+        if self._flood is not None:
+            return self._flood.inside(p, parity=self._parity_inside)
+        return self._parity_inside(p, chunk)
+
+    def _parity_inside(self, p, chunk=100000):
+        """Parity of +x ray crossings (the Python one)"""
+        p = np.atleast_2d(p)
         if self._nb is None:
             self._build_ray_bins()
         res = np.zeros(len(p), bool)

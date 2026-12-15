@@ -33,12 +33,13 @@ WARNING_CODES = [
     ("meshDict.unknownSolid", r"not a solid of the domain STL",
      "Use the solid names of the domain STL (the log line 'domain: ... regions [...]' lists them)."),
     ("stl.openEdges", r"open edges",
-     "Close the STL (watertight surface); inside/outside may be wrong near the holes. strictInput true stops here."),
+     "Close the STL (watertight surface), or give insidePoint (a point in the fluid) to mesh it with its holes;"
+     " without it inside/outside may be wrong near them. strictInput true stops here."),
     ("stl.nonManifoldEdges", r"non-manifold edges",
      "Repair the STL so that each edge has two triangles; strictInput true stops here."),
     ("stl.inconsistentOrientation", r"disagree on orientation",
      "Orient all triangles of the STL consistently (normals out of the fluid); the volume check is skipped."),
-    ("size.memory", r"the settings ask for at least",
+    ("size.memory", r"the settings ask for at least|insidePoint: the fill from it needs about",
      "Lower the refinement levels or raise baseCellSize, or mesh on a machine with more memory."),
     ("cylindricalBase.cartesianOnly", r"work on a Cartesian base only",
      "Remove fillThinGaps / fillThinWalls / thinCutCells, or refine the surfaces one level more (see the manual)."),
@@ -155,6 +156,15 @@ def errors_of(exc):
     if isinstance(exc, STLError) and "pip install" in str(exc):     # externalFlow without manifold3d
         return [{"code": "dependency.missing", "path": None, "message": str(exc),
                  "hint": "Install the package: " + str(exc)[str(exc).index("pip install"):].strip() + "."}]
+    from .flood import OpenSurfaceLeak
+    if isinstance(exc, OpenSurfaceLeak):
+        return [{"code": "insidePoint.leak", "path": "insidePoint", "message": str(exc),
+                 "at": [float(v) for v in exc.near], "file": getattr(exc, "file", None),
+                 "hint": "The fill from insidePoint leaves the surface through a hole near `at` (the path out is"
+                         " in `file`, VTK for ParaView): close the hole in the STL; or, if coarser cells"
+                         " are acceptable there, lower that solid's surfaceRefinement level until the hole is"
+                         " smaller than about 1.5 cells (refining makes the cells smaller and the hole larger in"
+                         " cells); check that insidePoint is in the fluid."}]
     if isinstance(exc, STLError):
         return [{"code": "stl.invalid", "path": None, "message": str(exc),
                  "hint": ("Check the surface file: it must be a closed surface of triangles (STL, ASCII or"
@@ -317,7 +327,11 @@ def write(case_dir, rep):
 
 _ENTRY = {"type": "object", "required": ["code", "message"],
           "properties": {"code": {"type": "string"}, "message": {"type": "string"},
-                         "hint": {"type": ["string", "null"]}, "path": {"type": ["string", "null"]}}}
+                         "hint": {"type": ["string", "null"]}, "path": {"type": ["string", "null"]},
+                         "at": {"type": "array", "items": {"type": "number"},
+                                "description": "insidePoint.leak: the point of the path out closest to the surface"},
+                         "file": {"type": ["string", "null"],
+                                  "description": "insidePoint.leak: the path out of the surface (VTK)"}}}
 _COVERAGE = {"type": "object", "description": "the wall points (wallPoints) with layers of full thickness"
               " (full), reduced ones (reduced) and none (none), as fractions; as the log's 'wall points with full"
               " thickness'", "properties": {"wallPoints": {"type": "integer"}, "full": {"type": "number"},

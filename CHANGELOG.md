@@ -2,6 +2,10 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## 未リリース
+
+**閉じていない STL（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `insidePoint` に流体の中の点を与えると、穴や面の間の隙間がある `domain` の STL でもメッシュを作ります。その点から STL を越えずに流体を塗って内外を決めます（これまでは光線の交差の偶奇で決めるため、穴があると内外を間違えることがありました）。塗りには STL の近くだけを各 solid の `surfaceRefinement` のレベルのセルまで細かくした専用の八分木を使い、そのセルの約 1.5 倍より小さい穴は閉じたものとして扱います（切断は穴の上を通り、穴の隣の頂点は穴の縁に移ります）。それより大きい穴から塗りが面の外へ出たときは、エラー `insidePoint.leak`（終了コード 1）で止まり、穴の近くの点（`at`）と、点から面の外までの経路（`CASE/cutmesh_hole_path.vtk`、`file`）を示します。`cutmesh validate` でも分かります。開いた辺は警告にせず、体積チェックは省きます。閉じた STL に `insidePoint` を与えても、メッシュは与えないときと同じです。与えなければこれまでと同じです。
+
 ## v2.3.0 (2026-12-14)
 
 **細分化の形（[#97](https://github.com/mmer547/cutmesh/issues/97)）。** `refinementRegions` に球（`sphere`）、円錐台（`cone`、`innerRadius1`・`innerRadius2` で中空）、線（`line`、折れ線から `radius` 以内）、閉じた STL の内側（`stl`）を加えました。`mode` で、形の中（`inside`、既定）のほかに形の外（`outside`）や形の面から `distance` 以内（`distance`、面の両側）も細かくできます。snappyHexMesh の `searchableSphere`・`searchableCone`・閉じた面と、`refinementRegions` の 3 つのモードに当たります。

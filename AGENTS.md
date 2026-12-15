@@ -19,7 +19,11 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
   two cyclicAMI patches + `dynamicMeshDict`). It also does named regions for conjugate heat transfer
   (`regions`), a cylindrical base mesh (`baseMesh`), prism layers (`addLayers`) and a decomposed case
   (`decompose`).
-- It does not repair badly broken STLs (holes, self-intersections). Fix those in a CAD or STL tool first.
+- An STL with holes (not watertight) meshes with `insidePoint`, a point in the fluid: the fluid is filled
+  from it without crossing the STL. Holes smaller than about 1.5 cells of the surface level are closed; through
+  a larger one meshing stops with the error `insidePoint.leak` (`at`: near the hole, `file`: the path out, VTK).
+  Close that hole in the STL. Lowering that solid's `surfaceRefinement` level (coarser cells) also closes it;
+  refining makes it larger in cells. It does not repair self-intersections: fix those in a CAD or STL tool.
   It does not set up boundary conditions or solver settings, write 2D or pure tetrahedral meshes, or
   read blockMesh input.
 - From a snappyHexMesh case (`system/snappyHexMeshDict`, `system/blockMeshDict`, the surfaces in
@@ -125,7 +129,7 @@ between versions, even when the log text does.
 | `meshDict.deprecated` | Use the key the message names instead; the old one goes in the next major version. |
 | `meshDict.snapTolerance` | Keep snapTolerance within 0.2 to 0.45 (default 0.3). |
 | `meshDict.unknownSolid` | Use the solid names of the domain STL (the log line 'domain: ... regions [...]' lists them). |
-| `stl.openEdges` | Close the STL (watertight surface); inside/outside may be wrong near the holes. strictInput true stops here. |
+| `stl.openEdges` | Close the STL (watertight surface), or give insidePoint (a point in the fluid) to mesh it with its holes; without it inside/outside may be wrong near them. strictInput true stops here. |
 | `stl.nonManifoldEdges` | Repair the STL so that each edge has two triangles; strictInput true stops here. |
 | `stl.inconsistentOrientation` | Orient all triangles of the STL consistently (normals out of the fluid); the volume check is skipped. |
 | `size.memory` | Lower the refinement levels or raise baseCellSize, or mesh on a machine with more memory. |

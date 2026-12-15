@@ -106,6 +106,23 @@ window.MESHDICT_SCHEMA = {
    "x-group": "basic",
    "x-doc": "md-external"
   },
+  "insidePoint": {
+   "type": [
+    "array",
+    "null"
+   ],
+   "description": "A point in the fluid, for a domain STL that is not closed (holes or gaps): the fluid is filled from it without crossing the STL to tell inside from outside. A hole smaller than about 1.5 cells of the surface's refinement level is taken as closed; through a larger one the fill leaves the surface, and meshing stops with the path written to CASE/cutmesh_hole_path.vtk. null (default): the STL is taken as closed and the sides go by the parity of ray crossings (since v2.4.0).",
+   "default": null,
+   "items": {
+    "type": "number"
+   },
+   "minItems": 3,
+   "maxItems": 3,
+   "x-group": "basic",
+   "x-widget": "vec3",
+   "x-unit": "m",
+   "x-doc": "md-basic"
+  },
   "baseCellSize": {
    "type": "number",
    "description": "Level 0 cell edge length. The size at level L is baseCellSize / 2^L.",
@@ -1750,6 +1767,8 @@ window.MESHDICT_EXAMPLES = {
     0.5
    ]
   },
+  "//insidePoint": "A point in the fluid, for a domain STL that is not closed (holes or gaps): the fluid is filled from it without crossing the STL to tell inside from outside. A hole smaller than about 1.5 cells of the surface's refinement level is taken as closed; through a larger one the fill leaves the surface, and meshing stops with the path written to CASE/cutmesh_hole_path.vtk. null (default): the STL is taken as closed and the sides go by the parity of ray crossings (since v2.4.0).",
+  "insidePoint": null,
   "//baseCellSize": "Level 0 cell edge length. The size at level L is baseCellSize / 2^L.",
   "baseCellSize": 0.02,
   "//case": "Output case directory",
@@ -2242,6 +2261,8 @@ window.MESHDICT_EXAMPLES = {
     0.5
    ]
   },
+  "//insidePoint": "domain の STL が閉じていない（穴や隙間がある）ときの流体の中の点。この点から STL を越えずに流体を塗って内外を決める。穴が面の細分化レベルのセルの約 1.5 倍より小さければ塞いだものとして扱い、それより大きければ流体が外へ抜ける経路を CASE/cutmesh_hole_path.vtk に書いて止める。null（既定）なら STL は閉じているものとして光線の交差の偶奇で決める（v2.4.0 から）",
+  "insidePoint": null,
   "//baseCellSize": "レベル 0 のセルの辺長。レベル L のセルは baseCellSize / 2^L",
   "baseCellSize": 0.02,
   "//case": "出力先のケースディレクトリ",

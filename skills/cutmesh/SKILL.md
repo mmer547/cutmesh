@@ -25,6 +25,10 @@ that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip
    - Use the STL's solid names in `patchTypes` and `surfaceRefinement`. If you do not know the names,
      `cutmesh validate` lists them in `input.domain.solids`. `patchNames` renames solids (and merges
      solids given one name); the other keys then use the new names.
+   - An STL with holes (not watertight, 2.4.0 or later): set `insidePoint` to a point in the fluid.
+     Holes smaller than about 1.5 cells of the surface level are closed; a larger one stops meshing with
+     the error `insidePoint.leak` (`at` near the hole, `file` the path out): close it in the STL, or lower that solid's
+     `surfaceRefinement` level (coarser cells close it; refining does not).
    - `baseCellSize` is the level-0 cell. Level L is `baseCellSize / 2^L`. Start from about 1/20 of the
      passage or body size, with surfaces 1 to 3 levels finer.
    - `examples/all_options/meshDict.en.json` in the repository shows every key, and
@@ -74,7 +78,7 @@ that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip
 | `meshDict.deprecated` | Use the key the message names instead; the old one goes in the next major version. |
 | `meshDict.snapTolerance` | Keep snapTolerance within 0.2 to 0.45 (default 0.3). |
 | `meshDict.unknownSolid` | Use the solid names of the domain STL (the log line 'domain: ... regions [...]' lists them). |
-| `stl.openEdges` | Close the STL (watertight surface); inside/outside may be wrong near the holes. strictInput true stops here. |
+| `stl.openEdges` | Close the STL (watertight surface), or give insidePoint (a point in the fluid) to mesh it with its holes; without it inside/outside may be wrong near them. strictInput true stops here. |
 | `stl.nonManifoldEdges` | Repair the STL so that each edge has two triangles; strictInput true stops here. |
 | `stl.inconsistentOrientation` | Orient all triangles of the STL consistently (normals out of the fluid); the volume check is skipped. |
 | `size.memory` | Lower the refinement levels or raise baseCellSize, or mesh on a machine with more memory. |
