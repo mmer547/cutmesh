@@ -95,6 +95,35 @@ class Report(unittest.TestCase):
         self.assertEqual(s["full"] + s["reduced"] + s["none"], s["wallPoints"])
 
 
+    def test_worst_faces(self):
+        # with the cell volumes: the faces of the largest ratios (#111), each with its cells,
+        # thicknesses and volume ratio, and the faces over 10, 100 and 1000
+        M = add_layers(base_mesh(), {"patches": ["floor", "walls"], "minNormalCos": 0.99, "nLayers": 3},
+                       log=lambda s: None)
+        q = quality.check(np.asarray(M["points"]), M["faces"], np.asarray(M["owner"]), np.asarray(M["neighbour"]),
+                          log=lambda s: None)
+        rep = layer_report(M["layer_stats"], geometry(M) + (q["_V"],))
+        tr = rep["thicknessRatio"]
+        w = tr["worst"]
+        self.assertEqual(len(w), min(10, tr["faces"]))
+        self.assertAlmostEqual(w[0]["ratio"], tr["max"])
+        self.assertEqual(w[0]["at"], tr["maxAt"])
+        self.assertEqual([x["ratio"] for x in w], sorted((x["ratio"] for x in w), reverse=True))
+        own, nei = np.asarray(M["owner"]), np.asarray(M["neighbour"])
+        for x in w:
+            self.assertIn(x["patch"], {"floor", "walls"})
+            self.assertAlmostEqual(x["ratio"], x["thickness"][0] / x["thickness"][1])
+            out, last = x["cells"]
+            self.assertTrue(np.any((own[:len(nei)] == out) & (nei == last)))
+            self.assertAlmostEqual(x["volumeRatio"], q["_V"][last] / q["_V"][out])
+        self.assertEqual(set(tr["over"]), {"10", "100", "1000"})
+        self.assertGreaterEqual(tr["over"]["10"], tr["over"]["100"])
+        self.assertGreaterEqual(tr["over"]["100"], tr["over"]["1000"])
+        self.assertEqual(min(tr["over"]["10"], 10), sum(x["ratio"] > 10 for x in w))
+        # per patch: the counts, no list
+        self.assertNotIn("worst", rep["patches"]["floor"]["thicknessRatio"])
+        self.assertEqual(sum(p["thicknessRatio"]["over"]["10"] for p in rep["patches"].values()), tr["over"]["10"])
+
     def test_concave_cylinder(self):
         # the closed cylinder of test_concave_layers (concave edges where the ends meet the
         # side wall): the report gives the coverage of the log and a ratio at every layer face
@@ -128,6 +157,9 @@ class Run(unittest.TestCase):
         self.assertGreater(L["thicknessRatio"]["faces"], 0)
         self.assertNotIn("yPlus", L)
         self.assertTrue(any("over the outermost layer: median" in m for m in msgs))
+        self.assertTrue(any(re.search(r"faces over 10: \d+, 100: \d+, 1000: \d+", m) for m in msgs), msgs)
+        self.assertIn("worst", L["thicknessRatio"])
+        self.assertEqual(rep["checks"]["wallPockets"]["count"], 0)
         json.loads(report.dumps(rep))
         rep, _ = self.mesh(False)                   # -noCheck: no geometry, the coverage only
         self.assertIn("coverage", rep["layers"])

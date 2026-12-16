@@ -577,13 +577,18 @@ def add_layers(mesh, spec=None, log=print):
     return out
 
 
+RATIO_OVER = (10, 100, 1000)
+
+
 def _ratio_stats(r, at):
-    """median, 95th percentile and largest of the thickness ratios r, and where the largest is"""
+    """median, 95th percentile and largest of the thickness ratios r, where the largest is,
+    and the faces over 10, 100 and 1000 (over, v2.4.1, #111)"""
     if not len(r):
         return None
     i = int(np.argmax(r))
     return {"faces": int(len(r)), "median": float(np.median(r)), "p95": float(np.percentile(r, 95)),
-            "max": float(r[i]), "maxAt": [round(float(x), 6) for x in at[i]]}
+            "max": float(r[i]), "maxAt": [round(float(x), 6) for x in at[i]],
+            "over": {str(t): int(np.sum(r > t)) for t in RATIO_OVER}}
 
 
 def layer_report(stats, geom=None):
@@ -594,7 +599,9 @@ def layer_report(stats, geom=None):
     a point is counted in each group it belongs to).  thicknessRatio: at each layer face, the
     thickness of the cell outside the layers over that of the outermost layer cell, both as
     twice the distance of their centre from the face along its normal (1 to expansionRatio is
-    a smooth transition)"""
+    a smooth transition).  With the cell volumes (a sixth item of geom), thicknessRatio.worst
+    lists the faces of the largest ratios (v2.4.1, #111): the ratio, where, the patch, the cells
+    (outside, outermost layer), their thicknesses and volume ratio (layer over outside)."""
     def frac(c):
         n = max(c["wallPoints"], 1)
         return {"wallPoints": c["wallPoints"], "full": round(c["full"] / n, 4),
@@ -607,13 +614,14 @@ def layer_report(stats, geom=None):
             rep["patches"][name] = dict(nLayers=st["nLayers"], coverage=frac(c))
     if geom is None:
         return rep
-    own, nei, C, Cf, Sf = geom
+    own, nei, C, Cf, Sf = geom[:5]
+    V = geom[5] if len(geom) > 5 else None
     own = np.asarray(own, np.int64)
     nei = np.asarray(nei, np.int64)
     nI, nC = len(nei), len(C)
     key = own[:nI] * nC + nei
     srt = np.argsort(key, kind="stable")
-    rs, ats, names = [], [], []
+    rs, ats, names, cells, thick = [], [], [], [], []
     for st in stats:
         q = st["_outer"] * nC + st["_last"]
         pos = np.clip(np.searchsorted(key[srt], q), 0, max(nI - 1, 0))
@@ -625,8 +633,18 @@ def layer_report(stats, geom=None):
         rs.append(a / np.maximum(b, 1e-300))
         ats.append(Cf[f])
         names.append(np.asarray(st["_names"], object)[st["_patch"][ok]] if ok.any() else np.zeros(0, object))
+        cells.append(np.stack([st["_outer"][ok], st["_last"][ok]], 1))
+        thick.append(np.stack([2 * a, 2 * b], 1))
     r, at, nm = np.concatenate(rs), np.concatenate(ats), np.concatenate(names)
     rep["thicknessRatio"] = _ratio_stats(r, at)
+    if rep["thicknessRatio"] is not None and V is not None:
+        cl, th = np.concatenate(cells), np.concatenate(thick)
+        top = np.argsort(-r, kind="stable")[:10]
+        rep["thicknessRatio"]["worst"] = [
+            {"ratio": float(r[i]), "at": [round(float(x), 6) for x in at[i]], "patch": str(nm[i]),
+             "cells": [int(cl[i, 0]), int(cl[i, 1])], "thickness": [float(th[i, 0]), float(th[i, 1])],
+             "volumeRatio": float(V[cl[i, 1]] / V[cl[i, 0]]) if V[cl[i, 0]] > 0 else None}
+            for i in top.tolist()]
     for name, p in rep["patches"].items():
         m = nm == name
         p["thicknessRatio"] = _ratio_stats(r[m], at[m])

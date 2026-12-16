@@ -242,6 +242,77 @@ def symmetry_planes(patches, Cf, Sf, log=print):
     return out
 
 
+POCKET_RATIO = 0.01
+
+
+def wall_pockets(owner, neighbour, V, C, patches, ratio=POCKET_RATIO):
+    """groups of small cells against a wall that the rest of the mesh reaches through one cell
+    only (v2.4.1, #111): pressure in them is held by little more than that one face, and solvers can
+    give extreme values there.  A cell is small when its volume is below ratio x that of its
+    largest neighbour; a group is the small cells joined by their internal faces; it is a
+    pocket when all its other internal faces go to one cell and it has faces on wall patches
+    only (a face on an inlet, an outlet or any other patch is another way out).
+    [{cells, joinedTo, volume, volumeRatio (of the pocket over joinedTo), patches, at (the
+    volume-weighted centre)}], the smallest volumeRatio first."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    owner = np.asarray(owner, np.int64)
+    neighbour = np.asarray(neighbour, np.int64)
+    V = np.asarray(V, float)
+    nI, nC = len(neighbour), len(V)
+    o = owner[:nI]
+    vmax = np.zeros(nC)
+    np.maximum.at(vmax, o, V[neighbour])
+    np.maximum.at(vmax, neighbour, V[o])
+    small = V < ratio * vmax
+    if not small.any():
+        return []
+    sid = np.full(nC, -1, np.int64)
+    sc = np.flatnonzero(small)
+    sid[sc] = np.arange(len(sc))
+    both = small[o] & small[neighbour]
+    ns = len(sc)
+    k, lab = connected_components(coo_matrix((np.ones(int(both.sum())), (sid[o[both]], sid[neighbour[both]])),
+                                             shape=(ns, ns)), directed=False)
+    # the cells outside each group that its internal faces reach
+    e1 = small[o] & ~small[neighbour]
+    e2 = small[neighbour] & ~small[o]
+    grp = np.concatenate([lab[sid[o[e1]]], lab[sid[neighbour[e2]]]])
+    ext = np.concatenate([neighbour[e1], o[e2]])
+    pair = np.unique(np.stack([grp, ext], 1), axis=0) if len(grp) else np.zeros((0, 2), np.int64)
+    n_ext = np.bincount(pair[:, 0], minlength=k)
+    via = np.full(k, -1, np.int64)
+    via[pair[:, 0]] = pair[:, 1]
+    # the patches of each group's boundary faces
+    btype = np.empty(len(owner) - nI, object)
+    bname = np.empty(len(owner) - nI, object)
+    for p in patches:
+        s = slice(int(p["startFace"]) - nI, int(p["startFace"]) - nI + int(p["nFaces"]))
+        btype[s] = p["type"]
+        bname[s] = p["name"]
+    bo = owner[nI:]
+    bs = small[bo]
+    bgrp = lab[sid[bo[bs]]]
+    not_wall = np.zeros(k, bool)
+    not_wall[bgrp[btype[bs] != "wall"]] = True
+    on_wall = np.zeros(k, bool)
+    on_wall[bgrp[btype[bs] == "wall"]] = True
+    pk = np.flatnonzero((n_ext == 1) & on_wall & ~not_wall)
+    if not len(pk):
+        return []
+    vol = np.bincount(lab, V[sc], k)
+    cen = np.stack([np.bincount(lab, V[sc] * C[sc, j], k) for j in range(3)], 1) / np.maximum(vol, 1e-300)[:, None]
+    out = []
+    for g in pk.tolist():
+        cells = sc[lab == g]
+        pn = sorted(set(bname[bs][bgrp == g].tolist()))
+        out.append({"cells": [int(c) for c in cells], "joinedTo": int(via[g]), "volume": float(vol[g]),
+                    "volumeRatio": float(vol[g] / V[via[g]]), "patches": pn,
+                    "at": [round(float(x), 6) for x in cen[g]]})
+    out.sort(key=lambda d: (d["volumeRatio"], d["cells"][0]))
+    return out
+
+
 def check(points, faces, owner, neighbour, log=print, geom=None):
     """geom: (Cf, Sf, C, V) of this mesh if known (face_geometry / cell_geometry)"""
     nI = len(neighbour)
