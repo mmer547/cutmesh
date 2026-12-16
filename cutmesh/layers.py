@@ -766,6 +766,19 @@ def _add_layers(mesh, spec=None, log=print):
             ok_dir[w] = False
         else:
             dirn[w] = d / nd
+    # boundary edges of more than two boundary faces (two walls touching along an edge, a
+    # pinch): the side faces of the layers pair the faces across each edge, which is not
+    # unique there, and the cells would be left open; the layers end at those points
+    bix = np.arange(ptr[nI], ptr[nF])
+    ba_, bb_ = vv[bix], vv[ff.nxt[bix]]
+    bek, bcnt = np.unique(np.minimum(ba_, bb_) * (nP0 + 1) + np.maximum(ba_, bb_), return_counts=True)
+    nme = bek[bcnt > 2]
+    if len(nme):
+        pw = widx[np.concatenate([nme // (nP0 + 1), nme % (nP0 + 1)])]
+        pw = np.unique(pw[pw >= 0])
+        ok_dir[pw] = False
+        log(f"addLayers: {len(nme)} boundary edges of more than two faces (walls touching):"
+            f" no layers at their {len(pw)} wall points")
 
     # at corners the point moves along the bisector: T / cos keeps the layer thickness T
     # normal to every face around it (the offset surface of the corner)

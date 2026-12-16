@@ -71,6 +71,11 @@ WARNING_CODES = [
      " look at them (checks.wallPockets gives their cells and where) before running it. A refinementRegions"
      " entry around one removes it, but the mesh changes elsewhere too and others can appear: check the"
      " warning again."),
+    ("mesh.openCells", r"open cells: their faces do not close them",
+     "Cells whose faces do not close them: checkMesh fails on those with closedness over 1e-6, and solvers"
+     " can diverge there. Look at them (checks.openCells gives the cells and where): from the layers, mesh"
+     " again without addLayers to see if the mesh before the layers has them; report them with the STL and"
+     " the meshDict."),
     ("zone.notRevolution", r"is not a surface of revolution",
      "Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them)."),
     ("zone.foreignDictionary", r"\(not written by this run\) names cellZone",
@@ -386,6 +391,9 @@ REPORT_SCHEMA = {
         "quality": {"type": ["object", "null"], "description": "the checkMesh-like figures (maxNonOrth,"
                     " maxSkewness, nNegVol, ...) and with meshQuality the faces over its criteria",
                     "properties": {
+                        "nOpenCells": {"type": "integer", "description": "cells whose faces do not close them:"
+                                       " closedness over 1e-6, or edges of their faces without a partner"
+                                       " (checks.openCells; since v2.5.0)"},
                         "nBadTetDecomp": {"type": "integer", "description": "face-triangle tets of"
                                           " non-positive volume (the tet decomposition of particle tracking"
                                           " and sampling; finite-volume solvers do not use it)"},
@@ -419,6 +427,17 @@ REPORT_SCHEMA = {
                     "joinedTo": {"type": "integer"}, "volume": {"type": "number"},
                     "volumeRatio": {"type": "number"},
                     "patches": {"type": "array", "items": {"type": "string"}},
+                    "at": {"type": "array", "items": {"type": "number"}}}}}}},
+            "openCells": {"type": "object", "description": "the cells whose faces do not close them (since v2.5.0):"
+                          " geometric, closedness |sum Sf| / sum |Sf| over 1e-6 (checkMesh's open cells; with"
+                          " meshQuality a breach of the criteria), and topological, edges of their faces without"
+                          " a partner in the cell while the faces close it numerically; up to 10, the worst first",
+                          "properties": {
+                "count": {"type": "integer"}, "geometric": {"type": "integer"},
+                "topological": {"type": "integer"}, "maxClosedness": {"type": "number"},
+                "items": {"type": "array", "items": {"type": "object", "properties": {
+                    "cell": {"type": "integer"}, "closedness": {"type": "number"},
+                    "openEdges": {"type": "integer"},
                     "at": {"type": "array", "items": {"type": "number"}}}}}}}}},
         "layers": {"type": "object", "description": "the boundary layers (addLayers; since v2.2.0)", "properties": {
             "yPlus": {"type": "array", "description": "per group of patches with addLayers.yPlus: the patches,"

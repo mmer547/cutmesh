@@ -81,6 +81,40 @@ def face_skewness(points, ff, Cf, Sf, C, owner, neighbour, faces=None, limit=Non
     return sk
 
 
+CLOSED_TOL = 1e-6          # checkMesh's closedness threshold ("Open cells")
+
+
+def open_cells(points, ff, owner, neighbour, Sf, magSf, nC):
+    """the cells whose faces do not close them (#118): per cell the closedness |sum Sf| /
+    sum |Sf| (checkMesh flags it above CLOSED_TOL) and the directed edges of its faces
+    without their reverse in the cell (a face missing, or two faces that do not share an
+    edge).  -> (cells, closedness, open edges) of the open ones, the worst first"""
+    nI = len(neighbour)
+    s = np.zeros((nC, 3)); np.add.at(s, owner, Sf); np.add.at(s, neighbour, -Sf[:nI])
+    sa = np.bincount(owner, magSf, nC) + np.bincount(neighbour, magSf[:nI], nC)
+    closed = np.linalg.norm(s, axis=1) / np.maximum(sa, 1e-300)
+    inn = ff.fid < nI
+    cell_of_v = np.concatenate([owner[ff.fid], neighbour[ff.fid[inn]]])
+    a = np.concatenate([ff.v, ff.v[ff.nxt][inn]])
+    b = np.concatenate([ff.v[ff.nxt], ff.v[inn]])
+    lo, hi = np.minimum(a, b), np.maximum(a, b)
+    _, eid = np.unique(lo * (len(points) + 1) + hi, return_inverse=True)
+    ne = int(eid.max()) + 1 if len(eid) else 1
+    fs = np.sort((cell_of_v * ne + eid.ravel()) * 2 + (a < b))
+    oe = np.zeros(nC, np.int64)
+    if len(fs):
+        st = np.flatnonzero(np.concatenate([[True], fs[1:] != fs[:-1]]))
+        cnt = np.diff(np.append(st, len(fs)))
+        k = fs[st] // 2
+        same = k[1:] == k[:-1]
+        partner = np.zeros(len(st), bool)
+        partner[1:] |= same; partner[:-1] |= same
+        oe = np.bincount(k[~partner] // ne, cnt[~partner], nC).astype(np.int64)
+    c = np.flatnonzero((closed > CLOSED_TOL) | (oe > 0))
+    c = c[np.lexsort((-oe[c], -closed[c]))]
+    return c, closed[c], oe[c]
+
+
 def _quality_metrics_py(points, ff, owner, neighbour, Cf, Sf, C, magSf):
     nC, nI = len(C), len(neighbour)
     # --- closedness
@@ -329,19 +363,24 @@ def check(points, faces, owner, neighbour, log=print, geom=None):
         nBadTetDecomp=nBadTet,
         minFaceArea=float(magSf.min()),
     )
+    res["nOpenCells"] = 0
+    if max_closed > CLOSED_TOL or open_edges:
+        res["_open"] = oc = open_cells(points, ff, owner, neighbour, Sf, magSf, nC)
+        res["nOpenCells"] = len(oc[0])
     res["_C"] = C; res["_V"] = V; res["_nonorth"] = nonorth; res["_skew"] = skew; res["_skew_b"] = skew_b
     res["_ff"] = ff; res["_Cf"] = Cf; res["_Sf"] = Sf
     res["badTetDecompAt"] = []
     if nBadTet:
         bf, bs, bw = res["_badTet"] = bad_tet_faces(points, ff, owner, neighbour, Cf, C)
         # the worst first: the wrong-signed volume against the face's size cubed
-        o = np.argsort(-(bw / np.maximum(magSf[bf], 1e-300) ** 1.5), kind="stable")[:5]
+        o = np.argsort(-(bw / np.maximum(magSf[bf] ** 1.5, 1e-300)), kind="stable")[:5]
         res["badTetDecompAt"] = [[round(float(x), 6) for x in Cf[bf[i]]] for i in o]
     if log:
         log("  checkMesh-style report")
         log(f"    points {res['nPoints']}, cells {nC}, faces {nF} (internal {nI})")
         log(f"    upper-triangular order: {'OK' if res['upperTriangular'] else 'FAILED'}")
-        log(f"    cell closedness max {res['maxClosedness']:.2e}, open cell edges {open_edges}")
+        log(f"    cell closedness max {res['maxClosedness']:.2e}, open cell edges {open_edges}"
+            f"  (open cells: {res['nOpenCells']})")
         log(f"    volume min {res['minVol']:.3e} max {res['maxVol']:.3e} total {res['totalVol']:.6e}"
             f"  (non-positive: {res['nNegVol']})")
         log(f"    non-orthogonality max {res['maxNonOrth']:.1f} avg {res['avgNonOrth']:.2f}"

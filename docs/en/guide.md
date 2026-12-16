@@ -233,7 +233,7 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
 | `patchLayers` | `nLayers`, `expansionRatio` and `firstLayerThickness`/`finalLayerThickness` per patch (`{"patch": {...}}`; the patches listed get layers too; patches with the same settings get their layers together, the thickest first, and later groups leave earlier layers as they are; since v1.1.0) | {} |
 | `relativeSizes` | Specify thickness relative to the local cell size (the largest dimension of the wall cell). | true |
 | `minThickness` | Omit layers below this total thickness. | 0.05 |
-| `minNormalCos` | Omit layers where the cosine between vertex and face normals is below this threshold, at sharp convex edges. | 0.25 |
+| `minNormalCos` | Omit layers where the cosine between vertex and face normals is below this threshold, at sharp convex edges. Since v2.5.0 the points where two walls touch along an edge (a boundary edge of three or more boundary faces) get no layers either: the side faces of the layers cannot tell which face is across that edge, and the cells would not be closed. | 0.25 |
 | `maxNonOrtho` | Treat cells above this non-orthogonality angle [deg] as invalid. Existing internal faces may retain their original angle plus 2°. | 65 |
 | `maxSkewness` | Treat cells adjacent to faces above this skewness limit (using the checkMesh definition) as invalid. Existing faces may retain their original skewness plus 0.2. `null` disables the check. | 4 |
 | `wallNonOrthMargin` | Allow the original wall face, now an internal face, up to its boundary-face angle plus this margin [deg]. Coverage improves, but faces above 70° can appear. | None |

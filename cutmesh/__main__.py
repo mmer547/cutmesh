@@ -237,7 +237,10 @@ def check_case(case, cfg=None, log=print):
     problems = []
     if m["quality"]["nNegVol"] > 0:
         problems.append(f"{m['quality']['nNegVol']} cells with no positive volume")
-    checks = {}
+    from .mesher import open_cell_check
+    checks = {"openCells": open_cell_check(m["quality"], log)}
+    if checks["openCells"]["geometric"]:
+        problems.append(f"{checks['openCells']['geometric']} open cells")
     if cfg is not None:
         if cfg.get("meshQuality"):
             from .mesher import quality_report

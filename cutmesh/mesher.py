@@ -924,6 +924,23 @@ def drop_degenerate_faces(P, nn, vv, owner, neighbour, patches, tol, chunk=1 << 
         good &= cnt >= 3
     vv2 = w[keep & np.repeat(good, nn)]
     nn2 = cnt[good]
+    # a face folded onto a line a - m - b leaves the edge a - b of another face of the cell
+    # beside the edges a - m and m - b of the others: the faces close the cell, but its
+    # edges do not pair up (#118).  The points on the line go into every face with such an
+    # edge (they lie on it)
+    lines = []
+    for f in np.flatnonzero(~good).tolist():
+        c = list(dict.fromkeys(w[st[f]:st[f + 1]].tolist()))
+        if len(c) >= 3:
+            X = P[c]
+            i = int(np.argmax(np.linalg.norm(X - X[0], axis=1)))
+            d = X[i] - X[0]
+            off = np.linalg.norm(np.cross(X - X[0], d), axis=1) / max(float(d @ d), 1e-300)
+            if off.max() > 1e-6:
+                continue                      # not on one line (a face folded over itself)
+            lines.append([c[k] for k in np.argsort((X - X[0]) @ d, kind="stable").tolist()])
+    if lines:
+        nn2, vv2 = _insert_on_lines(nn2, vv2, lines)
     nI = len(neighbour)
     patches2, start = [], int(good[:nI].sum())
     for p in patches:                                # (the patches follow each other)
@@ -932,6 +949,37 @@ def drop_degenerate_faces(P, nn, vv, owner, neighbour, patches, tol, chunk=1 << 
         start += n
     return (nn2, vv2, np.asarray(owner)[good], np.asarray(neighbour)[good[:nI]], patches2,
             int((~good).sum()), nw)
+
+
+def _insert_on_lines(nn, vv, lines):
+    """lines: chains of points in order along a line.  Every face edge between two points of
+    a chain that are not next to each other in it gets the points between them (in the
+    edge's direction).  Returns (nn, vv)."""
+    seg = {}
+    for c in lines:
+        for i in range(len(c)):
+            for j in range(i + 2, len(c)):
+                seg[(c[i], c[j])] = c[i + 1:j]
+                seg[(c[j], c[i])] = c[i + 1:j][::-1]
+    if not seg:
+        return nn, vv
+    pts = np.unique(np.array(list(seg.keys()), np.int64))
+    st = np.concatenate([[0], np.cumsum(nn)])
+    fid = np.repeat(np.arange(len(nn)), nn)
+    nxt = np.arange(len(vv)) + 1
+    nxt[st[1:] - 1] = st[:-1]
+    cand = np.flatnonzero(np.isin(vv, pts) & np.isin(vv[nxt], pts))
+    hit = [k for k in cand.tolist() if (int(vv[k]), int(vv[nxt[k]])) in seg]
+    if not hit:
+        return nn, vv
+    nn = nn.copy()
+    ins_at, ins_v = [], []
+    for k in hit:
+        mid = seg[(int(vv[k]), int(vv[nxt[k]]))]
+        ins_at += [k + 1] * len(mid)          # after vertex k (np.insert: before index k + 1)
+        ins_v += mid
+        nn[fid[k]] += len(mid)
+    return nn, np.insert(vv, ins_at, ins_v)
 
 
 def merge_coplanar_wall_faces(P, nn, vv, owner, nI, patches, max_angle=5.0):
@@ -4341,6 +4389,32 @@ def wall_pocket_check(points, faces, owner, neighbour, patches, geom=None, log=p
     return rep
 
 
+def open_cell_check(q, log=print):
+    """the cells whose faces do not close them (quality.check's nOpenCells, #118), for the
+    report's checks.openCells: {count, geometric (closedness above quality.CLOSED_TOL, what
+    checkMesh calls open cells), topological (edges of their faces without a partner, the
+    faces closing them numerically), maxClosedness, items (up to 10, the worst first: cell,
+    closedness, openEdges, at)}.  A warning when there are any"""
+    oc = q.get("_open")
+    if oc is None:
+        return {"count": 0, "geometric": 0, "topological": 0, "maxClosedness": float(q["maxClosedness"]),
+                "items": []}
+    c, cl, oe = oc
+    C = q["_C"]
+    items = [{"cell": int(c[i]), "closedness": float(cl[i]), "openEdges": int(oe[i]),
+              "at": [round(float(x), 6) for x in C[c[i]]]} for i in range(min(10, len(c)))]
+    ng = int(np.sum(cl > quality.CLOSED_TOL))
+    rep = {"count": int(len(c)), "geometric": ng, "topological": int(len(c)) - ng,
+           "maxClosedness": float(q["maxClosedness"]), "items": items}
+    if len(c):
+        log(f"WARNING: {len(c)} open cells: their faces do not close them ({ng} with closedness over"
+            f" {quality.CLOSED_TOL:g}, which checkMesh reports, {len(c) - ng} with faces that do not share"
+            f" their edges), e.g. " + ", ".join(
+                f"cell {it['cell']} at ({' '.join(f'{x:.6g}' for x in it['at'])}), closedness"
+                f" {it['closedness']:.2g}, {it['openEdges']} edges without a partner" for it in items[:3]))
+    return rep
+
+
 def _n_cells(R):
     nei = R["neighbour"]
     return int(max(R["owner"].max(), nei.max() if len(nei) else 0)) + 1
@@ -4566,6 +4640,7 @@ def _run(config_path, case_dir, log, check, ctx, layers_only=False):
                                      geom=(g["Cf"], g["Sf"], g["C"], g["V"]) if same else None)
         T("quality check")
         quality.symmetry_planes(R["patches"], R["quality"]["_Cf"], R["quality"]["_Sf"], log)
+        R["checks"]["openCells"] = open_cell_check(R["quality"], log)
     R.pop("geometry", None)              # (memory)
     # the layers before the quality criteria, which may stop the run (the report keeps them)
     if R.get("layer_stats"):
@@ -4708,9 +4783,15 @@ def quality_report(cfg, R, log=print, worst=3):
     C = q["_C"]
     vals = {"maxNonOrtho": (q["_nonorth"], own[:nI]),
             "maxSkewness": (np.concatenate([q["_skew"], q["_skew_b"]]), own)}
-    rep = {"criteria": {}, "relaxed": dict(rx), "nNegVol": int(q["nNegVol"]),
+    oc = q.get("_open")
+    n_open = int(np.sum(oc[1] > quality.CLOSED_TOL)) if oc is not None else 0
+    rep = {"criteria": {}, "relaxed": dict(rx), "nNegVol": int(q["nNegVol"]), "nOpenCells": n_open,
            "layerCellsRelaxed": R.get("layer_relaxed")}
-    fail = q["nNegVol"] > 0
+    # cells of no positive volume, and those whose faces do not close them (checkMesh's open
+    # cells), break any criteria
+    fail = q["nNegVol"] > 0 or n_open > 0
+    if n_open:
+        log(f"meshQuality: {n_open} open cells (closedness over {quality.CLOSED_TOL:g})")
     for key, (v, oc) in vals.items():
         if key not in mq:
             continue

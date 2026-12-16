@@ -227,7 +227,7 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
 | `patchLayers` | パッチごとの `nLayers`・`expansionRatio`・`firstLayerThickness`/`finalLayerThickness`（`{"パッチ名": {...}}`。挙げたパッチにも層が付く。設定の同じパッチごとに総厚の大きい順に付け、先の層は後の処理で動かさない。v1.1.0 から） | {} |
 | `relativeSizes` | 厚さを局所セル寸法（壁セルの最大寸法）に対する比で与える | true |
 | `minThickness` | 総厚がこれ未満の所は層を付けない | 0.05 |
-| `minNormalCos` | 節点法線と面法線の cos がこれ未満（鋭い凸エッジ）の所は層を付けない | 0.25 |
+| `minNormalCos` | 節点法線と面法線の cos がこれ未満（鋭い凸エッジ）の所は層を付けない。2 つの壁が辺で接する所（境界の辺を 3 枚以上の境界面が共有する所）の点にも、v2.5.0 から層を付けない（層の側面が辺の向こうの面を決められず、セルが閉じないため） | 0.25 |
 | `maxNonOrtho` | 非直交角 [deg] がこれを超えるセルは不正とみなす（元からある内部面は元の値 + 2° まで許す） | 65 |
 | `maxSkewness` | skewness（checkMesh と同じ定義）がこれを超える面のセルは不正とみなす（元からある面は元の値 + 0.2 まで許す。`null` で無効） | 4 |
 | `wallNonOrthMargin` | 元の壁面（層の挿入後は内部面）に、境界面としての角度 + この値 [deg] まで許す。被覆率は上がるが 70° 超の面が出る | なし |
