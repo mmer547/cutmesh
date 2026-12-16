@@ -4,6 +4,8 @@ Changes in each version of cutmesh, the same as the News on the documentation si
 
 ## Unreleased
 
+**Curvature settings of regions, dropped by the conversion ([#117](https://github.com/mmer547/cutmesh/issues/117)).** `cutmesh convert` and `--snappy` did not read a `curvatureLevel` inside the `regions` of a `refinementSurfaces` entry, and did not list it in the notes. A region's value now gives the `curvatureRefinement` of that region's patch (over the surface's value, as in snappyHexMesh). Other keys that are not converted, of a region or of a surface (`gapMode`, `blockLevel`, ...), are in the notes with a warning `convert.notConverted`. A region's `gapLevel` gives `autoGapRefinement` as a surface's does.
+
 **The Rust extension is required.** Without the Rust extension `cutmesh._core` (or with one built from the source of another version), the `cutmesh` commands stop with an error that says how to build it. The wheels include it, so nothing changes for an install with pip. The Python/NumPy code used without Rust, and the environment variable `CUTMESH_NO_RUST`, are gone. That code was over 100 times slower (measured with v0.6.0), and its meshes were not tested to equal those of the Rust code (the tests run without Rust on Python 3.9 gave 5 failures). Meshes do not change.
 
 ## v2.4.1 (2026-12-16)

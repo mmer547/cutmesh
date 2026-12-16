@@ -4,6 +4,8 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 
 ## 未リリース
 
+**変換で落ちていた領域ごとの曲率の設定（[#117](https://github.com/mmer547/cutmesh/issues/117)）。** `cutmesh convert` と `--snappy` は、`refinementSurfaces` の `regions` の中の `curvatureLevel` を読まず、変換のノートにも出していませんでした。領域の値を、その領域のパッチの `curvatureRefinement` にします（面の値より優先。snappyHexMesh と同じ）。領域にも面にもある、ほかの変換しないキー（`gapMode`・`blockLevel` など）は、変換のノートと警告 `convert.notConverted` に出します。領域の `gapLevel` も面の `gapLevel` と同じく `autoGapRefinement` にします。
+
 **Rust 拡張が必須に。** Rust 拡張 `cutmesh._core` がないと（または別の版のソースからビルドした拡張だと）、`cutmesh` のコマンドはビルドの方法を示すエラーで止まります。wheel には入っているので、pip で入れた場合は何も変わりません。Rust がないときに使っていた Python/NumPy の代替の処理と、環境変数 `CUTMESH_NO_RUST` はなくしました。代替の処理は 100 倍以上遅く（v0.6.0 での計測）、Rust の処理と同じメッシュになることも試験されていませんでした（Python 3.9 で Rust なしに試験を流すと、失敗が 5 件ありました）。メッシュは変わりません。
 
 ## v2.4.1 (2026-12-16)
