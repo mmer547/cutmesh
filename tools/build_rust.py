@@ -2,8 +2,9 @@
 
 python tools/build_rust.py [--debug]
 
-Needs a Rust toolchain (cargo).  Without the extension cutmesh falls back to the
-pure Python/NumPy geometry queries.  Set CARGO_TARGET_DIR to share build artifacts.
+Needs a Rust toolchain (cargo).  cutmesh needs the extension (since v2.5.0): without it,
+or with one built from another version, `import cutmesh` stops with an error.  Set
+CARGO_TARGET_DIR to share build artifacts.
 """
 import os
 import shutil

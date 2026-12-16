@@ -272,18 +272,19 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
 「面中心 − セル重心」のなす角。元のメッシュでは境界面なので checkMesh の対象外）。層を挿入すると
 その面が内部面になり、角度がほぼそのまま非直交角になるため、`maxNonOrtho` を超える所で層が止まります。
 
-## 高速化（Rust 拡張、任意）
+## 高速化（Rust 拡張）
 
 幾何の問い合わせ（最近点・内外判定・符号付き距離、STL の表面のサンプル）、八分木の細分化とバランス、多面体セルの構築、節点のスナップ、
 STL と回転ゾーンのカット（特徴線のフック・厳密カットを含む）、セル統合、組み立て、リーク検査、品質チェック、境界層の平滑化と妥当性検査など、
-メッシュ生成のほぼすべての段階を Rust（`rust/`、BVH + rayon による並列化）で計算します。Rust ツールチェーン（cargo）があれば次でビルドされ、`cutmesh/_core.pyd`（Linux/macOS は
-`.so`）が置かれます。無ければ従来の Python/NumPy の処理で動きます（結果は同じ）。
+メッシュ生成のほぼすべての段階を Rust（`rust/`、BVH + rayon による並列化）で計算します。wheel には入っています。リポジトリから直接使う場合は、Rust ツールチェーン（cargo）で次のようにビルドすると、`cutmesh/_core.pyd`（Linux/macOS は
+`.so`）が置かれます。v2.5.0 から Rust 拡張は必須で、ないと（または別の版のソースからビルドした拡張だと）`cutmesh` のコマンドや `cutmesh.mesher` などの import がビルドの方法を示すエラーで止まります。それまであった Python/NumPy の代替の処理（環境変数 `CUTMESH_NO_RUST`）は廃止しました。
 
 ```bash
 python tools/build_rust.py            # cargo build --release + パッケージへコピー
-CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Python の処理を強制（比較用）
-python -m unittest discover -s tests  # Rust と Python の結果の一致を確認
+python -m unittest discover -s tests  # テスト
 ```
+
+v0.6.0 で測った、Rust 拡張の効果（Python の処理は v2.5.0 で廃止）:
 
 | 例題 | Python | Rust 拡張あり |
 |---|---|---|
@@ -531,5 +532,4 @@ REPAIR: domain STL: removed 20 zero-area triangles, 50 duplicated triangles (one
 - レベル遷移が壁にかかる所のぶら下がり節点は表面へ投影するので壁の凹凸は出ないが、投影で
   八分木セルが壊れる所は取り消され、そこだけ最大0.3×最小セル程度のくぼみが残る
 - 統合相手が見つからない小セルはそのまま残る（最小体積が小さくなる）
-- Rust 拡張がないと（Python/NumPy の処理）大幅に遅い（攪拌槽の例で約 100 倍）
 - メモリは 100 万セルあたり約 1.5〜2 GB 使う。狭い隙間の中に回転ゾーンの界面を置くと、セル数とメモリが急に増える（`meshDict_stator.json` は約 200 万セル・約 3.5 GB）

@@ -80,7 +80,6 @@ class BoxOrientation(unittest.TestCase):
         self.assertAlmostEqual(dom.repair["volume"], np.prod(HI), places=9)
 
 
-@unittest.skipIf(G._core is None, "needs the Rust extension")
 class Sides(unittest.TestCase):
     def flood(self, T, seed=(0.5, 0.5, 0.5)):
         dom = G.Surface([("w", T)])
@@ -124,18 +123,6 @@ class Sides(unittest.TestCase):
             np.testing.assert_array_equal(F.inside(Q, parity=dom._rs.inside_parity), truth)
             dom.set_flood(F)
             np.testing.assert_array_equal(dom.inside(Q), truth)
-
-    def test_python_backend(self):
-        """the flood without the Rust extension: the same sides"""
-        dom, F = self.flood(box_tris((0, 0, 0), HI, skip={(1, 7, 9)}))
-        P = lattice_and_random(2)[::7]
-        dom.set_flood(F)
-        py = G.Surface.__new__(G.Surface)
-        py.__dict__.update(dom.__dict__)
-        py._rs = None
-        py._nb = None
-        py.build_search(0.01)
-        np.testing.assert_array_equal(py.inside(P), dom.inside(P))
 
     def test_body_inside_is_outside(self):
         """the inside of a closed body in the fluid: a pocket, outside by the vote"""
@@ -223,7 +210,6 @@ class Sides(unittest.TestCase):
             self.flood(T, seed=(5, 0.5, 0.5))
 
 
-@unittest.skipIf(G._core is None, "needs the Rust extension")
 class Mesh(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

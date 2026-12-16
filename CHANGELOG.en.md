@@ -2,6 +2,10 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## Unreleased
+
+**The Rust extension is required.** Without the Rust extension `cutmesh._core` (or with one built from the source of another version), the `cutmesh` commands stop with an error that says how to build it. The wheels include it, so nothing changes for an install with pip. The Python/NumPy code used without Rust, and the environment variable `CUTMESH_NO_RUST`, are gone. That code was over 100 times slower (measured with v0.6.0), and its meshes were not tested to equal those of the Rust code (the tests run without Rust on Python 3.9 gave 5 failures). Meshes do not change.
+
 ## v2.4.1 (2026-12-16)
 
 **Groups of small cells at walls ([#111](https://github.com/mmer547/cutmesh/issues/111)).** In the mesh before the layers, cutmesh looks for groups of small cells against a wall (below 1/100 of the volume of their largest neighbour) that only one cell joins to the rest of the fluid, and warns of them (`mesh.wallPockets`). `checks.wallPockets` of the JSON result gives their number and up to 10 of them, the smallest volume ratio first, with their cell numbers (those of the written mesh), the cell joining them (`joinedTo`), the volume ratio (`volumeRatio`), the patches and where. On the DrivAer half car (about 3.7 million cells) it finds 3 groups, among them the 2 cells at the side of a rear wheel where the pressure ran to extremes (a volume ratio of 0.19%). A `refinementRegions` entry around one removes it, but the mesh changes elsewhere too and others can appear (which cells are left depends on the order in which small cells are merged). Meshes do not change.

@@ -42,10 +42,6 @@ from scipy.spatial import cKDTree
 from . import quality
 from .geometry import _core, paused_gc, searchsorted, unique, unique_rows
 
-# Rust kernels (absent without the extension or in an older build of it)
-_jacobi_band = getattr(_core, "jacobi_band", None)
-_cells_bad_rs = getattr(_core, "cells_bad", None)
-
 DEFAULTS = {
     "patches": None,             # patch names with layers (default: all wall patches)
     "nLayers": 3,
@@ -94,16 +90,20 @@ def _cells_bad(P, nn, vv, own, nei, nC, max_no=None, max_sk=None, fixed=None):
     fixed = (mask, centres): cells whose centre is given instead of computed (cells of
     which only some faces are in the list); their volume is not checked."""
     nei = np.asarray(nei, np.int64)
-    if _cells_bad_rs is not None:
-        no = None if max_no is None else np.ascontiguousarray(np.broadcast_to(np.asarray(max_no, float), (len(nei),)))
-        sk = None
-        if max_sk is not None:
-            sk = np.full(len(nn), np.inf)
-            sk[np.asarray(max_sk[0], np.int64)] = max_sk[1]
-        fm, fc = (None, None) if fixed is None else (np.ascontiguousarray(fixed[0], bool),
-                                                     np.ascontiguousarray(fixed[1], float))
-        return _cells_bad_rs(np.ascontiguousarray(P, float), np.asarray(nn, np.int64), np.asarray(vv, np.int64),
-                             np.asarray(own, np.int64), nei, int(nC), no, sk, fm, fc)
+    no = None if max_no is None else np.ascontiguousarray(np.broadcast_to(np.asarray(max_no, float), (len(nei),)))
+    sk = None
+    if max_sk is not None:
+        sk = np.full(len(nn), np.inf)
+        sk[np.asarray(max_sk[0], np.int64)] = max_sk[1]
+    fm, fc = (None, None) if fixed is None else (np.ascontiguousarray(fixed[0], bool),
+                                                 np.ascontiguousarray(fixed[1], float))
+    return _core.cells_bad(np.ascontiguousarray(P, float), np.asarray(nn, np.int64), np.asarray(vv, np.int64),
+                           np.asarray(own, np.int64), nei, int(nC), no, sk, fm, fc)
+
+
+def _cells_bad_py(P, nn, vv, own, nei, nC, max_no=None, max_sk=None, fixed=None):
+    """_cells_bad() in NumPy (the reference of the tests)"""
+    nei = np.asarray(nei, np.int64)
     if len(nei) == len(nn) and (nei < 0).any():
         # per-face neighbours: internal faces first
         intl = nei >= 0
@@ -116,11 +116,6 @@ def _cells_bad(P, nn, vv, own, nei, nC, max_no=None, max_sk=None, fixed=None):
             max_no = np.asarray(max_no)[od[:ni]]
         if max_sk is not None:
             max_sk = (inv[np.asarray(max_sk[0], np.int64)], max_sk[1])
-    return _cells_bad_py(P, nn, vv, own, nei, nC, max_no, max_sk, fixed)
-
-
-def _cells_bad_py(P, nn, vv, own, nei, nC, max_no=None, max_sk=None, fixed=None):
-    """_cells_bad() in NumPy"""
     ff = quality.FlatFaces((nn, vv))
     Cf, Sf = quality.face_geometry(P, ff)
     C, V = quality.cell_geometry(nC, own, nei, Cf, Sf)
@@ -893,14 +888,7 @@ def _add_layers(mesh, spec=None, log=print):
         zero), wall fixed"""
         cw = A_bw @ Dw
         ns = int(s["nSmooth"])
-        if _jacobi_band is not None:
-            return _jacobi_band(bb_ptr, bb_idx, A_bb.data, cw, degB, cbB, projB, ns)
-        DB = np.zeros((len(band), 3))
-        for _ in range(ns):
-            DB = (A_bb @ DB + cw) / degB[:, None]
-            if len(cb):
-                DB[cbB] = np.einsum("nij,nj->ni", projB, DB[cbB])
-        return DB
+        return _core.jacobi_band(bb_ptr, bb_idx, A_bb.data, cw, degB, cbB, projB, ns)
 
     C0, V0 = quality.cell_geometry(nC, own, nei, Cf, Sf)
     # non-orthogonality limit: maxNonOrtho, or for faces of the original mesh their own

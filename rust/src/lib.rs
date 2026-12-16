@@ -1929,6 +1929,9 @@ fn tets_ok(points: PyReadonlyArray2<'_, f64>, polys: Vec<Vec<usize>>, cf: PyRead
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    // the version of the crate (rust/Cargo.toml, equal to cutmesh.__version__): cutmesh
+    // refuses an extension built from another version
+    m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add_function(wrap_pyfunction!(tets_ok, m)?)?;
     m.add_class::<TriMesh>()?;
     m.add_class::<ptcache::PointCache>()?;

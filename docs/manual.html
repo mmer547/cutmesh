@@ -83,7 +83,7 @@ cutmesh --version</code></pre>
 cd cutmesh
 pip install -e .                      # 開発用（Rust 拡張もビルドされる）
 python tools/build_rust.py            # インストールせずにリポジトリ直下から使う場合の Rust 拡張のビルド</code></pre>
-<p>インストールしない場合は、リポジトリの直下から <code>python -m cutmesh</code> で実行するか、<code>PYTHONPATH</code> にリポジトリのディレクトリを通してください。Rust 拡張がなくても Python/NumPy の処理で動きます（攪拌槽の例で約 100 倍遅い）。</p>
+<p>インストールしない場合は、リポジトリの直下から <code>python -m cutmesh</code> で実行するか、<code>PYTHONPATH</code> にリポジトリのディレクトリを通してください。Rust 拡張は必須です（v2.5.0 から。ビルドしていないと、方法を示すエラーで止まります）。</p>
 
 <h2 id="usage">使い方</h2>
 <pre><code>cutmesh meshDict.json [-case DIR] [-noCheck]    # python -m cutmesh でも同じ（cutmesh mesh ... と同じ）
@@ -449,9 +449,8 @@ mpirun -np 4 simpleFoam -parallel           # 初期値は 0/ を processor*/0 �
 
 <h2 id="rust">高速化（Rust 拡張）</h2>
 <p>幾何の問い合わせ（最近点・内外判定・符号付き距離）、八分木の細分化とバランス、節点のスナップ、STL と回転ゾーンのカット、セル統合、組み立て、リーク検査、品質チェック、境界層の平滑化など、メッシュ生成のほぼすべての段階を Rust（BVH + rayon による並列化）で計算します。
-Rust ツールチェーン（cargo）があれば次でビルドされ、<code>cutmesh/_core</code> が置かれます。無ければ Python/NumPy の処理で動きます（結果は同じ）。</p>
-<pre><code>python tools/build_rust.py                          # cargo build --release + パッケージへコピー
-CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Python の処理を強制（比較用）</code></pre>
+wheel には入っています。リポジトリから直接使う場合は、Rust ツールチェーン（cargo）で次のようにビルドすると <code>cutmesh/_core</code> が置かれます。v2.5.0 から Rust 拡張は必須で、ないと（または別の版のソースからビルドした拡張だと）<code>cutmesh</code> のコマンドや <code>cutmesh.mesher</code> などの import がビルドの方法を示すエラーで止まります。それまであった Python/NumPy の代替の処理（環境変数 <code>CUTMESH_NO_RUST</code>）は廃止しました。下の表は v0.6.0 で測った、Rust 拡張の効果です。</p>
+<pre><code>python tools/build_rust.py                          # cargo build --release + パッケージへコピー</code></pre>
 <div class="table-wrap"><table>
   <tr><th>例題</th><th class="num">Python</th><th class="num">Rust 拡張あり</th></tr>
   <tr><td>examples/stirred_tank（<code>meshDict.json</code>、約 10 万セル）</td><td class="num">142 秒</td><td class="num">1.0 秒</td></tr>
@@ -668,7 +667,6 @@ python benchmark/run_bench.py benchmark/suites/synthetic.json [オプション]<
   <tr><td><code>python examples/stirred_tank/make_geometry.py [--stator GAP_MM]</code></td><td>攪拌槽の STL を生成する。<code>--stator</code> で翼の外側に隙間 GAP_MM の固定リングを付ける</td></tr>
   <tr><td><code>python examples/stirred_tank/run.py [meshDict]</code></td><td>例題のメッシュを作って断面図（<code>slice_z.png</code>, <code>slice_y.png</code>）を描く</td></tr>
   <tr><td><code>python tools/make_docs_images.py [--only NAME ...]</code></td><td>このサイトの画像を作り直す</td></tr>
-  <tr><td><code>CUTMESH_NO_RUST=1</code></td><td>環境変数。Rust 拡張があっても Python の処理を使う（比較用）</td></tr>
 </table></div>
 
 <h2 id="limits">既知の制約</h2>
@@ -681,7 +679,6 @@ python benchmark/run_bench.py benchmark/suites/synthetic.json [オプション]<
   <li>厚さ方向に 1 セルの 2D のメッシュ（前後の面を <code>empty</code>）では、<code>fillThinGaps</code>・<code>fillThinWalls</code>・<code>thinCutCells</code> を 0 にし、領域の厚さを <code>baseCellSize</code>、細分化レベルを 0 にする（分割すると厚さ方向にも点が増える）。</li>
   <li>歪度 &gt; 4 の境界面が少数残ることがある（checkMesh では 1 項目の失敗になる可能性がある）。</li>
   <li>メモリは 100 万セルあたり約 1.5〜2 GB 使う。狭い隙間の中に回転ゾーンの界面を置くと、セル数とメモリが急に増える。</li>
-  <li>Rust 拡張がないと（Python/NumPy の処理）大幅に遅い（攪拌槽の例で約 100 倍）。</li>
 </ul>
 </article>
 </main>

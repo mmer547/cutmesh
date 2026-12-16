@@ -133,9 +133,9 @@ class LayersOnly(unittest.TestCase):
         self.assertIsNone(Rl["leak_lines"])
         self.assertEqual(Rl["checks"], Rf["checks"])
 
-    def test_stl_zone_without_rust(self):
-        # an AMI zone given by an STL, with the Python geometry (no Rust extension): the
-        # zone's nearest-point search must be there again for the rims after the layers
+    def test_stl_zone(self):
+        # an AMI zone given by an STL: the zone's nearest-point search must be there again
+        # for the rims after the layers
         from cutmesh.geometry import read_stl, write_stl_ascii
         from test_ami import cylinder_stl
         cylinder_stl(os.path.join(self.d, "tank.stl"), 0.1, 0.2)
@@ -143,7 +143,7 @@ class LayersOnly(unittest.TestCase):
         cylinder_stl(z, 0.05, 0.06, n=24)
         write_stl_ascii(z, [(n, t + [0, 0, 0.02]) for n, t in read_stl(z)])
         p = os.path.join(self.d, "m.json")
-        env = dict(os.environ, PYTHONPATH=ROOT, CUTMESH_NO_RUST="1")
+        env = dict(os.environ, PYTHONPATH=ROOT)
         for case, n, extra in (("a", 2, []), ("b", 3, []), ("a", 3, ["--layers-only"])):
             with open(p, "w") as f:
                 json.dump({"domain": "tank.stl", "baseCellSize": 0.025, "case": case,

@@ -5,7 +5,7 @@ from functools import cached_property
 
 import numpy as np
 
-from .geometry import _core      # Rust extension or None
+from .geometry import _core
 
 
 class FlatFaces:
@@ -37,43 +37,12 @@ def face_geometry(points, ff):
     The triangles are weighted by their area projected on the face normal (signed, as in
     current OpenFOAM): for a non-convex face, triangles folding back over the fan have
     negative weight, so overlapping parts are not counted twice."""
-    if _core is not None:
-        return _core.face_geometry(np.ascontiguousarray(points, float), ff.n, ff.v)
-    p = points[ff.v]
-    est = np.add.reduceat(p, ff.ptr[:-1], axis=0) / ff.n[:, None]
-    e = est[ff.fid]
-    a, b = p, points[ff.v[ff.nxt]]
-    c = a + b + e
-    nvec = np.cross(b - a, e - a)
-    sumN = np.add.reduceat(nvec, ff.ptr[:-1], axis=0)
-    magN = np.linalg.norm(sumN, axis=1)
-    nhat = sumN / np.maximum(magN, 1e-300)[:, None]
-    w = np.einsum("ij,ij->i", nvec, nhat[ff.fid])
-    sumA = np.add.reduceat(w, ff.ptr[:-1])
-    sumAc = np.add.reduceat(w[:, None] * c, ff.ptr[:-1], axis=0)
-    ok = (magN > 1e-300) & (sumA > 1e-300)
-    ctr = np.where(ok[:, None], sumAc / (3 * np.where(ok, sumA, 1.0)[:, None]), est)
-    return ctr, 0.5 * sumN
+    return _core.face_geometry(np.ascontiguousarray(points, float), ff.n, ff.v)
 
 
 def cell_geometry(nC, owner, neighbour, Cf, Sf):
-    if _core is not None:
-        return _core.cell_geometry(int(nC), np.asarray(owner, np.int64), np.asarray(neighbour, np.int64),
-                                   np.ascontiguousarray(Cf, float), np.ascontiguousarray(Sf, float))
-    nI = len(neighbour)
-    cnt = np.bincount(owner, minlength=nC) + np.bincount(neighbour, minlength=nC)
-    est = np.zeros((nC, 3))
-    np.add.at(est, owner, Cf)
-    np.add.at(est, neighbour, Cf[:nI])
-    est /= np.maximum(cnt, 1)[:, None]
-    po = np.einsum("ij,ij->i", Sf, Cf - est[owner])
-    pn = -np.einsum("ij,ij->i", Sf[:nI], Cf[:nI] - est[neighbour])
-    vol = np.bincount(owner, po, nC) + np.bincount(neighbour, pn, nC)
-    cc = np.zeros((nC, 3))
-    np.add.at(cc, owner, po[:, None] * (0.75 * Cf + 0.25 * est[owner]))
-    np.add.at(cc, neighbour, pn[:, None] * (0.75 * Cf[:nI] + 0.25 * est[neighbour]))
-    cc = cc / np.where(np.abs(vol) > 1e-300, vol, 1)[:, None]
-    return cc, vol / 3.0
+    return _core.cell_geometry(int(nC), np.asarray(owner, np.int64), np.asarray(neighbour, np.int64),
+                               np.ascontiguousarray(Cf, float), np.ascontiguousarray(Sf, float))
 
 
 def face_skewness(points, ff, Cf, Sf, C, owner, neighbour, faces=None, limit=None):
@@ -170,7 +139,7 @@ def bad_tet_faces(points, ff, owner, neighbour, Cf, C):
     to the face centre spans a tet of non-positive volume with the owner or the neighbour
     centre (the tet decomposition of particle tracking and sampling).  -> (faces, sides,
     worst): sides 1 owner, 2 neighbour, 3 both; worst the largest volume of the wrong sign"""
-    if hasattr(_core, "bad_tet_faces") and points.dtype == np.float64:
+    if points.dtype == np.float64:
         f, s, w = _core.bad_tet_faces(np.ascontiguousarray(points), ff.ptr, np.ascontiguousarray(ff.v),
                                       np.ascontiguousarray(owner, np.int64),
                                       np.ascontiguousarray(neighbour, np.int64),
@@ -329,7 +298,7 @@ def check(points, faces, owner, neighbour, log=print, geom=None):
     ok_ut = bool(np.all(owner[:nI] < neighbour))
     key = owner[:nI] * (nC + 1) + neighbour
     ok_order = bool(np.all(np.diff(key) >= 0))
-    if hasattr(_core, "quality_metrics") and points.dtype == np.float64:
+    if points.dtype == np.float64:
         # Keep lower-precision inputs on the original path: their edge differences
         # are rounded in the input dtype before the face-pyramid cross products.
         metrics = _core.quality_metrics(

@@ -1,7 +1,7 @@
-"""Rust kernels of the boundary layers (jacobi_band, cells_bad) against the NumPy code
-in layers.py, and add_layers with and without them.
+"""Rust kernels of the boundary layers (jacobi_band, cells_bad) against NumPy (the
+loop below, layers._cells_bad_py).
 
-python -m unittest discover -s tests   (skipped when the extension is not built)
+python -m unittest discover -s tests
 """
 import os
 import sys
@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from cutmesh import layers as L                               # noqa: E402
+from cutmesh.geometry import _core                            # noqa: E402
 from cutmesh.mesher import load_config, generate              # noqa: E402
 from test_thin_gaps import voxel_stl, _write_json             # noqa: E402
 
@@ -37,8 +38,6 @@ def box_mesh():
     return _mesh
 
 
-@unittest.skipUnless(L._jacobi_band is not None and L._cells_bad_rs is not None,
-                     "Rust extension not built (python tools/build_rust.py)")
 class RustLayerKernels(unittest.TestCase):
     def test_jacobi_band(self):
         rng = np.random.default_rng(1)
@@ -56,7 +55,7 @@ class RustLayerKernels(unittest.TestCase):
         for _ in range(40):
             x = (A @ x + c) / deg[:, None]
             x[rows] = np.einsum("nij,nj->ni", M, x[rows])
-        y = L._jacobi_band(A.indptr.astype(np.int64), A.indices.astype(np.int64), A.data, c, deg,
+        y = _core.jacobi_band(A.indptr.astype(np.int64), A.indices.astype(np.int64), A.data, c, deg,
                            rows, M, 40)
         np.testing.assert_allclose(y, x, rtol=1e-13, atol=1e-13 * np.abs(x).max())
 
@@ -71,14 +70,7 @@ class RustLayerKernels(unittest.TestCase):
         return P, nn, vv, own, nei, nC, rng
 
     def _both(self, *args, **kw):
-        rs = L._cells_bad(*args, **kw)
-        keep = L._cells_bad_rs
-        try:
-            L._cells_bad_rs = None
-            py = L._cells_bad(*args, **kw)
-        finally:
-            L._cells_bad_rs = keep
-        return rs, py
+        return L._cells_bad(*args, **kw), L._cells_bad_py(*args, **kw)
 
     def test_cells_bad(self):
         P, nn, vv, own, nei, nC, rng = self._distorted()
@@ -106,21 +98,6 @@ class RustLayerKernels(unittest.TestCase):
                             (np.arange(nF), np.full(nF, 3.0)))
         self.assertEqual(int((rs != ref).sum()), 0)
         self.assertEqual(int((py != ref).sum()), 0)
-
-    def test_add_layers_same_without_kernels(self):
-        R = box_mesh()
-        a = L.add_layers(R, {}, log=lambda s: None)
-        keep = L._jacobi_band, L._cells_bad_rs
-        try:
-            L._jacobi_band = L._cells_bad_rs = None
-            b = L.add_layers(R, {}, log=lambda s: None)
-        finally:
-            L._jacobi_band, L._cells_bad_rs = keep
-        np.testing.assert_allclose(a["points"], b["points"], rtol=0, atol=1e-12)
-        for k in ("owner", "neighbour"):
-            np.testing.assert_array_equal(a[k], b[k])
-        np.testing.assert_array_equal(a["faces"][1], b["faces"][1])
-        np.testing.assert_array_equal(a["layer_thickness"]["T"], b["layer_thickness"]["T"])
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ import contextlib
 import io
 import os
 import re
+import subprocess
 import sys
 import unittest
 
@@ -36,6 +37,20 @@ class Version(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(main(["--version"]), 0)
         self.assertEqual(out.getvalue().strip(), f"cutmesh {cutmesh.__version__}")
+
+    def test_extension(self):
+        # the Rust extension is of this version; without it, or with one of another version,
+        # cutmesh stops with how to build it
+        from cutmesh import geometry
+        self.assertEqual(geometry._core.__version__, cutmesh.__version__)
+        for fake, want in (("None", "not there"), ("types.SimpleNamespace(__version__='0.0.1')", "another version"),
+                           ("types.SimpleNamespace()", "no version")):
+            code = ("import sys, types; sys.modules['cutmesh._core'] = %s\n"
+                    "try:\n    import cutmesh.geometry\nexcept ImportError as e:\n    print(e)" % fake)
+            r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn(want, r.stdout)
+            self.assertIn("tools/build_rust.py", r.stdout)
 
 
 if __name__ == "__main__":

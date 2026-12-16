@@ -20,8 +20,6 @@ the cell goes back to the level-set cut.
 """
 import numpy as np
 
-from .geometry import closest_point_triangles
-
 
 class PlaneClip:
     def __init__(self, dom, pts, phi, hmin, feat, ccv=None, feature_angle=30.0):
@@ -50,8 +48,7 @@ class PlaneClip:
         """Do planes, groups, the convexity tests, clip_face and ls_compatible in Rust
         (featclip.rs, the same results).  The points and the level set are read now:
         call once they are final, before any face is clipped."""
-        if (core is None or not hasattr(core, "PlaneClipRs") or getattr(self.dom, "_rs", None) is None
-                or self.face_cache):
+        if self.face_cache:
             return
         self._rs = core.PlaneClipRs(self.dom._rs, np.ascontiguousarray(self.n, float),
                                     np.ascontiguousarray(self.d, float), float(self.eps), float(self.hmin),
@@ -64,16 +61,8 @@ class PlaneClip:
         """triangles within distance r of the point c (sorted ids)"""
         dom = self.dom
         rr = r * (1 + 1e-9) + self.eps
-        if dom._rs is not None and hasattr(dom._rs, "near"):     # an older build has no near()
-            _, t = dom._rs.near(np.ascontiguousarray(c, float).reshape(1, 3), np.array([rr]))
-            return t
-        sub = dom._kd.query_ball_point(c, r + dom._rmax)
-        if not sub:
-            return np.zeros(0, np.int64)
-        t = np.unique(dom._sub_parent[np.asarray(sub, np.int64)])
-        T = dom.tris[t]
-        cp = closest_point_triangles(np.repeat(c[None], len(t), 0), T[:, 0], T[:, 1], T[:, 2])
-        return t[np.linalg.norm(cp - c, axis=1) <= rr]
+        _, t = dom._rs.near(np.ascontiguousarray(c, float).reshape(1, 3), np.array([rr]))
+        return t
 
     def planes(self, tris):
         """one triangle per plane (the lowest id), in id order"""
@@ -149,11 +138,8 @@ class PlaneClip:
         C = np.array([P.mean(0) for P in Ps])
         rs = np.asarray(rs, float)
         dom = self.dom
-        if dom._rs is not None and hasattr(dom._rs, "near"):
-            ptr, ids = dom._rs.near(np.ascontiguousarray(C), rs * (1 + 1e-9) + self.eps)
-            tri_of = [ids[ptr[i]:ptr[i + 1]] for i in range(n)]
-        else:
-            tri_of = [self.tris_near(C[i], rs[i]) for i in range(n)]
+        ptr, ids = dom._rs.near(np.ascontiguousarray(C), rs * (1 + 1e-9) + self.eps)
+        tri_of = [ids[ptr[i]:ptr[i + 1]] for i in range(n)]
         g = np.linspace(0, 1, 4)
         unit = np.stack(np.meshgrid(g, g, g, indexing="ij"), -1).reshape(-1, 3)
         todo, Xs, pls = [], [], []

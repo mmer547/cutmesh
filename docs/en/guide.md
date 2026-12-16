@@ -280,19 +280,22 @@ normal and the vector from cell centroid to face center. The face is originally 
 checkMesh non-orthogonality check. Once layers make it internal, the angle becomes approximately its non-orthogonality.
 The layer stops where it exceeds `maxNonOrtho`.
 
-## Rust acceleration (optional)
+## Rust acceleration
 
 The Rust extension in `rust/` covers nearly every meshing stage. It uses a BVH for geometry queries (nearest points,
 inside/outside tests, signed distances) and Rayon for parallelism. It also handles octree refinement and balancing,
 vertex snapping, STL and rotating-zone cuts, merging, assembly, leak and quality checks, and boundary-layer smoothing.
-With the Rust toolchain (cargo) installed, the build installs `cutmesh/_core.pyd` (`.so` on Linux and macOS).
-The Python/NumPy fallback produces the same results.
+The wheels include it. To run from a checkout, build it with the Rust toolchain (cargo) as below; the build installs
+`cutmesh/_core.pyd` (`.so` on Linux and macOS). Since v2.5.0 the extension is required: without it (or with one built
+from the source of another version) the `cutmesh` commands (and an import of `cutmesh.mesher` and the like) stop with
+an error that says how to build it. The Python/NumPy fallback (and the environment variable `CUTMESH_NO_RUST`) is gone.
 
 ```bash
 python tools/build_rust.py            # Run cargo build --release and copy into the package
-CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Force the Python path for comparison
-python -m unittest discover -s tests  # Check that Rust and Python agree
+python -m unittest discover -s tests  # Run the tests
 ```
+
+What the extension gave, measured with v0.6.0 (the Python path was removed in v2.5.0):
 
 | Example | Python | With Rust extension |
 |---|---|---|
@@ -569,6 +572,5 @@ orientation is inconsistent.
 - Hanging vertices at wall level transitions are projected to avoid wall irregularities. A projection that invalidates
   the octree cell is undone, leaving a depression up to about 0.3 times the smallest cell size at that location.
 - Small cells without a valid merge neighbor remain, reducing the minimum cell volume.
-- The Python/NumPy fallback is substantially slower than the Rust extension (about 100× in the stirred tank example).
 - Memory use is about 1.5–2 GB per million cells. An interface in a narrow gap can sharply increase cell count and memory.
   `meshDict_stator.json` has about 2 million cells and uses about 3.5 GB.

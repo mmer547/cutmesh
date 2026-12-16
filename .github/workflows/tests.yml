@@ -43,7 +43,7 @@ jobs:
         run: python tools/build_rust.py
 
       - name: Check that the extension loads
-        run: python -c "import cutmesh.geometry as g; assert g.rust_available(), 'Rust extension not loaded'"
+        run: python -c "import cutmesh.geometry as g; print('cutmesh._core', g._core.__version__)"
 
       - name: Tests
         run: python -m unittest discover -s tests

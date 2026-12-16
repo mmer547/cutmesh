@@ -1,12 +1,10 @@
-"""Rust extension (cutmesh._core) against the Python geometry code.
+"""Rust extension (cutmesh._core) against NumPy references written here (brute force).
 
-python -m unittest discover -s tests   (skipped when the extension is not built)
+python -m unittest discover -s tests   (build the extension first: python tools/build_rust.py)
 """
 import os
 import sys
 import unittest
-from types import SimpleNamespace
-from unittest import mock
 
 import numpy as np
 
@@ -17,8 +15,99 @@ from cutmesh import geometry as G     # noqa: E402
 STL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples", "stirred_tank", "tank.stl")
 
 
-@unittest.skipUnless(G.rust_available(), "Rust extension not built (python tools/build_rust.py)")
-class RustMatchesPython(unittest.TestCase):
+def brute_closest(p, tris):
+    """the distance from each point to the nearest triangle, over all triangles"""
+    n, m = len(p), len(tris)
+    P = np.repeat(p, m, 0)
+    T = np.tile(tris, (n, 1, 1))
+    cp = G.closest_point_triangles(P, T[:, 0], T[:, 1], T[:, 2])
+    return np.linalg.norm(cp - P, axis=1).reshape(n, m).min(1)
+
+
+def winding_number(p, tris):
+    """the generalised winding number of the closed surface about each point (solid
+    angles, Van Oosterom and Strackee): 1 inside, 0 outside"""
+    w = np.zeros(len(p))
+    for t in tris:
+        a, b, c = t[0] - p, t[1] - p, t[2] - p
+        la, lb, lc = (np.linalg.norm(x, axis=1) for x in (a, b, c))
+        det = np.einsum("ij,ij->i", a, np.cross(b, c))
+        den = (la * lb * lc + np.einsum("ij,ij->i", a, b) * lc + np.einsum("ij,ij->i", b, c) * la
+               + np.einsum("ij,ij->i", c, a) * lb)
+        w += 2.0 * np.arctan2(det, den)
+    return w / (4.0 * np.pi)
+
+
+def brute_segments(p, seg):
+    """(closest point, distance) of the segment set to each point, over all segments"""
+    a, d = seg[:, 0], seg[:, 1] - seg[:, 0]
+    t = np.clip(np.einsum("pkj,kj->pk", p[:, None] - a[None], d) / np.einsum("kj,kj->k", d, d), 0, 1)
+    cp = a[None] + t[:, :, None] * d[None]
+    dist = np.linalg.norm(cp - p[:, None], axis=2)
+    k = dist.argmin(1)
+    r = np.arange(len(p))
+    return cp[r, k], dist[r, k]
+
+
+def gap_widths_ref(dom, p, ti, lw, h0, nacross, eps):
+    """mesher._gap_widths from inside() and segment_hits(): the line along the normal into
+    the fluid (the side of the probe behind the triangle, at least a few inside_shift
+    off the wall) to the first wall within nacross cells of level lw"""
+    wmax = nacross * h0 / 2.0 ** lw
+    T = dom.tris[ti]
+    nrm = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    nrm /= np.maximum(np.linalg.norm(nrm, axis=1), 1e-300)[:, None]
+    e = max(eps, 4.0 * dom.inside_shift)
+    back = dom.inside(p - e * nrm)
+    if e != eps:
+        ambiguous = back == dom.inside(p + e * nrm)
+        if ambiguous.any():
+            back[ambiguous] = dom.inside(p[ambiguous] - eps * nrm[ambiguous])
+    into = np.where(back[:, None], -nrm, nrm)
+    seg, t, _ = dom.segment_hits(p + eps * into, p + wmax[:, None] * into)
+    w = np.full(len(p), np.inf)
+    if len(seg):
+        first = np.ones(len(seg), bool)
+        first[1:] = seg[1:] != seg[:-1]
+        w[seg[first]] = eps + t[first] * (wmax[seg[first]] - eps)
+    return w
+
+
+def face_geometry_ref(points, faces):
+    """face centres and area vectors: a fan of triangles around the vertex average,
+    weighted by their area projected on the face normal (signed, as in OpenFOAM)"""
+    C, S = [], []
+    for f in faces:
+        q = points[f]
+        e = q.mean(0)
+        b = np.roll(q, -1, 0)
+        nv = np.cross(b - q, e - q)
+        sumN = nv.sum(0)
+        nhat = sumN / max(np.linalg.norm(sumN), 1e-300)
+        w = nv @ nhat
+        C.append((w[:, None] * (q + b + e)).sum(0) / (3 * w.sum()) if w.sum() > 1e-300 else e)
+        S.append(0.5 * sumN)
+    return np.array(C), np.array(S)
+
+
+def cell_geometry_ref(nC, owner, neighbour, Cf, Sf):
+    """cell centres and volumes: pyramids from the face-centre average to the faces"""
+    nI = len(neighbour)
+    cnt = np.bincount(owner, minlength=nC) + np.bincount(neighbour, minlength=nC)
+    est = np.zeros((nC, 3))
+    np.add.at(est, owner, Cf)
+    np.add.at(est, neighbour, Cf[:nI])
+    est /= np.maximum(cnt, 1)[:, None]
+    po = np.einsum("ij,ij->i", Sf, Cf - est[owner])
+    pn = -np.einsum("ij,ij->i", Sf[:nI], Cf[:nI] - est[neighbour])
+    vol = np.bincount(owner, po, nC) + np.bincount(neighbour, pn, nC)
+    cc = np.zeros((nC, 3))
+    np.add.at(cc, owner, po[:, None] * (0.75 * Cf + 0.25 * est[owner]))
+    np.add.at(cc, neighbour, pn[:, None] * (0.75 * Cf[:nI] + 0.25 * est[neighbour]))
+    return cc / vol[:, None], vol / 3.0
+
+
+class RustMatchesReference(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dom = G.Surface(G.read_stl(STL))
@@ -30,27 +119,26 @@ class RustMatchesPython(unittest.TestCase):
         w = rng.dirichlet([1, 1, 1], 20000)
         Q = np.einsum("nk,nkj->nj", w, t) + rng.normal(0, 1e-3, (20000, 3))
         cls.X = np.concatenate([P, Q])
-
-    def python_surface(self):
-        d = G.Surface.__new__(G.Surface)
-        d.__dict__.update(self.dom.__dict__)
-        d._rs = None
-        d._nb = None
-        return d
+        # a subset for the brute-force references (both kinds of points)
+        cls.Y = np.concatenate([P[::40], Q[::40]])
+        cls.dY = brute_closest(cls.Y, cls.dom.tris)
 
     def test_closest(self):
-        _, d1, _ = self.python_surface().closest(self.X)
-        cp2, d2, t2 = self.dom.closest(self.X)
-        np.testing.assert_allclose(d2, d1, rtol=0, atol=1e-12)
-        np.testing.assert_allclose(np.linalg.norm(cp2 - self.X, axis=1), d2, atol=1e-12)
-        self.assertTrue(((t2 >= 0) & (t2 < len(self.dom.tris))).all())
+        cp, d, t = self.dom.closest(self.X)
+        np.testing.assert_allclose(np.linalg.norm(cp - self.X, axis=1), d, atol=1e-12)
+        self.assertTrue(((t >= 0) & (t < len(self.dom.tris))).all())
+        _, dY, _ = self.dom.closest(self.Y)
+        np.testing.assert_allclose(dY, self.dY, rtol=0, atol=1e-12)
 
-    def test_inside_identical(self):
-        s1 = self.python_surface().inside(self.X)
-        s2 = self.dom.inside(self.X)
-        self.assertEqual(int((s1 != s2).sum()), 0)
+    def test_inside(self):
+        # the ray parity against the winding number, away from the surface (the parity's
+        # rays are shifted by inside_shift)
+        far = self.dY > 1e-5
+        w = winding_number(self.Y[far], self.dom.tris)
+        self.assertTrue((np.minimum(np.abs(w), np.abs(np.abs(w) - 1)) < 1e-6).all())
+        np.testing.assert_array_equal(self.dom.inside(self.Y[far]), np.abs(w) > 0.5)
+        self.assertGreater(int((np.abs(w) > 0.5).sum()), 100)
 
-    @unittest.skipUnless(hasattr(getattr(G._core, "TriMesh", None), "inside_bvh"), "Rust extension not built")
     def test_inside_grid_matches_bvh(self):
         # the (y, z) grid of BVH leaves tests the leaves the traversal tests: the same
         # parity, also for probes on the triangles' vertices, edges and box borders
@@ -79,7 +167,6 @@ class RustMatchesPython(unittest.TestCase):
         np.testing.assert_array_equal(m.inside(q), m.inside_bvh(q))
         self.assertTrue(m.inside(np.array([[0.5, 0.5, 0.5], [3000.5, 0.5, 0.5]])).all())
 
-    @unittest.skipUnless(hasattr(G._core, "unique_points"), "Rust extension not built")
     def test_unique_points(self):
         # the KD-tree points of the refinement sources: the distinct rows (any order)
         from scipy.spatial import cKDTree
@@ -96,7 +183,6 @@ class RustMatchesPython(unittest.TestCase):
         np.testing.assert_array_equal(k.query(q, distance_upper_bound=0.01)[0],
                                       cKDTree(b).query(q, distance_upper_bound=0.01)[0])
 
-    @unittest.skipUnless(hasattr(getattr(G._core, "TriMesh", None), "samples_by_triangle"), "Rust extension not built")
     def test_samples_by_triangle(self):
         # samples(ordered=False): the points and triangle ids of samples(), as a multiset
         for spacing, regions in ((0.004, None), (0.0015, [0]), (0.01, [1])):
@@ -108,9 +194,11 @@ class RustMatchesPython(unittest.TestCase):
             np.testing.assert_array_equal(ka[np.lexsort(ka.T[::-1])], kb[np.lexsort(kb.T[::-1])])
 
     def test_sdf(self):
-        np.testing.assert_allclose(self.dom.sdf(self.X), self.python_surface().sdf(self.X), atol=1e-12)
+        sign = np.where(self.dom.inside(self.Y), -1.0, 1.0)
+        np.testing.assert_allclose(self.dom.sdf(self.Y), sign * self.dY, rtol=0, atol=1e-12)
+        _, d, _ = self.dom.closest(self.X)
+        np.testing.assert_array_equal(self.dom.sdf(self.X), np.where(self.dom.inside(self.X), -d, d))
 
-    @unittest.skipUnless(hasattr(getattr(G._core, "TriMesh", None), "centroid_search"), "Rust centroid index not built")
     def test_sdf_cached(self):
         # the cache gives the distances computed before for the same points (bit for bit)
         ref = self.dom.sdf(self.X)
@@ -136,17 +224,16 @@ class RustMatchesPython(unittest.TestCase):
         np.testing.assert_array_equal(d.approx_below(pts, thr), before)
         self.assertIsNotNone(d._centroid_search)
 
-    @unittest.skipUnless(hasattr(getattr(G._core, "TriMesh", None), "centroid_search"), "Rust centroid index not built")
     def test_centroid_thresholds(self):
-        ref = self.python_surface()
+        # the Rust centroid index against the KD-tree of the same centroids (approx_distance)
         pts = self.X[::11]
-        dist = ref.approx_distance(pts)
-        self.assertEqual(self.dom._rmax, ref._rmax)
+        dist = self.dom.approx_distance(pts)
+        pieces, _ = G.subdivide_triangles(self.dom.tris, self.dom._kd_spacing)
+        self.assertEqual(self.dom._rmax, np.linalg.norm(pieces - pieces.mean(1)[:, None], axis=2).max())
         for threshold in (0.0, 0.001, np.inf, np.nextafter(dist, 0), dist, np.nextafter(dist, np.inf)):
             np.testing.assert_array_equal(self.dom.approx_below(pts, threshold), dist < threshold)
         self.assertEqual(self.dom.approx_below(pts[:0], 0.01).shape, (0,))
 
-    @unittest.skipUnless(hasattr(getattr(G._core, "TriMesh", None), "centroid_search"), "Rust centroid index not built")
     def test_rebuild_centroid_index(self):
         # A single triangle with tied longest edges, at nonzero world coordinates.
         t = np.array([[[5., 6., 7.], [6., 7., 7.], [6., 6., 8.]]])
@@ -161,46 +248,37 @@ class RustMatchesPython(unittest.TestCase):
             # Requesting distances after a rebuild must use this spacing as well.
             np.testing.assert_array_equal(s.approx_distance(centres), 0.0)
 
-    @unittest.skipUnless(hasattr(getattr(G._core, "TriMesh", None), "samples"), "Rust sampling not built")
     def test_ordered_surface_samples(self):
-        ref = self.python_surface()
+        # the Rust sampling against the NumPy one (_sample_triangles): the same points in
+        # the same order
         for spacing, regions in ((0.01, None), (0.007, [1, 3]), (1.0, [0]), (0.01, [])):
             with self.subTest(spacing=spacing, regions=regions):
                 pts, ti = self.dom.samples(spacing, regions)
-                want, parents = ref.samples(spacing, regions)
+                sel = (np.arange(len(self.dom.tris)) if regions is None
+                       else np.nonzero(np.isin(self.dom.region, regions))[0])
+                want, parents = G._sample_triangles(self.dom.tris[sel], spacing)
                 np.testing.assert_array_equal(pts.view(np.uint64), want.view(np.uint64))
-                np.testing.assert_array_equal(ti, parents)
+                np.testing.assert_array_equal(ti, sel[parents])
 
-    @unittest.skipUnless(hasattr(getattr(G._core, "TriMesh", None), "gap_widths"), "Rust gap widths not built")
     def test_batched_gap_widths(self):
         from cutmesh.mesher import _gap_widths
-        rs = self.dom._rs
-        previous = SimpleNamespace(inside=rs.inside, segment_hits=rs.segment_hits)
-        ref = self.python_surface()
         p = self.dom.tris.mean(1)
         ti = np.arange(len(p))
         limits_level = ti % 3
         for eps in (0.0001, 0.1 * self.dom.inside_shift):
             got = _gap_widths(self.dom, p, ti, limits_level, 0.2, 2.0, eps)
-            with mock.patch.object(self.dom, "_rs", previous):
-                separate = _gap_widths(self.dom, p, ti, limits_level, 0.2, 2.0, eps)
-            np.testing.assert_array_equal(got, separate)
-            py = _gap_widths(ref, p, ti, limits_level, 0.2, 2.0, eps)
-            np.testing.assert_allclose(got, py, rtol=0, atol=1e-12)
+            ref = gap_widths_ref(self.dom, p, ti, limits_level, 0.2, 2.0, eps)
+            np.testing.assert_allclose(got, ref, rtol=0, atol=1e-12)
             self.assertTrue(np.isinf(got).any() and np.isfinite(got).any())
 
     def test_feature_segments(self):
         seg = self.dom.feature_edges(30.0)
-        fr = G.FeatureSet(seg, L=self.dom.L)
-        fp = G.FeatureSet(seg, L=self.dom.L)
-        fp._rs = None
-        c1, d1 = fp.closest(self.X)
-        c2, d2 = fr.closest(self.X)
-        np.testing.assert_allclose(d2, d1, atol=1e-12)
-        np.testing.assert_allclose(c2, c1, atol=1e-9)
+        c, d = G.FeatureSet(seg, L=self.dom.L).closest(self.X)
+        c1, d1 = brute_segments(self.X[::20], G.FeatureSet(seg, L=self.dom.L).seg)
+        np.testing.assert_allclose(d[::20], d1, atol=1e-12)
+        np.testing.assert_allclose(c[::20], c1, atol=1e-9)
 
 
-@unittest.skipUnless(G.rust_available(), "Rust extension not built (python tools/build_rust.py)")
 class RustCutKernel(unittest.TestCase):
     def test_cut_batch_matches_cutcontext(self):
         from cutmesh.cutcell import CutContext, split_components
@@ -239,7 +317,6 @@ class RustCutKernel(unittest.TestCase):
             self.assertEqual(nid, ctx.next_id)
 
 
-@unittest.skipUnless(G.rust_available(), "Rust extension not built (python tools/build_rust.py)")
 class RustChordHook(unittest.TestCase):
     def test_pierce_matches_python(self):
         from cutmesh import mesher
@@ -264,7 +341,6 @@ class RustChordHook(unittest.TestCase):
         self.assertIsNone(mesher.make_chord_hook(fp)(Ctx, poly, 4, 5))
 
 
-@unittest.skipUnless(G.rust_available(), "Rust extension not built (python tools/build_rust.py)")
 class RustFaceCellGeometry(unittest.TestCase):
     def setUp(self):
         from cutmesh import quality
@@ -274,17 +350,9 @@ class RustFaceCellGeometry(unittest.TestCase):
         # random (also non-convex, non-planar) polygons of 3..9 vertices
         self.faces = [list(rng.choice(400, rng.integers(3, 10), replace=False)) for _ in range(500)]
 
-    def python(self, fn, *a):
-        saved = self.q._core
-        self.q._core = None
-        try:
-            return fn(*a)
-        finally:
-            self.q._core = saved
-
     def test_face_geometry(self):
         ff = self.q.FlatFaces(self.faces)
-        c1, s1 = self.python(self.q.face_geometry, self.P, ff)
+        c1, s1 = face_geometry_ref(self.P, self.faces)
         c2, s2 = self.q.face_geometry(self.P, ff)
         np.testing.assert_allclose(c2, c1, atol=1e-12)
         np.testing.assert_allclose(s2, s1, atol=1e-12)
@@ -299,7 +367,7 @@ class RustFaceCellGeometry(unittest.TestCase):
         own = np.array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1]); nei = np.array([1])
         ff = self.q.FlatFaces(faces)
         Cf, Sf = self.q.face_geometry(P, ff)
-        c1, v1 = self.python(self.q.cell_geometry, 2, own, nei, Cf, Sf)
+        c1, v1 = cell_geometry_ref(2, own, nei, Cf, Sf)
         c2, v2 = self.q.cell_geometry(2, own, nei, Cf, Sf)
         np.testing.assert_allclose(v2, [0.5, 0.5], atol=1e-12)
         np.testing.assert_allclose(c2, [[0.25, 0.5, 0.5], [0.75, 0.5, 0.5]], atol=1e-12)
@@ -312,7 +380,7 @@ class RustFaceCellGeometry(unittest.TestCase):
         cf, sf, V, cc = G._core.poly_cell(P, cube)
         self.assertAlmostEqual(V, 1.0, places=12)
         np.testing.assert_allclose(cc, [0.5, 0.5, 0.5], atol=1e-12)
-        c1, s1 = self.python(self.q.face_geometry, P, self.q.FlatFaces(cube))
+        c1, s1 = face_geometry_ref(P, cube)
         np.testing.assert_allclose(cf, c1, atol=1e-12)
         np.testing.assert_allclose(sf, s1, atol=1e-12)
 

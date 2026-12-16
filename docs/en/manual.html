@@ -83,7 +83,7 @@ cutmesh --version</code></pre>
 cd cutmesh
 pip install -e .                      # Development install (builds the Rust extension too)
 python tools/build_rust.py            # Rust build for running from the source tree without installing</code></pre>
-<p>To run from the source tree, use <code>python -m cutmesh</code> from the repository root or add the repository directory to <code>PYTHONPATH</code>. Without the Rust extension, cutmesh falls back to Python/NumPy code (about 100× slower on the stirred tank example).</p>
+<p>To run from the source tree, use <code>python -m cutmesh</code> from the repository root or add the repository directory to <code>PYTHONPATH</code>. The Rust extension is required (since v2.5.0; without it cutmesh stops with an error that says how to build it).</p>
 
 <h2 id="usage">Usage</h2>
 <pre><code>cutmesh meshDict.json [-case DIR] [-noCheck]    # python -m cutmesh also works (the same as cutmesh mesh ...)
@@ -450,9 +450,8 @@ For fewer faces between parts, leave <code>decompose</code> out and decompose wi
 
 <h2 id="rust">Rust acceleration</h2>
 <p>The Rust extension covers nearly every meshing stage: geometry queries (nearest points, inside/outside tests, and signed distances), octree refinement and balancing, vertex snapping, STL and rotating-zone cuts, merging, assembly, leak and quality checks, and boundary-layer smoothing. It uses BVH acceleration and Rayon for parallelism.
-With the Rust toolchain (cargo) installed, the build below installs <code>cutmesh/_core</code>. The Python/NumPy fallback produces the same result.</p>
-<pre><code>python tools/build_rust.py                          # Run cargo build --release and copy into the package
-CUTMESH_NO_RUST=1 python -m cutmesh meshDict.json   # Force the Python path for comparison</code></pre>
+The wheels include it. To run from a checkout, build it with the Rust toolchain (cargo) as below; the build installs <code>cutmesh/_core</code>. Since v2.5.0 the extension is required: without it (or with one built from the source of another version) the <code>cutmesh</code> commands (and an import of <code>cutmesh.mesher</code> and the like) stop with an error that says how to build it. The Python/NumPy fallback (and the environment variable <code>CUTMESH_NO_RUST</code>) is gone. The table shows what the extension gave, measured with v0.6.0.</p>
+<pre><code>python tools/build_rust.py                          # Run cargo build --release and copy into the package</code></pre>
 <div class="table-wrap"><table>
   <tr><th>Example</th><th class="num">Python</th><th class="num">With Rust extension</th></tr>
   <tr><td>examples/stirred_tank (<code>meshDict.json</code>, about 100,000 cells)</td><td class="num">142 s</td><td class="num">1.0 s</td></tr>
@@ -669,7 +668,6 @@ python benchmark/run_bench.py benchmark/suites/synthetic.json [OPTIONS]</code></
   <tr><td><code>python examples/stirred_tank/make_geometry.py [--stator GAP_MM]</code></td><td>Generate the stirred tank STL. <code>--stator</code> adds a stationary ring with a gap of GAP_MM outside the blades.</td></tr>
   <tr><td><code>python examples/stirred_tank/run.py [meshDict]</code></td><td>Generate the example mesh and plot <code>slice_z.png</code> and <code>slice_y.png</code>.</td></tr>
   <tr><td><code>python tools/make_docs_images.py [--only NAME ...]</code></td><td>Regenerate the documentation images.</td></tr>
-  <tr><td><code>CUTMESH_NO_RUST=1</code></td><td>Environment variable that forces the Python implementation for comparison.</td></tr>
 </table></div>
 
 <h2 id="limits">Known limitations</h2>
@@ -682,7 +680,6 @@ python benchmark/run_bench.py benchmark/suites/synthetic.json [OPTIONS]</code></
   <li>For a 2D mesh one cell thick (front and back patches <code>empty</code>), set <code>fillThinGaps</code>, <code>fillThinWalls</code> and <code>thinCutCells</code> to 0, make the domain <code>baseCellSize</code> thick and use refinement level 0 (splitting adds points through the thickness).</li>
   <li>A few boundary faces can have skewness &gt; 4, which can cause a checkMesh quality check to fail.</li>
   <li>Memory use is about 1.5–2 GB per million cells. Placing a rotating-zone interface in a narrow gap can sharply increase both cell count and memory use.</li>
-  <li>The Python/NumPy fallback is substantially slower than the Rust extension, by about 100× in the stirred tank example.</li>
 </ul>
 </article>
 </main>

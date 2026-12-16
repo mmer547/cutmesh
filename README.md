@@ -22,7 +22,7 @@ https://mmer547.github.io/cutmesh/ ）にあります。
   スライディングメッシュ（AMI）用に、界面を 2 つのパッチに分けて `dynamicMeshDict` を書くこともできる
 - **円筒ベースメッシュ（任意）**: 回転機械向けに、八分木の根を軸まわりの同心ブロックにできる
 - **依存が少ない**: Python 3.9+, numpy, scipy（断面図に matplotlib）。メッシュ生成に OpenFOAM は不要。
-  Rust 拡張でメッシュ生成のほぼ全段階を並列化できる（任意、攪拌槽の例で約 100 倍速い）
+  メッシュ生成のほぼ全段階を Rust 拡張で並列化している（wheel に入っている）
 
 > メッシュ品質は `checkMesh` と同じ式の自前チェック（`cutmesh/quality.py`）で確認しています。OpenFOAM 本体
 > （v2512）の `checkMesh` は公開の例にだけ CI でかけているので、自分の形状では使用前に手元で `checkMesh` を実行してください。
@@ -42,11 +42,11 @@ cutmesh --version
 
 ```bash
 pip install -e .                      # 開発用（Rust 拡張もビルドされる）
-python tools/build_rust.py            # インストールせずに、リポジトリ直下から使う場合の Rust 拡張のビルド（[詳細ガイド](docs/guide.md#高速化rust-拡張任意)の「高速化」）
+python tools/build_rust.py            # インストールせずに、リポジトリ直下から使う場合の Rust 拡張のビルド（[詳細ガイド](docs/guide.md#高速化rust-拡張)の「高速化」）
 ```
 
 インストールしない場合はリポジトリ直下から `python -m cutmesh` で実行するか、`PYTHONPATH` にリポジトリのディレクトリを通してください。
-Rust 拡張がなくても Python/NumPy の処理で動きます（大幅に遅い）。
+Rust 拡張は必須です（v2.5.0 から。ビルドしていないと、方法を示すエラーで止まります）。
 
 ## 使い方
 

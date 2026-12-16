@@ -20,8 +20,7 @@ The documentation site includes a manual and mesh images from the examples. [Eng
   For a sliding mesh (AMI), cutmesh can split the interface into two patches and write `dynamicMeshDict`.
 - **Optional cylindrical base mesh.** Use concentric blocks around the rotation axis as the roots of the octree for rotating machines.
 - **Few dependencies.** Requires Python 3.9+, NumPy, and SciPy, plus Matplotlib for cross-section plots.
-  Mesh generation works without OpenFOAM. The optional Rust extension parallelizes nearly every meshing stage
-  and makes the stirred tank example about 100× faster.
+  Mesh generation works without OpenFOAM. A Rust extension (in the wheels) parallelizes nearly every meshing stage.
 
 > The built-in mesh quality checks (`cutmesh/quality.py`) use the same formulas as `checkMesh`. CI runs OpenFOAM's own
 > `checkMesh` (v2512) on the public examples only, so run `checkMesh` locally on meshes of your own geometry.
@@ -41,11 +40,11 @@ cutmesh --version
 
 ```bash
 pip install -e .                      # Development install (builds the Rust extension too)
-python tools/build_rust.py            # Rust build for running from the source tree without installing (see [Rust acceleration](docs/en/guide.md#rust-acceleration-optional) in the detailed guide)
+python tools/build_rust.py            # Rust build for running from the source tree without installing (see [Rust acceleration](docs/en/guide.md#rust-acceleration) in the detailed guide)
 ```
 
-To run from the source tree, use `python -m cutmesh` from the repository root or add it to `PYTHONPATH`. Without the Rust
-extension, cutmesh falls back to slower Python/NumPy code.
+To run from the source tree, use `python -m cutmesh` from the repository root or add it to `PYTHONPATH`. The Rust
+extension is required (since v2.5.0; without it cutmesh stops with an error that says how to build it).
 
 ## Usage
 

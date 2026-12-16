@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from .geometry import (Surface, Cylinder, Box, SurfaceZone, FeatureSet, read_surface,
-                       sample_segments, cylinder_features, paused_gc, _core, LevelSet, unique, STLError,
+                       cylinder_features, paused_gc, _core, LevelSet, unique, STLError,
                        subdivide_triangles, Sphere, Cone, Polyline, RegionMode)
 from .octree import Octree
 from .cylbase import CylindricalBase
@@ -639,7 +639,7 @@ def make_feature_hook(feat, h_of_cell, min_bend=0.03, reach=0.75):
         h = h_of_cell[state["cell"]]
         if state.get("forbid"):
             return [loop]
-        if _core is not None and hasattr(_core, "feature_hook") and getattr(feat, "_rs", None) is not None:
+        if getattr(feat, "_rs", None) is not None:
             # the same hook in Rust (fhook.rs): the same polygons and new points
             polys, newp, newf, did, fan = _core.feature_hook(
                 feat._rs, np.ascontiguousarray(feat.corners, float).reshape(-1, 3), [int(v) for v in loop],
@@ -695,16 +695,15 @@ def _leaf_bad(P, leaves, fptr, fverts, cptr, csize, flat_at=None, flat_angle=2.0
     """octree leaves (with moved vertices) where some face does not clearly see the
     cell centre - non-convex or inverted.  flat_at: vertices (mask) that must also keep
     a face corner (not pushed straight, at flat_angle degrees or less)"""
-    if _core is not None and hasattr(_core, "leaf_bad"):
-        return _core.leaf_bad(np.ascontiguousarray(P, float), np.asarray(leaves, np.int64),
-                              np.asarray(fptr, np.int64), np.asarray(fverts, np.int64),
-                              np.asarray(cptr, np.int64), np.ascontiguousarray(csize, float),
-                              None if flat_at is None else np.ascontiguousarray(flat_at, bool),
-                              float(np.sin(np.radians(flat_angle))))
-    return _leaf_bad_py(P, leaves, fptr, fverts, cptr, csize, flat_at, flat_angle)
+    return _core.leaf_bad(np.ascontiguousarray(P, float), np.asarray(leaves, np.int64),
+                          np.asarray(fptr, np.int64), np.asarray(fverts, np.int64),
+                          np.asarray(cptr, np.int64), np.ascontiguousarray(csize, float),
+                          None if flat_at is None else np.ascontiguousarray(flat_at, bool),
+                          float(np.sin(np.radians(flat_angle))))
 
 
 def _leaf_bad_py(P, leaves, fptr, fverts, cptr, csize, flat_at=None, flat_angle=2.0):
+    """_leaf_bad in NumPy (the reference of the tests)"""
     occs = np.concatenate([np.arange(cptr[c], cptr[c + 1]) for c in leaves.tolist()])
     lens = cptr[leaves + 1] - cptr[leaves]
     owner_ = np.repeat(np.arange(len(leaves)), lens)
@@ -757,7 +756,7 @@ def _wall_skewness(P, faces, cf, sf, cc, limit=None):
 
 def _tets_ok(P, faces, cf, cc, vmin, use_rs=True):
     """every (face centre, edge, cell centre) tet has a volume above vmin"""
-    if use_rs and _core is not None and hasattr(_core, "tets_ok") and len(faces):
+    if use_rs and len(faces):
         return _core.tets_ok(P, [p for _, p in faces], np.ascontiguousarray(cf, float),
                              np.asarray(cc, float).tolist(), float(vmin))
     for (_, p), c in zip(faces, cf):
@@ -937,9 +936,8 @@ def drop_degenerate_faces(P, nn, vv, owner, neighbour, patches, tol, chunk=1 << 
 
 def merge_coplanar_wall_faces(P, nn, vv, owner, nI, patches, max_angle=5.0):
     """Join the boundary faces of one cell that lie in one plane (see
-    _merge_coplanar_wall_faces_py; the Rust kernel gives the same faces)."""
-    if _core is None or not hasattr(_core, "merge_wall_faces"):
-        return _merge_coplanar_wall_faces_py(P, nn, vv, owner, nI, patches, max_angle)
+    _merge_coplanar_wall_faces_py, the reference of the tests; the Rust kernel gives the
+    same faces)."""
     cmin = np.cos(np.radians(max_angle))
     cpart = np.cos(np.radians(0.5 * max_angle))
     flat_tol = 0.25 * np.sin(np.radians(max_angle))
@@ -1162,7 +1160,7 @@ def surface_contact(dom, pts, phi, cells, faces_of, csize, push=0.2, face_ok=Non
     ekeys, esamp, etol, eends = [], [], [], []
     dcell, dfid, dctr, dsamp, dgrp, dtol = [], [], [], [], [], []
     seen = set()
-    if csr is not None and _core is not None and hasattr(_core, "surface_contact_samples"):
+    if csr is not None:
         i64 = lambda a: np.ascontiguousarray(a, np.int64)            # noqa: E731
         cptr, fptr, fverts, f_key, fok = csr
         dcell, dfid, dctr, dtol, dsamp, dgrp, ekeys, esamp, etol, eends = _core.surface_contact_samples(
@@ -1251,7 +1249,7 @@ def contact_splits(dom, pts, phi, cells, faces_of, csize, csr=None):
     between the ends of the run (existing vertices, so both cells agree) into a fluid
     part and a contact part.  Returns {face id: (poly, fluid part, contact part, h)}.
     csr: (cptr, fptr, fverts, f_key) of the cells: the candidates are found in Rust."""
-    if csr is not None and _core is not None and hasattr(_core, "contact_candidates"):
+    if csr is not None:
         cptr, fptr, fverts, f_key = csr
         keys, polys, rest, run, hs, ca, cb, wa, wb = _core.contact_candidates(
             np.ascontiguousarray(pts, float), np.ascontiguousarray(phi, float), [int(c) for c in cells],
@@ -1352,7 +1350,7 @@ def _unique_points(p):
 def _hang_follow(pts, idx, par, use_rs=True):
     """hanging vertices idx to the centres of their parents par (face: the four corners,
     edge: par[:, 2] == par[:, 0]), in place; returns where they moved"""
-    if (use_rs and _core is not None and hasattr(_core, "hang_follow") and pts.flags.c_contiguous
+    if (use_rs and pts.flags.c_contiguous
             and pts.dtype == np.float64 and par.shape[1:] == (4,) and (par >= 0).all()):
         return _core.hang_follow(pts, np.ascontiguousarray(idx, np.int64), np.ascontiguousarray(par, np.int64))
     isface = par[:, 2] != par[:, 0]
@@ -1368,7 +1366,7 @@ def _side_width(dom, p, hk, side, use_rs=True):
     (else inf).  Only for the points off the wall (mask off); returns (off, nearest wall
     point, direction away from it, width) for those."""
     rs = getattr(dom, "_rs", None) if use_rs else None
-    if rs is not None and hasattr(rs, "side_width"):
+    if rs is not None:
         off, cpk, dirk, width = rs.side_width(np.ascontiguousarray(p, float), np.ascontiguousarray(hk, float),
                                               np.linspace(0.05, 1.5, 30).tolist(), side < 0)
         return off, cpk[off], dirk[off], width[off]
@@ -1397,7 +1395,7 @@ def _nearest_in(pts, keep, q, cache=None):
     cache (a list): the answer of an earlier call with the same masked points and
     queries is reused (the snapping attempts repeat most of these queries)."""
     q = np.asarray(q, float)
-    if _core is not None and hasattr(_core, "nearest_kept") and len(q):
+    if len(q):
         # a grid search in Rust (the KD-tree's distances; no cache needed); where several
         # points are equally near, the KD-tree's choice among them
         keep = np.ascontiguousarray(keep, bool)
@@ -1426,12 +1424,6 @@ def _nearest_in(pts, keep, q, cache=None):
         cache.append((idx, P, q.copy(), d.copy(), gj.copy()))
         del cache[:-6]
     return d, gj
-
-
-def _exact_sources():
-    """whether refine's surface sources can be the surfaces themselves (Rust)"""
-    return (_core is not None and hasattr(getattr(_core, "TriMesh", None), "distance_below")
-            and hasattr(getattr(_core, "SegSet", None), "distance_below"))
 
 
 class _Inflated:
@@ -1491,10 +1483,7 @@ def _points_kd(p):
 
 
 def _build_points_kd(p):
-    if _core is not None and hasattr(_core, "unique_points"):
-        q = _core.unique_points(p)          # the same points, sorted by bits
-    else:
-        q = _unique_points(p)
+    q = _core.unique_points(p)          # the same points, sorted by bits
     return cKDTree(q, balanced_tree=False, compact_nodes=False)
 
 
@@ -1703,7 +1692,7 @@ def _argsort_stable(a):
     """np.argsort(a, kind="stable") of an int64 array, sorted on all cores in Rust when
     it is large (a stable sort has one answer)"""
     a = np.asarray(a)
-    if len(a) > 100000 and a.dtype == np.int64 and _core is not None and hasattr(_core, "argsort_stable"):
+    if len(a) > 100000 and a.dtype == np.int64:
         return _core.argsort_stable(np.ascontiguousarray(a))
     return np.argsort(a, kind="stable")
 
@@ -1747,13 +1736,7 @@ def _pair_faces_py(o_key, o_cell, log):
     return i_occ[o], i_own[o], i_nei[o], b_occ, o_cell[b_occ]
 
 
-def _rust_merge_ok():
-    return _core is not None and hasattr(_core, "merge_cells_csr")
-
-
 def _rust_cut_ok(ctx, hk):
-    if _core is None or not hasattr(_core, "CutKernel"):
-        return False
     ch = ctx.chord_hook
     if ch is not None and getattr(getattr(ch, "feat", None), "_rs", None) is None:
         return False
@@ -1923,20 +1906,14 @@ def _leaf_centres(pts, cells, cptr, fptr, fverts):
     """mean of the vertex occurrences of each leaf's faces (np.add.at column by column,
     i.e. added in order, then divided by their number; Rust: faceops.leaf_mean)"""
     cells = np.asarray(cells, np.int64)
-    if _core is not None and hasattr(_core, "leaf_mean"):
-        return _core.leaf_mean(np.ascontiguousarray(pts, float), cells,
-                               np.ascontiguousarray(fptr[cptr], np.int64), np.ascontiguousarray(fverts, np.int64))
-    occ = _cat_ranges(fptr[cptr[cells]], fptr[cptr[cells + 1]])
-    own = np.repeat(np.arange(len(cells)), fptr[cptr[cells + 1]] - fptr[cptr[cells]])
-    x = pts[fverts[occ]]
-    cen = np.stack([np.bincount(own, x[:, k], len(cells)) for k in range(3)], 1)
-    return cen / np.bincount(own, minlength=len(cells))[:, None]
+    return _core.leaf_mean(np.ascontiguousarray(pts, float), cells,
+                           np.ascontiguousarray(fptr[cptr], np.int64), np.ascontiguousarray(fverts, np.int64))
 
 
 def _faces_cells(f_key, f_cell, n):
     """cells_of_face(fid) -> the cells holding face fid, in face order (as a stable sort
     by key gives them): a lookup of the first two (Rust first_two) when no face has more"""
-    if _core is not None and hasattr(_core, "first_two") and (not len(f_key) or np.bincount(f_key).max() <= 2):
+    if (not len(f_key) or np.bincount(f_key).max() <= 2):
         k1, k2 = _core.first_two(np.ascontiguousarray(f_key, np.int64), np.ascontiguousarray(f_cell, np.int64), int(n))
 
         def cells_of_face(fid):
@@ -2158,7 +2135,7 @@ def _finer_nearby(oc, cand):
     """per candidate leaf: a finer leaf centre within 0.95 of its size.  In the balanced
     tree that is a face neighbour split into finer leaves (Rust: a lookup instead of a
     KD-tree per level)."""
-    if _core is not None and hasattr(_core, "finer_face_neighbour") and not any(oc.periodic):
+    if not any(oc.periodic):
         return _core.finer_face_neighbour(np.ascontiguousarray(oc.ijk, np.int64), np.ascontiguousarray(oc.lev, np.int64),
                                           [int(v) for v in oc.n], int(oc.Lmax), np.ascontiguousarray(cand, np.int64))
     c, hl = oc.centers(), oc.leaf_sizes()
@@ -2195,7 +2172,7 @@ def _fluid_fraction(dom, c, h, n=6, cache=None):
     # trilinear weights of the 8 corners (corner k at (-1|1)^3 -> (0|1)^3)
     cw = (corners + 1) / 2
     W = np.prod(np.where(cw[None, :, :] > 0, T[:, None, :], 1 - T[:, None, :]), axis=2)   # (n^3, 8)
-    if cache is not None and hasattr(getattr(dom, "_rs", None), "distance_below"):
+    if cache is not None:
         neg, pos = _signed_distance_signs(dom, q)
         neg, pos = neg.reshape(len(c), 8), pos.reshape(len(c), 8)
         cut = neg.any(1) & pos.any(1)
@@ -2252,15 +2229,11 @@ def _thin_wall_cells(dom, c, h, cache=None):
     corners = _CORNERS
     q = (c[:, None, :] + 0.5 * h[:, None, None] * corners[None]).reshape(-1, 3)
     thr = np.repeat(1e-3 * h, 8)
-    if hasattr(getattr(dom, "_rs", None), "distance_below_each"):
-        # a corner in the solid (sdf > thr) / in the fluid (sdf < -thr): its side, and no
-        # wall within thr (a search that stops at thr; the distance itself is not needed)
-        ins = dom.inside(q)
-        off = ~(dom._rs.distance_below_each(np.ascontiguousarray(q, float), np.ascontiguousarray(thr, float)) <= thr)
-        solid, fluid = ~ins & off, ins & off
-    else:
-        sd = dom.sdf(q) if cache is None else dom.sdf(q, cache=cache)
-        solid, fluid = sd > thr, sd < -thr
+    # a corner in the solid (sdf > thr) / in the fluid (sdf < -thr): its side, and no
+    # wall within thr (a search that stops at thr; the distance itself is not needed)
+    ins = dom.inside(q)
+    off = ~(dom._rs.distance_below_each(np.ascontiguousarray(q, float), np.ascontiguousarray(thr, float)) <= thr)
+    solid, fluid = ~ins & off, ins & off
     solid = solid.reshape(len(c), 8)
     # corners on the wall (within thr) are neither: two bodies touching along an edge
     # on a lattice plane would otherwise join their fluid corners through it
@@ -2270,11 +2243,9 @@ def _thin_wall_cells(dom, c, h, cache=None):
     # farther from the STL has no crossing
     near = np.zeros(len(c), bool)
     cand = np.flatnonzero(~solid.all(1))
-    if len(cand) and dom._rs is not None:
+    if len(cand):
         _, dc, _ = dom.closest(c[cand])
         near[cand[dc <= (0.5 * np.sqrt(3) + 1e-6) * h[cand]]] = True
-    else:
-        near[cand] = True
     idx = np.flatnonzero(near & ~solid.any(1))
     if len(idx):
         A = (c[idx][:, None, :] - 0.5 * h[idx][:, None, None] * D[None]).reshape(-1, 3)
@@ -2380,20 +2351,6 @@ def _auto_gap_spec(cfg, sref):
     return float(ag.get("cellsAcross", 3)), int(ag.get("maxLevel", max(lev) + 2))
 
 
-def _fluid_side(dom, p, nrm, eps):
-    """Unit normals at the surface points p turned towards the fluid.  inside() shifts its
-    query points by dom.inside_shift, so the probes go at least a few times that far out;
-    where both or neither probe is in the fluid (a wall thinner than that, a corner) the
-    side is taken from the probe behind the triangle as before."""
-    e = max(eps, 4.0 * dom.inside_shift)
-    back = dom.inside(p - e * nrm)
-    if e != eps:
-        ambiguous = back == dom.inside(p + e * nrm)
-        if ambiguous.any():
-            back[ambiguous] = dom.inside(p[ambiguous] - eps * nrm[ambiguous])
-    return np.where(back[:, None], -nrm, nrm)
-
-
 def _interior_samples(tris, spacing):
     """Centroids of a longest-edge bisection of the triangles (every edge <= spacing): one
     point per piece and none on an edge (a point on an edge shared with another wall
@@ -2407,22 +2364,8 @@ def _gap_widths(dom, p, ti, lw, h0, nacross, eps):
     line goes into the fluid along the normal, and the first wall it hits within nacross
     cells of level lw gives w (inf: no wall that close)."""
     wmax = nacross * h0 / 2.0 ** lw                         # wider gaps are resolved anyway
-    if hasattr(dom._rs, "gap_widths"):
-        return dom._rs.gap_widths(p, np.asarray(ti, np.int64), wmax, eps,
-                                  max(eps, 4.0 * dom.inside_shift))
-    T = dom.tris[ti]
-    nrm = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
-    nrm /= np.maximum(np.linalg.norm(nrm, axis=1), 1e-300)[:, None]
-    into = _fluid_side(dom, p, nrm, eps)
-    a = p + eps * into
-    b = p + wmax[:, None] * into
-    seg, t, _ = dom.segment_hits(a, b)
-    w = np.full(len(p), np.inf)
-    if len(seg):
-        first = np.ones(len(seg), bool)
-        first[1:] = seg[1:] != seg[:-1]
-        w[seg[first]] = eps + t[first] * (wmax[seg[first]] - eps)
-    return w
+    return dom._rs.gap_widths(p, np.asarray(ti, np.int64), wmax, eps,
+                              max(eps, 4.0 * dom.inside_shift))
 
 
 def _tri_neighbours(dom, tri):
@@ -2547,10 +2490,9 @@ def _thin_gap(dom, p, into, tg, eps, max_steps=512):
     Marches by the distance to the STL - no wall can be closer, so none is skipped; a step
     falls back to eps only where the walk grazes another wall, and there the inside test
     still catches any wall thicker than eps.  Returns (mask, n_unresolved)."""
-    if dom._rs is not None and hasattr(dom._rs, "thin_gap"):     # per sample, in parallel
-        return dom._rs.thin_gap(np.ascontiguousarray(p, float), np.ascontiguousarray(into, float),
-                                float(tg), float(eps), int(max_steps))
-    return _thin_gap_py(dom, p, into, tg, eps, max_steps)
+    # per sample, in parallel
+    return dom._rs.thin_gap(np.ascontiguousarray(p, float), np.ascontiguousarray(into, float),
+                            float(tg), float(eps), int(max_steps))
 
 
 def _thin_gap_py(dom, p, into, tg, eps, max_steps=512):
@@ -2758,25 +2700,16 @@ def generate(cfg, log=print):
     T.mark("search structures")
     nbuf = int(cfg["bufferLayers"])
     ssrc, vsrc = [], []
-    exact_src = _exact_sources()
     for r, name in enumerate(dom.names):
         if region_level[r] > 0:
-            if exact_src:
-                src = _NearSource(_core.TriMesh(np.ascontiguousarray(dom.tris[dom.region == r])).distance_below)
-            else:
-                p, _ = dom.samples(h0 / 2 ** region_level[r] / 2, regions=[r], ordered=False)
-                src = _points_kd(p)
+            src = _NearSource(_core.TriMesh(np.ascontiguousarray(dom.tris[dom.region == r])).distance_below)
             ssrc.append((src, int(region_level[r]), nbuf))
     if curv_level is not None:
         # curvatureRefinement: the curved triangles at their level (above their surface's)
         base = region_level[dom.region]
         for lv in np.unique(curv_level[curv_level > base]).tolist():
             sel = np.nonzero((curv_level == lv) & (curv_level > base))[0]
-            if exact_src:
-                src = _NearSource(_core.TriMesh(np.ascontiguousarray(dom.tris[sel])).distance_below)
-            else:
-                p, _ = dom.samples(h0 / 2 ** lv / 2, triangles=sel, ordered=False)
-                src = _points_kd(p)
+            src = _NearSource(_core.TriMesh(np.ascontiguousarray(dom.tris[sel])).distance_below)
             ssrc.append((src, int(lv), nbuf))
     for dr in cfg["distanceRefinement"]:
         # bands around patches: within each distance, that level
@@ -2785,12 +2718,7 @@ def generate(cfg, log=print):
             log(f"WARNING: distanceRefinement: none of the patches {dr['patches']} is in the domain")
             continue
         sel = np.isin(dom.region, rr)
-        lv_max = max(int(lv) for _, lv in dr["levels"])
-        if exact_src:
-            src = _NearSource(_core.TriMesh(np.ascontiguousarray(dom.tris[sel])).distance_below)
-        else:
-            p, _ = dom.samples(h0 / 2 ** lv_max / 2, regions=rr, ordered=False)
-            src = _points_kd(p)
+        src = _NearSource(_core.TriMesh(np.ascontiguousarray(dom.tris[sel])).distance_below)
         for dist, lv in dr["levels"]:
             ssrc.append((_Inflated(src, dist), int(lv), nbuf))
         log(f"distance refinement around {[dom.names[r] for r in rr]}: "
@@ -2851,18 +2779,12 @@ def generate(cfg, log=print):
                 seg_lv[(rr[:, 0] == a) & (rr[:, 1] == b)] = lv
         for lv in sorted(set(seg_lv.tolist()) - {0}):
             s_ = seg[seg_lv == lv]
-            if exact_src:
-                src = _NearSource(_core.SegSet(np.ascontiguousarray(s_, float)).distance_below)
-            else:
-                src = _points_kd(sample_segments(s_, h0 / 2 ** lv / 2))
+            src = _NearSource(_core.SegSet(np.ascontiguousarray(s_, float)).distance_below)
             ssrc.append((src, int(lv), nbuf))
             log(f"feature edges: {len(s_)} segments -> level {lv}")
     for z in zones:
         if z["surfaceLevel"] > 0:
-            if exact_src:
-                src = _NearSource(_zone_distance_below(z["geom"]))
-            else:
-                src = _points_kd(_samples_set(z["geom"], h0 / 2 ** z["surfaceLevel"] / 2)[0])
+            src = _NearSource(_zone_distance_below(z["geom"]))
             ssrc.append((src, z["surfaceLevel"], nbuf))
         wp = z["wallProximity"]
         if wp:
@@ -3031,13 +2953,8 @@ def generate(cfg, log=print):
                                          M["fverts"], M["cell_fptr"])
     fn = np.diff(fptr)
     cvol = M["cell_volume"]
-    if _core is not None and hasattr(_core, "corner_minmax"):
-        vh_min, vh_max = _core.corner_minmax(len(pts), np.ascontiguousarray(cvid, np.int64),
-                                             np.ascontiguousarray(csize, float))
-    else:
-        vh_min = np.full(len(pts), np.inf); vh_max = np.zeros(len(pts))
-        np.minimum.at(vh_min, cvid.ravel(), np.repeat(csize, 8))
-        np.maximum.at(vh_max, cvid.ravel(), np.repeat(csize, 8))
+    vh_min, vh_max = _core.corner_minmax(len(pts), np.ascontiguousarray(cvid, np.int64),
+                                         np.ascontiguousarray(csize, float))
     lone = ~np.isfinite(vh_min)       # not a cell corner (vertices added at block interfaces)
     if lone.any():
         fc_ = np.repeat(csize[f_cell], fn)
@@ -3057,16 +2974,11 @@ def generate(cfg, log=print):
 
     def face_signs(phi):
         """per face: the number of vertices with phi < 0, > 0 and == 0"""
-        if _core is not None and hasattr(_core, "face_sign_counts"):
-            return _core.face_sign_counts(np.ascontiguousarray(phi, float), fptr, fverts)
-        pv = phi[fverts]
-        return tuple(np.add.reduceat(m.astype(np.int32), fptr[:-1]) for m in (pv < 0, pv > 0, pv == 0))
+        return _core.face_sign_counts(np.ascontiguousarray(phi, float), fptr, fverts)
 
     def cell_any(m):
         """per leaf: some of its faces in the face mask m"""
-        if _core is not None and hasattr(_core, "seg_any"):
-            return _core.seg_any(np.ascontiguousarray(m, bool), np.ascontiguousarray(cptr, np.int64))
-        return np.logical_or.reduceat(m, cptr[:-1])
+        return _core.seg_any(np.ascontiguousarray(m, bool), np.ascontiguousarray(cptr, np.int64))
 
     def classify_leaves(phi, leaves, signs=None):
         """-1 all vertices <= 0, +1 all >= 0 (and some > 0), 0 straddling.  signs:
@@ -3099,29 +3011,21 @@ def generate(cfg, log=print):
     no_free = np.zeros(len(pts), bool)     # free projections that broke a cell: not allowed
     strip_v = np.zeros(len(pts), bool)     # on a strip between two feature edges: not snapped (#101)
     msgs = []
-    leaf_vptr = fptr[cptr[:-1]]                 # vertex occurrences by leaf (each has faces)
     leaf_vptr_full = np.ascontiguousarray(fptr[cptr], np.int64)
 
     def leaf_any(m):
         """per leaf: some vertex of its faces in the mask m"""
-        if _core is not None and hasattr(_core, "leaf_any"):
-            return _core.leaf_any(np.ascontiguousarray(m, bool), leaf_vptr_full, fverts)
-        return np.logical_or.reduceat(m[fverts], leaf_vptr)
+        return _core.leaf_any(np.ascontiguousarray(m, bool), leaf_vptr_full, fverts)
 
     def leaf_lost(a, b, c):
         """leaf_any(a) & ~leaf_any(b) & leaf_any(c)"""
-        if _core is not None and hasattr(_core, "leaf_lost"):
-            return _core.leaf_lost(np.ascontiguousarray(a, bool), np.ascontiguousarray(b, bool),
-                                   np.ascontiguousarray(c, bool), leaf_vptr_full, fverts)
-        return leaf_any(a) & ~leaf_any(b) & leaf_any(c)
+        return _core.leaf_lost(np.ascontiguousarray(a, bool), np.ascontiguousarray(b, bool),
+                               np.ascontiguousarray(c, bool), leaf_vptr_full, fverts)
 
     def leaf_verts(lost, vmask=None):
         """the vertices of the leaves in lost (those in vmask), sorted, once each"""
-        if _core is not None and hasattr(_core, "leaf_vertices"):
-            return _core.leaf_vertices(np.ascontiguousarray(lost, bool), leaf_vptr_full, fverts,
-                                       None if vmask is None else np.ascontiguousarray(vmask, bool))
-        v = fverts[lost[np.repeat(f_cell, fn)]]
-        return unique(v if vmask is None else v[vmask[v]])
+        return _core.leaf_vertices(np.ascontiguousarray(lost, bool), leaf_vptr_full, fverts,
+                                   None if vmask is None else np.ascontiguousarray(vmask, bool))
 
     def side_width(kv, side):
         """the thickness of the fluid (side -1) / solid (side 1) at the vertices kv
@@ -3551,19 +3455,14 @@ def generate(cfg, log=print):
     bulk_zone = np.full(nleaf, -1, np.int64)
     cut_leaves = np.nonzero(cls == 0)[0]
     positions = _PosList(pts)          # shares pts (both are updated together below)
-    ctx = CutContext(positions, _PhiList(phi_d) if _core is not None and hasattr(_core, "CutKernel")
-                     else phi_d.tolist(), M_nkeys := int(f_key.max()) + 1)
+    ctx = CutContext(positions, _PhiList(phi_d), M_nkeys := int(f_key.max()) + 1)
     fc = cfg["featureCaps"]
     hk = make_feature_hook(dom_feat, csize) if fc in ("both", "domain", True) else None
     if hk:
         ctx.chord_hook = make_chord_hook(dom_feat)
         ctx.onfeat = set(on_feat_d.tolist())
     if dom_ccv is not None and dom_ccv._kd is not None:
-        if _core is not None and hasattr(_core, "vertex_min"):
-            vh_ = _core.vertex_min(len(pts), fptr, fverts, np.ascontiguousarray(csize[f_cell], float))
-        else:
-            vh_ = np.full(len(pts), np.inf)
-            np.minimum.at(vh_, fverts, np.repeat(csize[f_cell], fn))
+        vh_ = _core.vertex_min(len(pts), fptr, fverts, np.ascontiguousarray(csize[f_cell], float))
         ctx.pinch_hook = make_pinch_hook(dom, dom_ccv, lambda v: vh_[v] if v < len(vh_) else hmin)
     pieces = []        # [faces, parent_leaf, zone]
     cl = cut_leaves.tolist()
@@ -3610,24 +3509,11 @@ def generate(cfg, log=print):
         sc, sf = f_cell[occ_], f_key[occ_]
         live = (cls[sc] <= 0)
         sc, sf = sc[live], sf[live]
-        samp, hh = [], []
-        if _core is not None and hasattr(_core, "split_samples"):
-            hh = [splits[fid][3] for fid in sf.tolist()]
-            samp = _core.split_samples(np.ascontiguousarray(pts, float), sc.tolist(),
-                                       [splits[fid][2] for fid in sf.tolist()], hh,
-                                       np.ascontiguousarray(cptr, np.int64), np.ascontiguousarray(fptr, np.int64),
-                                       np.ascontiguousarray(fverts, np.int64))
-        else:
-            for ci, fid in zip(sc.tolist(), sf.tolist()):
-                _, _, run, hf = splits[fid]
-                Q = pts[run]
-                c0 = Q.mean(0)
-                nrm = _newell(Q - c0)
-                nrm /= max(np.linalg.norm(nrm), 1e-300)
-                cc = pts[[v for _, p_ in leaf_faces(ci) for v in p_]].mean(0)
-                if np.dot(cc - c0, nrm) < 0:
-                    nrm = -nrm
-                samp.append(c0 + 0.1 * hf * nrm); hh.append(hf)
+        hh = [splits[fid][3] for fid in sf.tolist()]
+        samp = _core.split_samples(np.ascontiguousarray(pts, float), sc.tolist(),
+                                   [splits[fid][2] for fid in sf.tolist()], hh,
+                                   np.ascontiguousarray(cptr, np.int64), np.ascontiguousarray(fptr, np.int64),
+                                   np.ascontiguousarray(fverts, np.int64))
         sd = dom.sdf(np.array(samp))
         for ci, fid, d_, hf in zip(sc.tolist(), sf.tolist(), sd.tolist(), hh):
             # the cell drops the contact part where it is on its solid side (an uncut
@@ -3684,10 +3570,7 @@ def generate(cfg, log=print):
         pc = PlaneClip(dom, pts, phi_d, hmin, dom_feat, ccv, cfg["featureAngle"])
         pc.zero_edge = dict(ctx.zero_edge)
         special = set(drop) | split_cells | set(opened) | set(cb)
-        if _core is not None and hasattr(_core, "leaf_min"):
-            mphi = _core.leaf_min(np.ascontiguousarray(phi_d, float), leaf_vptr_full, fverts)
-        else:
-            mphi = np.minimum.reduceat(np.minimum.reduceat(phi_d[fverts], fptr[:-1]), cptr[:-1])
+        mphi = _core.leaf_min(np.ascontiguousarray(phi_d, float), leaf_vptr_full, fverts)
         cnd = np.nonzero((cls >= 0) & (mphi < 0.9 * csize))[0]
         if len(cnd):
             cen = _leaf_centres(pts, cnd, cptr, fptr, fverts)
@@ -3721,7 +3604,7 @@ def generate(cfg, log=print):
             # the faces the clipped cells share with level-set cells: cut by the plain rule
             # there (no chord or pinch points), which select_clip_cells checked the clip
             # agrees with
-            if k12 is not None and pc._rs is not None and hasattr(pc._rs, "select_cells"):
+            if k12 is not None and pc._rs is not None:
                 # the same selection in Rust (featclip.rs), with those faces
                 i64 = lambda a: np.ascontiguousarray(a, np.int64)            # noqa: E731
                 clip, mixed, nback, pf_ = pc._rs.select_cells(cnd[ok].tolist(), sorted(int(c) for c in special),
@@ -3793,7 +3676,7 @@ def generate(cfg, log=print):
         nbad = nsl = nfac = ngap = 0
         # volume and convexity of the pieces in Rust (the same arithmetic), on the points
         # as the context holds them
-        rs_vb = isinstance(ctx.pos, _PosList) and _core is not None and hasattr(_core, "pieces_volume_bad")
+        rs_vb = isinstance(ctx.pos, _PosList)
         for ci in sorted(clip):
             st["cell"] = ci; st["forbid"] = False
             creases, walls = set(), set()
@@ -3886,7 +3769,7 @@ def generate(cfg, log=print):
         else:
             zfeat = FeatureSet(g.s.feature_edges(cfg["featureAngle"]), L=g.L)
         zh = make_feature_hook(zfeat, csize) if fc in ("both", "zone", True) else None
-        rust_cut = _core is not None and hasattr(_core, "cut_batch_csr") and not zh   # no hooks: whole batch in Rust
+        rust_cut = not zh   # no hooks: whole batch in Rust
         # pieces entirely inside go into the zone, those straddling are cut (CutContext.classify)
         pv_ = pz[pieces.verts]
         pp_ = pieces.per_vertex()
@@ -3975,7 +3858,7 @@ def generate(cfg, log=print):
     occ = _FaceOcc(py_key, py_cell)       # face id -> pieces holding it, in piece order
     vol = np.zeros(nP)
     p_n = np.zeros(0, np.int64); p_verts = np.zeros(0, np.int64)
-    if nP and _core is not None and hasattr(_core, "piece_geometry"):
+    if nP:
         # the same arithmetic per piece, in parallel (faceops.rs)
         p_n, p_verts = np.diff(pieces.vptr), pieces.verts
         vol, bad_piece = _core.piece_geometry(np.ascontiguousarray(P, float), pieces.fptr, pieces.vptr, pieces.verts,
@@ -4013,9 +3896,6 @@ def generate(cfg, log=print):
             i = parent[i]
         return i
 
-    def zone_of_node(r):
-        return zone_of[r] if r < nP else int(bulk_zone[r - nP])
-
     beta = float(cfg["mergeRatio"])
     small = np.nonzero(ratio < beta)[0]
     small = small[np.argsort(ratio[small])]
@@ -4037,17 +3917,8 @@ def generate(cfg, log=print):
         return fl
 
     # bulk cells on either side of an original octree face key
-    if _core is not None and hasattr(_core, "first_two"):
-        kb1, kb2 = _core.first_two(np.ascontiguousarray(f_key[bsel], np.int64),
-                                   np.ascontiguousarray(f_cell[bsel], np.int64), int(M_nkeys))
-    else:
-        kb1 = np.full(M_nkeys, -1, np.int64); kb2 = np.full(M_nkeys, -1, np.int64)
-        kk = f_key[bsel]; kc = f_cell[bsel]
-        o_ = _argsort_stable(kk); kk = kk[o_]; kc = kc[o_]
-        first = np.ones(len(kk), bool); first[1:] = kk[1:] != kk[:-1]
-        kb1[kk[first]] = kc[first]
-        kb2[kk[~first]] = kc[~first]
-        del kk, kc, o_, first
+    kb1, kb2 = _core.first_two(np.ascontiguousarray(f_key[bsel], np.int64),
+                               np.ascontiguousarray(f_cell[bsel], np.int64), int(M_nkeys))
 
     def face_neighbour(fid, me_set):
         """node on the other side of face fid (or -1 for boundary)"""
@@ -4072,102 +3943,30 @@ def generate(cfg, log=print):
         for fid, _ in fl:
             cnt[fid] = cnt.get(fid, 0) + 1
         keep = [(fid, p) for fid, p in fl if cnt[fid] == 1]
-        if _core is not None:
-            cf, sf, V, cc = _core.poly_cell(P, [p for _, p in keep])
-            return keep, cf, sf, V, cc
-        ffm = quality.FlatFaces([p for _, p in keep])
-        cf, sf = quality.face_geometry(P, ffm)
-        est = cf.mean(0)
-        pv = np.einsum("ij,ij->i", sf, cf - est)
-        V = pv.sum() / 3.0
-        cc = (pv[:, None] * (0.75 * cf + 0.25 * est)).sum(0) / pv.sum() if V > 0 else est
+        cf, sf, V, cc = _core.poly_cell(P, [p for _, p in keep])
         return keep, cf, sf, V, cc
-
-    gcache = {}
-
-    def node_centre(r):
-        c = gcache.get(r)
-        if c is None:
-            _, _, _, V, cc = poly_geom(node_faces(r))
-            c = gcache[r] = cc
-        return c
 
     max_no = float(quality_limit(cfg, "maxNonOrtho", "mergeMaxNonOrtho"))
     cos_lim = np.cos(np.radians(max_no))
 
-    def merge_score(fa, r_small, r_target, hcell):
-        """worst cos(non-orthogonality) of the union, or None if invalid"""
-        keep, cf, sf, V, cc = poly_geom(fa + node_faces(r_target))
-        if V <= 0:
-            return None
-        pyr = np.einsum("ij,ij->i", sf, cf - cc)
-        if np.any(pyr <= 0.02 * np.linalg.norm(sf, axis=1) * hcell):
-            return None
-        me = {r_small, r_target}
-        sel, cen = [], []
-        for i, (fid, _) in enumerate(keep):
-            nb = face_neighbour(fid, me)
-            if nb >= 0:
-                sel.append(i); cen.append(node_centre(nb))
-        if not sel:
-            return 1.0
-        d = (np.array(cen) - cc)[:, None, :]
-        s = sf[sel][:, None, :]
-        dT, sT = d.transpose(0, 2, 1), s.transpose(0, 2, 1)
-        # row-wise dot products through matmul: bit for bit what np.dot / np.linalg.norm
-        # of each row give (the same BLAS kernel; a sum over the axis rounds differently
-        # and changes borderline merges)
-        c = (d @ sT)[:, 0, 0] / (np.sqrt((d @ dT)[:, 0, 0]) * np.sqrt((s @ sT)[:, 0, 0]) + 1e-300)
-        return min(1.0, float(c.min()))
-
     T.mark("merging: set up")
-    merged = rejected = 0
-    rust_merge = _rust_merge_ok()
-    if rust_merge:
-        # the same greedy loop in Rust (candidates in this set order, same arithmetic)
-        # the pieces as flat arrays (flattened above): no conversion of the Python lists
-        i64 = lambda a: np.ascontiguousarray(a, np.int64)            # noqa: E731
-        p_leaf = pieces.leaf
-        par_, mem_, bmem_, gvol_, merged, rejected = _core.merge_cells_csr(
-            np.ascontiguousarray(P, float),
-            i64(np.concatenate([[0], np.cumsum(np.bincount(py_cell, minlength=nP))])), i64(py_key),
-            i64(np.concatenate([[0], np.cumsum(p_n)])), i64(p_verts), i64(zone_of),
-            i64(bulk_zone), i64(cptr), i64(fptr), i64(fverts), i64(f_key), kb1, kb2, i64(small), int(nsmall),
-            np.ascontiguousarray(gvol, float), np.ascontiguousarray(hexvol, float), beta,
-            np.ascontiguousarray(csize[p_leaf], float), float(cos_lim))
-        del p_leaf
-        parent[:] = par_
-        members.update(mem_)
-        bulk_members.update(bmem_)
-        gvol[:] = gvol_
-    for qi, pi in enumerate([] if rust_merge else small.tolist()):
-        if find(pi) != pi or (qi < nsmall and gvol[pi] >= beta * hexvol[pi]):
-            continue
-        fa = node_faces(pi)
-        me = {pi}
-        cands = set()
-        for fid, _ in fa:
-            nb = face_neighbour(fid, me)
-            if nb >= 0 and zone_of_node(nb) == zone_of[pi]:
-                cands.add(nb)
-        hcell = csize[pieces[pi][1]]
-        best, bscore = -1, cos_lim
-        for ro in cands:
-            sc = merge_score(fa, pi, ro, hcell)
-            if sc is not None and sc > bscore:
-                best, bscore = ro, sc
-        if best >= 0:
-            parent[pi] = best
-            mem = [pi] + members.pop(pi, [])
-            if best < nP:
-                gvol[best] += gvol[pi]
-                members.setdefault(best, []).extend(mem)
-            else:
-                bulk_members.setdefault(best - nP, []).extend(mem)
-            gcache.pop(best, None); gcache.pop(pi, None)
-            merged += 1
-        elif cands:
-            rejected += 1
+    # the greedy merge in Rust (merge.rs): each small piece, in this order, joins the
+    # neighbour (same zone) that keeps the union valid with the least non-orthogonality
+    # the pieces as flat arrays (flattened above): no conversion of the Python lists
+    i64 = lambda a: np.ascontiguousarray(a, np.int64)            # noqa: E731
+    p_leaf = pieces.leaf
+    par_, mem_, bmem_, gvol_, merged, rejected = _core.merge_cells_csr(
+        np.ascontiguousarray(P, float),
+        i64(np.concatenate([[0], np.cumsum(np.bincount(py_cell, minlength=nP))])), i64(py_key),
+        i64(np.concatenate([[0], np.cumsum(p_n)])), i64(p_verts), i64(zone_of),
+        i64(bulk_zone), i64(cptr), i64(fptr), i64(fverts), i64(f_key), kb1, kb2, i64(small), int(nsmall),
+        np.ascontiguousarray(gvol, float), np.ascontiguousarray(hexvol, float), beta,
+        np.ascontiguousarray(csize[p_leaf], float), float(cos_lim))
+    del p_leaf
+    parent[:] = par_
+    members.update(mem_)
+    bulk_members.update(bmem_)
+    gvol[:] = gvol_
     log(f"merged {merged} cut cells ({nsmall} small < {beta:g} of hex volume,"
         f" {len(small) - nsmall} non-convex); {rejected} left as they are"
         f" (no merge partner keeps the cell valid)")
@@ -4280,45 +4079,35 @@ def generate(cfg, log=print):
     cell_zone[piece_cid[rp]] = pieces.zone[rp]
 
     # the merging's tables are done with (memory: the assembly below is the peak)
-    occ = key2bulk = kb1 = kb2 = csize = cvol = leaf_vptr = leaf_vptr_full = moved_any = None
+    occ = key2bulk = kb1 = kb2 = csize = cvol = leaf_vptr_full = moved_any = None
     on_dom = bulk_alive = bulk_zone = node_leaf = rp = proot = gvol = hexvol = ratio = None
     small = removed = ids = order = alive = bad_piece = zone_of = parent = members = None
     bulk_members = cptr = p = None
 
     # ------------------------------------------------------------ assembly
-    if _core is not None and hasattr(_core, "assemble_occurrences"):
-        # the arrays of _assemble_occurrences_py, in parallel (faceops.rs)
-        i64 = lambda a: np.ascontiguousarray(a, np.int64)            # noqa: E731
-        o_n, o_ptr, o_verts, o_cell, o_key = _core.assemble_occurrences(
-            i64(fn), i64(fptr), i64(fverts), i64(bsel), i64(p_n), i64(p_verts), i64(leaf_cid), i64(f_cell),
-            i64(piece_cid), i64(py_cell), i64(f_key), i64(py_key))
-    else:
-        o_n, o_ptr, o_verts, o_cell, o_key = _assemble_occurrences_py(
-            fn, fptr, fverts, bsel, p_n, p_verts, leaf_cid, f_cell, piece_cid, py_cell, f_key, py_key)
+    # the arrays of _assemble_occurrences_py (the reference of the tests), in parallel (faceops.rs)
+    i64 = lambda a: np.ascontiguousarray(a, np.int64)            # noqa: E731
+    o_n, o_ptr, o_verts, o_cell, o_key = _core.assemble_occurrences(
+        i64(fn), i64(fptr), i64(fverts), i64(bsel), i64(p_n), i64(p_verts), i64(leaf_cid), i64(f_cell),
+        i64(piece_cid), i64(py_cell), i64(f_key), i64(py_key))
     T.mark("numbering and face occurrences")
     del p_verts
     # the octree's faces and the cut pieces are in o_* now
     fverts = fptr = fn = f_key = f_cell = pieces = bsel = p_n = None
     leaf_cid = piece_cid = py_key = py_cell = None
-    if _core is not None and hasattr(_core, "pair_faces"):
-        # the same pairing and order in Rust (sortutil.rs)
-        i_occ, i_own, i_nei, b_occ, b_own, n_multi = _core.pair_faces(
-            np.ascontiguousarray(o_key, np.int64), np.ascontiguousarray(o_cell, np.int64))
-        if n_multi:
-            log(f"WARNING: {n_multi} faces shared by more than two cells")
-    else:
-        i_occ, i_own, i_nei, b_occ, b_own = _pair_faces_py(o_key, o_cell, log)
+    # the pairing and order of _pair_faces_py (the reference of the tests) in Rust (sortutil.rs)
+    i_occ, i_own, i_nei, b_occ, b_own, n_multi = _core.pair_faces(
+        np.ascontiguousarray(o_key, np.int64), np.ascontiguousarray(o_cell, np.int64))
+    if n_multi:
+        log(f"WARNING: {n_multi} faces shared by more than two cells")
     o_key = o_cell = None
     T.mark("pair faces")
     T("assembly and small-cell merging")
 
     def gather(occs):
         n_ = o_n[occs]
-        if _core is not None and hasattr(_core, "take_ranges"):
-            lo = np.ascontiguousarray(o_ptr[occs], np.int64)
-            return n_, _core.take_ranges(np.ascontiguousarray(o_verts, np.int64), lo, lo + n_)
-        off = np.repeat(o_ptr[occs] - np.concatenate([[0], np.cumsum(n_)[:-1]]), n_)
-        return n_, o_verts[np.arange(int(n_.sum())) + off]
+        lo = np.ascontiguousarray(o_ptr[occs], np.int64)
+        return n_, _core.take_ranges(np.ascontiguousarray(o_verts, np.int64), lo, lo + n_)
 
     # ------------------------------------------------------------ isolated fluid regions
     # fragments cut off from the main fluid (e.g. the tip of an acute slot narrower than
