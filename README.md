@@ -2,9 +2,9 @@
 
 **日本語** | [English](README.en.md)
 
-水密な STL の**内部**に八分木ベースの多面体メッシュを生成し、OpenFOAM の `constant/polyMesh` を
-直接書き出すメッシャーです。八分木のセルを STL で直接切断（カットセル）して
-壁面を作ります。
+STL の**内部**（または箱から物体を除いた外部流れの領域）に八分木ベースの多面体メッシュを生成し、OpenFOAM の
+`constant/polyMesh` を直接書き出すメッシャーです。八分木のセルを STL で直接切断（カットセル）して
+壁面を作ります。穴のある STL も、流体の中の点（`insidePoint`）を与えればメッシュにできます。
 
 使い方のマニュアルと実行例のメッシュ画像は、ドキュメントのページ（`docs/`、GitHub Pages:
 https://mmer547.github.io/cutmesh/ ）にあります。
@@ -13,6 +13,13 @@ https://mmer547.github.io/cutmesh/ ）にあります。
 
 - **STL 内部のメッシュ**: solid 名ごとに壁パッチを作り、パッチ・特徴線・体積領域ごとに細分化レベルを指定できる。
   曲がった面は、1 セルで面の向きが変わる角度の上限からレベルを自動で選べる（`curvatureRefinement`）
+- **外部流れ**: 箱から物体を除いた領域（`externalFlow`）。閉じていない物体も扱える
+- **穴のある STL**: 流体の中の点（`insidePoint`）から STL を越えずに塗って内外を決める。面のセルの約 1.5 倍より小さい穴は
+  閉じたものとして扱い、大きい穴は場所と経路を示して止まる（v2.4.0 から）
+- **snappyHexMesh のケースから**: `snappyHexMeshDict`・`blockMeshDict` を meshDict に変換する（`cutmesh convert`）か、
+  そのままメッシュにする（`cutmesh mesh -case DIR --snappy`）。パッチ名は snappyHexMesh と同じ（v2.3.0 から）
+- **入力形式**: STL（ASCII・バイナリ）、Wavefront OBJ、レガシー VTK、gzip で圧縮したファイル。solid の名前の付け替えと
+  まとめ（`patchNames`）、パッチのグループ（`patchGroups`）
 - **鋭角エッジの保持**: 凸・凹の特徴線に沿ってカット面を折り曲げ、節点をエッジ上へ寄せる
 - **薄い形状への対処**: セルより薄い隙間・壁を検出して細分化し、流体の閉塞や壁の消失（リーク）を防ぐ。
   隙間の幅に合わせた自動細分化（`autoGapRefinement`）もある
@@ -21,6 +28,10 @@ https://mmer547.github.io/cutmesh/ ）にあります。
   円筒面そのものを内部面にする。`cellZone`・向き付きの界面 `faceZone`・`MRFProperties` の雛形を出力する。
   スライディングメッシュ（AMI）用に、界面を 2 つのパッチに分けて `dynamicMeshDict` を書くこともできる
 - **円筒ベースメッシュ（任意）**: 回転機械向けに、八分木の根を軸まわりの同心ブロックにできる
+- **名前付き領域（任意）**: 固体やヒーターの領域をセルゾーンにして、共役熱伝達用の `regionProperties` も書く（`regions`）
+- **分割済みケース（任意）**: `processor*` も書く（`decompose`）
+- **AI エージェント向け**: 結果を JSON で出し（`--json`）、警告に変わらないコードを付ける。品質基準（`meshQuality`）を
+  破れば終了コードで分かる。手順は `AGENTS.md`
 - **依存が少ない**: Python 3.9+, numpy, scipy（断面図に matplotlib）。メッシュ生成に OpenFOAM は不要。
   メッシュ生成のほぼ全段階を Rust 拡張で並列化している（wheel に入っている）
 

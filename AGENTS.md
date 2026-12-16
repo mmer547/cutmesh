@@ -1,6 +1,7 @@
 # cutmesh for AI agents
 
-cutmesh makes OpenFOAM meshes (`constant/polyMesh`) from closed STL surfaces: an octree of hexahedra
+cutmesh makes OpenFOAM meshes (`constant/polyMesh`) from STL surfaces (closed, or with holes and a point in
+the fluid): an octree of hexahedra
 cut by the surface into polyhedra. One JSON file, the meshDict, holds every setting. This file tells an
 agent how to go from a goal ("mesh this STL for an MRF run") to a mesh that meets its quality criteria,
 without a person in the loop. The manual is at https://mmer547.github.io/cutmesh/en/manual.html, and the

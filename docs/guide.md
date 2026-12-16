@@ -24,8 +24,9 @@
 
 | キー | 意味 | 既定値 |
 |---|---|---|
-| `domain` | 流体領域のSTL（閉曲面、複数solid可。solid名がパッチ名） | `domain` か `externalFlow` が必須 |
+| `domain` | 流体領域のSTL（閉曲面。穴があれば `insidePoint` を与える。複数solid可。solid名がパッチ名。OBJ・VTK・gzip も読む。v2.3.0 から） | `domain` か `externalFlow` が必須 |
 | `externalFlow` | 外部流れの領域 `{"box": {"min", "max"}, "bodies": [STL], "names": {"xmin": "inlet", ...}, "seed": [x, y, z]}`：箱から物体を除いた領域をブール演算（manifold3d）で作る（`"method": "fill"` では物体の三角形をそのまま使い `seed` から塗る。穴のある物体も可。既定の `auto` は閉じた物体と manifold3d があればブール演算。v2.4.0 から）。箱の面は `xmin`〜`zmax`（`names` で改名、型は patch）、物体の solid は壁。`seed` を含む流体の領域だけを残す。v1.2.0 から | なし |
+| `insidePoint` | `domain` の STL が閉じていない（穴や面の間の隙間がある）ときの流体の中の点 [m]。この点から STL を越えずに流体を塗って内外を決める。各 solid の `surfaceRefinement` のレベルのセルの約 1.5 倍より小さい穴は閉じたものとして扱い、大きい穴からは塗りが外へ出て、エラー `insidePoint.leak`（終了コード 1、穴の近くの点 `at` と経路のファイル `CASE/cutmesh_hole_path.vtk`）で止まる。その穴を STL で閉じるか、その solid のレベルを下げる。閉じた STL では、なしのときと同じメッシュ。`externalFlow` とは併用しない。詳しくはマニュアル。v2.4.0 から | なし（STL は閉じているものとして光線の交差の偶奇で内外を決める） |
 | `baseCellSize` | レベル0セルの辺長 [m] | 必須 |
 | `surfaceRefinement` | solid名→細分化レベル。`default` で既定値 | `{}` |
 | `featureLevel` | 特徴線近傍の細分化レベル（`null`=表面最大レベル） | `null` |
@@ -56,6 +57,9 @@
 | `featureCaps` | 凸の鋭角部でカット面を特徴線に沿わせる（`"domain"`/`"zone"`/`"both"`/`false`。`"zone"` は回転ゾーンだけ、`"both"` は両方） | `"domain"` |
 | `exactFeatureCut` | 凸の鋭角エッジの近くのセルを、STL の平面で直接切る（下記「アルゴリズム」4）。格子に沿わないエッジがギザギザにならない。`featureCaps` が `"domain"`/`"both"` のときだけ働く | true |
 | `patchTypes` | パッチ名→タイプ（`wall`,`patch`,…） | 全て `wall` |
+| `patchNames` | solid 名→パッチ名。名前を変え、同じ名前にした solid は 1 つのパッチにまとめる。ほかのキーは変えた後の名前で書く。`externalFlow` の箱の面にも使える。v2.3.0 から | `{}` |
+| `patchGroups` | パッチ名→グループ名のリスト。`boundary` の `inGroups` に書く（`wall` タイプのパッチは `wall` グループにも入る）。v2.3.0 から | `{}` |
+| `keepEmptyPatches` | 面のないパッチも書く。`false` なら書かない（snappyHexMesh と同じ）。v2.3.0 から | true |
 | `rotatingZones` | 回転ゾーンのリスト（下記「回転ゾーン」）。省略時はゾーンなし | `[]` |
 | `regions` | 名前付き領域（固体・ヒーター）`[{"name", "stl" / "cylinder" / "box", "type": "solid" / "fluid", "surfaceLevel", "volumeLevel"}]`。メッシュは境界面に沿い、各領域と残り（`defaultRegion`）がセルゾーン、界面が `名前_interface` のフェイスゾーン、`constant/regionProperties` も書く（`splitMeshRegions -cellZonesOnly` で分割）。MRF の `rotatingZones` は既定の領域（流体）の中に置ける（領域は `constant/polyMesh/regionZones` に書き、`splitMeshRegions -cellZonesFileOnly regionZones` で分割。回転域は分割後も流体のセルゾーン。v1.5.1 から）。AMI とは併用不可。v1.3.0 から | `[]` |
 | `defaultRegion` | `regions` があるとき、どの領域にも入らないセルのセルゾーン名（流体） | `fluid` |
@@ -271,6 +275,14 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
 被覆率を制限しているのは主に、カットセルの重心が壁面の法線上からずれていることです（壁面の法線と
 「面中心 − セル重心」のなす角。元のメッシュでは境界面なので checkMesh の対象外）。層を挿入すると
 その面が内部面になり、角度がほぼそのまま非直交角になるため、`maxNonOrtho` を超える所で層が止まります。
+
+## snappyHexMesh のケースから
+
+`cutmesh convert -case DIR` は、snappyHexMesh のケース（`system/snappyHexMeshDict`・`system/blockMeshDict`、
+`constant/triSurface` の面）から meshDict を書きます。パッチ名は snappyHexMesh と同じです。
+`cutmesh mesh -case DIR --snappy` は変換とメッシュ生成を一度に行います。対応のない設定はログの `convert:` の行、
+meshDict の `"//convert"`、JSON の結果の `convert.notes` に出し、境界やゾーンが変わるものは警告
+`convert.notConverted` にします。変換の表はマニュアルの「snappyHexMesh のケースから作る」にあります。v2.3.0 から。
 
 ## 高速化（Rust 拡張）
 
@@ -515,7 +527,7 @@ REPAIR: domain STL: removed 20 zero-area triangles, 50 duplicated triangles (one
   同軸の環状の隙間と薄い円筒の壁で測ると、円筒ベースは、その場のセル寸法 h に対して隙間が h より狭いと
   閉じることがあり（体積の警告が出る）、厚さ h/4 の壁は越えてつながる（リーク検査が警告する）。表面を
   1 段細かくして隙間 0.6 h・壁 0.5 h 以上にすると、測った全部の組み合わせで隙間が開き、つながりもなかった
-- STLは水密（閉じた・向きの揃った）である必要あり。面積 0 や重複した三角形は読み込み時に除くが（ログに `REPAIR:`）、開いた辺・自己交差は直さない（開いた辺は警告、自己交差は体積チェックの警告で分かることが多い）
+- STLは水密（閉じた・向きの揃った）である必要あり。ただし `insidePoint` を与えれば、面のレベルのセルの約 1.5 倍より小さい穴は閉じたものとして扱う（v2.4.0 から）。面積 0 や重複した三角形は読み込み時に除くが（ログに `REPAIR:`）、自己交差は直さない（`insidePoint` なしの開いた辺は警告、自己交差は体積チェックの警告で分かることが多い）
 - セルより薄い形状（薄翼・バッフル板）は、その厚さ程度まで細分化が必要
 - セルより薄い流体の隙間は、閉じないように扱う: 格子の面の間を通る隙間は `fillThinGaps` で細分化し、頂点の面が中を通る隙間では、スナップで壁に寄せるとセルが流体の頂点を失う場合に、その頂点を隙間の中央へ動かす（壁に近すぎて中央へ動かせない頂点は、そのままスナップする）。円筒ベースでは `fillThinGaps` は未対応
 - セルより薄い固体の壁は、消えないように扱う（消えると両側の流体がつながり、計算が破綻する）: 角の頂点が壁に入らないセルは `fillThinWalls` で細分化し、固体側の頂点がスナップで両面に寄せられてセルが固体の頂点を失う場合は、その頂点を壁の厚みの中央へ動かす。固体の角を持つセルでも、流体の角どうしの間に壁があれば分割する（薄い壁が別の壁と交わる所（天井の下の板など）や、曲がった薄い壁がセルを横切って両側に流体の角がある所）。頂点がすべて STL 上にあるセル（厚さがちょうどセル 1 つの壁の中に収まったセル）は、中心が固体なら除く（[#91](https://github.com/mmer547/cutmesh/issues/91)）。直交格子でも、細分化しない所（ベースのセル）の厚さ h/2 程度の曲がった壁は、隣が細かいセルだとスナップで壁の向こう側の面へ寄せられて残ることがある。それでも残るつながりは `checkLeaks` の警告で分かる（`python -m cutmesh.diagnose meshDict.json [CASE]` で既存のメッシュも検査できる）。壁の自由端（固体が突き出した特徴線）がセルの範囲内にある線は、端を回ってもセル 1 つ以内でつながるので数えない。壁と別の壁が交わる入隅では、面取りが残ることがある

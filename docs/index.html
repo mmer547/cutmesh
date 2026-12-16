@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cutmesh — OpenFOAM 用の八分木カットセル・メッシャー</title>
-<meta name="description" content="水密な STL の内部に八分木ベースの多面体メッシュを作り、OpenFOAM の polyMesh を直接書き出すメッシャー。回転ゾーン、円筒ベースメッシュ、境界層に対応">
+<meta name="description" content="STL の内部（穴があっても流体の中の点で）や外部流れの領域に八分木ベースの多面体メッシュを作り、OpenFOAM の polyMesh を直接書き出すメッシャー。回転ゾーン、円筒ベースメッシュ、境界層に対応">
 <link rel="stylesheet" href="style.css">
 <link rel="alternate" hreflang="en" href="en/index.html">
 </head>
@@ -24,7 +24,7 @@
 <section class="hero">
   <div>
     <h1>cutmesh</h1>
-    <p class="lead">水密な STL の内部に八分木ベースの多面体メッシュを作り、OpenFOAM の <code>constant/polyMesh</code> を直接書き出すメッシャーです。
+    <p class="lead">STL の内部（穴のある STL は流体の中の点を与えて）や、箱から物体を除いた外部流れの領域に八分木ベースの多面体メッシュを作り、OpenFOAM の <code>constant/polyMesh</code> を直接書き出すメッシャーです。
     八分木のセルを STL で直接切断（カットセル）して壁面を作り、攪拌槽のような回転機械の回転ゾーンもメッシュ生成の中で切り出します。</p>
     <div class="actions">
       <a class="btn primary" href="manual.html">マニュアル</a>

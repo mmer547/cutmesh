@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cutmesh — Octree cut-cell mesher for OpenFOAM</title>
-<meta name="description" content="Generate octree-based polyhedral meshes inside watertight STL geometry and export directly to OpenFOAM polyMesh. Supports rotating zones, cylindrical base meshes, and boundary layers.">
+<meta name="description" content="Generate octree-based polyhedral meshes inside STL geometry (with holes too, given a point in the fluid) or around bodies in a box and export directly to OpenFOAM polyMesh. Supports rotating zones, cylindrical base meshes, and boundary layers.">
 <link rel="stylesheet" href="../style.css">
 <link rel="alternate" hreflang="ja" href="../index.html">
 </head>
@@ -24,7 +24,7 @@
 <section class="hero">
   <div>
     <h1>cutmesh</h1>
-    <p class="lead">cutmesh generates octree-based polyhedral meshes inside watertight STL geometry and writes OpenFOAM's <code>constant/polyMesh</code> directly.
+    <p class="lead">cutmesh generates octree-based polyhedral meshes inside STL geometry (an STL with holes too, given a point in the fluid) or in a box with bodies taken out, and writes OpenFOAM's <code>constant/polyMesh</code> directly.
     It cuts octree cells against the STL to create wall faces and cuts out rotating zones during meshing for applications such as stirred tanks.</p>
     <div class="actions">
       <a class="btn primary" href="manual.html">Manual</a>

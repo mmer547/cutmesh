@@ -24,8 +24,9 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 
 | Key | Description | Default |
 |---|---|---|
-| `domain` | Watertight STL of the fluid domain. Multiple solids are supported and their names become patch names. | `domain` or `externalFlow` is required |
+| `domain` | STL of the fluid domain: closed, or with holes and `insidePoint`. Multiple solids are supported and their names become patch names. OBJ, VTK and gzipped files are read too (since v2.3.0). | `domain` or `externalFlow` is required |
 | `externalFlow` | External-flow domain `{"box": {"min", "max"}, "bodies": [STL], "names": {"xmin": "inlet", ...}, "seed": [x, y, z]}`: the box with the bodies taken out by a mesh boolean (manifold3d), or with `"method": "fill"` the bodies' triangles as they are and the fluid filled from `seed` (bodies with holes too; the default `auto` takes the boolean for closed bodies with manifold3d installed; since v2.4.0). Box faces are `xmin` ... `zmax` (renamed by `names`, type patch), the bodies' solids walls. Only the fluid region holding `seed` is kept. Since v1.2.0 | None |
+| `insidePoint` | A point in the fluid [m], for a `domain` STL that is not closed (holes, gaps between faces). The fluid is filled from it without crossing the STL: a hole smaller than about 1.5 cells of each solid's `surfaceRefinement` level is taken as closed, and through a larger one the fill leaves the surface and meshing stops with the error `insidePoint.leak` (exit code 1, with a point near the hole, `at`, and the path in `CASE/cutmesh_hole_path.vtk`). Close that hole in the STL, or lower that solid's level. On a closed STL the mesh is the same as without it. Not with `externalFlow`. See the manual. Since v2.4.0 | None (the STL is closed: the sides by the parity of ray crossings) |
 | `baseCellSize` | Level 0 cell edge length [m] | Required |
 | `surfaceRefinement` | Solid name → refinement level. Set `default` for other solids. | `{}` |
 | `featureLevel` | Refinement level near feature edges (`null` uses the maximum surface level) | `null` |
@@ -56,6 +57,9 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `featureCaps` | Align cut faces with sharp convex feature edges. Use `"domain"`, `"zone"` for rotating zones only, `"both"`, or `false`. | `"domain"` |
 | `exactFeatureCut` | Cut cells near sharp convex edges directly with STL planes to keep off-grid edges straight. Works with `featureCaps` set to `"domain"` or `"both"`. See step 4 of [Algorithm](#algorithm). | true |
 | `patchTypes` | Patch name → type (`wall`, `patch`, etc.) | All `wall` |
+| `patchNames` | Solid name → patch name: renames solids, and solids given one name become one patch. The other keys use the new names. Works on the faces of the `externalFlow` box too. Since v2.3.0 | `{}` |
+| `patchGroups` | Patch name → list of group names, written to `inGroups` in `boundary` (`wall` patches are in the `wall` group as well). Since v2.3.0 | `{}` |
+| `keepEmptyPatches` | Also write patches without faces. With `false` they are left out (as snappyHexMesh does). Since v2.3.0 | true |
 | `rotatingZones` | List of [rotating zones](#rotating-zones-rotatingzones-optional). Omit for a mesh without zones. | `[]` |
 | `regions` | Named regions (solids, heaters) `[{"name", "stl" / "cylinder" / "box", "type": "solid" / "fluid", "surfaceLevel", "volumeLevel"}]`. The mesh follows their surfaces; each region and the rest (`defaultRegion`) become cell zones, the interfaces the face zones `name_interface`, and `constant/regionProperties` is written (split with `splitMeshRegions -cellZonesOnly`). MRF `rotatingZones` may lie in the default region (a fluid): the regions are then written to `constant/polyMesh/regionZones` and split with `splitMeshRegions -cellZonesFileOnly regionZones`, and a rotating zone stays a cell zone of the fluid (since v1.5.1). Not with AMI. Since v1.3.0 | `[]` |
 | `defaultRegion` | With `regions`: the cell zone name of the cells outside every region (a fluid) | `fluid` |
@@ -279,6 +283,15 @@ Coverage is limited mainly by the cut-cell centroid's offset from the wall-face 
 normal and the vector from cell centroid to face center. The face is originally a boundary face and exempt from the
 checkMesh non-orthogonality check. Once layers make it internal, the angle becomes approximately its non-orthogonality.
 The layer stops where it exceeds `maxNonOrtho`.
+
+## From a snappyHexMesh case
+
+`cutmesh convert -case DIR` writes a meshDict from a snappyHexMesh case (`system/snappyHexMeshDict`,
+`system/blockMeshDict`, the surfaces in `constant/triSurface`), with snappyHexMesh's patch names.
+`cutmesh mesh -case DIR --snappy` converts and meshes in one go. What has no counterpart is in the log (`convert:`
+lines), in the meshDict's `"//convert"` and in the result's `convert.notes`; entries that would change the boundary or
+zones are warnings (`convert.notConverted`). The table of what is converted is in the manual ("From a snappyHexMesh
+case"). Since v2.3.0.
 
 ## Rust acceleration
 
@@ -541,8 +554,9 @@ orientation is inconsistent.
   local cell size h can close (a volume warning is given) and a wall h/4 thick is crossed (the leak check warns).
   With the surfaces refined one level, so that the gap is at least 0.6 h and the wall at least 0.5 h, every
   combination measured kept the gap open and the two sides apart.
-- STLs must be watertight and consistently oriented. Zero-area and duplicate triangles are removed on input and logged as
-  `REPAIR:`. Open edges and self-intersections require source fixes. Open edges generate warnings and self-intersections
+- STLs must be watertight and consistently oriented, or have `insidePoint` (holes smaller than about 1.5 cells of the
+  surface level; since v2.4.0). Zero-area and duplicate triangles are removed on input and logged as `REPAIR:`.
+  Self-intersections require source fixes. Open edges without `insidePoint` generate warnings and self-intersections
   often show up in the volume check.
 - Geometry thinner than a cell, such as thin blades or baffles, needs refinement to around its thickness.
 - To preserve sub-cell gaps, `fillThinGaps` refines gaps between grid planes. If a grid plane crosses a gap and snapping

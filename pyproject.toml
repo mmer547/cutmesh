@@ -6,7 +6,7 @@ build-backend = "maturin"
 [project]
 name = "cutmesh"
 dynamic = ["version"]
-description = "Octree cut-cell mesher for OpenFOAM: polyhedral meshes inside watertight STLs, with rotating zones cut into the mesh (cellZone + interface faceZone), cylindrical base meshes and boundary layers. Python with a Rust extension."
+description = "Octree cut-cell mesher for OpenFOAM: polyhedral meshes inside STLs (closed, or with holes and a point in the fluid) and around bodies in a box, with rotating zones cut into the mesh (cellZone + interface faceZone), cylindrical base meshes and boundary layers. Python with a Rust extension."
 license = {text = "MIT"}
 requires-python = ">=3.9"
 dependencies = ["numpy", "scipy"]

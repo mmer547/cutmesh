@@ -65,9 +65,9 @@
 
 <article class="content">
 <h1>マニュアル</h1>
-<p>cutmesh は、水密な STL の<strong>内部</strong>に八分木ベースの多面体メッシュを作り、OpenFOAM の
+<p>cutmesh は、STL の<strong>内部</strong>（または箱から物体を除いた外部流れの領域）に八分木ベースの多面体メッシュを作り、OpenFOAM の
 <code>constant/polyMesh</code> を直接書き出すメッシャーです。八分木のセルを STL で直接切断（カットセル）して壁面を作ります。
-設定はすべて 1 つの JSON ファイル（<code>meshDict.json</code>）に書きます。</p>
+穴のある STL も、流体の中の点（<code>insidePoint</code>）を与えればメッシュにできます。設定はすべて 1 つの JSON ファイル（<code>meshDict.json</code>）に書きます。</p>
 <div class="warn">
   <p>メッシュ品質は <code>checkMesh</code> と同じ式の自前チェックで確認しています。OpenFOAM 本体（v2512）の <code>checkMesh</code> は公開の例にだけ CI でかけているので、
   自分の形状では使う前に手元で <code>checkMesh</code> を実行してください。</p>
@@ -126,7 +126,7 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
 <h3 id="md-basic">基本</h3>
 <div class="table-wrap"><table>
   <tr><th>キー</th><th>意味</th><th>既定値</th></tr>
-  <tr><td><code>domain</code></td><td>流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。ASCII・バイナリどちらも可。Wavefront OBJ（<code>.obj</code>。グループ <code>g</code>・<code>o</code> が solid）、レガシー VTK のポリデータ（<code>.vtk</code>。セルの配列 <code>region</code> の値 <i>n</i> が solid <code>region<i>n</i></code>、配列がなければ 1 つの solid <code>walls</code>）、gzip で圧縮したファイル（<code>.stl.gz</code> など）も読む（多角形の面は三角形に分ける。自分と交差する多角形はエラー）。STL を指すほかのキー（<code>externalFlow.bodies</code>・<code>refinementRegions</code>・<code>rotatingZones</code>・<code>regions</code>）も同じ。v2.3.0 から</td><td><code>domain</code> か <code>externalFlow</code> のどちらかが必須</td></tr>
+  <tr><td><code>domain</code></td><td>流体領域の STL（閉曲面。穴があれば <code>insidePoint</code> を与える。複数 solid 可。solid 名がパッチ名）。ASCII・バイナリどちらも可。Wavefront OBJ（<code>.obj</code>。グループ <code>g</code>・<code>o</code> が solid）、レガシー VTK のポリデータ（<code>.vtk</code>。セルの配列 <code>region</code> の値 <i>n</i> が solid <code>region<i>n</i></code>、配列がなければ 1 つの solid <code>walls</code>）、gzip で圧縮したファイル（<code>.stl.gz</code> など）も読む（多角形の面は三角形に分ける。自分と交差する多角形はエラー）。STL を指すほかのキー（<code>externalFlow.bodies</code>・<code>refinementRegions</code>・<code>rotatingZones</code>・<code>regions</code>）も同じ。v2.3.0 から</td><td><code>domain</code> か <code>externalFlow</code> のどちらかが必須</td></tr>
   <tr><td><code>externalFlow</code></td><td>外部流れの領域：外側の箱から物体を除いた領域（<a href="#md-external">外部流れ</a>）。<code>domain</code> の代わりに与える。v1.2.0 から</td><td>なし</td></tr>
   <tr><td><code>insidePoint</code></td><td><code>domain</code> の STL が閉じていない（穴や面の間の隙間がある）ときの流体の中の点 [m]。この点から STL を越えずに流体を塗って内外を決める。塗りには専用の八分木を使い、各 solid の <code>surfaceRefinement</code> のレベルのセルまで細かくする。そのセルの約 1.5 倍より小さい穴は閉じたものとして扱い（切断は穴の上を通り、穴の隣の頂点は穴の縁に移る）、それより大きい穴からは塗りが面の外へ出る。約 1.5 倍は目安で、塗りのセルの中心が穴の縁からセルの対角線の半分（0.87 セル）以上離れていれば通るため、穴の形、格子に対する位置、その場所のセル幅でも結果が変わる。たとえば細長いスリットは、幅が √2 ≈ 1.41 セルより狭ければ位置によらず閉じ、1 + √3 ≈ 2.73 セルより広ければ必ず抜け、その間は格子に対する位置で決まる。壁がセルの面に沿っていれば 1.41〜2.41 セル、セルの中心を通っていれば 1.73〜2.73 セルの間で、スリットがセルの列の中央にあるか列の間にあるかによる（壁がセルの面に沿うとき、幅 1.5 セルのスリットは列の中央にあれば抜け、列の間にあれば閉じる）。面を細分化するとセルが小さくなるので、同じ穴でも抜けるようになる。そのときはエラー <code>insidePoint.leak</code>（終了コード 1）で止まる。<code>at</code> が穴の近くの点で、点から面の外までの経路を <code>CASE/cutmesh_hole_path.vtk</code>（<code>file</code>。STL と一緒に ParaView で開く）に書く。その穴を STL で閉じる。そこのセルが粗くてよければ、その solid の <code>surfaceRefinement</code> のレベルを下げても閉じる（細分化するとセルが小さくなるので閉じない）。開いた辺は警告にせず、体積チェックは省く。閉じた STL では、なしのときと同じメッシュになる。<code>externalFlow</code> とは併用しない（その <code>seed</code> が流体を選ぶ）。v2.4.0 から</td><td>なし（STL は閉じているものとして光線の交差の偶奇で内外を決める）</td></tr>
   <tr><td><code>baseCellSize</code></td><td>レベル 0 のセルの辺長 [m]。レベル L のセルは <code>baseCellSize / 2^L</code></td><td>必須</td></tr>

@@ -1,12 +1,12 @@
 ---
 name: cutmesh
-description: Make OpenFOAM meshes (constant/polyMesh) from closed STL files with cutmesh, an octree cut-cell mesher. Use when the user wants a mesh for OpenFOAM from an STL, a meshDict.json written or fixed, an MRF or sliding-mesh (AMI) rotor zone, prism layers, named regions for conjugate heat transfer, or a cutmesh warning or error explained.
+description: Make OpenFOAM meshes (constant/polyMesh) from STL files (closed, or with holes and a point in the fluid) with cutmesh, an octree cut-cell mesher. Use when the user wants a mesh for OpenFOAM from an STL, a meshDict.json written or fixed, an MRF or sliding-mesh (AMI) rotor zone, prism layers, named regions for conjugate heat transfer, or a cutmesh warning or error explained.
 ---
 
 # Meshing with cutmesh
 
 cutmesh (https://github.com/mmer547/cutmesh) reads one JSON settings file, the meshDict, and one or
-more closed STL files, and writes an OpenFOAM case. Each STL solid becomes a patch. From 2.3.0 it
+more STL files (closed, or from 2.4.0 with holes: see below), and writes an OpenFOAM case. Each STL solid becomes a patch. From 2.3.0 it
 also reads OBJ (each group a solid), legacy VTK and gzipped (`.gz`) surface files. Install it with
 `pip install cutmesh-*.whl` from the GitHub release, or with `pip install -e .` in a clone, and check
 that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip install manifold3d`

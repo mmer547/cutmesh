@@ -2,8 +2,9 @@
 
 [日本語](README.md) | **English**
 
-cutmesh generates octree-based polyhedral meshes **inside** watertight STL geometry and writes OpenFOAM's
-`constant/polyMesh` directly. It cuts octree cells against the STL to create wall faces.
+cutmesh generates octree-based polyhedral meshes **inside** STL geometry (or in a box with bodies taken out, for
+external flow) and writes OpenFOAM's `constant/polyMesh` directly. It cuts octree cells against the STL to create wall
+faces. An STL with holes meshes too, given a point in the fluid (`insidePoint`).
 
 The documentation site includes a manual and mesh images from the examples. [English documentation](https://mmer547.github.io/cutmesh/en/)
 
@@ -11,6 +12,14 @@ The documentation site includes a manual and mesh images from the examples. [Eng
 
 - **Meshing inside an STL.** Create a wall patch per solid name and choose refinement levels by patch, feature edge, and volume region.
   On curved surfaces, `curvatureRefinement` chooses the level from the largest angle a cell may turn the surface by.
+- **External flow.** A box with bodies taken out (`externalFlow`), bodies with holes included.
+- **STLs with holes.** The fluid is filled from a point in it (`insidePoint`) without crossing the STL. Holes smaller
+  than about 1.5 cells of the surface are taken as closed; a larger one stops meshing with where it is and the path
+  through it (since v2.4.0).
+- **From a snappyHexMesh case.** Convert `snappyHexMeshDict` and `blockMeshDict` to a meshDict (`cutmesh convert`), or
+  mesh the case as it is (`cutmesh mesh -case DIR --snappy`), with snappyHexMesh's patch names (since v2.3.0).
+- **Input formats.** STL (ASCII and binary), Wavefront OBJ, legacy VTK and gzipped files. Solids can be renamed and
+  merged (`patchNames`), and patches grouped (`patchGroups`).
 - **Sharp edge preservation.** Bend cut faces along convex and concave feature lines and snap vertices onto the edges.
 - **Thin geometry.** Detect and refine gaps and walls thinner than a cell to prevent blocked flow paths and leaks through missing walls.
   `autoGapRefinement` can choose refinement based on the width of each gap.
@@ -19,6 +28,11 @@ The documentation site includes a manual and mesh images from the examples. [Eng
   internal mesh faces. Export a `cellZone`, an oriented interface `faceZone`, and an `MRFProperties` template.
   For a sliding mesh (AMI), cutmesh can split the interface into two patches and write `dynamicMeshDict`.
 - **Optional cylindrical base mesh.** Use concentric blocks around the rotation axis as the roots of the octree for rotating machines.
+- **Optional named regions.** Solids and heaters become cell zones, and cutmesh writes `regionProperties` for conjugate
+  heat transfer (`regions`).
+- **Optional decomposed case.** Also write `processor*` (`decompose`).
+- **For AI agents.** Results in JSON (`--json`), warnings with codes that do not change, and an exit code when the mesh
+  breaks its quality criteria (`meshQuality`). The workflow is in `AGENTS.md`.
 - **Few dependencies.** Requires Python 3.9+, NumPy, and SciPy, plus Matplotlib for cross-section plots.
   Mesh generation works without OpenFOAM. A Rust extension (in the wheels) parallelizes nearly every meshing stage.
 
