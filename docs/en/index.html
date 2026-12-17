@@ -40,6 +40,9 @@
 
 <h2 id="news">News</h2>
 <ul class="news">
+  <li><time datetime="2026-12-17">2026-12-17</time><span class="ver">v2.5.0</span>
+    <p><strong>Open cells found and fixed.</strong> Cells whose faces do not close them are warned of (<code>mesh.openCells</code>) and listed in <code>checks.openCells</code> and <code>quality.nOpenCells</code> of the JSON result; those of closedness over 1e-6 (checkMesh's open cells) break <code>meshQuality</code> (<a href="https://github.com/mmer547/cutmesh/issues/118">#118</a>). The two causes found on the DrivAer half car (layers where two walls touch along an edge, and the edges left by a face folded onto a line) are fixed.
+    <code>cutmesh convert</code> also converts the <code>curvatureLevel</code> of the regions of <code>refinementSurfaces</code> (<a href="https://github.com/mmer547/cutmesh/issues/117">#117</a>). The Rust extension is now required (the wheels include it). The meshes of the examples and the showcase do not change.</p></li>
   <li><time datetime="2026-12-16">2026-12-16</time><span class="ver">v2.4.1</span>
     <p><strong>Where solvers tend to blow up.</strong> In the mesh before the layers, groups of small cells against a wall that only one cell joins to the rest of the fluid are warned of (<code>mesh.wallPockets</code>) and listed in <code>checks.wallPockets</code> of the JSON result (<a href="https://github.com/mmer547/cutmesh/issues/111">#111</a>; such as the 2 cells at a rear wheel of the DrivAer half car where the pressure ran to extremes).
     The layer thickness ratio, <code>layers.thicknessRatio</code>, gives the faces over 10, 100 and 1000 and the 10 faces of the largest ratios (their cells, thicknesses and volume ratio). Meshes do not change.</p></li>

@@ -2,7 +2,7 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
-## 未リリース
+## v2.5.0 (2026-12-17)
 
 **閉じていないセル（[#118](https://github.com/mmer547/cutmesh/issues/118)）。** 面がセルを閉じていないセルを探し、警告 `mesh.openCells` を出します。JSON の結果の `checks.openCells` に、数、閉じ具合 |ΣS<sub>f</sub>|/Σ|S<sub>f</sub>| が 1e-6 を超えるもの `geometric`（checkMesh が `Open cells` とするもの）、面は数値的にはセルを閉じるが面の辺が対にならないもの `topological`、最大の閉じ具合、悪い順に 10 個までのセル番号・閉じ具合・対のない辺の数・位置を出します。`quality.nOpenCells` も加えました。`meshQuality` があれば、閉じ具合が 1e-6 を超えるセルは基準違反です（`onViolation: "error"` で終了コード 2）。`cutmesh check` も、それがあれば終了コード 2 です。DrivAer の半車体（約 370 万セル）では、層を付けたあとに 6 個（閉じ具合は最大 4e-2）と、層の前からの 1 個がありました。どちらも直しました:
 

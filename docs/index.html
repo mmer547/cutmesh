@@ -40,6 +40,9 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-17">2026-12-17</time><span class="ver">v2.5.0</span>
+    <p><strong>閉じていないセルの検出と修正。</strong>面がセルを閉じていないセルを、警告 <code>mesh.openCells</code> と JSON の結果の <code>checks.openCells</code>・<code>quality.nOpenCells</code> で示し、閉じ具合が 1e-6 を超えるもの（checkMesh の Open cells）は <code>meshQuality</code> の基準違反にします（<a href="https://github.com/mmer547/cutmesh/issues/118">#118</a>）。DrivAer の半車体で見つかった 2 つの原因（2 つの壁が辺で接する所の層、線につぶれた面を取り除いた後の辺）を直しました。
+    <code>cutmesh convert</code> は、<code>refinementSurfaces</code> の領域ごとの <code>curvatureLevel</code> も変換します（<a href="https://github.com/mmer547/cutmesh/issues/117">#117</a>）。Rust 拡張は必須になりました（wheel には入っています）。例とショーケースのメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-16">2026-12-16</time><span class="ver">v2.4.1</span>
     <p><strong>ソルバーが発散しやすい所の診断。</strong>層を付ける前のメッシュで、壁に接する小さいセルの組のうち流体の残りと 1 つのセルだけでつながるものを、警告 <code>mesh.wallPockets</code> と JSON の結果の <code>checks.wallPockets</code> で示します（<a href="https://github.com/mmer547/cutmesh/issues/111">#111</a>。DrivAer の半車体で圧力が極端な値になった後輪の 2 セルなど）。
     層の厚さの比 <code>layers.thicknessRatio</code> には、比が 10・100・1000 を超える面の数と、比の大きい 10 面（セルの番号・厚さ・体積比）を加えました。メッシュは変わりません。</p></li>
