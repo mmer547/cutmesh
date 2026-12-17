@@ -2,7 +2,7 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
-## 未リリース
+## v2.6.0 (2026-12-17)
 
 **領域ごとの `gapLevel` の変換（[#122](https://github.com/mmer547/cutmesh/issues/122)）。** `cutmesh convert` と `--snappy` は、`refinementSurfaces` の `gapLevel` を 1 つの全体の `autoGapRefinement` にまとめていました。領域ごとに違う値を書くと、最後に読んだ領域の `cellsAcross` と一番大きい `maxLevel` の組になり、STL の solid の順を変えただけで結果が変わりました（どの領域にもない組になることも）。また、`gapLevel` を書いていない面の壁も細分化していました。`autoGapRefinement` に、項目ごとにそのパッチの壁だけを細分化するリスト `[{"patches": [...], "cellsAcross": n, "maxLevel": L}, ...]` を加え、変換は領域ごと（なければ面の値）の `gapLevel` をそのパッチの項目にします。項目は `cellsAcross`・`maxLevel` の順に並べ、STL の順によりません。`gapLevel` の min は変換せず、ノートに書きます。これまでの `true` とオブジェクトの書き方は、同じ意味でメッシュも変わりません。
 

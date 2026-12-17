@@ -2,7 +2,7 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
-## Unreleased
+## v2.6.0 (2026-12-17)
 
 **`gapLevel` of regions in the conversion ([#122](https://github.com/mmer547/cutmesh/issues/122)).** `cutmesh convert` and `--snappy` put the `gapLevel` of `refinementSurfaces` into one global `autoGapRefinement`. With different values in the regions, it took the `cellsAcross` of the region read last and the largest `maxLevel`, so the order of the solids in the STL alone changed the result (even to a pair no region had); and it refined the walls of surfaces without a `gapLevel` too. `autoGapRefinement` now also takes a list `[{"patches": [...], "cellsAcross": n, "maxLevel": L}, ...]`, each entry refining the walls of its patches only, and the conversion gives each region's `gapLevel` (or the surface's) to an entry of its patches. The entries are sorted by `cellsAcross` and `maxLevel`, whatever the order in the STL. The min of `gapLevel` is not converted (noted). `true` and an object mean what they did, and their meshes do not change.
 

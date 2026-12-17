@@ -40,6 +40,8 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-17">2026-12-17</time><span class="ver">v2.6.0</span>
+    <p><strong>パッチごとの狭い隙間の細分化。</strong><code>autoGapRefinement</code> は、項目ごとにそのパッチの壁だけを細分化するリスト <code>[{"patches": [...], "cellsAcross": n, "maxLevel": L}, ...]</code> も受け付けます。<code>cutmesh convert</code> と <code>--snappy</code> は、<code>refinementSurfaces</code> の領域ごと（なければ面の）<code>gapLevel</code> を、そのパッチの項目にします。これまでは 1 つの全体の値にまとめていたため、STL の solid の順で結果が変わり、<code>gapLevel</code> のない面の壁も細分化していました（<a href="https://github.com/mmer547/cutmesh/issues/122">#122</a>）。<code>true</code> とオブジェクトの書き方は同じ意味で、例とショーケースのメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-17">2026-12-17</time><span class="ver">v2.5.0</span>
     <p><strong>閉じていないセルの検出と修正。</strong>面がセルを閉じていないセルを、警告 <code>mesh.openCells</code> と JSON の結果の <code>checks.openCells</code>・<code>quality.nOpenCells</code> で示し、閉じ具合が 1e-6 を超えるもの（checkMesh の Open cells）は <code>meshQuality</code> の基準違反にします（<a href="https://github.com/mmer547/cutmesh/issues/118">#118</a>）。DrivAer の半車体で見つかった 2 つの原因（2 つの壁が辺で接する所の層、線につぶれた面を取り除いた後の辺）を直しました。
     <code>cutmesh convert</code> は、<code>refinementSurfaces</code> の領域ごとの <code>curvatureLevel</code> も変換します（<a href="https://github.com/mmer547/cutmesh/issues/117">#117</a>）。Rust 拡張は必須になりました（wheel には入っています）。例とショーケースのメッシュは変わりません。</p></li>
