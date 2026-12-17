@@ -2,7 +2,7 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
-## Unreleased
+## v2.7.0 (2026-12-17)
 
 **Time and memory of the boundary layers ([#119](https://github.com/mmer547/cutmesh/issues/119)).** The boundary layer stage is faster. On the development machine (4 cores), the boundary layer stage of the public benchmark's `tank_layers` (`benchmark/suites/large.json`, 460,000 cells) went from 8.9 to 4.4 seconds, and the layers of the DrivAer half car (about 3.7 million cells, 3 layers) from 67 to 26 seconds. The peak memory of the layer stage (with the mesh read in) went down too, from 6.7 GB to 5.5 GB on DrivAer. Meshes do not change: the same arithmetic, done only where it is needed. The 15 meshes of the examples and the showcase are the same byte for byte, also with 1, 2 and 4 threads.
 
