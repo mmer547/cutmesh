@@ -197,6 +197,8 @@ def problems(frozen, now):
         elif last == "{}":
             if not closed:
                 out.append((path, "a new map value schema restricts the values"))
+        elif last == "[]" and frozen[parent]["type"] and "array" not in frozen[parent]["type"]:
+            continue                                  # the items of a list it did not take: only broadens
         elif last.startswith("anyOf"):
             if not any(re.fullmatch(re.escape(prefix) + r"anyOf\d+", q) for q in frozen):
                 out.append((path, "a first anyOf restricts the values"))
@@ -302,6 +304,14 @@ class FrozenMeshDict(unittest.TestCase):
         def to_number(s):
             s["properties"]["surfaceRefinement"]["additionalProperties"]["type"] = "number"
 
+        def list_form(s):            # a key that took no list now takes one, of objects
+            ag = s["properties"]["case"]
+            ag["type"] = ["string", "array"]
+            ag["items"] = {"type": "object"}
+
+        def list_items(s):           # [1, "a"] was a valid comment
+            s["patternProperties"]["^(_|//)"]["items"] = {"type": "number"}
+
         with open(SNAPSHOT, encoding="utf-8") as f:
             frozen = json.load(f)["keys"]
         for change, narrows in ((add_allof, True), (add_oneof, True), (pattern, True),
@@ -310,7 +320,8 @@ class FrozenMeshDict(unittest.TestCase):
                                 (broader_alternative, True), (comment_key, True),
                                 (false_allof, True), (false_pattern, True), (false_map, True),
                                 (false_key, True),
-                                (new_key, False), (zone_key, False), (to_number, False)):
+                                (list_items, True),
+                                (new_key, False), (zone_key, False), (to_number, False), (list_form, False)):
             s = schema.meshdict_schema()
             change(s)
             self.assertEqual(bool(problems(frozen, spec(s))), narrows, change.__name__)

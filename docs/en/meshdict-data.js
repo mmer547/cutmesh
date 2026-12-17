@@ -631,10 +631,33 @@ window.MESHDICT_SCHEMA = {
    "type": [
     "boolean",
     "object",
+    "array",
     "null"
    ],
-   "description": "Refine walls until cellsAcross cells fit in the gap to the opposing wall, up to maxLevel. Set to true to use the defaults.",
+   "description": "Refine walls until cellsAcross cells fit in the gap to the opposing wall, up to maxLevel. Set to true to use the defaults. A list [{\"patches\": [...], \"cellsAcross\": n, \"maxLevel\": L}, ...] refines, for each entry, the walls of its patches only (the gap is measured to any wall; without patches, all patches; since v2.6.0).",
    "additionalProperties": false,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "patches": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      },
+      "minItems": 1
+     },
+     "cellsAcross": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "maxLevel": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
    "properties": {
     "cellsAcross": {
      "type": "number",
@@ -1995,7 +2018,7 @@ window.MESHDICT_EXAMPLES = {
    "thickness": 0.03,
    "level": 2
   },
-  "//autoGapRefinement": "Refine walls until cellsAcross cells fit in the gap to the opposing wall, up to maxLevel. Set to true to use the defaults. (to use it, copy the value of \"//autoGapRefinement (example)\" here)",
+  "//autoGapRefinement": "Refine walls until cellsAcross cells fit in the gap to the opposing wall, up to maxLevel. Set to true to use the defaults. A list [{\"patches\": [...], \"cellsAcross\": n, \"maxLevel\": L}, ...] refines, for each entry, the walls of its patches only (the gap is measured to any wall; without patches, all patches; since v2.6.0). (to use it, copy the value of \"//autoGapRefinement (example)\" here)",
   "autoGapRefinement": null,
   "//autoGapRefinement (example)": {
    "cellsAcross": 3,
@@ -2501,7 +2524,7 @@ window.MESHDICT_EXAMPLES = {
    "thickness": 0.03,
    "level": 2
   },
-  "//autoGapRefinement": "壁から向かいの壁までの隙間に cellsAcross 個のセルが入るレベル（上限 maxLevel）まで壁を細分化する。true で既定値（使うときは「//autoGapRefinement (例)」の値をここに写す）",
+  "//autoGapRefinement": "壁から向かいの壁までの隙間に cellsAcross 個のセルが入るレベル（上限 maxLevel）まで壁を細分化する。true で既定値。[{\"patches\": [...], \"cellsAcross\": n, \"maxLevel\": L}, ...] のリストなら、項目ごとにそのパッチの壁だけ（隙間は向かいのどの壁までも測る。patches を省くと全パッチ。v2.6.0 から）（使うときは「//autoGapRefinement (例)」の値をここに写す）",
   "autoGapRefinement": null,
   "//autoGapRefinement (例)": {
    "cellsAcross": 3,

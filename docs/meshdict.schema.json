@@ -630,10 +630,33 @@
    "type": [
     "boolean",
     "object",
+    "array",
     "null"
    ],
-   "description": "壁から向かいの壁までの隙間に cellsAcross 個のセルが入るレベル（上限 maxLevel）まで壁を細分化する。true で既定値",
+   "description": "壁から向かいの壁までの隙間に cellsAcross 個のセルが入るレベル（上限 maxLevel）まで壁を細分化する。true で既定値。[{\"patches\": [...], \"cellsAcross\": n, \"maxLevel\": L}, ...] のリストなら、項目ごとにそのパッチの壁だけ（隙間は向かいのどの壁までも測る。patches を省くと全パッチ。v2.6.0 から）",
    "additionalProperties": false,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "patches": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      },
+      "minItems": 1
+     },
+     "cellsAcross": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "maxLevel": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
    "properties": {
     "cellsAcross": {
      "type": "number",

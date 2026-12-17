@@ -462,7 +462,23 @@ def validate_config(cfg, log=None, layer_keys=None):
         if "level" in gr:
             c.int_(gr["level"], "gapRefinement.level")
     ag = cfg.get("autoGapRefinement")
-    if ag is not None and not isinstance(ag, bool) and c.dict_(ag, "autoGapRefinement"):
+    if isinstance(ag, list):
+        # a list of entries, each for its patches (v2.6.0, #122)
+        for i, e in enumerate(ag):
+            nm = f"autoGapRefinement[{i}]"
+            if not c.dict_(e, nm):
+                continue
+            c.unknown(e, {"patches", "cellsAcross", "maxLevel"}, f"in {nm}: ")
+            p = e.get("patches")
+            if "patches" in e and not (isinstance(p, list) and p and all(isinstance(x, str) and x for x in p)):
+                c.err(f"{nm}.patches must be a non-empty list of patch names, got {p!r}")
+            if "cellsAcross" in e:
+                c.num(e["cellsAcross"], f"{nm}.cellsAcross", lo=0, lo_open=True)
+            if "maxLevel" in e:
+                c.int_(e["maxLevel"], f"{nm}.maxLevel")
+    elif ag is not None and not isinstance(ag, (bool, dict)):
+        c.err(f"autoGapRefinement must be true, an object {{...}} or a list [...], got {ag!r}")
+    elif isinstance(ag, dict):
         c.unknown(ag, {"cellsAcross", "maxLevel"}, "in autoGapRefinement: ")
         if "cellsAcross" in ag:
             c.num(ag["cellsAcross"], "autoGapRefinement.cellsAcross", lo=0, lo_open=True)
@@ -773,3 +789,8 @@ def check_names(cfg, names, log):
         for k in cr.get("patches") or []:
             if k not in have:
                 warn("curvatureRefinement.patches", k)
+    ag = cfg.get("autoGapRefinement")
+    for e in ag if isinstance(ag, list) else []:
+        for k in (e.get("patches") or []) if isinstance(e, dict) else []:
+            if k not in have:
+                warn("autoGapRefinement.patches", k)

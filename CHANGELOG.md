@@ -2,6 +2,10 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## v2.6.0 (2026-12-17)
+
+**領域ごとの `gapLevel` の変換（[#122](https://github.com/mmer547/cutmesh/issues/122)）。** `cutmesh convert` と `--snappy` は、`refinementSurfaces` の `gapLevel` を 1 つの全体の `autoGapRefinement` にまとめていました。領域ごとに違う値を書くと、最後に読んだ領域の `cellsAcross` と一番大きい `maxLevel` の組になり、STL の solid の順を変えただけで結果が変わりました（どの領域にもない組になることも）。また、`gapLevel` を書いていない面の壁も細分化していました。`autoGapRefinement` に、項目ごとにそのパッチの壁だけを細分化するリスト `[{"patches": [...], "cellsAcross": n, "maxLevel": L}, ...]` を加え、変換は領域ごと（なければ面の値）の `gapLevel` をそのパッチの項目にします。項目は `cellsAcross`・`maxLevel` の順に並べ、STL の順によりません。`gapLevel` の min は変換せず、ノートに書きます。これまでの `true` とオブジェクトの書き方は、同じ意味でメッシュも変わりません。
+
 ## v2.5.0 (2026-12-17)
 
 **閉じていないセル（[#118](https://github.com/mmer547/cutmesh/issues/118)）。** 面がセルを閉じていないセルを探し、警告 `mesh.openCells` を出します。JSON の結果の `checks.openCells` に、数、閉じ具合 |ΣS<sub>f</sub>|/Σ|S<sub>f</sub>| が 1e-6 を超えるもの `geometric`（checkMesh が `Open cells` とするもの）、面は数値的にはセルを閉じるが面の辺が対にならないもの `topological`、最大の閉じ具合、悪い順に 10 個までのセル番号・閉じ具合・対のない辺の数・位置を出します。`quality.nOpenCells` も加えました。`meshQuality` があれば、閉じ具合が 1e-6 を超えるセルは基準違反です（`onViolation: "error"` で終了コード 2）。`cutmesh check` も、それがあれば終了コード 2 です。DrivAer の半車体（約 370 万セル）では、層を付けたあとに 6 個（閉じ具合は最大 4e-2）と、層の前からの 1 個がありました。どちらも直しました:
