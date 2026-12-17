@@ -71,16 +71,38 @@ DEFAULTS = {
 
 
 class Timer:
-    """T(name) ends a stage: logs and records its time (steps).  T.mark(part) inside a
-    stage ends a part of it (the time since the stage began or the last mark; a part
-    marked again adds up); the parts are logged under the stage line and recorded in
-    parts as (stage, part, seconds), the time after the last mark as "other"."""
+    """T(name) ends a stage: logs and records its time (steps) and the peak resident memory
+    during it (memory: (stage, bytes or None); cutmesh.memory: exact where the stage raised
+    the peak of the process, else sampled every 0.05 s).  T.mark(part) inside a stage ends a
+    part of it (the time since the stage began or the last mark; a part marked again adds
+    up); the parts are logged under the stage line and recorded in parts as (stage, part,
+    seconds), the time after the last mark as "other"."""
 
     def __init__(self, log):
+        from . import memory
         self.t0 = time.time(); self.t = self.t0; self.log = log; self.steps = []
         self.parts = []
+        self.memory = []
         self._tm = self.t0
         self._pend = {}
+        self._sampler = memory.Sampler()
+        self._peak0 = memory.peak_bytes()           # the process peak when the stage began
+
+    def stage_peak(self):
+        """the peak resident memory since the stage began (bytes, None: unknown)"""
+        from . import memory
+        pk = memory.peak_bytes()
+        if pk is not None and self._peak0 is not None and pk > self._peak0:
+            return pk                               # this stage raised the peak of the process
+        m = self._sampler.maximum()
+        if m is None and pk is not None and self._peak0 is None:
+            return pk
+        return m
+
+    def peak(self):
+        """the peak resident memory of the process so far (bytes, None: unknown)"""
+        from . import memory
+        return memory.peak_bytes()
 
     def mark(self, part):
         now = time.time()
@@ -88,14 +110,14 @@ class Timer:
         self._tm = now
 
     def __call__(self, name):
+        from . import memory
         now = time.time()
         self.steps.append((name, now - self.t))
-        try:
-            import resource
-            rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2
-            mem = f", peak {rss:.2f} GB"
-        except Exception:
-            mem = ""
+        pk = self.stage_peak()
+        self.memory.append((name, pk))
+        self._sampler.reset()
+        self._peak0 = memory.peak_bytes()
+        mem = "" if pk is None else f", peak {pk / 1024 ** 3:.2f} GB"
         self.log(f"[{now - self.t0:7.2f}s] {name} ({now - self.t:.2f}s{mem})")
         if self._pend:
             if now - self._tm > 0.005:

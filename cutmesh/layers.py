@@ -81,24 +81,40 @@ def _nonorth(C, Cf, Sf, own, nei):
     return np.degrees(np.arccos(np.clip(c, -1, 1)))
 
 
-def _cells_bad(P, nn, vv, own, nei, nC, max_no=None, max_sk=None, fixed=None):
+def _nonorth_at(C, Cf, Sf, own, nei, f):
+    """_nonorth() at the internal faces f"""
+    d = C[nei[f]] - C[own[f]]
+    s = Sf[f]
+    c = np.einsum("ij,ij->i", d, s) / np.maximum(np.linalg.norm(d, axis=1) * np.linalg.norm(s, axis=1), 1e-300)
+    return np.degrees(np.arccos(np.clip(c, -1, 1)))
+
+
+def _cells_bad(P, nn, vv, own, nei, nC, max_no=None, max_sk=None, fixed=None, known=None):
     """cells with non-positive volume or a non-positive face pyramid (checkMesh), or a
     face more non-orthogonal than max_no (scalar or per internal face) or more skewed
-    than allowed (max_sk = (face ids, limit per face)).
+    than allowed (max_sk = (face ids, limit per face); face ids None: all faces in order).
     The internal faces come first (nei: their neighbours), or nei is per face with -1
     for the boundary faces, in any order (max_no then per face as well).
     fixed = (mask, centres): cells whose centre is given instead of computed (cells of
-    which only some faces are in the list); their volume is not checked."""
+    which only some faces are in the list); their volume is not checked.
+    known = (mask, centres, area vectors) of the first faces: those of the faces with mask
+    (quality.face_geometry() of their points) instead of computing them."""
     nei = np.asarray(nei, np.int64)
     no = None if max_no is None else np.ascontiguousarray(np.broadcast_to(np.asarray(max_no, float), (len(nei),)))
     sk = None
-    if max_sk is not None:
+    if max_sk is not None and max_sk[0] is None:
+        sk = np.ascontiguousarray(max_sk[1], float)
+    elif max_sk is not None:
         sk = np.full(len(nn), np.inf)
         sk[np.asarray(max_sk[0], np.int64)] = max_sk[1]
     fm, fc = (None, None) if fixed is None else (np.ascontiguousarray(fixed[0], bool),
                                                  np.ascontiguousarray(fixed[1], float))
-    return _core.cells_bad(np.ascontiguousarray(P, float), np.asarray(nn, np.int64), np.asarray(vv, np.int64),
-                           np.asarray(own, np.int64), nei, int(nC), no, sk, fm, fc)
+    km, kc, ks = (None, None, None) if known is None else (np.ascontiguousarray(known[0], bool),
+                                                           np.ascontiguousarray(known[1], float),
+                                                           np.ascontiguousarray(known[2], float))
+    return _core.cells_bad(np.ascontiguousarray(P, float), np.ascontiguousarray(nn, np.int64),
+                           np.ascontiguousarray(vv, np.int64), np.ascontiguousarray(own, np.int64), nei, int(nC),
+                           no, sk, fm, fc, km, kc, ks)
 
 
 def _cells_bad_py(P, nn, vv, own, nei, nC, max_no=None, max_sk=None, fixed=None):
@@ -146,8 +162,9 @@ def _plane_groups(normals, tol=0.99):
     groups = []
     for m in normals:
         for g in groups:
-            if abs(np.dot(g[0], m)) > tol:
-                g.append(m if np.dot(g[0], m) > 0 else -m)
+            c = np.dot(g[0], m)
+            if abs(c) > tol:
+                g.append(m if c > 0 else -m)
                 break
         else:
             groups.append([m])
@@ -206,6 +223,8 @@ def _gap_width(X, dirn, h, R, PO, nO):
     within a cone around dirn (or 0.7 h laterally) and its normal faces back.
     The nearest-neighbour search widens until no candidate within the range can be missed."""
     nX, nPO = len(X), len(PO)
+    X, dirn, h, R = (np.ascontiguousarray(a, float) for a in (X, dirn, h, R))
+    PO, nO = np.ascontiguousarray(PO, float), np.ascontiguousarray(nO, float)
     width = np.full(nX, np.inf)
     if not nX or not nPO:
         return width
@@ -226,16 +245,8 @@ def _gap_width(X, dirn, h, R, PO, nO):
             h_ = h[c]
             dist, idx = tree.query(X[c], k=kq, distance_upper_bound=float(reach(R[c], h_).max()), workers=-1)
             dist, idx = dist.reshape(len(c), kq), idx.reshape(len(c), kq)
-            valid = idx < nPO
-            idc = np.where(valid, idx, 0)
-            v = PO[idc] - X[c][:, None, :]
-            along = np.einsum("ikj,ij->ik", v, dirn[c])
-            lat = np.linalg.norm(v - along[..., None] * dirn[c][:, None, :], axis=2)
-            facing = np.einsum("ikj,ij->ik", nO[idc], dirn[c]) > 0.5
-            ahead = valid & facing & (along > 0) & (along <= R[c][:, None]) \
-                & (lat < np.maximum(0.6 * along, 0.7 * h_[:, None]))
-            width[c] = np.where(ahead, along, np.inf).min(1)
-            done = ~valid[:, -1] | (dist[:, -1] >= reach(np.minimum(width[c], R[c]), h_))
+            width[c] = _core.gap_rows(X[c], dirn[c], h_, R[c], PO, nO, np.asarray(idx, np.int64))
+            done = (idx[:, -1] >= nPO) | (dist[:, -1] >= reach(np.minimum(width[c], R[c]), h_))
             left.append(c[~done])
         todo = np.concatenate(left) if kq < nPO else np.zeros(0, np.int64)
         k *= 4
@@ -256,21 +267,23 @@ def _slide_pairs(PW, dirn, own_keys, CfL, mL, reach, hw, cos_max=0.84):
     ln = np.fromiter(map(len, lists), np.int64, count=len(lists))
     pw = np.repeat(np.arange(len(PW)), ln)
     pf = np.fromiter(itertools.chain.from_iterable(lists), np.int64, count=int(ln.sum()))
-    keep = ~np.isin(pw * nL + pf, own_keys)
-    pw, pf = pw[keep], pf[keep]
+    # not the point's own faces (own_keys is sorted), the point on the fluid side, the face
+    # at an angle to the point's direction
+    pw, pf, s0, c = _core.slide_candidates(pw, pf, np.asarray(own_keys, np.int64), *(
+        np.ascontiguousarray(a, float) for a in (PW, CfL, mL, dirn, hw)), float(cos_max))
     m = mL[pf]
-    s0 = np.einsum("ij,ij->i", PW[pw] - CfL[pf], m)
-    c = np.einsum("ij,ij->i", m, dirn[pw])
-    keep = (s0 > -1e-6 * hw[pw]) & (np.abs(c) < cos_max)
+    ok = np.arange(len(pw))
     ow, of = own_keys // nL, own_keys % nL
     ow_s = np.argsort(ow, kind="stable")
     st = np.searchsorted(ow[ow_s], np.arange(len(PW) + 1))
     deg = st[1:] - st[:-1]
     for j in range(int(deg.max()) if len(deg) else 0):
-        has = keep & (deg[pw] > j)
-        fo = of[ow_s[np.minimum(st[pw] + j, len(ow) - 1)]]
-        keep[has] &= np.abs(np.einsum("ij,ij->i", m[has], mL[fo[has]])) < cos_max
-    pw, pf, s0, m, c = pw[keep], pf[keep], np.maximum(s0[keep], 0.0), m[keep], c[keep]
+        h = ok[deg[pw[ok]] > j]
+        fo = of[ow_s[np.minimum(st[pw[h]] + j, len(ow) - 1)]]
+        bad = ~(np.abs(np.einsum("ij,ij->i", m[h], mL[fo])) < cos_max)
+        if bad.any():
+            ok = np.setdiff1d(ok, h[bad], assume_unique=True)
+    pw, pf, s0, m, c = pw[ok], pf[ok], np.maximum(s0[ok], 0.0), m[ok], c[ok]
     d = m - c[:, None] * dirn[pw]                   # in the point's tangent plane
     dn = np.linalg.norm(d, axis=1)                  # = d_unit . m
     return pw, pf, s0, d / dn[:, None], 1.0 / dn
@@ -286,29 +299,32 @@ def _slide(D, PW, T, cF, pairs, CfL, mL, radL, kap, proj, sweeps=6):
     pw, pf, s0, d, inv = pairs
     if not len(pw):
         return D
-    m = mL[pf]
-    live = (T[pw] > 0) & (cF[pf] > 0)
-    req = cF[pf] + kap * s0
-    D = D.copy()
+    # (a sweep only changes the points it pushes: the next one looks at their pairs only)
+    cur = np.nonzero((T[pw] > 0) & (cF[pf] > 0))[0]          # live pairs
+    D = np.array(D, float)
+    PW, CfL, mL = (np.ascontiguousarray(x, float) for x in (PW, CfL, mL))
+    cF, radL, T = (np.ascontiguousarray(x, float) for x in (cF, radL, T))
     for _ in range(sweeps):
-        q = PW[pw] + D[pw]
-        s1 = np.einsum("ij,ij->i", q - CfL[pf], m)
-        need = req - s1
-        foot = q - s1[:, None] * m
-        on = np.linalg.norm(foot - CfL[pf], axis=1) <= 1.05 * radL[pf]
-        a = np.nonzero(live & on & (need > 1e-3 * T[pw]))[0]
+        # q = PW + D closer to the face plane than cF + kap s0 by need, projecting onto it
+        a, need = _core.slide_sweep(cur, pw, pf, s0, PW, D, CfL, mL, cF, radL, T, float(kap))
         if not len(a):
             break
-        amt = need[a] * inv[a]
+        amt = need * inv[a]
         o = np.lexsort((-amt, pw[a]))                 # largest push per point
         first = o[np.r_[True, pw[a][o][1:] != pw[a][o][:-1]]]
         sel = a[first]
         push = d[sel] * amt[first][:, None]
-        for k, w in enumerate(pw[sel].tolist()):
-            if w in proj:
-                push[k] = _project(push[k], proj[w])
+        for k in np.nonzero(np.isin(pw[sel], _proj_keys(proj)))[0].tolist():
+            push[k] = _project(push[k], proj[int(pw[sel][k])])
         D[pw[sel]] += push
+        moved = np.zeros(len(D), bool); moved[pw[sel]] = True
+        cur = cur[moved[pw[cur]]]
     return D
+
+
+def _proj_keys(proj):
+    """the points of a {point: planes} dict, as an array"""
+    return np.fromiter(proj.keys(), np.int64, count=len(proj))
 
 
 def _merge_close_wall_points(mesh, names, tol, log, max_rounds=10):
@@ -347,7 +363,8 @@ def _merge_close_wall_points(mesh, names, tol, log, max_rounds=10):
     for fl, _ in (mesh.get("face_zones") or {}).values():
         fl = np.asarray(fl, np.int64)
         if len(fl):
-            fixed[vv[np.isin(fid, fl)]] = True
+            zf = np.zeros(nF, bool); zf[fl] = True
+            fixed[vv[zf[fid]]] = True
     lw = is_lf[fid]
     a, b = vv[lw], vv[nxt][lw]
     elen = np.linalg.norm(P[a] - P[b], axis=1)
@@ -362,9 +379,25 @@ def _merge_close_wall_points(mesh, names, tol, log, max_rounds=10):
     nwf = np.bincount(vv[lw], minlength=nP)
     ok = cnt > 1                                      # groups still to be merged
     nei_f = np.concatenate([nei, np.full(nF - nI, -1)])
-    ff0 = quality.FlatFaces((nn, vv))
-    V0 = quality.cell_geometry(nC, own, nei, *quality.face_geometry(P, ff0))[1]
+    V0 = None
     n_rej = 0
+    # the faces without a merged point keep their points: what a merge changes is computed
+    # at the faces with one (keepv: the points that stay, n2: their number per face)
+    keepv0 = vv != vv[nxt]
+    n20 = np.bincount(fid[keepv0], minlength=nF)
+
+    def cell_vol(sel, n_f, rmap, keep_v):
+        """centres and volumes of the cells sel from their faces (n_f: sizes per face, the
+        points rmap[vv] (None: vv), of which keep_v), computed over these faces only (the
+        same sums); also the faces, their centres and area vectors"""
+        fs = np.nonzero(sel[own] | ((nei_f >= 0) & sel[np.maximum(nei_f, 0)]))[0]
+        fs = fs[n_f[fs] >= 3]
+        ix = _gather_idx(ptr, fs)
+        ix = ix[keep_v[ix]]
+        Cf, Sf = quality.face_geometry(P, quality.FlatFaces((n_f[fs], vv[ix] if rmap is None else rmap[vv[ix]])))
+        C, V = quality.cell_geometry(nC, own[fs], nei[fs[fs < nI]], Cf, Sf)
+        return fs, Cf, Sf, C, V
+
     for _ in range(max_rounds):
         mem = np.nonzero(ok[lab])[0]
         if not len(mem):
@@ -376,28 +409,30 @@ def _merge_close_wall_points(mesh, names, tol, log, max_rounds=10):
         lead[lab[mem][o][::-1]] = mem[o][::-1]
         repr_ = np.arange(nP)
         repr_[mem] = lead[lab[mem]]
-        v2 = repr_[vv]
-        keepv = v2 != v2[nxt]
-        n2 = np.bincount(fid[keepv], minlength=nF)
+        tf = np.unique(fid[ok[lab][vv]])                  # faces with a merged point
+        ix = _gather_idx(ptr, tf)
+        keepv = keepv0.copy()
+        keepv[ix] = repr_[vv[ix]] != repr_[vv[nxt[ix]]]
+        n2 = n20.copy()
+        if len(tf):
+            n2[tf] = np.add.reduceat(keepv[ix].astype(np.int64), np.concatenate([[0], np.cumsum(nn[tf])[:-1]]))
         fkeep = n2 >= 3
-        tf = np.unique(fid[ok[lab[vv]]])                  # faces with a merged point
         badf = []
         for f in tf[fkeep[tf]].tolist():                  # a face must not touch itself
-            q = v2[ptr[f]:ptr[f + 1]][keepv[ptr[f]:ptr[f + 1]]]
+            q = repr_[vv[ptr[f]:ptr[f + 1]]][keepv[ptr[f]:ptr[f + 1]]]
             if len(np.unique(q)) != len(q):
                 badf.append(f)
         nfc = np.bincount(own[fkeep], minlength=nC) + np.bincount(nei[fkeep[:nI]], minlength=nC)
         # the cells around the merged points stay valid
         cells = np.unique(np.concatenate([own[tf], nei_f[tf]]))
         cells = cells[cells >= 0]
-        kv = keepv & fkeep[fid]
-        ff = quality.FlatFaces((n2[fkeep], v2[kv]))
-        Cf, Sf = quality.face_geometry(P, ff)
-        o2, ne2 = own[fkeep], nei[fkeep[:nI]]
-        C, V = quality.cell_geometry(nC, o2, ne2, Cf, Sf)
+        sel = np.zeros(nC, bool); sel[cells] = True
+        if V0 is None:                                 # (the cells of the first round: all)
+            V0 = cell_vol(sel, nn, None, np.ones(len(vv), bool))[4]
+        fs, Cf, Sf, C, V = cell_vol(sel, n2, repr_, keepv)
+        o2, ne2 = own[fs], nei[fs[fs < nI]]
         badc = np.zeros(nC, bool)
         badc[nfc < 4] = True
-        sel = np.zeros(nC, bool); sel[cells] = True
         badc |= sel & ((V <= 0) | (V < 0.5 * V0))
         po = np.einsum("ij,ij->i", Sf, Cf - C[o2]) <= 0
         pn = np.einsum("ij,ij->i", Sf[:len(ne2)], C[ne2] - Cf[:len(ne2)]) <= 0
@@ -421,7 +456,7 @@ def _merge_close_wall_points(mesh, names, tol, log, max_rounds=10):
             f" make a face or cell invalid)")
     # rebuild: drop degenerate faces (order and patches kept), then unused points
     newf = np.cumsum(fkeep) - 1
-    vv3 = v2[kv]
+    vv3 = repr_[vv][keepv & fkeep[fid]]
     used = np.zeros(nP, bool); used[vv3] = True
     pmap = np.cumsum(used) - 1
     out_p = []
@@ -604,6 +639,11 @@ def layer_report(stats, geom=None):
 
     tot = {k: sum(st[k] for st in stats) for k in ("wallPoints", "full", "reduced", "none")}
     rep = {"layerCells": sum(st["layerCells"] for st in stats), "coverage": frac(tot), "patches": {}}
+    if all("seconds" in st for st in stats):
+        # the time of the layers: setup, the validity iterations and the result (summed over
+        # the groups of patches), and the number of iterations
+        rep["seconds"] = {k: round(sum(st["seconds"][k] for st in stats), 3) for k in ("setup", "iterations", "result")}
+        rep["iterations"] = int(sum(st["iterations"] for st in stats))
     for st in stats:
         for name, c in st["patches"].items():
             rep["patches"][name] = dict(nLayers=st["nLayers"], coverage=frac(c))
@@ -748,12 +788,60 @@ def _add_layers(mesh, spec=None, log=print):
     cmin = np.ones(nW)
     np.minimum.at(cmin, lfw, np.einsum("ij,ij->i", npn[lfw], nfv))
 
+    # interior points: band of nRings edges around the wall points (point graph)
+    isw = widx >= 0
+    nR = int(s["nRings"])
+    ea, eb = vv, vv[ff.nxt]                 # the edges of the faces (most of them twice)
+    near = isw.copy()                       # within nRings edges of a wall point
+    for _ in range(nR):
+        on = near[ea] | near[eb]
+        near[ea[on]] = True
+        near[eb[on]] = True
+    # The graph of the edges with a point near the walls: the rows of those points are
+    # those of the graph of all edges (their entries in the same order).  The search for
+    # the wall points near a bad cell (rings() below, at most nRings + 1 edges) only
+    # follows edges with a point near the walls too.
+    on = near[ea] | near[eb]
+    ea, eb = ea[on], eb[on]
+    ek = unique(np.minimum(ea, eb) * nP0 + np.maximum(ea, eb))
+    ea, eb = ek // nP0, ek % nP0
+    del on, ek
+    # conductance 1 / edge length: the displacement decays linearly with the distance,
+    # and thin cells at the wall (short edges) move almost rigidly with it.  Edges shorter
+    # than 1e-12 x the longest edge of the mesh count as that long: when one of these may
+    # be, the longest edge is found among all edges.
+    elen = np.linalg.norm(P0[ea] - P0[eb], axis=1)
+    if len(elen) and elen.min() < 1e-12 * float(np.linalg.norm(P0.max(0) - P0.min(0))):
+        fa_, fb_ = np.minimum(vv, vv[ff.nxt]), np.maximum(vv, vv[ff.nxt])
+        ek = unique(fa_ * nP0 + fb_)
+        lmax = float(np.max(np.linalg.norm(P0[ek // nP0] - P0[ek % nP0], axis=1)))
+        del fa_, fb_, ek
+    else:
+        lmax = float(np.max(elen)) if len(elen) else 0.0
+    ew = 1.0 / np.maximum(elen, 1e-12 * lmax)
+    adj = sparse.csr_matrix((np.concatenate([ew, ew]), (np.concatenate([ea, eb]), np.concatenate([eb, ea]))),
+                            shape=(nP0, nP0))
+    deg = np.asarray(adj.sum(1)).ravel()
+
+    def rings(mask, k):
+        m = mask.astype(float)
+        for _ in range(k):
+            m = np.maximum(m, (adj @ m > 0).astype(float))
+        return m > 0
+
+    inb = near & ~isw
+    if s.get("_keep") is not None:
+        inb &= ~np.asarray(s["_keep"], bool)       # the layers of earlier patch groups stay
+    band = np.nonzero(inb)[0]
+
     # constraint surfaces: boundary faces without layers, face zones
     cfaces = [np.nonzero((bpatch >= 0) & ~is_lf)[0]]
     for fl, _ in face_zones.values():
         cfaces.append(np.asarray(fl, np.int64))
     cfaces = unique(np.concatenate(cfaces)) if cfaces else np.zeros(0, np.int64)
     cidx = _gather_idx(ptr, cfaces)
+    # (only the points that can move need them: the wall points and the band)
+    cidx = cidx[(isw | inb)[vv[cidx]]]
     cplanes = _constraint_planes(vv[cidx], nf_unit[ff.fid[cidx]])
 
     # extrusion direction (inwards), projected onto the constraint planes
@@ -792,12 +880,20 @@ def _add_layers(mesh, spec=None, log=print):
     cmap = np.full(nC, -1, np.int64); cmap[uc] = np.arange(len(uc))
     fsel = np.nonzero((cmap[own] >= 0) | (np.concatenate([cmap[nei], np.full(nF - nI, -1)]) >= 0))[0]
     lo = np.full((len(uc), 3), np.inf); hi = np.full((len(uc), 3), -np.inf)
+    ks, pvs = [], []
     for side in (own, np.concatenate([nei, np.full(nF - nI, -1)])):
         fs_ = fsel[cmap[np.maximum(side[fsel], 0)] >= 0]
         fs_ = fs_[side[fs_] >= 0]
-        k = np.repeat(cmap[side[fs_]], nn[fs_])
-        pv = P0[vv[_gather_idx(ptr, fs_)]]
-        np.minimum.at(lo, k, pv); np.maximum.at(hi, k, pv)
+        ks.append(np.repeat(cmap[side[fs_]], nn[fs_]))
+        pvs.append(vv[_gather_idx(ptr, fs_)])
+    # (np.minimum.at / np.maximum.at by groups of the sorted cells)
+    k = np.concatenate(ks)
+    o = np.argsort(k, kind="stable")
+    u, st = np.unique(k[o], return_index=True)
+    if len(u):
+        pv = P0[np.concatenate(pvs)[o]]
+        lo[u] = np.minimum.reduceat(pv, st, axis=0); hi[u] = np.maximum.reduceat(pv, st, axis=0)
+    del ks, pvs, k, o
     hcell = (hi - lo).max(1)
     hw = np.full(nW, np.inf)
     np.minimum.at(hw, lfw, hcell[inv][lff])
@@ -857,29 +953,6 @@ def _add_layers(mesh, spec=None, log=print):
         log(f"addLayers: {len(np.unique(pairs[0]))} wall points near concave corners may slide along their wall")
     frac = np.concatenate([[0.0], np.cumsum([r ** -(N - 1 - j) for j in range(N)])]) / gsum
 
-    # interior points: band of nRings edges around the wall points (point graph)
-    ea = np.minimum(vv, vv[ff.nxt]); eb = np.maximum(vv, vv[ff.nxt])
-    ek = unique(ea * nP0 + eb)
-    ea, eb = ek // nP0, ek % nP0
-    # conductance 1 / edge length: the displacement decays linearly with the distance,
-    # and thin cells at the wall (short edges) move almost rigidly with it
-    elen = np.linalg.norm(P0[ea] - P0[eb], axis=1)
-    ew = 1.0 / np.maximum(elen, 1e-12 * float(np.max(elen)))
-    adj = sparse.csr_matrix((np.concatenate([ew, ew]), (np.concatenate([ea, eb]), np.concatenate([eb, ea]))),
-                            shape=(nP0, nP0))
-    deg = np.asarray(adj.sum(1)).ravel()
-    isw = widx >= 0
-
-    def rings(mask, k):
-        m = mask.astype(float)
-        for _ in range(k):
-            m = np.maximum(m, (adj @ m > 0).astype(float))
-        return m > 0
-
-    inb = rings(isw, int(s["nRings"])) & ~isw
-    if s.get("_keep") is not None:
-        inb &= ~np.asarray(s["_keep"], bool)       # the layers of earlier patch groups stay
-    band = np.nonzero(inb)[0]
     # the band rows split into the band columns (iterated) and the wall columns (fixed in
     # one smoothing); the points beyond the band stay at zero
     adjB = adj[band]
@@ -904,18 +977,6 @@ def _add_layers(mesh, spec=None, log=print):
         return _core.jacobi_band(bb_ptr, bb_idx, A_bb.data, cw, degB, cbB, projB, ns)
 
     C0, V0 = quality.cell_geometry(nC, own, nei, Cf, Sf)
-    # non-orthogonality limit: maxNonOrtho, or for faces of the original mesh their own
-    # value + 2 deg (only what the layers make worse counts)
-    no0 = _nonorth(C0, Cf, Sf, own, nei) if nI else np.zeros(0)
-    lim0 = np.full(nF, float(s["maxNonOrtho"]))
-    lim0[:nI] = np.maximum(lim0[:nI], no0 + 2.0)
-    if s["wallNonOrthMargin"] is not None:
-        # wall faces become internal faces to the layers; their angle stays close to the
-        # angle between the face normal and (face centre - cell centre) of the cut cell
-        dw = Cf[Lf] - C0[own[Lf]]
-        cw = np.einsum("ij,ij->i", dw, nf_unit[Lf]) / np.maximum(np.linalg.norm(dw, axis=1), 1e-300)
-        lim0[Lf] = np.maximum(lim0[Lf], np.degrees(np.arccos(np.clip(cw, -1, 1)))
-                              + float(s["wallNonOrthMargin"]))
     # skewness limit (checkMesh warns above 4): maxSkewness, or for faces of the original
     # mesh their own value + 0.2
     skmax = s["maxSkewness"]
@@ -923,7 +984,8 @@ def _add_layers(mesh, spec=None, log=print):
     # Only the cells with a point that can move (wall points, band) change shape.  The
     # validity iterations evaluate those, the layer cells and the faces around them; the
     # cells across those faces keep their centres.  The faces between two fixed cells
-    # keep their flags, evaluated here once.
+    # keep their flags, evaluated here once (their non-orthogonality cannot break its
+    # limit, their own value + 2 deg).
     moved0 = isw.copy(); moved0[band] = True
     o_nei0 = np.concatenate([nei, np.full(nF - nI, -1)])
     fmv = np.logical_or.reduceat(moved0[vv], ptr[:-1])
@@ -933,27 +995,54 @@ def _add_layers(mesh, spec=None, log=print):
     fdyn = dyn[own] | ((o_nei0 >= 0) & dyn[np.maximum(o_nei0, 0)])
     Fd = np.nonzero(fdyn)[0]
     bad_fixed = (V0 <= 0) & ~dyn
-    fx = np.nonzero(~fdyn)[0]
-    bad_fixed[own[fx[np.einsum("ij,ij->i", Sf[fx], Cf[fx] - C0[own[fx]]) <= 0]]] = True
-    fx = fx[fx < nI]
-    bad_fixed[nei[fx[np.einsum("ij,ij->i", Sf[fx], C0[nei[fx]] - Cf[fx]) <= 0]]] = True
-    hi = fx[no0[fx] > lim0[fx]]
-    bad_fixed[own[hi]] = True
-    bad_fixed[nei[hi]] = True
-    del fmv, fdyn, fx, hi, V0
-    Fd_faces = (Fd, nn[Fd], vv[_gather_idx(ptr, Fd)], own[Fd])
+    bad_fixed[own[~fdyn & (np.einsum("ij,ij->i", Sf, Cf - C0[own]) <= 0)]] = True
+    bad_fixed[nei[~fdyn[:nI] & (np.einsum("ij,ij->i", Sf[:nI], C0[nei] - Cf[:nI]) <= 0)]] = True
+    # the faces Fd without a point that can move keep their centre and area vector
+    known_d = (~fmv[Fd], Cf[Fd], Sf[Fd])
+    del fmv, fdyn, V0
+    # limits of the faces Fd (the internal ones first).  Non-orthogonality: maxNonOrtho, or
+    # for faces of the original mesh their own value + 2 deg (only what the layers make
+    # worse counts)
+    nFdI = int(np.searchsorted(Fd, nI))
+    lim_d = np.full(len(Fd), float(s["maxNonOrtho"]))
+    lim_d[:nFdI] = np.maximum(lim_d[:nFdI], _nonorth_at(C0, Cf, Sf, own, nei, Fd[:nFdI]) + 2.0)
+    fpos_d = np.searchsorted(Fd, Lf)                    # the layer faces among them
+    if s["wallNonOrthMargin"] is not None:
+        # wall faces become internal faces to the layers; their angle stays close to the
+        # angle between the face normal and (face centre - cell centre) of the cut cell
+        dw = Cf[Lf] - C0[own[Lf]]
+        cw = np.einsum("ij,ij->i", dw, nf_unit[Lf]) / np.maximum(np.linalg.norm(dw, axis=1), 1e-300)
+        lim_d[fpos_d] = np.maximum(lim_d[fpos_d], np.degrees(np.arccos(np.clip(cw, -1, 1)))
+                                   + float(s["wallNonOrthMargin"]))
     if skmax is not None:
-        # (only the faces of the cells that can change are tested)
-        sk0 = np.full(nF, float(skmax))
-        sk0[Fd] = np.maximum(float(skmax), quality.face_skewness(P0, ff, Cf, Sf, C0, own, nei, Fd) + 0.2)
-    fixed_c = np.concatenate([C0, np.zeros((len(Lf) * N, 3))])     # up to all layer cells
-    # faces across the edges of the wall faces: boundary edges sorted by (a, b) key
-    bidx = np.arange(ptr[nI], ptr[nF])
-    bkey = vv[bidx] * (nP0 + 1) + vv[ff.nxt[bidx]]
-    bf_ = ff.fid[bidx]
-    o_ = np.argsort(bkey, kind="stable")
-    bkey_s, bf_s = bkey[o_], bf_[o_]
-    del bidx, bkey, bf_, o_
+        # (faces whose bound is below the limit get the bound: they end at skmax all the same)
+        sk_d = np.maximum(float(skmax), quality.face_skewness(P0, ff, Cf, Sf, C0, own, nei, Fd,
+                                                              limit=float(skmax) - 0.2 - 1e-6) + 0.2)
+    # The iterations number the cells and points of the faces Fd on their own (the layer
+    # cells and points after them): the same arithmetic, over far fewer cells and points
+    # than the mesh has.
+    o_d0, ne_d0 = own[Fd], o_nei0[Fd]
+    cells_d = unique(np.concatenate([o_d0, ne_d0[ne_d0 >= 0]]))
+    nCd = len(cells_d)
+    cmap_d = np.full(nC, -1, np.int64); cmap_d[cells_d] = np.arange(nCd)
+    v_d0 = vv[_gather_idx(ptr, Fd)]
+    pts_d = unique(v_d0)
+    nPd = len(pts_d)
+    pmap_d = np.full(nP0, -1, np.int64); pmap_d[pts_d] = np.arange(nPd)
+    base_ne = np.where(ne_d0 >= 0, cmap_d[np.maximum(ne_d0, 0)], -1)
+    # the faces of an iteration: the faces Fd, then the layer faces (up to N per wall face
+    # and N per edge of a wall face, of up to 4 points)
+    nb_d, nvb_d = len(Fd), len(v_d0)
+    cap = N * (len(Lf) + len(lfw))
+    buf_n = np.empty(nb_d + cap, np.int64); buf_n[:nb_d] = nn[Fd]
+    buf_v = np.empty(nvb_d + 5 * N * len(lfw), np.int64); buf_v[:nvb_d] = pmap_d[v_d0]
+    buf_o = np.empty(nb_d + cap, np.int64); buf_o[:nb_d] = cmap_d[o_d0]
+    buf_ne = np.empty(nb_d + cap, np.int64)
+    P0d = P0[pts_d]
+    band_d, W_d = pmap_d[band], pmap_d[W]
+    fixed_d = (np.concatenate([~dyn[cells_d], np.zeros(len(Lf) * N, bool)]),     # up to all layer cells
+               np.concatenate([C0[cells_d], np.zeros((len(Lf) * N, 3))]))
+    del o_d0, ne_d0, v_d0, pmap_d, cmap_d
 
     zone_names = list(cell_zones.keys())
     czone = np.full(nC, -1, np.int64)
@@ -970,16 +1059,74 @@ def _add_layers(mesh, spec=None, log=print):
     we = unique_rows(np.sort(np.stack([wa_, wb_], 1), 1))
     wlen = np.linalg.norm(P0[W[we[:, 0]]] - P0[W[we[:, 1]]], axis=1)
     slope = float(s["maxThicknessSlope"])
+    # per vertex of the layer faces: the face across the edge to the next vertex (any
+    # boundary face, -1: none) and its index among the layer faces (-1: none)
+    bidx = np.arange(ptr[nI], ptr[nF])
+    bkey = vv[bidx] * (nP0 + 1) + vv[ff.nxt[bidx]]
+    bf_ = ff.fid[bidx]
+    o_ = np.argsort(bkey, kind="stable")
+    bkey_s, bf_s = bkey[o_], bf_[o_]
+    del bidx, bkey, bf_, o_
+    rk = W[wb_] * (nP0 + 1) + W[wa_]
+    pos_ = np.clip(searchsorted(bkey_s, rk), 0, len(bkey_s) - 1)
+    g_all = np.where(bkey_s[pos_] == rk, bf_s[pos_], -1)
+    gl_all = np.where(g_all >= 0, lpos[np.maximum(g_all, 0)], -1)
+    del bkey_s, bf_s, rk, pos_
+
+    sw = slope * wlen
+    we0, we1 = np.ascontiguousarray(we[:, 0], np.int64), np.ascontiguousarray(we[:, 1], np.int64)
 
     def taper(T):
-        """limit T[p] <= T[q] + slope * |pq| along the wall (layers end gradually)"""
-        for _ in range(50):
-            T0 = T.copy()
-            np.minimum.at(T, we[:, 0], T[we[:, 1]] + slope * wlen)
-            np.minimum.at(T, we[:, 1], T[we[:, 0]] + slope * wlen)
-            if np.array_equal(T, T0):
-                break
-        return T
+        """limit T[p] <= T[q] + slope * |pq| along the wall (layers end gradually): T[p] <-
+        min(T[p], T[q] + slope |pq|) over the edges pq, then T[q] from the new T[p], until T
+        no longer changes (at most 50 times)"""
+        if not len(we):
+            return T
+        return _core.taper(np.ascontiguousarray(T, float), we0, we1, sw, 50)
+
+    def layer_faces(lev_, cbase, meta=True):
+        """all faces of the layer cells (the level faces, then the side faces), unordered,
+        in the numbering of lev_ (the points of each wall point level by level) and cbase
+        (the first layer cell).  Returns (sizes, vertices, owner, neighbour (-1:
+        boundary)), with meta also (patch, zone)."""
+        am = act[lff]
+        av = lfw[am]                                   # W index per vertex of active faces
+        gl = gl_all[am]
+        ga = np.where(gl >= 0, aidx[np.maximum(gl, 0)], -1)      # active layer face across
+        n_, v_, o_, ne_, ed = _core.layer_faces(np.ascontiguousarray(lev_, np.int64), av, lfn[A],
+                                                 np.ascontiguousarray(wb_[am]), ga, int(cbase))
+        if not meta:
+            return n_, v_, o_, ne_
+        # side faces: the patch of the boundary face across (none between layer cells),
+        # and between layer cells of different zones the zone of the interface they extend
+        side = ed >= 0
+        es = ed[side]
+        g = g_all[am][es]
+        both = ga[es] >= 0
+        fa_e = np.repeat(np.arange(nA), lfn[A])[es]
+        z2 = czone[own[Lf[A[fa_e]]]]
+        zg = np.where(both, czone[own[Lf[A[np.maximum(ga[es], 0)]]]], -1)
+        pat = np.full(len(n_), -1, np.int64)
+        pat[:nA] = bpatch[fa]
+        pat[side] = np.where(both, -1, np.where(g >= 0, bpatch[np.maximum(g, 0)], -1))
+        zone = np.full(len(n_), -1, np.int64)
+        zone[side] = np.where(both & (z2 != zg), np.maximum(z2, zg), -1)
+        return n_, v_, o_, ne_, pat, zone
+
+    def levels(Wid, nbase):
+        """the point of each wall point level by level (N: the moved wall point): Wid, and
+        for the extruded points nbase + their layer points"""
+        lv = np.repeat(Wid[:, None], N + 1, 1)
+        lv[ext, :N] = nbase + eid[ext][:, None] * N + np.arange(N)[None, :]
+        return lv
+
+    def to_mesh(bd):
+        """a validity flag per cell of the layered mesh from those of the iterations' numbering"""
+        out = np.zeros(nC + nA * N, bool)
+        out[cells_d] = bd[:nCd]
+        out[nC:] = bd[nCd:]
+        out[:nC] |= bad_fixed
+        return out
 
     n_half = int(s["nIter"])
     n_tot = n_half + int(s["nCollapseIter"])
@@ -988,149 +1135,90 @@ def _add_layers(mesh, spec=None, log=print):
     rx_sk = rx.get("maxSkewness", skmax)
     rx_sk = None if rx_sk is None else float(rx_sk)
     n_relaxed = 0                       # cells kept under the relaxed criteria only
+    pv_fixed = None                     # the points of the cells in bad_fixed
+    t_setup = time.time() - t0
     for it in range(n_tot + 1):
+        t_it = time.time()
         T[T < tmin] = 0.0
         T = taper(T)
         T[T < tmin] = 0.0
         ext = T > 0
         # ------------------------------------------------------------ positions
-        P = P0.copy()
         D = dirn * (T * stretch)[:, None]
         if slide is not None:
             pairs_, CfL_, mL_, radL_, kap_, proj_ = slide
             cF = np.bincount(lff, weights=T[lfw], minlength=len(Lf)) / lfn
             D = _slide(D, P0[W], T, cF, pairs_, CfL_, mL_, radL_, kap_, proj_)
-        P[band] += interior(D)
-        P[W] = P0[W] + D
+        Dint = interior(D)
         ne = int(ext.sum())
         eid = np.full(nW, -1, np.int64); eid[ext] = np.arange(ne)
-        lev = np.repeat(W[:, None], N + 1, 1)               # point id per level (N = moved wall point)
-        lev[ext, :N] = nP0 + eid[ext][:, None] * N + np.arange(N)[None, :]
         newpos = (P0[W][ext][:, None, :] + frac[None, :N, None] * D[ext][:, None, :]).reshape(-1, 3)
-        P = np.concatenate([P, newpos])
+        Pd = P0d.copy()
+        Pd[band_d] += Dint
+        Pd[W_d] = P0[W] + D
+        Pd = np.concatenate([Pd, newpos])
 
         # ------------------------------------------------------------ faces
         act = np.zeros(len(Lf), bool)
-        np.logical_or.at(act, lff, ext[lfw])
+        act[lff[ext[lfw]]] = True
         A = np.nonzero(act)[0]
         nA = len(A)
         aidx = np.full(len(Lf), -1, np.int64); aidx[A] = np.arange(nA)
         nCn = nC + nA * N                      # cells: original + layer cells of active faces
         fa = Lf[A]
 
-        def lcell(a, k):          # layer k (0 at the wall) of active face a
-            return nC + a * N + (N - 1 - k)
-
-        def build(sub=None):
-            """faces of the layered mesh: the original faces (all, or sub = (ids, sizes,
-            vertices, owners) of some; layer faces that are active become internal) and
-            all faces of the layer cells, unordered.
-            Returns (sizes, vertices, owner, neighbour (-1: boundary), patch, zone,
-            old face id)."""
-            F_n, F_v, F_own, F_nei, F_pat, F_zone, F_old = [], [], [], [], [], [], []
-
-            def add(n_, v_, o_, ne_, pa_, z_=None, old=None):
-                F_n.append(np.asarray(n_, np.int64)); F_v.append(np.asarray(v_, np.int64))
-                F_own.append(np.asarray(o_, np.int64)); F_nei.append(np.asarray(ne_, np.int64))
-                F_pat.append(np.asarray(pa_, np.int64))
-                F_zone.append(np.full(len(F_own[-1]), -1, np.int64) if z_ is None else np.asarray(z_, np.int64))
-                F_old.append(np.full(len(F_own[-1]), -1, np.int64) if old is None else np.asarray(old, np.int64))
-
-            o_nei = o_nei0.copy()
-            o_pat = bpatch.copy()
-            o_nei[fa] = lcell(np.arange(nA), N - 1)
-            o_pat[fa] = -1
-            if sub is None:
-                add(nn, vv, own, o_nei, o_pat, old=np.arange(nF))
-            else:
-                fsel, n_s, v_s, o_s = sub
-                add(n_s, v_s, o_s, o_nei[fsel], o_pat[fsel], old=fsel)
-            # level faces of the active layer faces
-            am = act[lff]
-            av = lfw[am]                                   # W index per vertex of active faces
-            an = lfn[A]
-            aa = np.repeat(np.arange(nA), an)
-            for k in range(N):
-                if k == 0:
-                    add(an, lev[av, 0], lcell(np.arange(nA), 0), np.full(nA, -1), bpatch[fa])
-                else:
-                    add(an, lev[av, k], lcell(np.arange(nA), k), lcell(np.arange(nA), k - 1),
-                        np.full(nA, -1))
-            # side faces along the edges of the active faces
-            aptr = _ptr(an)
-            nxt = np.arange(len(av)) + 1
-            nxt[aptr[1:] - 1] = aptr[:-1]
-            wa, wb = av, av[nxt]
-            pa_, pb_ = W[wa], W[wb]
-            # face across each edge (any boundary face)
-            rk = pb_ * (nP0 + 1) + pa_
-            pos_ = np.clip(searchsorted(bkey_s, rk), 0, len(bkey_s) - 1)
-            g = np.where(bkey_s[pos_] == rk, bf_s[pos_], -1)
-            gl = np.where(g >= 0, lpos[np.maximum(g, 0)], -1)
-            ga = np.where(gl >= 0, aidx[np.maximum(gl, 0)], -1)      # active layer face across
-            fa_e = aa
-            both = ga >= 0
-            keep = ~both | (fa_e < ga)                      # each internal side once
-            for k in range(N):
-                q = np.stack([lev[wa, k], lev[wa, k + 1], lev[wb, k + 1], lev[wb, k]], 1)[keep]
-                c1 = lcell(fa_e[keep], k)
-                c2 = np.where(both[keep], lcell(np.maximum(ga[keep], 0), k), -1)
-                pat = np.where(both[keep], -1, np.where(g[keep] >= 0, bpatch[np.maximum(g[keep], 0)], -1))
-                # orientation: q points out of c1; internal faces are owned by the lower cell
-                flip = (c2 >= 0) & (c2 < c1)
-                q[flip] = q[flip][:, ::-1]
-                o2 = np.where(flip, c2, c1); n2 = np.where(flip, c1, c2)
-                # collapsed ends: drop repeated points (quad -> triangle), drop degenerate
-                ca = q[:, 0] == q[:, 1]
-                cb = q[:, 2] == q[:, 3]
-                # side faces between layer cells of different zones extend the interface
-                z2 = czone[own[Lf[A[fa_e[keep]]]]]
-                zg = np.where(both[keep], czone[own[Lf[A[np.maximum(ga[keep], 0)]]]], -1)
-                zone_side = np.where(both[keep] & (z2 != zg), np.maximum(z2, zg), -1)
-                for msk, cols in ((~ca & ~cb, [0, 1, 2, 3]), (ca & ~cb, [0, 2, 3]), (~ca & cb, [0, 1, 2])):
-                    if not msk.any():
-                        continue
-                    qq = q[msk][:, cols]
-                    add(np.full(int(msk.sum()), len(cols)), qq.ravel(), o2[msk], n2[msk], pat[msk],
-                        z_=zone_side[msk])
-            return tuple(np.concatenate(x) for x in (F_n, F_v, F_own, F_nei, F_pat, F_zone, F_old))
-
         # ------------------------------------------------------------ validity
-        # the faces of the cells that can change (in any order)
-        n_d, v_d, o_d, ne_d, _, _, old_d = build(Fd_faces)
-        max_no = np.where(old_d >= 0, lim0[np.maximum(old_d, 0)], float(s["maxNonOrtho"]))
+        # the faces of the cells that can change (in any order), in the iterations' numbering
+        ln, lv, lo, lne = layer_faces(levels(W_d, nPd), nCd, meta=False)
+        nf_, nv_ = nb_d + len(ln), nvb_d + len(lv)
+        buf_n[nb_d:nf_] = ln; buf_v[nvb_d:nv_] = lv; buf_o[nb_d:nf_] = lo; buf_ne[nb_d:nf_] = lne
+        buf_ne[:nb_d] = base_ne
+        buf_ne[fpos_d[A]] = nCd + np.arange(nA) * N        # the active wall faces become internal
+        n_d, v_d, o_d, ne_d = buf_n[:nf_], buf_v[:nv_], buf_o[:nf_], buf_ne[:nf_]
+        del ln, lv, lo, lne
+        nCdn = nCd + nA * N
+        nl = len(n_d) - len(Fd)                # (the original faces come first)
+        max_no = np.concatenate([lim_d, np.full(nl, float(s["maxNonOrtho"]))])
         max_sk = None
         if skmax is not None:
-            max_sk = (np.arange(len(n_d)), np.where(old_d >= 0, sk0[np.maximum(old_d, 0)], float(skmax)))
-        fixed = (np.concatenate([~dyn, np.zeros(nCn - nC, bool)]), fixed_c[:nCn])
+            max_sk = (None, np.concatenate([sk_d, np.full(nl, float(skmax))]))
+        fixed = (fixed_d[0][:nCdn], fixed_d[1][:nCdn])
         relax_now = bool(rx) and it >= n_half       # after the halvings: the relaxed criteria
         if relax_now:
             r_no = np.maximum(max_no, rx_no)
             r_sk = None if max_sk is None or rx_sk is None else (max_sk[0], np.maximum(max_sk[1], rx_sk))
-            bad = _cells_bad(P, n_d, v_d, o_d, ne_d, nCn, r_no, r_sk, fixed)
+            bd = _cells_bad(Pd, n_d, v_d, o_d, ne_d, nCdn, r_no, r_sk, fixed, known_d)
         else:
-            bad = _cells_bad(P, n_d, v_d, o_d, ne_d, nCn, max_no, max_sk, fixed)
-        bad[:nC] |= bad_fixed
+            bd = _cells_bad(Pd, n_d, v_d, o_d, ne_d, nCdn, max_no, max_sk, fixed, known_d)
+        bad = to_mesh(bd)
         nbad = int(bad.sum())
         log(f"  iteration {it}: {ne}/{nW} points extruded, {nA} faces with layers,"
-            f" {nbad} invalid cells" + (" (relaxed criteria)" if relax_now else ""))
+            f" {nbad} invalid cells" + (" (relaxed criteria)" if relax_now else "")
+            + f" ({nCdn} cells checked, {time.time() - t_it:.2f}s)")
         if nbad == 0 or it == n_tot:
             if relax_now:
-                strict = _cells_bad(P, n_d, v_d, o_d, ne_d, nCn, max_no, max_sk, fixed)
-                strict[:nC] |= bad_fixed
+                strict = to_mesh(_cells_bad(Pd, n_d, v_d, o_d, ne_d, nCdn, max_no, max_sk, fixed, known_d))
                 n_relaxed = int((strict & ~bad).sum())
-            del n_d, v_d, o_d, ne_d, old_d, fixed
+            del n_d, v_d, o_d, ne_d, fixed, Pd
             break
-        del n_d, v_d, o_d, ne_d, old_d, fixed
+        del n_d, v_d, o_d, ne_d, fixed, Pd
         # ------------------------------------------------------------ shrink at bad cells
         hit = np.zeros(nW, bool)
         bl = np.nonzero(bad[nC:])[0] // N              # active face index of bad layer cells
         if len(bl):
-            hit[unique(lfw[np.isin(lff, A[bl])])] = True
-        bo = np.nonzero(bad[:nC])[0]
-        if len(bo):
-            fo = np.nonzero(np.isin(own, bo) | np.isin(np.concatenate([nei, np.full(nF - nI, -1)]), bo))[0]
-            pv = np.zeros(nP0, bool)
+            bf = np.zeros(len(Lf), bool); bf[A[bl]] = True
+            hit[lfw[bf[lff]]] = True
+        if bad[:nC].any():
+            # the points of the bad cells: those that move (all their faces are in Fd)
+            # and those that do not (bad_fixed)
+            bcd = bd[:nCd]
+            fo = Fd[bcd[buf_o[:nb_d]] | ((base_ne >= 0) & bcd[np.maximum(base_ne, 0)])]
+            if pv_fixed is None:
+                pv_fixed = np.zeros(nP0, bool)
+                if bad_fixed.any():
+                    fo_f = np.nonzero(bad_fixed[own] | ((o_nei0 >= 0) & bad_fixed[np.maximum(o_nei0, 0)]))[0]
+                    pv_fixed[vv[_gather_idx(ptr, fo_f)]] = True
+            pv = pv_fixed.copy()
             pv[vv[_gather_idx(ptr, fo)]] = True
             # wall points that displace these cells: the nearest ones along the edges
             reach = pv.copy()
@@ -1144,14 +1232,46 @@ def _add_layers(mesh, spec=None, log=print):
             T[hit] *= 0.5
         else:
             T[hit] = 0.0
+    n_it = it + 1
+    t_iter = time.time() - t0 - t_setup
 
     # ------------------------------------------------------------ result
-    n_all, v_all, o_all, ne_all, p_all, z_all, old_all = build()
+    P = P0.copy()
+    P[band] += Dint
+    P[W] = P0[W] + D
+    P = np.concatenate([P, newpos])
+    del Dint, newpos
+    del buf_n, buf_v, buf_o, buf_ne
+    # the original faces (the active wall faces now internal), then the layer faces
+    o_nei = o_nei0.copy()
+    o_pat = bpatch.copy()
+    o_nei[fa] = nC + np.arange(nA) * N
+    o_pat[fa] = -1
+    ln, lv, lo, lne, lpat, lzone = layer_faces(levels(W, nP0), nC)
+    n_all, v_all, o_all = np.concatenate([nn, ln]), np.concatenate([vv, lv]), np.concatenate([own, lo])
+    ne_all, p_all = np.concatenate([o_nei, lne]), np.concatenate([o_pat, lpat])
+    z_all = np.concatenate([np.full(nF, -1, np.int64), lzone])
+    old_all = np.concatenate([np.arange(nF), np.full(len(ln), -1, np.int64)])
+    del o_nei, o_pat, ln, lv, lo, lne, lpat, lzone
     lz = np.repeat(czone[own[fa]], N)
     cz = np.concatenate([czone, lz])
     intl = ne_all >= 0
     ii = np.nonzero(intl)[0]
-    ii = ii[np.lexsort((ne_all[ii], o_all[ii]))]
+    # internal faces by (owner, neighbour), as a stable sort: the original internal faces
+    # (the first nI) are usually in that order already; the others are sorted and merged in
+    k1 = o_all[:nI] * nCn + ne_all[:nI]
+    if np.all(k1[1:] >= k1[:-1]):
+        i2 = ii[nI:]
+        i2 = i2[np.lexsort((ne_all[i2], o_all[i2]))]
+        at2 = np.searchsorted(k1, o_all[i2] * nCn + ne_all[i2], side="right") + np.arange(len(i2))
+        ii = np.empty(len(ii), np.int64)
+        rest = np.ones(len(ii), bool); rest[at2] = False
+        ii[at2] = i2
+        ii[rest] = np.arange(nI)
+        del i2, at2, rest
+    else:
+        ii = ii[np.lexsort((ne_all[ii], o_all[ii]))]
+    del k1
     bb = np.nonzero(~intl)[0]
     bb = bb[np.lexsort((o_all[bb], p_all[bb]))]
     order = np.concatenate([ii, bb])
@@ -1191,16 +1311,19 @@ def _add_layers(mesh, spec=None, log=print):
     # (a point collapsed at a sharp edge has target 0: it has no layers, not full ones)
     full = (T > 0) & (T >= 0.99 * T_target)
     red = (T > 0) & ~full
+    t_all = time.time() - t0
+    secs = dict(setup=round(t_setup, 3), iterations=round(t_iter, 3), result=round(t_all - t_setup - t_iter, 3))
     log(f"addLayers: {nA * N} layer cells, total {nCn} cells; wall points with full thickness"
         f" {100 * full.mean():.1f}%, reduced {100 * red.mean():.1f}%,"
-        f" none {100 * (T <= 0).mean():.1f}% ({time.time() - t0:.1f}s)")
+        f" none {100 * (T <= 0).mean():.1f}% ({t_all:.1f}s: setup {t_setup:.1f}s, {n_it} iterations"
+        f" {t_iter:.1f}s, result {secs['result']:.1f}s)")
 
     def counts(w):
         return dict(wallPoints=int(len(w)), full=int(full[w].sum()), reduced=int(red[w].sum()),
                     none=int((T[w] <= 0).sum()))
 
     lpk = bpatch[Lf]                                   # patch of each layer face
-    stats = dict(nLayers=N, layerCells=int(nA * N), **counts(np.arange(nW)),
+    stats = dict(nLayers=N, layerCells=int(nA * N), **counts(np.arange(nW)), seconds=secs, iterations=n_it,
                  patches={patches[k]["name"]: counts(unique(lfw[lpk[lff] == k])) for k in np.unique(lpk).tolist()},
                  # the cell outside the layers and the outermost layer cell of each layer face
                  _outer=own[fa], _last=nC + np.arange(nA, dtype=np.int64) * N, _patch=lpk[A],
@@ -1218,10 +1341,8 @@ def _add_layers(mesh, spec=None, log=print):
 
 
 def _gather_idx(ptr, faces):
-    faces = np.asarray(faces, np.int64)
-    n = ptr[faces + 1] - ptr[faces]
-    off = np.repeat(ptr[faces] - np.concatenate([[0], np.cumsum(n)[:-1]]), n)
-    return np.arange(int(n.sum())) + off
+    """the positions ptr[f]..ptr[f+1] of the points of the faces, face after face"""
+    return _core.gather_idx(np.ascontiguousarray(ptr, np.int64), np.ascontiguousarray(faces, np.int64))
 
 
 def main(argv=None):

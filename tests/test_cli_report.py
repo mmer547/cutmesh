@@ -76,6 +76,13 @@ class CLI(unittest.TestCase):
         self.assertEqual(rep["checks"]["fluidRegions"], 1)
         self.assertAlmostEqual(rep["checks"]["volume"]["stl"], 1.0)
         self.assertIn("cutmesh", err)                 # the log went to stderr
+        # the time and the peak memory of each stage (v2.7.0)
+        self.assertIn("domain cut", rep["timings"])
+        if sys.platform.startswith("linux"):
+            mem = rep["memory"]
+            self.assertGreater(mem["peakGB"], 0)
+            self.assertEqual(set(mem["stagePeakGB"]), set(rep["timings"]))
+            self.assertLessEqual(max(mem["stagePeakGB"].values()), mem["peakGB"])
         with open(os.path.join(self.d, "case", report.REPORT_FILE)) as f:
             saved = json.load(f)
         self.assertEqual(saved["mesh"], rep["mesh"])

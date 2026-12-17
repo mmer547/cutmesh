@@ -80,7 +80,10 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
    - With `addLayers`, `layers`: per patch (`layers.patches`) the wall points with layers of full thickness,
      reduced ones and none (`coverage`), and the thickness of the cell outside the layers over the outermost
      layer (`thicknessRatio`: `median`, `p95`, `max` and where it is, `maxAt`, the faces over 10, 100 and 1000,
-     `over`, and the 10 worst faces with their cells, `worst`).
+     `over`, and the 10 worst faces with their cells, `worst`), and its time (`layers.seconds`: `setup`,
+     `iterations`, `result`).
+   - `timings` and `memory`: the seconds and the peak resident memory in GB of each stage
+     (`memory.stagePeakGB`), and the peak of the run (`memory.peakGB`).
 5. **Check and fix.**
    - Act on each entry of `warnings` by its code (table below), and mesh again.
    - Before handing the mesh to a solver, aim for:

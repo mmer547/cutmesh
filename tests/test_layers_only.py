@@ -65,7 +65,11 @@ class LayersOnly(unittest.TestCase):
         self.assertTrue(any(m.startswith("--layers-only: the mesh before the layers") for m in msgs), msgs)
         self.assertNotIn("octree", " ".join(msgs))
         self.assertEqual(Rl["checks"], Rf["checks"])
-        self.assertEqual(Rl["layer_report"], Rf["layer_report"])
+        # (all but the time the layers took)
+        lr = [dict(R_["layer_report"]) for R_ in (Rl, Rf)]
+        for r in lr:
+            self.assertEqual(set(r.pop("seconds")), {"setup", "iterations", "result"})
+        self.assertEqual(lr[0], lr[1])
 
     def test_changed_input_is_refused(self):
         self.mesh("a")

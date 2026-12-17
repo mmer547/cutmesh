@@ -5,7 +5,7 @@ CASE/cutmesh_report.json, for scripts and AI agents.
      "exitCode": 0, "case": ..., "mesh": {cells, faces, points, patches, cellZones, faceZones},
      "quality": {...}, "checks": {leak, volume, fluidRegions, boundaryDistance},
      "warnings": [{code, message, hint}], "errors": [{code, path, message, hint}],
-     "timings": {stage: seconds}, "seconds": total}
+     "timings": {stage: seconds}, "memory": {peakGB, stagePeakGB: {stage: GB}}, "seconds": total}
 
 REPORT_SCHEMA is the JSON schema of the report (`cutmesh schema --report`).  Every WARNING
 line of the log gets a stable code from WARNING_CODES (the message text may change between
@@ -288,6 +288,15 @@ def build(command, lines, *, R=None, case=None, exc=None, seconds=None, extra=No
             for k, v in T.steps:
                 tm[k] = round(tm.get(k, 0.0) + float(v), 3)
             rep["timings"] = tm
+        if T is not None and getattr(T, "memory", None):
+            gb = 1024 ** 3
+            st = {}
+            for k, v in T.memory:
+                if v is not None:
+                    st[k] = round(max(st.get(k, 0.0), v / gb), 3)
+            pk = T.peak() if hasattr(T, "peak") else None
+            if st or pk is not None:
+                rep["memory"] = {"peakGB": None if pk is None else round(pk / gb, 3), "stagePeakGB": st}
     rep["warnings"] = warns
     rep["errors"] = errs
     if seconds is not None:
@@ -451,6 +460,11 @@ REPORT_SCHEMA = {
                           "Cf": {"type": "number"}, "uTau": {"type": "number"},
                           "wallDistance": {"type": "number"}, "firstLayerThickness": {"type": "number"}}}},
             "layerCells": {"type": "integer", "description": "the cells of the layers"},
+            "seconds": {"type": "object", "description": "the time of the layers (since v2.7.0): before the"
+                        " validity iterations (setup), the iterations, and the mesh with the layers (result),"
+                        " summed over the groups of patches", "properties": {
+                "setup": {"type": "number"}, "iterations": {"type": "number"}, "result": {"type": "number"}}},
+            "iterations": {"type": "integer", "description": "the validity iterations (since v2.7.0)"},
             "coverage": _COVERAGE,
             "thicknessRatio": _RATIO,
             "patches": {"type": "object", "description": "per patch with layers", "additionalProperties": {
@@ -460,6 +474,13 @@ REPORT_SCHEMA = {
         "warnings": {"type": "array", "items": _ENTRY},
         "errors": {"type": "array", "items": _ENTRY},
         "timings": {"type": "object", "additionalProperties": {"type": "number"}},
+        "memory": {"type": "object", "description": "resident memory in GB (2^30 bytes; since v2.7.0): the peak"
+                   " of the process (peakGB; null where it cannot be read) and the peak during each stage of"
+                   " timings (stagePeakGB): exact where the stage raised the peak of the process, else the"
+                   " largest of samples every 0.05 s (Linux, Windows; on macOS only the stages that raised"
+                   " the peak)", "properties": {
+            "peakGB": {"type": ["number", "null"]},
+            "stagePeakGB": {"type": "object", "additionalProperties": {"type": "number"}}}},
         "seconds": {"type": "number"},
         "convert": {"type": "object", "description": "cutmesh convert, and cutmesh mesh --snappy: the meshDict made"
                     " from the snappyHexMesh case (since v2.3.0)", "properties": {

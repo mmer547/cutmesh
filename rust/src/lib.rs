@@ -1660,7 +1660,15 @@ pub(crate) fn face_cs(pts: &[V3], f: &[usize]) -> (V3, V3) {
     }
     let m = f.len();
     let mut sum_n = [0.0; 3];
-    let mut tri: Vec<(V3, V3)> = Vec::with_capacity(m);
+    // the triangles on the stack for faces of up to 16 points (no allocation per face)
+    let mut buf = [([0.0; 3], [0.0; 3]); 16];
+    let mut heap: Vec<(V3, V3)> = Vec::new();
+    let tri: &mut [(V3, V3)] = if m <= buf.len() {
+        &mut buf[..m]
+    } else {
+        heap.resize(m, ([0.0; 3], [0.0; 3]));
+        &mut heap[..]
+    };
     for i in 0..m {
         let a = pts[f[i]];
         let b = pts[f[(i + 1) % m]];
@@ -1669,13 +1677,13 @@ pub(crate) fn face_cs(pts: &[V3], f: &[usize]) -> (V3, V3) {
         for k in 0..3 {
             sum_n[k] += nv[k];
         }
-        tri.push((nv, c));
+        tri[i] = (nv, c);
     }
     let mag = dot(sum_n, sum_n).sqrt();
     let nh = if mag > 1e-300 { [sum_n[0] / mag, sum_n[1] / mag, sum_n[2] / mag] } else { [0.0; 3] };
     let mut sa = 0.0;
     let mut sac = [0.0; 3];
-    for (nv, c) in &tri {
+    for (nv, c) in tri.iter() {
         let w = dot(*nv, nh);
         sa += w;
         for k in 0..3 {
@@ -1714,62 +1722,9 @@ fn face_geometry<'py>(
     Ok((vec3_array(py, c)?, vec3_array(py, s)?))
 }
 
-/// cell centres and volumes from the faces (quality.cell_geometry); faces from
-/// nei.len() on, and those with nei[f] == usize::MAX, are boundary faces
-pub(crate) fn cell_cv(n_cells: usize, own: &[usize], nei: &[usize], cf: &[V3], sf: &[V3]) -> (Vec<V3>, Vec<f64>) {
-    let ni = nei.len();
-    let mut est = vec![[0.0; 3]; n_cells];
-    let mut cnt = vec![0usize; n_cells];
-    for f in 0..cf.len() {
-        let o = own[f];
-        for k in 0..3 {
-            est[o][k] += cf[f][k];
-        }
-        cnt[o] += 1;
-        if f < ni && nei[f] != usize::MAX {
-            let q = nei[f];
-            for k in 0..3 {
-                est[q][k] += cf[f][k];
-            }
-            cnt[q] += 1;
-        }
-    }
-    for c in 0..n_cells {
-        let m = cnt[c].max(1) as f64;
-        for k in 0..3 {
-            est[c][k] /= m;
-        }
-    }
-    let mut vol = vec![0.0; n_cells];
-    let mut cc = vec![[0.0; 3]; n_cells];
-    for f in 0..cf.len() {
-        let o = own[f];
-        let po = dot(sf[f], sub(cf[f], est[o]));
-        vol[o] += po;
-        for k in 0..3 {
-            cc[o][k] += po * (0.75 * cf[f][k] + 0.25 * est[o][k]);
-        }
-        if f < ni && nei[f] != usize::MAX {
-            let q = nei[f];
-            let pn = -dot(sf[f], sub(cf[f], est[q]));
-            vol[q] += pn;
-            for k in 0..3 {
-                cc[q][k] += pn * (0.75 * cf[f][k] + 0.25 * est[q][k]);
-            }
-        }
-    }
-    for c in 0..n_cells {
-        let d = if vol[c].abs() > 1e-300 { vol[c] } else { 1.0 };
-        for k in 0..3 {
-            cc[c][k] /= d;
-        }
-        vol[c] /= 3.0;
-    }
-    (cc, vol)
-}
-
-/// cell_cv with the cells in parallel: each cell adds its faces in face order, as the
-/// loop over the faces does (the same sums)
+/// cell centres and volumes from the faces (quality.cell_geometry), the cells in parallel:
+/// each cell adds its faces in face order (the same sums as a loop over the faces); faces
+/// from nei.len() on, and those with nei[f] == usize::MAX, are boundary faces
 pub(crate) fn cell_cv_par(n_cells: usize, own: &[usize], nei: &[usize], cf: &[V3], sf: &[V3]) -> (Vec<V3>, Vec<f64>) {
     let ni = nei.len();
     let is_nei = |f: usize| f < ni && nei[f] != usize::MAX;
@@ -1845,8 +1800,7 @@ fn cell_geometry<'py>(
     cf: PyReadonlyArray2<'py, f64>,
     sf: PyReadonlyArray2<'py, f64>,
 ) -> PyResult<(Bound<'py, PyArray2<f64>>, Bound<'py, PyArray1<f64>>)> {
-    let own: Vec<usize> = owner.as_array().iter().map(|&v| v as usize).collect();
-    let nei: Vec<usize> = neighbour.as_array().iter().map(|&v| v as usize).collect();
+    let (own, nei) = (layers::index_ref(&owner), layers::index_ref(&neighbour));
     let cf = points_ref(&cf)?;
     let sf = points_ref(&sf)?;
     if own.len() != cf.len() || sf.len() != cf.len() || nei.len() > cf.len()
@@ -1951,6 +1905,12 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(cut::cut_batch_csr, m)?)?;
     m.add_function(wrap_pyfunction!(layers::jacobi_band, m)?)?;
     m.add_function(wrap_pyfunction!(layers::cells_bad, m)?)?;
+    m.add_function(wrap_pyfunction!(layers::layer_faces, m)?)?;
+    m.add_function(wrap_pyfunction!(layers::gap_rows, m)?)?;
+    m.add_function(wrap_pyfunction!(layers::slide_candidates, m)?)?;
+    m.add_function(wrap_pyfunction!(layers::slide_sweep, m)?)?;
+    m.add_function(wrap_pyfunction!(layers::taper, m)?)?;
+    m.add_function(wrap_pyfunction!(layers::gather_idx, m)?)?;
     m.add_function(wrap_pyfunction!(octree::build_cells, m)?)?;
     m.add_function(wrap_pyfunction!(octree::balance, m)?)?;
     m.add_function(wrap_pyfunction!(octree::octree_split, m)?)?;
