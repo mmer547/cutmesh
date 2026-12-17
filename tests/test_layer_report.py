@@ -78,6 +78,13 @@ class Report(unittest.TestCase):
         self.assertEqual(rep["thicknessRatio"]["faces"],
                          sum(p["thicknessRatio"]["faces"] for p in rep["patches"].values()))
         self.assertEqual(len(logged(msgs)), 2)
+        # the time of the layers (v2.7.0): the sums over the groups, and the iterations
+        st = M["layer_stats"]
+        self.assertEqual(set(rep["seconds"]), {"setup", "iterations", "result"})
+        for k in ("setup", "iterations", "result"):
+            self.assertAlmostEqual(rep["seconds"][k], sum(x["seconds"][k] for x in st), places=2)
+        self.assertEqual(rep["iterations"], sum(x["iterations"] for x in st))
+        self.assertGreaterEqual(rep["iterations"], 2)
         # without the geometry: the coverage only
         rep = layer_report(M["layer_stats"])
         self.assertNotIn("thicknessRatio", rep)
