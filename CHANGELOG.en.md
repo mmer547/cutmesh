@@ -2,6 +2,10 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## Unreleased
+
+**`gapLevel` of regions in the conversion ([#122](https://github.com/mmer547/cutmesh/issues/122)).** `cutmesh convert` and `--snappy` put the `gapLevel` of `refinementSurfaces` into one global `autoGapRefinement`. With different values in the regions, it took the `cellsAcross` of the region read last and the largest `maxLevel`, so the order of the solids in the STL alone changed the result (even to a pair no region had); and it refined the walls of surfaces without a `gapLevel` too. `autoGapRefinement` now also takes a list `[{"patches": [...], "cellsAcross": n, "maxLevel": L}, ...]`, each entry refining the walls of its patches only, and the conversion gives each region's `gapLevel` (or the surface's) to an entry of its patches. The entries are sorted by `cellsAcross` and `maxLevel`, whatever the order in the STL. The min of `gapLevel` is not converted (noted). `true` and an object mean what they did, and their meshes do not change.
+
 ## v2.5.0 (2026-12-17)
 
 **Open cells ([#118](https://github.com/mmer547/cutmesh/issues/118)).** Cells whose faces do not close them are found and warned of (`mesh.openCells`). `checks.openCells` of the JSON result gives their number; those of closedness |ΣS<sub>f</sub>|/Σ|S<sub>f</sub>| over 1e-6, `geometric` (what checkMesh reports as `Open cells`); those whose faces close them numerically but whose face edges do not pair up, `topological`; the largest closedness; and up to 10 of them, the worst first, with the cell number, closedness, edges without a partner and where. `quality.nOpenCells` is new too. With `meshQuality`, cells of closedness over 1e-6 break the criteria (exit code 2 with `onViolation: "error"`), and `cutmesh check` exits 2 on them. The DrivAer half car (about 3.7 million cells) had 6 after the layers (closedness up to 4e-2) and 1 from before them. Both are fixed:

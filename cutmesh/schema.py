@@ -390,14 +390,24 @@ def _top(D):
                                     "細分化レベル",
                                     "Refinement level",
                                 ), has_default=False, minimum=0)}))
-    add("autoGapRefinement", _p(["boolean", "object", "null"],
+    add("autoGapRefinement", _p(["boolean", "object", "array", "null"],
                                 (
-                                    "壁から向かいの壁までの隙間に cellsAcross 個のセルが入るレベル（上限 maxLevel）まで壁を細分化する。true で既定値",
+                                    "壁から向かいの壁までの隙間に cellsAcross 個のセルが入るレベル（上限 maxLevel）まで壁を細分化する。true で既定値。"
+                                    "[{\"patches\": [...], \"cellsAcross\": n, \"maxLevel\": L}, ...] のリストなら、項目ごとにそのパッチの壁だけ"
+                                    "（隙間は向かいのどの壁までも測る。patches を省くと全パッチ。v2.6.0 から）",
                                     "Refine walls until cellsAcross cells fit in the gap to the opposing "
-                                    "wall, up to maxLevel. Set to true to use the defaults.",
+                                    "wall, up to maxLevel. Set to true to use the defaults. A list "
+                                    "[{\"patches\": [...], \"cellsAcross\": n, \"maxLevel\": L}, ...] refines, for each entry, the "
+                                    "walls of its patches only (the gap is measured to any wall; without patches, all patches; "
+                                    "since v2.6.0).",
                                 ),
                                 has_default=False, group="refine", doc="md-refine",
                                 additionalProperties=False,
+                                items={"type": "object", "additionalProperties": False, "properties": {
+                                    "patches": {"type": "array", "items": {"type": "string", "minLength": 1},
+                                                "minItems": 1},
+                                    "cellsAcross": {"type": "number", "exclusiveMinimum": 0},
+                                    "maxLevel": {"type": "integer", "minimum": 0}}},
                                 properties={
                                     "cellsAcross": _p("number", (
                                         "隙間に入れるセルの数",

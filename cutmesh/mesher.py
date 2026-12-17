@@ -2392,11 +2392,21 @@ def curvature_levels(cfg, dom, h0):
 
 
 def _auto_gap_spec(cfg, sref):
-    """(cells across a gap, highest level) of autoGapRefinement (true = defaults)"""
+    """(cells across a gap, highest level) of autoGapRefinement (true = defaults); with a
+    list of entries, the highest level of all"""
+    return max(((float(e[0]), int(e[1])) for e in _auto_gap_entries(cfg, sref)), key=lambda e: e[1])
+
+
+def _auto_gap_entries(cfg, sref):
+    """[(cells across a gap, highest level, patches or None for all)] of autoGapRefinement:
+    true (the defaults), one object for every wall, or a list of entries each for its
+    patches (v2.6.0, #122)"""
     ag = cfg["autoGapRefinement"]
-    ag = {} if ag is True else ag
     lev = [int(v) for v in sref.values()] or [0]
-    return float(ag.get("cellsAcross", 3)), int(ag.get("maxLevel", max(lev) + 2))
+    out = []
+    for e in (ag if isinstance(ag, list) else [{} if ag is True else ag]):
+        out.append((float(e.get("cellsAcross", 3)), int(e.get("maxLevel", max(lev) + 2)), e.get("patches")))
+    return out
 
 
 def _interior_samples(tris, spacing):
@@ -2427,7 +2437,7 @@ def _tri_neighbours(dom, tri):
     return np.nonzero(mark[vid].any(1))[0]
 
 
-def _auto_gap_samples(dom, h0, region_level, nacross, lmax):
+def _auto_gap_samples(dom, h0, region_level, nacross, lmax, tri_sel=None):
     """Wall samples of gaps too narrow for nacross cells of the wall's surface level:
     the gap width w at a sample is measured along the wall normal into the fluid (first
     wall hit), and the level whose cells fit nacross times into w is the target (capped
@@ -2438,15 +2448,16 @@ def _auto_gap_samples(dom, h0, region_level, nacross, lmax):
     half its own cell size first (a gap narrower than nacross of those cells marks its
     triangle), then the marked triangles and their neighbours at the finest spacing
     h0 / 2^lmax.  Sampling the whole STL that finely took 110 million samples (7 GB) on a
-    0.3 m tank with lmax 5."""
+    0.3 m tank with lmax 5.  tri_sel: the triangles to sample (bool per triangle; None: all)
+    - the gap is measured to any wall."""
     eps = 1e-3 * h0 / 2 ** lmax
     tri_level = region_level[dom.region]
     cand = []
     finest_coarse = None
-    for lv in np.unique(tri_level):
+    for lv in np.unique(tri_level if tri_sel is None else tri_level[tri_sel]):
         if lv >= lmax:
             continue
-        sel = np.nonzero(tri_level == lv)[0]
+        sel = np.nonzero((tri_level == lv) if tri_sel is None else (tri_level == lv) & tri_sel)[0]
         p, ids = _interior_samples(dom.tris[sel], h0 / 2.0 ** lv / 2)
         ti = sel[ids]
         w = _gap_widths(dom, p, ti, tri_level[ti], h0, nacross, eps)
@@ -2457,6 +2468,8 @@ def _auto_gap_samples(dom, h0, region_level, nacross, lmax):
     if not len(cand):
         return [], 0
     cand = _tri_neighbours(dom, np.unique(cand))
+    if tri_sel is not None:
+        cand = cand[tri_sel[cand]]
     reused = None
     if finest_coarse is not None:
         # Keep only the coarse widths of the fine pass's triangles; drop the rest of the
@@ -2773,14 +2786,21 @@ def generate(cfg, log=print):
             + ", ".join(f"level {int(lv)} within {float(dist):g}" for dist, lv in dr["levels"]))
     T.mark("surface sources")
     if cfg.get("autoGapRefinement"):
-        nacross, lag = _auto_gap_spec(cfg, sref)
-        groups, nun = _auto_gap_samples(dom, h0, region_level, nacross, lag)
-        for lv, pts_, _ in groups:
-            ssrc.append((_points_kd(pts_), lv, nbuf))
-            log(f"auto gap refinement: {len(pts_)} wall samples -> level {lv}")
-        if nun:
-            log(f"auto gap refinement: {nun} wall samples in gaps narrower than {nacross:g} cells"
-                f" of level {lag} (raise maxLevel to resolve them)")
+        for nacross, lag, pn in _auto_gap_entries(cfg, sref):
+            sel, on = None, ""
+            if pn is not None:
+                rr = [dom.names.index(n) for n in pn if n in dom.names]
+                if not rr:
+                    continue
+                sel = np.isin(dom.region, rr)
+                on = f" on {[dom.names[r] for r in rr]}"
+            groups, nun = _auto_gap_samples(dom, h0, region_level, nacross, lag, sel)
+            for lv, pts_, _ in groups:
+                ssrc.append((_points_kd(pts_), lv, nbuf))
+                log(f"auto gap refinement{on}: {len(pts_)} wall samples -> level {lv}")
+            if nun:
+                log(f"auto gap refinement{on}: {nun} wall samples in gaps narrower than {nacross:g} cells"
+                    f" of level {lag} (raise maxLevel to resolve them)")
     T.mark("auto gap refinement")
     gr = cfg.get("gapRefinement")
     if gr:

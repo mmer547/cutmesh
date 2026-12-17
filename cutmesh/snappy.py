@@ -16,8 +16,9 @@ What is read, and what it becomes:
                               with a surface that is not closed, method fill)
     refinementSurfaces        level (min max): surfaceRefinement min, featureRefinement max
                               (where max > min); regions, patchInfo type (patchTypes) and inGroups
-                              (patchGroups), gapLevel (autoGapRefinement), curvatureLevel
-                              (curvatureRefinement; a region's overrides the surface's); the
+                              (patchGroups), gapLevel (autoGapRefinement) and curvatureLevel
+                              (curvatureRefinement), per patch (a region's overrides the
+                              surface's); the
                               other keys are listed as not converted; a cellZone of a closed
                               surface, a box or a cylinder becomes a region (surfaceLevel: the min
                               of level)
@@ -468,8 +469,9 @@ def convert(case, log=print):
     # ---- the surfaces of the boundary and their patches
     rs = cmc.get("refinementSurfaces") or foamdict.FoamDict()
     patch_names, patch_types, surf_level, feat_level, patch_groups = {}, {}, {}, {}, {}
-    boundary, regions_out, gap = [], [], None
+    boundary, regions_out = [], []
     curv = {}                                         # surface -> its curvatureRefinement entries
+    gaps = {}                                         # surface -> {(cellsAcross, maxLevel): patches}
 
     def curvature(cl, where):
         """(angle, maxLevel) of a curvatureLevel (numCells minLevel maxLevel distance), or None"""
@@ -484,12 +486,16 @@ def convert(case, log=print):
         return None
 
     def gap_level(gl, where):
-        nonlocal gap
-        if isinstance(gl, list) and len(gl) == 3:
-            gap = {"cellsAcross": gl[0], "maxLevel": max(gl[2], (gap or {}).get("maxLevel", 0))}
-            N.note(where, f"gapLevel {gl}: autoGapRefinement (cellsAcross {gl[0]}, maxLevel {gl[2]})")
-        else:
-            N.lost(where, f"gapLevel {gl!r} not understood (numCells minLevel maxLevel)")
+        """(cellsAcross, maxLevel) of a gapLevel (numCells minLevel maxLevel), or None"""
+        if (isinstance(gl, list) and len(gl) == 3 and all(isinstance(x, (int, float)) for x in gl)
+                and gl[0] > 0 and int(gl[2]) == gl[2] and gl[2] >= 0):
+            n = int(gl[0]) if int(gl[0]) == gl[0] else float(gl[0])
+            N.note(where, f"gapLevel {gl}: autoGapRefinement of its patches (cellsAcross {n:g}, maxLevel"
+                   f" {int(gl[2])}; the min level {gl[1]:g} is not converted: the gaps are measured from the"
+                   " surface's level)")
+            return n, int(gl[2])
+        N.lost(where, f"gapLevel {gl!r} not understood (numCells minLevel maxLevel)")
+        return None
 
     def unknown_keys(d, known, where):
         for k in d:
@@ -589,9 +595,9 @@ def convert(case, log=print):
         unknown_keys(s, ("level", "patchInfo", "regions", "curvatureLevel", "gapLevel"), where)
         # curvatureLevel of the surface, overridden by that of a region (as snappyHexMesh does)
         cs = curvature(s["curvatureLevel"], where) if "curvatureLevel" in s else None
-        if "gapLevel" in s:
-            gap_level(s["gapLevel"], where)
-        cpatch = {}
+        # gapLevel the same way: per region, the surface's where the region has none (#122)
+        gs = gap_level(s["gapLevel"], where) if "gapLevel" in s else None
+        cpatch, gpatch = {}, {}
         for solid, pn in names.items():
             r = _lookup(per, g["regionNames"].get(solid, solid))      # the region's new name, or its own
             if not isinstance(r, dict):
@@ -602,8 +608,9 @@ def convert(case, log=print):
             c = curvature(r["curvatureLevel"], rw) if "curvatureLevel" in r else cs
             if c is not None:
                 cpatch.setdefault(c, []).append(pn)
-            if "gapLevel" in r:
-                gap_level(r["gapLevel"], rw)
+            gl = gap_level(r["gapLevel"], rw) if "gapLevel" in r else gs
+            if gl is not None:
+                gpatch.setdefault(gl, []).append(pn)
             lr = _levels(r["level"], rw) if "level" in r else lv
             surf_level[pn] = lr[0]
             if lr[1] > lr[0]:
@@ -624,6 +631,8 @@ def convert(case, log=print):
                 patch_names[solid] = pn
         if cpatch:
             curv[name] = [{"patches": sorted(set(ps)), "angle": c[0], "maxLevel": c[1]} for c, ps in cpatch.items()]
+        if gpatch:
+            gaps[name] = gpatch
         boundary.append(name)
 
     seen = {}
@@ -637,6 +646,7 @@ def convert(case, log=print):
     # ---- domain or external flow
     def drop(n):                                      # a surface left out: its patches' settings too
         curv.pop(n, None)
+        gaps.pop(n, None)
         for solid in geo[n]["solids"]:
             pn = patch_names.pop(solid, solid)
             for m in (surf_level, feat_level, patch_types, patch_groups):
@@ -764,8 +774,15 @@ def convert(case, log=print):
         cfg["surfaceRefinement"] = surf_level
     if feat_level:
         cfg["featureRefinement"] = feat_level
-    if gap:
-        cfg["autoGapRefinement"] = gap
+    if gaps:
+        # one entry per (cellsAcross, maxLevel), in that order: the same whatever the order of the
+        # solids in the STLs (#122)
+        gp = {}
+        for n in boundary:
+            for k, ps in gaps.get(n, {}).items():
+                gp.setdefault(k, set()).update(ps)
+        cfg["autoGapRefinement"] = [{"patches": sorted(gp[k]), "cellsAcross": k[0], "maxLevel": k[1]}
+                                    for k in sorted(gp)]
     if curv:
         cfg["curvatureRefinement"] = [e for n in boundary if n in curv for e in curv[n]]
 

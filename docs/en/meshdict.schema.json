@@ -630,10 +630,33 @@
    "type": [
     "boolean",
     "object",
+    "array",
     "null"
    ],
-   "description": "Refine walls until cellsAcross cells fit in the gap to the opposing wall, up to maxLevel. Set to true to use the defaults.",
+   "description": "Refine walls until cellsAcross cells fit in the gap to the opposing wall, up to maxLevel. Set to true to use the defaults. A list [{\"patches\": [...], \"cellsAcross\": n, \"maxLevel\": L}, ...] refines, for each entry, the walls of its patches only (the gap is measured to any wall; without patches, all patches; since v2.6.0).",
    "additionalProperties": false,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "patches": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      },
+      "minItems": 1
+     },
+     "cellsAcross": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "maxLevel": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
    "properties": {
     "cellsAcross": {
      "type": "number",
