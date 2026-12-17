@@ -277,7 +277,9 @@ of 0.3 (total thickness about 0.76 times the wall cell size) often results in th
    wall vertices. If cells are still invalid, set the thickness to 0, collapsing all layer points there to one vertex and
    ending the layers with wedge-shaped cells, as in snappyHexMesh. Use `maxThicknessSlope` to keep thickness changes gradual.
 
-The log reports the wall vertices at the target thickness, with thinner layers, and with no layers.
+The log reports the wall vertices at the target thickness, with thinner layers, and with no layers, and the time of the
+layers (before the iterations, the validity iterations and their number, building the mesh with the layers). The JSON result
+has the same times in `layers.seconds` and `layers.iterations` (since v2.7.0).
 
 Coverage is limited mainly by the cut-cell centroid's offset from the wall-face normal, measured by the angle between the
 normal and the vector from cell centroid to face center. The face is originally a boundary face and exempt from the
@@ -297,7 +299,8 @@ case"). Since v2.3.0.
 
 The Rust extension in `rust/` covers nearly every meshing stage. It uses a BVH for geometry queries (nearest points,
 inside/outside tests, signed distances) and Rayon for parallelism. It also handles octree refinement and balancing,
-vertex snapping, STL and rotating-zone cuts, merging, assembly, leak and quality checks, and boundary-layer smoothing.
+vertex snapping, STL and rotating-zone cuts, merging, assembly, leak and quality checks, and the boundary layers (building the layer faces, smoothing, sliding at concave corners,
+tapering the thickness, validity checks).
 The wheels include it. To run from a checkout, build it with the Rust toolchain (cargo) as below; the build installs
 `cutmesh/_core.pyd` (`.so` on Linux and macOS). Since v2.5.0 the extension is required: without it (or with one built
 from the source of another version) the `cutmesh` commands (and an import of `cutmesh.mesher` and the like) stop with
@@ -319,7 +322,9 @@ What the extension gave, measured with v0.6.0 (the Python path was removed in v2
 Measured with v0.6.0 (2026-11-26) on a 16-core machine, including quality checks. A real-world geometry of about 8.5 million
 cells takes about 70 seconds and about 13 GB of memory. In v0.7.0 the public benchmark `tilted_1m` (about 1 million cells)
 went from 28.3 to about 20 seconds on a 4-core machine. Its mesh changes slightly and every benchmark case passes the
-quality gate (see `benchmark/README.md`).
+quality gate (see `benchmark/README.md`). In v2.7.0 the boundary layer stage went from 8.95 to 4.38 seconds on `tank_layers`
+(about 460,000 cells) and from 67.0 to 25.8 seconds on the DrivAer half car (about 3.7 million cells, 4 cores), with
+bit-identical meshes. The time and peak memory of each stage are in `timings` and `memory` of the JSON result.
 
 ### Export format (`writeFormat`)
 

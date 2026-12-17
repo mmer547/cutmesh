@@ -108,7 +108,7 @@ cutmesh check meshDict.json                     # check the written mesh</code><
 the directory containing meshDict.json. STL solid names become patch names. Patches omitted from <code>patchTypes</code> default to <code>wall</code>.</p>
 <p>The log contains these messages.</p>
 <ul>
-  <li><code>[  63.15s] leak check (1.55s, peak 3.82 GB)</code> shows when each stage finished, its duration, and peak memory.</li>
+  <li><code>[  63.15s] leak check (1.55s, peak 3.82 GB)</code> shows when each stage finished, its duration, and the peak memory during that stage (per stage since v2.7.0; before, the peak of the run so far).</li>
   <li><code>REPAIR: ...</code> describes automatic STL repairs. See <a href="#checks">Configuration and input checks</a>.</li>
   <li><code>WARNING: ...</code> reports problems such as open edges, leaks, or volume mismatches.</li>
   <li>The final <code>checkMesh-style report</code> summarizes non-orthogonality, skewness, volume, and other quality metrics.</li>
@@ -389,7 +389,7 @@ For example, on the layer example of the stirred tank refined to 500,000 cells, 
 <p>Additional settings include <code>minNormalCos</code>, <code>wallNonOrthMargin</code>, <code>cornerStretch</code>, <code>mergeWallPoints</code>,
 <code>concaveSlide</code>, <code>nRings</code>, <code>nSmooth</code>, <code>nIter</code>, and <code>nCollapseIter</code>. See <a href="https://github.com/mmer547/cutmesh/blob/main/docs/en/guide.md#boundary-layers-cutmeshlayerspy">Boundary layers in the detailed guide</a>.
 Use <code>"addLayers": {}</code> to add layers with the defaults. For narrow gaps, a <code>finalLayerThickness</code> of about 0.15 lets many more vertices reach the target thickness.
-The log reports the percentages of wall vertices at the target thickness, with thinner layers, and without layers.
+The log reports the percentages of wall vertices at the target thickness, with thinner layers, and without layers, and the time of the layers (<code>setup</code>: before the iterations, <code>N iterations</code>: the validity iterations and their number, <code>result</code>: building the mesh with the layers; since v2.7.0).
 Points where two walls touch along an edge (a boundary edge of three or more faces) get no layers (since v2.5.0; the log line <code>boundary edges of more than two faces</code>).</p>
 
 <h2 id="format">Export format (<code>writeFormat</code>)</h2>

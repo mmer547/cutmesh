@@ -2,7 +2,7 @@
 
 > cutmesh is an octree cut-cell mesher for OpenFOAM. It turns closed STL surfaces into polyhedral meshes (constant/polyMesh) from one JSON settings file, the meshDict. Rotating zones (MRF or sliding mesh), named regions for conjugate heat transfer, cylindrical base meshes, prism layers and decomposed cases are supported. It is written in Python with a Rust extension and uses the MIT license.
 
-The command line has the subcommands `cutmesh templates`, `init --template NAME`, `validate`, `mesh`, `check` and `schema`. With `--json`, each prints one JSON report on stdout (status, cell counts, quality, leak and volume checks, warnings with stable codes and hints, errors with the meshDict key path), and `cutmesh mesh` also writes it to CASE/cutmesh_report.json. Exit codes: 0 ok, 1 input error, 2 quality criteria broken, 3 other failure. The pages below have English versions under /en/ and Japanese versions at the site root.
+The command line has the subcommands `cutmesh templates`, `init --template NAME`, `validate`, `mesh`, `check` and `schema`. With `--json`, each prints one JSON report on stdout (status, cell counts, quality, leak and volume checks, the time and peak memory of each stage, warnings with stable codes and hints, errors with the meshDict key path), and `cutmesh mesh` also writes it to CASE/cutmesh_report.json. Exit codes: 0 ok, 1 input error, 2 quality criteria broken, 3 other failure. The pages below have English versions under /en/ and Japanese versions at the site root.
 
 ## Docs
 
