@@ -2,23 +2,27 @@
 
 Sign convention everywhere: phi < 0 inside the closed surface, phi > 0 outside.
 """
-import os
 import struct
 import numpy as np
 from scipy.spatial import cKDTree
 
-# Rust extension (rust/, built by tools/build_rust.py): exact closest point, inside test
-# and signed distance on a BVH, in parallel.  CUTMESH_NO_RUST=1 forces the Python code.
-_core = None
-if not os.environ.get("CUTMESH_NO_RUST"):
-    try:
-        from . import _core
-    except ImportError:
-        _core = None
+from . import __version__
 
-
-def rust_available():
-    return _core is not None
+# The Rust extension (rust/; in the wheel, or built from a checkout by tools/build_rust.py):
+# exact closest point, inside test and signed distance on a BVH, in parallel, and most of
+# the meshing.  cutmesh needs it (since v2.5.0).
+try:
+    from . import _core
+except ImportError as e:
+    raise ImportError(
+        "cutmesh needs its Rust extension cutmesh._core, which is not there: install a wheel"
+        " (see the README), or build it in a checkout with `python tools/build_rust.py`"
+        f" (needs cargo) ({e})") from None
+if getattr(_core, "__version__", None) != __version__:
+    raise ImportError(
+        f"the Rust extension cutmesh._core ({getattr(_core, '__version__', 'no version')}) was built"
+        f" from another version of cutmesh ({__version__}): build it again with"
+        " `python tools/build_rust.py`")
 
 
 def unique(x):
@@ -506,24 +510,6 @@ def closest_point_triangles(p, a, b, c):
     return res
 
 
-def _seg_tri(p, d, T, tol=1e-9):
-    """Moeller-Trumbore crossing of the segments p -> p + d with the triangles T, the
-    same test and tolerances as the Rust seg_tri: (t clamped to [0, 1], hit mask)."""
-    e1, e2 = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]
-    pv = np.cross(d, e2)
-    det = np.einsum("ij,ij->i", e1, pv)
-    ok = np.abs(det) >= 1e-300
-    inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
-    tv = p - T[:, 0]
-    u = np.einsum("ij,ij->i", tv, pv) * inv
-    qv = np.cross(tv, e1)
-    v = np.einsum("ij,ij->i", d, qv) * inv
-    t = np.einsum("ij,ij->i", e2, qv) * inv
-    ok &= (u >= -tol) & (u <= 1 + tol) & (v >= -tol) & (u + v <= 1 + tol)
-    ok &= (t >= -tol) & (t <= 1 + tol)
-    return np.clip(t, 0.0, 1.0), ok
-
-
 def subdivide_triangles(tris, maxedge):
     """Longest-edge bisection until every edge <= maxedge. Returns (tris, parent)."""
     T = np.asarray(tris, float)
@@ -742,11 +728,8 @@ class Surface:
         self._search_tree = None
         self._centroid_search = None
         self._kd_spacing = None
-        self._rs = _core.TriMesh(np.ascontiguousarray(self.tris)) if _core else None
-        self._nb = None
+        self._rs = _core.TriMesh(np.ascontiguousarray(self.tris))
         self._flood = None
-        if self._rs is None:
-            self._build_ray_bins()
 
     @classmethod
     def from_file(cls, path):
@@ -755,28 +738,19 @@ class Surface:
     # ---------------- sampling / nearest search ----------------
     def build_search(self, spacing):
         """Index the centroids of the STL subdivision with edges <= spacing."""
-        if hasattr(self._rs, "centroid_search"):
-            self._centroid_search = self._rs.centroid_search(spacing)
-            self._rmax = self._centroid_search.rmax
-            self._sub = self._sub_parent = self._search_tree = None
-        else:
-            self._build_search_tree(spacing)
-            self._centroid_search = None
+        self._centroid_search = self._rs.centroid_search(spacing)
+        self._rmax = self._centroid_search.rmax
+        self._search_tree = None
         self._kd_spacing = spacing
 
     def _build_search_tree(self, spacing):
-        T, par = subdivide_triangles(self.tris, spacing)
-        c = T.mean(1)
-        tree = cKDTree(c)
-        self._rmax = float(np.linalg.norm(T - c[:, None], axis=2).max())
-        self._sub = T
-        self._sub_parent = par
-        self._search_tree = tree
+        T, _ = subdivide_triangles(self.tris, spacing)
+        self._search_tree = cKDTree(T.mean(1))
 
     @property
     def _kd(self):
-        # Distance queries and the Python closest-point path need the full
-        # subdivision. Rust radius queries only need its centroid index.
+        # the KD-tree of the subdivision's centroids (approx_distance and the callers that
+        # query it directly); the Rust radius queries need only the centroid index
         if self._search_tree is None and self._kd_spacing is not None:
             self._build_search_tree(self._kd_spacing)
         return self._search_tree
@@ -790,129 +764,21 @@ class Surface:
             sel = np.asarray(triangles, np.int64)
         else:
             sel = np.arange(len(self.tris)) if regions is None else np.nonzero(np.isin(self.region, regions))[0]
-        if not ordered and hasattr(self._rs, "samples_by_triangle"):
+        if not ordered:
             return self._rs.samples_by_triangle(np.asarray(sel, np.int64), spacing)
-        if hasattr(self._rs, "samples"):
-            return self._rs.samples(np.asarray(sel, np.int64), spacing)
-        pts, ids = _sample_triangles(self.tris[sel], spacing)
-        return pts, sel[ids]
+        return self._rs.samples(np.asarray(sel, np.int64), spacing)
 
-    def _exact(self, p, cand):
-        n, k = cand.shape
-        P = np.repeat(p, k, axis=0)
-        T = self._sub[cand.ravel()]
-        cp = closest_point_triangles(P, T[:, 0], T[:, 1], T[:, 2])
-        d = np.linalg.norm(cp - P, axis=1).reshape(n, k)
-        j = d.argmin(1)
-        r = np.arange(n)
-        return cp.reshape(n, k, 3)[r, j], d[r, j], cand[r, j]
-
-    def closest(self, p, k=8, chunk=50000, exact_within=np.inf):
-        """Closest point on the STL, guaranteed exact where dist <= exact_within
-        (elsewhere error <= sub-triangle radius, usually exact as well).
-        Returns (cp, dist, original_triangle_id)."""
+    def closest(self, p, exact_within=np.inf):
+        """Closest point on the STL (exact).  Returns (cp, dist, original_triangle_id)."""
         p = np.atleast_2d(p)
-        if self._rs is not None:                 # exact everywhere
-            return self._rs.closest(np.ascontiguousarray(p, float))
-        n = len(p)
-        cp = np.zeros((n, 3)); d = np.zeros(n); sid = np.zeros(n, np.int64)
-        if n == 0:
-            return cp, d, sid
-        kd = self._kd
-        k = min(k, len(self._sub))
-        for s0 in range(0, n, chunk):
-            q = p[s0:s0 + chunk]
-            dk, idx = kd.query(q, k=k, workers=-1)
-            idx = idx.reshape(len(q), -1); dk = dk.reshape(len(q), -1)
-            c1, d1, s1 = self._exact(q, idx)
-            if k < len(self._sub):
-                need = np.nonzero((dk[:, -1] <= d1 + self._rmax) & (d1 <= exact_within))[0]
-            else:
-                need = np.zeros(0, int)
-            if len(need):
-                rad = d1[need] + self._rmax
-                cnt = self._kd.query_ball_point(q[need], rad, workers=-1, return_length=True)
-                cum = np.cumsum(cnt)
-                b0 = 0
-                while b0 < len(need):
-                    b1 = int(np.searchsorted(cum, (cum[b0 - 1] if b0 else 0) + 500_000, side="right"))
-                    b1 = max(b1, b0 + 1)
-                    sub = need[b0:b1]
-                    lists = self._kd.query_ball_point(q[sub], rad[b0:b1], workers=-1)
-                    ln = np.array([len(l) for l in lists])
-                    flat = np.concatenate([np.asarray(l, np.int64) for l in lists])
-                    rp = np.repeat(np.arange(len(sub)), ln)
-                    T = self._sub[flat]
-                    P = q[sub][rp]
-                    cc = closest_point_triangles(P, T[:, 0], T[:, 1], T[:, 2])
-                    dd = np.linalg.norm(cc - P, axis=1)
-                    o = np.lexsort((dd, rp))
-                    best = o[np.searchsorted(rp[o], np.arange(len(sub)))]
-                    c1[sub] = cc[best]; d1[sub] = dd[best]; s1[sub] = flat[best]
-                    b0 = b1
-            cp[s0:s0 + chunk] = c1; d[s0:s0 + chunk] = d1; sid[s0:s0 + chunk] = s1
-        return cp, d, self._sub_parent[sid]
+        return self._rs.closest(np.ascontiguousarray(p, float))
 
-    def segment_hits(self, a, b, chunk=2_000_000):
+    def segment_hits(self, a, b):
         """Crossings of the segments a[i] -> b[i] with the surface, sorted along each:
-        (segment index, parameter t, triangle id).  Exact in both backends (the same
-        segment-triangle test); the fallback takes its candidates from the ray bins of
-        inside() and keeps those whose bounding box meets the segment's."""
+        (segment index, parameter t, triangle id)."""
         a = np.ascontiguousarray(np.atleast_2d(a), float)
         b = np.ascontiguousarray(np.atleast_2d(b), float)
-        if self._rs is not None:
-            return self._rs.segment_hits(a, b)
-        if self._nb is None:
-            self._build_ray_bins()
-        T = self.tris
-        tol = 1e-9 * self.L
-        tlo, thi = T.min(1) - tol, T.max(1) + tol
-        slo, shi = np.minimum(a, b), np.maximum(a, b)
-        # bins of the segment's box grown by tol: a triangle whose tol-grown box meets the
-        # segment's box shares at least one bin with it
-        bi = lambda v, k: np.clip(((v - self._blo[k]) / self._bsz[k]).astype(int), 0, self._nb - 1)
-        i0, i1 = bi(slo[:, 1] - tol, 0), bi(shi[:, 1] + tol, 0)
-        j0, j1 = bi(slo[:, 2] - tol, 1), bi(shi[:, 2] + tol, 1)
-        ni, nj = i1 - i0 + 1, j1 - j0 + 1
-        nsb = ni * nj
-        csb = np.cumsum(nsb)
-        S, Tt, I = [], [], []
-        s0 = 0
-        while s0 < len(a):
-            # segments in batches of <= chunk (segment, bin) pairs (at least one segment)
-            s1 = max(int(np.searchsorted(csb, (csb[s0 - 1] if s0 else 0) + chunk, side="right")), s0 + 1)
-            n = nsb[s0:s1]
-            # (segment, bin) pairs, then (segment, triangle) pairs; a triangle spanning
-            # several bins of one segment comes up more than once (np.unique, per chunk
-            # and at the end)
-            sb = np.repeat(np.arange(s0, s1), n)
-            r = np.arange(len(sb)) - np.repeat(np.cumsum(n) - n, n)
-            bins = (i0[sb] + r // nj[sb]) * self._nb + j0[sb] + r % nj[sb]
-            cnt = self._bstart[bins + 1] - self._bstart[bins]
-            cum = np.cumsum(cnt)
-            b0 = 0
-            while b0 < len(bins):
-                b1 = max(int(np.searchsorted(cum, (cum[b0 - 1] if b0 else 0) + chunk, side="right")), b0 + 1)
-                c = cnt[b0:b1]
-                sg = np.repeat(sb[b0:b1], c)
-                off = np.repeat(self._bstart[bins[b0:b1]] - (np.cumsum(c) - c), c)
-                ti = self._btri[off + np.arange(len(sg))]
-                ok = ((tlo[ti] <= shi[sg]) & (thi[ti] >= slo[sg])).all(1)
-                sg, ti = sg[ok], ti[ok]
-                if len(sg):
-                    key = np.unique(sg * len(T) + ti)
-                    sg, ti = key // len(T), key % len(T)
-                    t, hit = _seg_tri(a[sg], b[sg] - a[sg], T[ti])
-                    S.append(sg[hit]); Tt.append(t[hit]); I.append(ti[hit])
-                b0 = b1
-            s0 = s1
-        if not S:
-            return np.zeros(0, np.int64), np.zeros(0), np.zeros(0, np.int64)
-        S, Tt, I = np.concatenate(S), np.concatenate(Tt), np.concatenate(I)
-        _, u = np.unique(S * len(T) + I, return_index=True)
-        S, Tt, I = S[u], Tt[u], I[u]
-        o = np.lexsort((I, Tt, S))
-        return S[o].astype(np.int64), Tt[o], I[o].astype(np.int64)
+        return self._rs.segment_hits(a, b)
 
     def release_search(self):
         """Let the Rust centroid index (approx_below) go to save memory; approx_below
@@ -932,107 +798,31 @@ class Surface:
         thr = np.broadcast_to(np.asarray(thr, float), (len(p),))
         if self._centroid_search is None and getattr(self, "_search_released", False):
             self.build_search(self._kd_spacing)         # released: build it again
-        if self._centroid_search is not None and self._rs is not None:
-            return self._centroid_search.below(np.ascontiguousarray(p, float), thr)
-        if self._rs is None or len(p) == 0:
-            return self.approx_distance(p, upper=float(thr.max(initial=0.0))) < thr
-        # Older extensions use exact STL distances to limit the KD-tree queries.
-        _, d, _ = self._rs.closest(np.ascontiguousarray(p, float))
-        eps = 1e-9 * self.L
-        res = d + self._rmax + eps < thr
-        band = np.nonzero(~res & (d <= thr + eps))[0]
-        if len(band):
-            tb = thr[band]
-            res[band] = self.approx_distance(p[band], upper=float(tb.max())) < tb
-        return res
+        return self._centroid_search.below(np.ascontiguousarray(p, float), thr)
 
-    # ---------------- inside / outside by ray parity ----------------
-    def _build_ray_bins(self):
-        t = self.tris
-        self._nb = int(np.clip(np.sqrt(len(t)) * 0.7, 8, 512))
-        lo, hi = self.bbmin[1:], self.bbmax[1:]
-        self._blo = lo - 1e-9 * self.L
-        self._bsz = (hi - lo + 2e-9 * self.L) / self._nb
-        ymin = t[:, :, 1].min(1); ymax = t[:, :, 1].max(1)
-        zmin = t[:, :, 2].min(1); zmax = t[:, :, 2].max(1)
-        i0 = np.clip(((ymin - self._blo[0]) / self._bsz[0]).astype(int), 0, self._nb - 1)
-        i1 = np.clip(((ymax - self._blo[0]) / self._bsz[0]).astype(int), 0, self._nb - 1)
-        j0 = np.clip(((zmin - self._blo[1]) / self._bsz[1]).astype(int), 0, self._nb - 1)
-        j1 = np.clip(((zmax - self._blo[1]) / self._bsz[1]).astype(int), 0, self._nb - 1)
-        bins, tl = [], []
-        for ti in range(len(t)):
-            for i in range(i0[ti], i1[ti] + 1):
-                b = i * self._nb
-                for j in range(j0[ti], j1[ti] + 1):
-                    bins.append(b + j); tl.append(ti)
-        bins = np.array(bins); tl = np.array(tl)
-        o = np.argsort(bins, kind="stable")
-        self._btri = tl[o]
-        self._bstart = np.searchsorted(bins[o], np.arange(self._nb * self._nb + 1))
-
+    # ---------------- inside / outside ----------------
     def point_cache(self):
-        """a cache for sdf(p, cache=...) (None without the Rust extension): a point asked
-        again with the same bits gets the distance computed before"""
-        return _core.PointCache() if self._rs is not None and hasattr(self._rs, "sdf_cached") else None
+        """a cache for sdf(p, cache=...): a point asked again with the same bits gets the
+        distance computed before"""
+        return _core.PointCache()
 
     def set_flood(self, flood):
         """from now on the sides by the flood fill flood (flood.FloodSign), in inside() and
         everything built on it (for a surface that is not watertight, insidePoint)"""
         self._flood = flood
-        if self._rs is not None:
-            self._rs.set_flood(*flood.arrays())
+        self._rs.set_flood(*flood.arrays())
 
-    def inside(self, p, chunk=100000):
+    def inside(self, p):
         """True where p is inside: the parity of +x ray crossings of the closed surface, or
         the flood fill of set_flood"""
-        p = np.atleast_2d(p)
-        if self._rs is not None:                 # same ray, perturbation and hit test
-            return self._rs.inside(np.ascontiguousarray(p, float))
-        if self._flood is not None:
-            return self._flood.inside(p, parity=self._parity_inside)
-        return self._parity_inside(p, chunk)
-
-    def _parity_inside(self, p, chunk=100000):
-        """Parity of +x ray crossings (the Python one)"""
-        p = np.atleast_2d(p)
-        if self._nb is None:
-            self._build_ray_bins()
-        res = np.zeros(len(p), bool)
-        pert = self.L * INSIDE_PERT
-        for s in range(0, len(p), chunk):
-            q = p[s:s + chunk] + pert
-            ib = ((q[:, 1] - self._blo[0]) / self._bsz[0]).astype(int)
-            jb = ((q[:, 2] - self._blo[1]) / self._bsz[1]).astype(int)
-            ok = (ib >= 0) & (ib < self._nb) & (jb >= 0) & (jb < self._nb) & \
-                 (q[:, 0] <= self.bbmax[0])
-            pid = np.nonzero(ok)[0]
-            b = ib[pid] * self._nb + jb[pid]
-            cnt = self._bstart[b + 1] - self._bstart[b]
-            rp = np.repeat(pid, cnt)
-            off = np.arange(cnt.sum()) - np.repeat(np.cumsum(cnt) - cnt, cnt)
-            rt = self._btri[np.repeat(self._bstart[b], cnt) + off]
-            Q = q[rp]
-            T = self.tris[rt]
-            A, B, C = T[:, 0], T[:, 1], T[:, 2]
-
-            def cr(u, v, w):  # 2D cross in (y,z) of (v-u) x (w-u)
-                return (v[:, 1] - u[:, 1]) * (w[:, 2] - u[:, 2]) - (v[:, 2] - u[:, 2]) * (w[:, 1] - u[:, 1])
-            w0 = cr(A, B, Q); w1 = cr(B, C, Q); w2 = cr(C, A, Q)
-            hit = ((w0 > 0) & (w1 > 0) & (w2 > 0)) | ((w0 < 0) & (w1 < 0) & (w2 < 0))
-            sw = w0 + w1 + w2
-            sw = np.where(sw != 0, sw, 1)
-            x = (w1 * A[:, 0] + w2 * B[:, 0] + w0 * C[:, 0]) / sw
-            hit &= x > Q[:, 0]
-            par = np.bincount(rp[hit], minlength=len(q)) % 2
-            res[s:s + chunk] = par == 1
-        return res
+        return self._rs.inside(np.ascontiguousarray(np.atleast_2d(p), float))
 
     # ---------------- signed distance ----------------
     def sdf(self, p, exact_mask=None, far_value=None, exact_within=np.inf, cache=None):
         """Signed distance. Magnitude from closest() where exact_mask (default: all).
         cache: point_cache() of earlier sdf() calls (the same values, fewer queries)."""
         p = np.atleast_2d(p)
-        if self._rs is not None and exact_mask is None:
+        if exact_mask is None:
             if cache is not None:
                 return self._rs.sdf_cached(np.ascontiguousarray(p, float), cache)
             return self._rs.sdf(np.ascontiguousarray(p, float))
@@ -1174,37 +964,19 @@ class Cylinder:
 
     def sdf(self, p, exact_mask=None, far_value=None):
         p = np.atleast_2d(p)
-        if _core is not None and hasattr(_core, "cylinder_sdf") and len(p):
-            # the same arithmetic in Rust, in parallel
-            return _core.cylinder_sdf(np.ascontiguousarray(p, float), *self._rs_args())
-        t, r, _ = self._local(p)
-        dr = r - self.R
-        da = np.maximum(-t, t - self.H)
-        return np.minimum(np.maximum(dr, da), 0) + np.hypot(np.maximum(dr, 0), np.maximum(da, 0))
+        if not len(p):
+            return np.zeros(0)
+        return _core.cylinder_sdf(np.ascontiguousarray(p, float), *self._rs_args())
 
     def inside(self, p):
         return self.sdf(p) < 0
 
     def closest(self, p):
         p = np.atleast_2d(p)
-        if _core is not None and hasattr(_core, "cylinder_closest") and len(p):
-            cp, d = _core.cylinder_closest(np.ascontiguousarray(p, float), *self._rs_args())
-            return cp, d, np.zeros(len(p), int)
-        t, r, dv = self._local(p)
-        dr = r - self.R
-        da = np.maximum(-t, t - self.H)
-        outside = (dr > 0) | (da > 0)
-        tc = np.clip(t, 0, self.H)
-        rc = np.minimum(r, self.R)
-        cp_out = self.p1 + tc[:, None] * self.a + rc[:, None] * dv
-        # inside: move to the nearest of side / bottom / top
-        ds, db, dt = self.R - r, t, self.H - t
-        k = np.argmin(np.stack([ds, db, dt], 1), 1)
-        cp_in = np.where((k == 0)[:, None], self.p1 + t[:, None] * self.a + self.R * dv,
-                         np.where((k == 1)[:, None], p - t[:, None] * self.a,
-                                  p + (self.H - t)[:, None] * self.a))
-        cp = np.where(outside[:, None], cp_out, cp_in)
-        return cp, np.linalg.norm(cp - p, axis=1), np.zeros(len(p), int)
+        if not len(p):
+            return np.zeros((0, 3)), np.zeros(0), np.zeros(0, int)
+        cp, d = _core.cylinder_closest(np.ascontiguousarray(p, float), *self._rs_args())
+        return cp, d, np.zeros(len(p), int)
 
     def samples(self, spacing, regions=None):
         R, H = self.R, self.H
@@ -1489,42 +1261,14 @@ class FeatureSet:
         mid = 0.5 * (self.seg[:, 0] + self.seg[:, 1])
         self._half = 0.5 * float(np.linalg.norm(self.seg[:, 1] - self.seg[:, 0], axis=1).max())
         self._kd = cKDTree(mid)
-        self._rs = _core.SegSet(np.ascontiguousarray(self.seg)) if _core else None
-
-    def _seg_closest(self, p, idx):
-        """closest points of p[i] on segments idx[i, :] -> (cp[n, k, 3], dist[n, k])"""
-        A = self.seg[idx, 0]; B = self.seg[idx, 1]
-        AB = B - A
-        t = np.clip(np.einsum("nkj,nkj->nk", p[:, None] - A, AB) /
-                    np.maximum(np.einsum("nkj,nkj->nk", AB, AB), 1e-300), 0, 1)
-        cp = A + t[..., None] * AB
-        return cp, np.linalg.norm(cp - p[:, None], axis=2)
+        self._rs = _core.SegSet(np.ascontiguousarray(self.seg))
 
     def closest(self, p):
         """Exact closest point on the segment set. Returns (cp, dist)."""
         p = np.atleast_2d(p)
         if self._kd is None or len(p) == 0:
             return np.zeros((len(p), 3)), np.full(len(p), np.inf)
-        if self._rs is not None:
-            return self._rs.closest(np.ascontiguousarray(p, float))
-        k = min(8, len(self.seg))
-        dk, idx = self._kd.query(p, k=k, workers=-1)
-        idx = idx.reshape(len(p), -1); dk = dk.reshape(len(p), -1)
-        cp, d = self._seg_closest(p, idx)
-        j = d.argmin(1); r = np.arange(len(p))
-        cp, d = cp[r, j], d[r, j]
-        # a segment whose midpoint is farther than the k-th one can still be closer:
-        # check all midpoints within (best distance + half the longest segment)
-        if k < len(self.seg):
-            need = np.nonzero(dk[:, -1] <= d + self._half)[0]
-            if len(need):
-                lists = self._kd.query_ball_point(p[need], d[need] + self._half, workers=-1)
-                for i, l in zip(need.tolist(), lists):
-                    c2, d2 = self._seg_closest(p[i:i + 1], np.asarray(l, np.int64)[None])
-                    m = int(d2[0].argmin())
-                    if d2[0, m] < d[i]:
-                        cp[i], d[i] = c2[0, m], d2[0, m]
-        return cp, d
+        return self._rs.closest(np.ascontiguousarray(p, float))
 
 
 def cylinder_features(cyl, spacing):

@@ -1,12 +1,12 @@
 ---
 name: cutmesh
-description: Make OpenFOAM meshes (constant/polyMesh) from closed STL files with cutmesh, an octree cut-cell mesher. Use when the user wants a mesh for OpenFOAM from an STL, a meshDict.json written or fixed, an MRF or sliding-mesh (AMI) rotor zone, prism layers, named regions for conjugate heat transfer, or a cutmesh warning or error explained.
+description: Make OpenFOAM meshes (constant/polyMesh) from STL files (closed, or with holes and a point in the fluid) with cutmesh, an octree cut-cell mesher. Use when the user wants a mesh for OpenFOAM from an STL, a meshDict.json written or fixed, an MRF or sliding-mesh (AMI) rotor zone, prism layers, named regions for conjugate heat transfer, or a cutmesh warning or error explained.
 ---
 
 # Meshing with cutmesh
 
 cutmesh (https://github.com/mmer547/cutmesh) reads one JSON settings file, the meshDict, and one or
-more closed STL files, and writes an OpenFOAM case. Each STL solid becomes a patch. From 2.3.0 it
+more STL files (closed, or from 2.4.0 with holes: see below), and writes an OpenFOAM case. Each STL solid becomes a patch. From 2.3.0 it
 also reads OBJ (each group a solid), legacy VTK and gzipped (`.gz`) surface files. Install it with
 `pip install cutmesh-*.whl` from the GitHub release, or with `pip install -e .` in a clone, and check
 that `cutmesh --version` prints 2.0.0 or later. For external flow, also run `pip install manifold3d`
@@ -47,7 +47,8 @@ are filled from it).
    - 3 failure
 5. **Check.** Aim for:
    - `warnings` empty
-   - `quality.nNegVol` 0, `quality.maxNonOrth` under 70 and `quality.maxSkewness` under 4
+   - `quality.nNegVol` 0, `quality.nOpenCells` 0, `quality.maxNonOrth` under 70 and `quality.maxSkewness`
+     under 4
    - `checks.leak.lines` 0 (all the lines are in `checks.leak.file`, a VTK file in the case)
    - `checks.fluidRegions` as expected
    - with layers, `layers.coverage.full` near 1 and `layers.thicknessRatio.p95` not far above the
@@ -98,6 +99,7 @@ are filled from it).
 | `leak.throughWall` | Fluid on both sides of a solid wall is joined: refine that solid at the positions given (surfaceRefinement of that solid, refinementRegions) to cells about as thick as the wall. Raise fillThinWalls only when leak.fillThinWallsExhausted is reported too. |
 | `leak.fillThinWallsExhausted` | Raise fillThinWalls, or refine the thin walls. |
 | `mesh.wallPockets` | Tiny cells against a wall that only one cell joins to the fluid can give extreme pressures in the solver: look at them (checks.wallPockets gives their cells and where) before running it. A refinementRegions entry around one removes it, but the mesh changes elsewhere too and others can appear: check the warning again. |
+| `mesh.openCells` | Cells whose faces do not close them: checkMesh fails on those with closedness over 1e-6, and solvers can diverge there. Look at them (checks.openCells gives the cells and where): from the layers, mesh again without addLayers to see if the mesh before the layers has them; report them with the STL and the meshDict. |
 | `zone.notRevolution` | Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them). |
 | `zone.foreignDictionary` | A dictionary written by hand names a zone this mesh does not have: update or remove it. |
 | `quality.criteria` | Faces break meshQuality: refine where the log lists the worst faces, or relax the criteria. |

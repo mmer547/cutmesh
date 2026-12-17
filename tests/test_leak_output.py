@@ -163,7 +163,7 @@ class BadTets(unittest.TestCase):
         faces += [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
         return P, faces, np.zeros(len(faces), np.int64), np.zeros(0, np.int64)
 
-    def test_faces_rust_and_numpy(self):
+    def test_faces(self):
         P, faces, own, nei = self.prism()
         q = quality.check(P, faces, own, nei, log=None)
         f, s, w = q["_badTet"]
@@ -171,22 +171,6 @@ class BadTets(unittest.TestCase):
         self.assertEqual(list(f), [0, 1, 4, 5, 6])     # the two C faces and the three walls inside the C
         self.assertTrue(np.all(w >= 0))
         self.assertEqual(len(q["badTetDecompAt"]), 5)
-        core = quality._core
-
-        class NoKernel:
-            def __getattr__(self, k):
-                if k in ("bad_tet_faces", "quality_metrics"):
-                    raise AttributeError(k)
-                return getattr(core, k)
-        quality._core = NoKernel()
-        try:
-            q0 = quality.check(P, faces, own, nei, log=None)
-        finally:
-            quality._core = core
-        self.assertEqual(q0["nBadTetDecomp"], q["nBadTetDecomp"])
-        for a, b in zip(q0["_badTet"], q["_badTet"]):
-            np.testing.assert_array_equal(a, b)
-        self.assertEqual(q0["badTetDecompAt"], q["badTetDecompAt"])
 
     def test_report_by_patch(self):
         P, faces, own, nei = self.prism()

@@ -2,6 +2,19 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.5.0 (2026-12-17)
+
+**Open cells ([#118](https://github.com/mmer547/cutmesh/issues/118)).** Cells whose faces do not close them are found and warned of (`mesh.openCells`). `checks.openCells` of the JSON result gives their number; those of closedness |ΣS<sub>f</sub>|/Σ|S<sub>f</sub>| over 1e-6, `geometric` (what checkMesh reports as `Open cells`); those whose faces close them numerically but whose face edges do not pair up, `topological`; the largest closedness; and up to 10 of them, the worst first, with the cell number, closedness, edges without a partner and where. `quality.nOpenCells` is new too. With `meshQuality`, cells of closedness over 1e-6 break the criteria (exit code 2 with `onViolation: "error"`), and `cutmesh check` exits 2 on them. The DrivAer half car (about 3.7 million cells) had 6 after the layers (closedness up to 4e-2) and 1 from before them. Both are fixed:
+
+- Layers: where two walls touch along an edge (a boundary edge of three or more boundary faces), the side faces of the layers took the wrong face across the edge, and layer cells lacked a face. The points of such edges now get no layers (the log line `addLayers: N boundary edges of more than two faces`; 71 points of 39 edges on DrivAer).
+- After a face folded onto a line was removed (as since v2.4.0), the points on the line were not in the edge of another face of the cell (the faces close it numerically, but the edges do not pair up). They now go into the faces with that edge.
+
+Other meshes do not change (the 15 meshes of the examples and the showcase are byte for byte the same).
+
+**Curvature settings of regions, dropped by the conversion ([#117](https://github.com/mmer547/cutmesh/issues/117)).** `cutmesh convert` and `--snappy` did not read a `curvatureLevel` inside the `regions` of a `refinementSurfaces` entry, and did not list it in the notes. A region's value now gives the `curvatureRefinement` of that region's patch (over the surface's value, as in snappyHexMesh). Other keys that are not converted, of a region or of a surface (`gapMode`, `blockLevel`, ...), are in the notes with a warning `convert.notConverted`. A region's `gapLevel` gives `autoGapRefinement` as a surface's does.
+
+**The Rust extension is required.** Without the Rust extension `cutmesh._core` (or with one built from the source of another version), the `cutmesh` commands stop with an error that says how to build it. The wheels include it, so nothing changes for an install with pip. The Python/NumPy code used without Rust, and the environment variable `CUTMESH_NO_RUST`, are gone. That code was over 100 times slower (measured with v0.6.0), and its meshes were not tested to equal those of the Rust code (the tests run without Rust on Python 3.9 gave 5 failures). Meshes do not change.
+
 ## v2.4.1 (2026-12-16)
 
 **Groups of small cells at walls ([#111](https://github.com/mmer547/cutmesh/issues/111)).** In the mesh before the layers, cutmesh looks for groups of small cells against a wall (below 1/100 of the volume of their largest neighbour) that only one cell joins to the rest of the fluid, and warns of them (`mesh.wallPockets`). `checks.wallPockets` of the JSON result gives their number and up to 10 of them, the smallest volume ratio first, with their cell numbers (those of the written mesh), the cell joining them (`joinedTo`), the volume ratio (`volumeRatio`), the patches and where. On the DrivAer half car (about 3.7 million cells) it finds 3 groups, among them the 2 cells at the side of a rear wheel where the pressure ran to extremes (a volume ratio of 0.19%). A `refinementRegions` entry around one removes it, but the mesh changes elsewhere too and others can appear (which cells are left depends on the order in which small cells are merged). Meshes do not change.

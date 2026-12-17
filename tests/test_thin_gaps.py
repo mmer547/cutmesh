@@ -155,67 +155,16 @@ class ThinGaps(unittest.TestCase):
             voxel_stl(os.path.join(d, "b.stl"), np.ones((1, 1, 1), bool), 1.0)
             return Surface(read_stl(os.path.join(d, "b.stl")))
 
-    def test_segment_hits_fallback_exact(self):
-        # without Rust a crossing at 1/300 of a long segment is located exactly, not at
-        # the middle of a sample interval
-        S = self._box()
-        a, b = np.array([[0.3, 0.6, 0.99]]), np.array([[0.3, 0.6, 3.99]])
-        S._rs, S._nb = None, None
-        seg, t, _ = S.segment_hits(a, b)
-        self.assertEqual(len(seg), 1)
-        self.assertAlmostEqual(t[0], 0.01 / 3.0, delta=1e-12)
-
-    def test_segment_hits_fallback_thin_wall(self):
-        # a wall 1/128 of the segment thick, between two of the 64 samples the old fallback
-        # took of the inside test: it saw fluid at every sample and missed the wall
-        S = self._box()
-        a, b = np.array([[0.3, 0.6, -0.5]]), np.array([[0.3, 0.6, 127.5]])
-        S._rs, S._nb = None, None
-        seg, t, _ = S.segment_hits(a, b)
-        self.assertEqual(len(seg), 2)
-        self.assertTrue(np.allclose(t, [0.5 / 128, 1.5 / 128], atol=1e-12))
-
-    def test_segment_hits_fallback_bin_boundary(self):
-        # y extent [0, 2]: the middle ray-bin boundary is at y = 1, where the face x = 0 of
-        # the upper cube starts.  A segment within the tolerance below it crosses the face
-        # (as in Rust) although its own box lies in the bin below the face's.
-        filled = np.zeros((6, 2, 1), bool)
-        filled[0, 1, 0] = filled[5, 0, 0] = True
-        with tempfile.TemporaryDirectory() as d:
-            voxel_stl(os.path.join(d, "b.stl"), filled, 1.0)
-            S = Surface(read_stl(os.path.join(d, "b.stl")))
-        a, b = np.array([[-0.5, 1 - 5e-10, 0.3]]), np.array([[0.5, 1 - 5e-10, 0.3]])
-        S._rs, S._nb = None, None
-        seg, t, _ = S.segment_hits(a, b)
-        self.assertEqual(len(seg), 1)
-        self.assertAlmostEqual(t[0], 0.5, delta=1e-12)
-
-    def test_segment_hits_fallback_matches_rust(self):
-        from cutmesh.geometry import rust_available
-        if not rust_available():
-            self.skipTest("Rust extension not built")
-        S = self._box()
-        rng = np.random.default_rng(1)
-        a = rng.uniform(-0.5, 1.5, (2000, 3))
-        b = a + rng.normal(0.0, 0.6, (2000, 3))
-        a[:200, 1] = 1.0                                   # segments in the plane of a face
-        b[:200, 1] = 1.0
-        ref = S.segment_hits(a, b)
-        S._rs, S._nb = None, None
-        for chunk in (2_000_000, 7):                       # 7: segments split over chunks
-            got = S.segment_hits(a, b, chunk=chunk)
-            self.assertTrue(np.array_equal(ref[0], got[0]))
-            self.assertTrue(np.array_equal(ref[2], got[2]))
-            self.assertTrue(np.allclose(ref[1], got[1], atol=1e-12))
-
     def test_fluid_side_beyond_inside_shift(self):
         # a probe closer to the wall than inside()'s shift must not pick the solid side
-        from cutmesh.mesher import _fluid_side
+        # (the line into the fluid of a unit box crosses it: the gap is 1 wide)
+        from cutmesh.mesher import _gap_widths
         S = self._box()
         p = np.array([[0.5, 1.0, 0.5], [0.5, 0.0, 0.5], [0.5, 0.5, 1.0]])
-        n = np.array([[0.0, 1.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]])     # outward
+        _, _, ti = S.closest(p)
         eps = 0.1 * S.inside_shift
-        self.assertTrue(np.allclose(_fluid_side(S, p, n, eps), -n))
+        w = _gap_widths(S, p, ti, np.zeros(len(p)), 1.0, 3.0, eps)
+        np.testing.assert_allclose(w, 1.0, atol=1e-9)
 
     def test_slot_centred_on_vertex_plane(self):
         ncomp, vr = self.mesh(3.0 * self.h, 0.5 * self.h, fill=0)

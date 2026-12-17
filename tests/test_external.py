@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from cutmesh import quality                                   # noqa: E402
 from cutmesh.config import ConfigError, validate_config       # noqa: E402
-from cutmesh.geometry import STLError, _core, write_stl_ascii  # noqa: E402
+from cutmesh.geometry import STLError, write_stl_ascii  # noqa: E402
 from cutmesh.mesher import DEFAULTS, load_config, generate    # noqa: E402
 
 try:
@@ -126,7 +126,6 @@ class ExternalFill(unittest.TestCase):
             names = {p["name"] for p in M["patches"]}
             self.assertTrue({"a", "b", "c"} <= names)
 
-    @unittest.skipIf(_core is None, "needs the Rust extension")
     def test_sides_of_open_and_overlapping_bodies(self):
         """the sides by the fill, in Rust and in Python, against the boxes: only the seed's
         region is fluid, though the parity of crossings is wrong where bodies overlap or cut

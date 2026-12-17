@@ -19,8 +19,8 @@ from .geometry import _core
 
 def _face_geometry(points, faces):
     """quality.face_geometry of faces given as FlatFaces or (sizes, vertices), without
-    building a FlatFaces (its per-vertex arrays) when the Rust extension is there"""
-    if _core is not None and isinstance(faces, tuple):
+    building a FlatFaces (its per-vertex arrays)"""
+    if isinstance(faces, tuple):
         return _core.face_geometry(np.ascontiguousarray(points, float), np.ascontiguousarray(faces[0], np.int64),
                                    np.ascontiguousarray(faces[1], np.int64))
     ff = faces if isinstance(faces, quality.FlatFaces) else quality.FlatFaces(faces)
@@ -28,8 +28,9 @@ def _face_geometry(points, faces):
 
 
 def _cell_reach(C, Cf, owner, neighbour, use_rs=True):
-    """per cell the longest line from its centre to its face centres (0 without faces)"""
-    if use_rs and _core is not None and hasattr(_core, "cell_reach"):
+    """per cell the longest line from its centre to its face centres (0 without faces).
+    use_rs=False: the same in NumPy (the reference of the tests)"""
+    if use_rs:
         return _core.cell_reach(np.ascontiguousarray(C, float), np.ascontiguousarray(Cf, float),
                                 np.ascontiguousarray(owner, np.int64), np.ascontiguousarray(neighbour, np.int64))
     nI = len(neighbour)
@@ -46,11 +47,8 @@ def _free_distance(dom, C, Cf, owner, neighbour):
     the distance does not matter (every line is shorter): there it is inf, found
     without the closest point (a search that stops at that radius)."""
     margin = dom.inside_shift + 1e-9 * dom.L
-    if hasattr(dom._rs, "distance_below_each"):
-        reach = _cell_reach(C, Cf, owner, neighbour)
-        dC = dom._rs.distance_below_each(np.ascontiguousarray(C, float), np.ascontiguousarray(reach + margin, float))
-    else:
-        _, dC, _ = dom.closest(C)
+    reach = _cell_reach(C, Cf, owner, neighbour)
+    dC = dom._rs.distance_below_each(np.ascontiguousarray(C, float), np.ascontiguousarray(reach + margin, float))
     return np.where(dom.inside(C), dC - margin, -np.inf)
 
 
@@ -233,46 +231,14 @@ def _segments(dom, A, B, tn, samples, cos_opposite, ends, stats):
     """the lines A -> B through a wall (sampled; the STL normals at the first and the last
     sample in the solid opposite) -> (number, midpoints, ends [k, 2, 3]), less those at the
     free ends of walls"""
-    if getattr(dom, "_rs", None) is not None and hasattr(dom._rs, "through_wall_idx"):
-        i = np.asarray(dom._rs.through_wall_idx(np.ascontiguousarray(A, float), np.ascontiguousarray(B, float),
-                                                np.ascontiguousarray(tn, float), int(samples), float(cos_opposite)),
-                       np.int64)
-        a, b = A[i], B[i]
-        X = 0.5 * (a + b)
-        if ends is None:
-            return len(i), X, _ends_of(a, b)
-        return _not_at_ends(X, np.linalg.norm(b - a, axis=1), ends, stats, _ends_of(a, b))
-    if getattr(dom, "_rs", None) is not None and hasattr(dom._rs, "through_wall"):
-        n, X = dom._rs.through_wall(np.ascontiguousarray(A, float), np.ascontiguousarray(B, float),
-                                    np.ascontiguousarray(tn, float), int(samples), float(cos_opposite))
-        X = np.asarray(X, float).reshape(-1, 3)
-        if ends is None:
-            return n, X, None
-        length = {m.tobytes(): l_ for m, l_ in zip(0.5 * (A + B), np.linalg.norm(B - A, axis=1))}
-        return _not_at_ends(X, np.array([length[m.tobytes()] for m in X]), ends, stats)
-    ts = (np.arange(samples) + 0.5) / samples
-    hits, mids, lens, ss = 0, [], [], []
-    for s0 in range(0, len(A), 200000):
-        a, b = A[s0:s0 + 200000], B[s0:s0 + 200000]
-        Q = a[:, None, :] + ts[None, :, None] * (b - a)[:, None, :]
-        out = ~dom.inside(Q.reshape(-1, 3)).reshape(len(a), samples)
-        h = np.nonzero(out.any(1))[0]
-        if not len(h):
-            continue
-        first = np.argmax(out[h], 1)
-        last = samples - 1 - np.argmax(out[h][:, ::-1], 1)
-        _, _, t1 = dom.closest(Q[h, first])
-        _, _, t2 = dom.closest(Q[h, last])
-        wall = np.einsum("ij,ij->i", tn[t1], tn[t2]) < cos_opposite
-        hits += int(wall.sum())
-        mids.append(0.5 * (a[h[wall]] + b[h[wall]]))
-        lens.append(np.linalg.norm(b[h[wall]] - a[h[wall]], axis=1))
-        ss.append(_ends_of(a[h[wall]], b[h[wall]]))
-    X = np.concatenate(mids) if mids else np.zeros((0, 3))
-    S = np.concatenate(ss) if ss else np.zeros((0, 2, 3))
-    if ends is not None:
-        return _not_at_ends(X, np.concatenate(lens) if lens else np.zeros(0), ends, stats, S)
-    return hits, X, S
+    i = np.asarray(dom._rs.through_wall_idx(np.ascontiguousarray(A, float), np.ascontiguousarray(B, float),
+                                            np.ascontiguousarray(tn, float), int(samples), float(cos_opposite)),
+                   np.int64)
+    a, b = A[i], B[i]
+    X = 0.5 * (a + b)
+    if ends is None:
+        return len(i), X, _ends_of(a, b)
+    return _not_at_ends(X, np.linalg.norm(b - a, axis=1), ends, stats, _ends_of(a, b))
 
 
 def _centre_lines(dom, points, faces, owner, neighbour, samples=16, cos_opposite=-0.5, geom=None, mark=None,
@@ -289,8 +255,6 @@ def _centre_lines(dom, points, faces, owner, neighbour, samples=16, cos_opposite
     within the cell (at the free end of a thin wall).  stats (a dict): receives "atWallEnds", the lines not counted so."""
     mark = mark or (lambda part: None)
     nI = len(neighbour)
-    if getattr(dom, "_rs", None) is None and dom._kd is None:
-        dom.build_search(0.01 * dom.L)          # Python closest-point search (no Rust)
     Cf, Sf = _face_geometry(points, faces)
     nC = int(max(owner.max(), neighbour.max() if nI else 0)) + 1
     C, V = quality.cell_geometry(nC, owner, neighbour, Cf, Sf)
@@ -300,78 +264,24 @@ def _centre_lines(dom, points, faces, owner, neighbour, samples=16, cos_opposite
     T = dom.tris
     tn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
     tn /= np.maximum(np.linalg.norm(tn, axis=1), 1e-300)[:, None]
-    if getattr(dom, "_rs", None) is not None and hasattr(dom._rs, "through_wall_cells_idx"):
-        # the lines built, filtered and sampled in Rust (the same lines, in the same order),
-        # with the index of each: cell owner[i] to face i, then cell neighbour[j] to face j
-        free = _free_distance(dom, C, Cf, owner, neighbour)
-        mark("distance of the cell centres to the STL")
-        n, mids, lens, li = dom._rs.through_wall_cells_idx(
-            np.ascontiguousarray(C, float), np.ascontiguousarray(Cf, float),
-            np.ascontiguousarray(owner, np.int64), np.ascontiguousarray(neighbour, np.int64),
-            np.ascontiguousarray(free, float), np.ascontiguousarray(tn, float), int(samples), float(cos_opposite))
-        li = np.asarray(li, np.int64)
-        own = li < len(owner)
-        face = np.where(own, li, li - len(owner))
-        cell = np.empty_like(li)
-        cell[own] = np.asarray(owner)[face[own]]
-        cell[~own] = np.asarray(neighbour)[face[~own]]
-        S = _ends_of(C[cell], Cf[face])
-        if ends is None:
-            return n, np.asarray(mids, float).reshape(-1, 3), S
-        return _not_at_ends(mids, lens, ends, stats, S)
-    if (getattr(dom, "_rs", None) is not None and hasattr(dom._rs, "through_wall_cells")
-            and (ends is None or hasattr(dom._rs, "through_wall_cells_len"))):
-        # an extension without the line indices: the lines without their ends
-        free = _free_distance(dom, C, Cf, owner, neighbour)
-        mark("distance of the cell centres to the STL")
-        if ends is not None and hasattr(dom._rs, "through_wall_cells_len"):
-            n, mids, lens = dom._rs.through_wall_cells_len(
-                np.ascontiguousarray(C, float), np.ascontiguousarray(Cf, float),
-                np.ascontiguousarray(owner, np.int64), np.ascontiguousarray(neighbour, np.int64),
-                np.ascontiguousarray(free, float), np.ascontiguousarray(tn, float), int(samples), float(cos_opposite))
-            return _not_at_ends(mids, lens, ends, stats)
-        n, X = dom._rs.through_wall_cells(np.ascontiguousarray(C, float), np.ascontiguousarray(Cf, float),
-                                          np.ascontiguousarray(owner, np.int64), np.ascontiguousarray(neighbour, np.int64),
-                                          np.ascontiguousarray(free, float), np.ascontiguousarray(tn, float),
-                                          int(samples), float(cos_opposite))
-        return n, X, None
-    cells = np.concatenate([owner, neighbour])
-    fcs = np.concatenate([np.arange(len(owner)), np.arange(nI)])
-    A, B = C[cells], Cf[fcs]
-    ts = (np.arange(samples) + 0.5) / samples
-    if getattr(dom, "_rs", None) is not None:
-        # a line from a centre in the fluid that stays closer to it than the STL (less the
-        # ray shift of inside()) has every sample inside: no need to sample it
-        _, dC, _ = dom.closest(C)
-        free = np.where(dom.inside(C), dC - dom.inside_shift - 1e-9 * dom.L, -np.inf)
-        ln = np.linalg.norm(B - A, axis=1) * ts[-1]
-        keep = np.nonzero(ln >= free[cells])[0]
-        A, B = A[keep], B[keep]
-    if getattr(dom, "_rs", None) is not None and hasattr(dom._rs, "through_wall"):
-        # the same samples and tests per line, in parallel
-        return _segments(dom, A, B, tn, samples, cos_opposite, ends, stats)
-    hits, mids, lens, ss = 0, [], [], []
-    for s0 in range(0, len(A), 200000):
-        a, b = A[s0:s0 + 200000], B[s0:s0 + 200000]
-        Q = a[:, None, :] + ts[None, :, None] * (b - a)[:, None, :]
-        out = ~dom.inside(Q.reshape(-1, 3)).reshape(len(a), samples)
-        h = np.nonzero(out.any(1))[0]
-        if not len(h):
-            continue
-        first = np.argmax(out[h], 1)
-        last = samples - 1 - np.argmax(out[h][:, ::-1], 1)
-        _, _, t1 = dom.closest(Q[h, first])
-        _, _, t2 = dom.closest(Q[h, last])
-        wall = np.einsum("ij,ij->i", tn[t1], tn[t2]) < cos_opposite
-        hits += int(wall.sum())
-        mids.append(0.5 * (a[h[wall]] + b[h[wall]]))
-        lens.append(np.linalg.norm(b[h[wall]] - a[h[wall]], axis=1))
-        ss.append(_ends_of(a[h[wall]], b[h[wall]]))
-    X = np.concatenate(mids) if mids else np.zeros((0, 3))
-    S = np.concatenate(ss) if ss else np.zeros((0, 2, 3))
-    if ends is not None:
-        return _not_at_ends(X, np.concatenate(lens) if lens else np.zeros(0), ends, stats, S)
-    return hits, X, S
+    # the lines built, filtered and sampled in Rust (the same lines, in the same order),
+    # with the index of each: cell owner[i] to face i, then cell neighbour[j] to face j
+    free = _free_distance(dom, C, Cf, owner, neighbour)
+    mark("distance of the cell centres to the STL")
+    n, mids, lens, li = dom._rs.through_wall_cells_idx(
+        np.ascontiguousarray(C, float), np.ascontiguousarray(Cf, float),
+        np.ascontiguousarray(owner, np.int64), np.ascontiguousarray(neighbour, np.int64),
+        np.ascontiguousarray(free, float), np.ascontiguousarray(tn, float), int(samples), float(cos_opposite))
+    li = np.asarray(li, np.int64)
+    own = li < len(owner)
+    face = np.where(own, li, li - len(owner))
+    cell = np.empty_like(li)
+    cell[own] = np.asarray(owner)[face[own]]
+    cell[~own] = np.asarray(neighbour)[face[~own]]
+    S = _ends_of(C[cell], Cf[face])
+    if ends is None:
+        return n, np.asarray(mids, float).reshape(-1, 3), S
+    return _not_at_ends(mids, lens, ends, stats, S)
 
 
 def main(argv=None):

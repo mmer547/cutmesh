@@ -42,7 +42,7 @@ class Octree:
     def centers(self, idx=None):
         if idx is not None and np.asarray(idx).dtype == bool:
             idx = np.flatnonzero(idx)
-        if _core is not None and hasattr(_core, "octree_centers") and type(self).centers is Octree.centers:
+        if type(self).centers is Octree.centers:
             # the same arithmetic in parallel
             return _core.octree_centers(np.ascontiguousarray(self.ijk, np.int64), np.ascontiguousarray(self.lev, np.int64),
                                         None if idx is None else np.ascontiguousarray(idx, np.int64),
@@ -134,17 +134,9 @@ class Octree:
         self._balanced = False
         if getattr(self, "src", None) is not None:
             self.src = self.src[~mask[:len(self.src)]]
-        if _core is not None and hasattr(_core, "octree_split"):
-            # the same arrays, built in parallel
-            self.ijk, self.lev = _core.octree_split(np.ascontiguousarray(self.ijk, np.int64),
-                                                    np.ascontiguousarray(self.lev, np.int64),
-                                                    np.ascontiguousarray(mask, bool))
-        else:
-            keep = ~mask
-            child_ijk = (2 * self.ijk[idx])[:, None, :] + CHILD[None]
-            child_lev = np.repeat(self.lev[idx] + 1, 8)
-            self.ijk = np.concatenate([self.ijk[keep], child_ijk.reshape(-1, 3)])
-            self.lev = np.concatenate([self.lev[keep], child_lev])
+        self.ijk, self.lev = _core.octree_split(np.ascontiguousarray(self.ijk, np.int64),
+                                                np.ascontiguousarray(self.lev, np.int64),
+                                                np.ascontiguousarray(mask, bool))
         self._lk = None                        # the leaf lookup is rebuilt when needed
         return len(idx)
 
@@ -189,25 +181,23 @@ class Octree:
         mark("balance")
 
     def balance(self, log=print):
-        if _core is not None and hasattr(_core, "balance"):
-            nf = getattr(self, "_new_from", -1)
-            src = getattr(self, "src", None)
-            self.ijk, self.lev, passes, surv = _core.balance(
-                np.ascontiguousarray(self.ijk, np.int64), np.ascontiguousarray(self.lev, np.int64),
-                [int(v) for v in self.n], int(self.Lmax), [bool(v) for v in self.periodic],
-                nf if nf >= 0 else None, 0 if src is None else len(src))
-            if src is not None and len(src):
-                self.src = src[np.asarray(surv, np.int64)]
-            self._balanced, self._new_from = True, -1
-            tot = len(self.lev) - 7 * sum(passes)
-            for it, n in enumerate(passes[:-1]):
-                tot += 7 * n
-                log(f"  balance pass {it + 1}: split {n}, total {tot}")
-            self._lk = None                    # built when needed
-            return
-        self._balance_py(log)
+        nf = getattr(self, "_new_from", -1)
+        src = getattr(self, "src", None)
+        self.ijk, self.lev, passes, surv = _core.balance(
+            np.ascontiguousarray(self.ijk, np.int64), np.ascontiguousarray(self.lev, np.int64),
+            [int(v) for v in self.n], int(self.Lmax), [bool(v) for v in self.periodic],
+            nf if nf >= 0 else None, 0 if src is None else len(src))
+        if src is not None and len(src):
+            self.src = src[np.asarray(surv, np.int64)]
+        self._balanced, self._new_from = True, -1
+        tot = len(self.lev) - 7 * sum(passes)
+        for it, n in enumerate(passes[:-1]):
+            tot += 7 * n
+            log(f"  balance pass {it + 1}: split {n}, total {tot}")
+        self._lk = None                    # built when needed
 
     def _balance_py(self, log=print):
+        """balance() in NumPy (the reference of the tests)"""
         it = 0
         while True:
             self._build_lookup()
@@ -234,9 +224,8 @@ class Octree:
     # ----------------------------------------------------------- cell build
     def build_cells(self):
         """Return dict with points, hanging flag, per-cell faces [(face_key_id, poly)], ...
-        (the Rust extension builds the same arrays in parallel when it is available)"""
-        if _core is None or not hasattr(_core, "build_cells"):
-            return self._build_cells_py()
+        (built in parallel in Rust; _build_cells_py: the same in Python, the reference of the
+        tests)"""
         (pts_lat, hanging, hang_par, hang_size, qc, fkey, fptr, fverts, cptr,
          cvid) = _core.build_cells(np.ascontiguousarray(self.ijk, np.int64),
                                    np.ascontiguousarray(self.lev, np.int64),

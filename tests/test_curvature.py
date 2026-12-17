@@ -201,6 +201,40 @@ class Snappy(unittest.TestCase):
             self.assertTrue(all(n["converted"] for n in notes if "curvatureLevel" in n["message"]))
             self.assertIn("10 cells per radius", msg[0])
 
+    def test_curvature_level_of_regions(self):
+        # a region's curvatureLevel overrides the surface's (#117); a region without one keeps
+        # the surface's; a key of a region that is not converted is in the notes
+        def run(surface, region):
+            with tempfile.TemporaryDirectory() as d:
+                os.makedirs(os.path.join(d, "system"))
+                os.makedirs(os.path.join(d, "constant", "triSurface"))
+                T = sphere_tris(0.2, 24, centre=(0.5, 0.5, 0.5))
+                up = T[:, :, 2].mean(1) > 0.5
+                write_stl_ascii(os.path.join(d, "constant", "triSurface", "ball.stl"),
+                                [("skin", T[up]), ("other", T[~up])])
+                block_mesh(d, (0, 0, 0), (2, 1, 1), (10, 5, 5))
+                snappy(d, "    ball.stl { type triSurfaceMesh; name ball; }",
+                       "ball { level (1 1); %s regions { skin { level (2 2); %s } } }" % (surface, region),
+                       "(0.1 0.1 0.1)")
+                return convert(d, quiet)
+        cfg, notes = run("", "curvatureLevel (10 0 5 -1);")
+        self.assertEqual(cfg["curvatureRefinement"], [{"patches": ["ball_skin"], "angle": 5.72958, "maxLevel": 5}])
+        self.assertEqual(cfg["surfaceRefinement"], {"ball_skin": 2, "ball_other": 1})
+        self.assertTrue(any(n["converted"] and "regions skin" in n["where"] and "curvatureLevel" in n["message"]
+                            for n in notes))
+        cfg, _ = run("curvatureLevel (10 0 5 -1);", "")
+        self.assertEqual(cfg["curvatureRefinement"], [{"patches": ["ball_other", "ball_skin"], "angle": 5.72958,
+                                                       "maxLevel": 5}])
+        cfg, _ = run("curvatureLevel (4 0 5 -1);", "curvatureLevel (10 0 6 -1);")
+        self.assertEqual(cfg["curvatureRefinement"], [{"patches": ["ball_skin"], "angle": 5.72958, "maxLevel": 6},
+                                                      {"patches": ["ball_other"], "angle": 14.3239, "maxLevel": 5}])
+        cfg, notes = run("gapMode mixed;", "curvatureLevel (10 0); blockLevel 3;")
+        self.assertNotIn("curvatureRefinement", cfg)
+        lost = [(n["where"], n["message"]) for n in notes if not n["converted"]]
+        self.assertTrue(any("regions skin" in w and "curvatureLevel" in m for w, m in lost), lost)
+        self.assertTrue(any("regions skin" in w and m == "blockLevel is not converted" for w, m in lost), lost)
+        self.assertTrue(any(m == "gapMode is not converted" for w, m in lost), lost)
+
     def test_curvature_level_not_understood(self):
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "system"))

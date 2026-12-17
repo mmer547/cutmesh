@@ -74,7 +74,6 @@ class OpenCellEdges(unittest.TestCase):
         self.assertEqual(got, open_edges_brute(faces, own, nei))
 
 
-@unittest.skipUnless(hasattr(geometry._core, "quality_metrics"), "Rust quality checks not built")
 class RustQuality(unittest.TestCase):
     def compare_metrics(self, P, faces, own, nei):
         ff = quality.FlatFaces(faces)
@@ -117,18 +116,6 @@ class RustQuality(unittest.TestCase):
         res = quality.check(P, faces, np.append(own, own[-1]), nei, log=None)
         self.assertEqual(res["nFaces"], len(faces))
         self.assertEqual(res["openCellEdges"], 0)
-
-    def test_report_without_extension(self):
-        P, faces, own, nei, *_ = hex_grid(2)
-        ff = quality.FlatFaces(faces)
-        fast = quality.check(P, ff, own, nei, log=None)
-        with mock.patch.object(quality, "_core", None):
-            slow = quality.check(P, ff, own, nei, log=None)
-        self.assertEqual(fast.keys(), slow.keys())
-        for key in fast:
-            if key != "_ff":
-                np.testing.assert_array_equal(fast[key], slow[key], err_msg=key)
-        self.assertIs(fast["_ff"], ff)
 
 
 class SurfaceSamples(unittest.TestCase):
@@ -173,8 +160,6 @@ CASES = [((3, 4, 5), 3, (False, False, False), 0), ((4, 3, 6), 3, (False, True, 
          ((5, 5, 5), 4, (True, False, True), 2), ((8, 7, 6), 4, (False, False, False), 3)]
 
 
-@unittest.skipUnless(geometry.rust_available() and hasattr(geometry._core, "build_cells"),
-                     "Rust extension not built")
 class RustOctree(unittest.TestCase):
     """the Rust balance / build_cells / leaf test give exactly the arrays of the NumPy code"""
 
@@ -212,7 +197,6 @@ class RustOctree(unittest.TestCase):
                 nsplit += len(la)
         self.assertGreater(nsplit, 0)
 
-    @unittest.skipUnless(hasattr(geometry._core, "octree_split"), "Rust extension not built")
     def test_split(self):
         # Octree.split in Rust: the arrays of the NumPy code (unsplit leaves, then children)
         rng = np.random.default_rng(3)
@@ -234,7 +218,6 @@ class RustOctree(unittest.TestCase):
         with self.assertRaises(ValueError):
             geometry._core.octree_split(oc.ijk, oc.lev, np.zeros(3, bool))
 
-    @unittest.skipUnless(hasattr(geometry._core, "octree_centers"), "Rust extension not built")
     def test_centers(self):
         # Octree.centers in Rust: x0 + (ijk + 0.5) * h0 / 2^lev bit for bit
         rng = np.random.default_rng(4)
@@ -254,7 +237,6 @@ class RustOctree(unittest.TestCase):
         with self.assertRaises(ValueError):
             geometry._core.octree_centers(oc.ijk, oc.lev, np.array([len(oc.lev)]), [0.0, 0.0, 0.0], 1.0)
 
-    @unittest.skipUnless(hasattr(geometry._core, "finer_face_neighbour"), "Rust extension not built")
     def test_finer_nearby(self):
         # the face-neighbour lookup answers "a finer leaf centre within 0.95 h" as the
         # KD-tree does, on balanced trees
@@ -347,8 +329,6 @@ class NumpyOrder(unittest.TestCase):
         ref = [fma(a[i, 2], b[i, 2], fma(a[i, 1], b[i, 1], a[i, 0] * b[i, 0])) for i in range(len(a))]
         np.testing.assert_array_equal(m, ref)
 
-    @unittest.skipUnless(geometry.rust_available() and hasattr(geometry._core, "pyset_order"),
-                         "Rust extension not built")
     def test_set_order(self):
         rng = np.random.default_rng(5)
         for _ in range(3000):
@@ -416,31 +396,15 @@ class NumpyOrder(unittest.TestCase):
             self.assertEqual((M @ b).tolist(), ref)
 
 
-@unittest.skipUnless(geometry.rust_available() and hasattr(geometry._core, "CutKernel"),
-                     "Rust extension not built")
 class RustCutKernel(unittest.TestCase):
-    """meshes with the cuts in the Rust kernel and the Rust merging equal those of the
-    Python code"""
+    """meshes with the cuts in the Rust kernel equal those of the Python cut (CutContext)"""
 
     def same(self, d, cfg):
         p = os.path.join(d, "m.json")
         with open(p, "w") as f:
             json.dump(cfg, f)
         A = mesher.generate(mesher.load_config(p), log=lambda s: None)
-
-        real = mesher._core
-
-        class Hidden:                          # the extension without the stage-A kernels
-            def __getattr__(self, k):
-                if k in ("merge_wall_faces", "contact_candidates", "surface_contact_samples",
-                         "split_samples", "cut_batch_csr", "face_sign_counts", "vertex_min",
-                         "leaf_any", "leaf_lost", "hang_follow", "leaf_vertices", "finer_face_neighbour", "leaf_min", "leaf_mean", "feature_hook", "piece_geometry", "pair_faces", "first_two",
-                         "pieces_volume_bad", "PlaneClipRs"):
-                    raise AttributeError(k)
-                return getattr(real, k)
-        with mock.patch.object(mesher, "_rust_cut_ok", lambda ctx, hk: False), \
-                mock.patch.object(mesher, "_rust_merge_ok", lambda: False), \
-                mock.patch.object(mesher, "_core", Hidden()):
+        with mock.patch.object(mesher, "_rust_cut_ok", lambda ctx, hk: False):
             B = mesher.generate(mesher.load_config(p), log=lambda s: None)
         np.testing.assert_array_equal(A["points"], B["points"])
         for k in ("owner", "neighbour"):
@@ -518,8 +482,6 @@ class RustCutKernel(unittest.TestCase):
                                              "surfaceLevel": 1, "omega": 1.0}]})
 
 
-@unittest.skipUnless(geometry.rust_available() and hasattr(geometry._core.TriMesh, "through_wall"),
-                     "Rust extension not built")
 class RustLeakCheck(unittest.TestCase):
     def test_bypass_lines(self):
         # a plate thinner than a cell, vanished without fillThinWalls: lines through it
@@ -539,26 +501,15 @@ class RustLeakCheck(unittest.TestCase):
         # the ends of each line: its midpoint is the one reported
         self.assertEqual(S1.shape, (n1, 2, 3))
         np.testing.assert_array_equal(0.5 * (S1[:, 0] + S1[:, 1]), X1)
+        self.assertGreater(n1, 0)
+        # the same lines without their ends
+        n2, X2 = through_wall(dom, R["points"], R["faces"], R["owner"], R["neighbour"])
+        self.assertEqual(n2, n1)
+        np.testing.assert_array_equal(X2, X1)
 
-        class NoKernel:                        # the Rust queries, without the fused kernel
-            def __init__(self, rs):
-                self.rs = rs
-
-            def __getattr__(self, k):
-                if k in ("through_wall", "through_wall_cells", "through_wall_idx", "through_wall_cells_idx"):
-                    raise AttributeError(k)
-                return getattr(self.rs, k)
-        dom._rs = NoKernel(dom._rs)
-        n0, X0, S0 = through_wall(dom, R["points"], R["faces"], R["owner"], R["neighbour"], segments=True)
-        self.assertGreater(n0, 0)
-        self.assertEqual(n0, n1)
-        np.testing.assert_array_equal(X0, X1)
-        np.testing.assert_array_equal(S0, S1)
-
-    def test_wall_ends_on_every_path(self):
-        # lines next to the free ends of a plate are not counted, whichever kernel runs:
-        # through_wall_cells_idx, through_wall_cells_len, through_wall_idx, through_wall (older
-        # extensions), the NumPy loop; the line ends where the path gives them
+    def test_wall_ends(self):
+        # lines next to the free ends of a plate are not counted; the line ends are the
+        # segments' ends
         from test_thin_gaps import voxel_stl
         from cutmesh.diagnose import through_wall, wall_ends
         h, v = 0.01, 0.0005
@@ -573,38 +524,15 @@ class RustLeakCheck(unittest.TestCase):
             dom = geometry.Surface(geometry.read_stl(os.path.join(d, "w.stl")))
         ends = wall_ends(dom, 30.0)
         args = (R["points"], R["faces"], R["owner"], R["neighbour"])
-        res, segs = [], []
-        rs = dom._rs
-        idx = ("through_wall_cells_idx",)
-        for hide in ((), idx, idx + ("through_wall_cells_len",),
-                     idx + ("through_wall_cells_len", "through_wall_idx"),
-                     idx + ("through_wall", "through_wall_idx", "through_wall_cells", "through_wall_cells_len")):
-            class Hidden:
-                def __getattr__(self, k, hide=hide):
-                    if k in hide:
-                        raise AttributeError(k)
-                    return getattr(rs, k)
-            dom._rs = Hidden() if hide else rs
-            st = {}
-            n, X, S = through_wall(dom, *args, ends=ends, stats=st, segments=True)
-            o = np.lexsort(np.asarray(X).T[::-1])
-            res.append((n, np.asarray(X)[o], st["atWallEnds"]))
-            if S is not None:
-                np.testing.assert_array_equal(0.5 * (S[:, 0] + S[:, 1]), X)
-                segs.append(S[o])
-        dom._rs = rs
-        self.assertEqual(len(segs), 3)              # the paths with the line indices, and NumPy
-        for S in segs[1:]:
-            np.testing.assert_array_equal(S, segs[0])
-        self.assertGreater(res[0][0], 0)
-        self.assertGreater(res[0][2], 0)
-        for n, X, k in res[1:]:
-            self.assertEqual((n, k), (res[0][0], res[0][2]))
-            np.testing.assert_array_equal(X, res[0][1])
+        st = {}
+        n, X, S = through_wall(dom, *args, ends=ends, stats=st, segments=True)
+        np.testing.assert_array_equal(0.5 * (S[:, 0] + S[:, 1]), X)
+        self.assertGreater(n, 0)
+        self.assertGreater(st["atWallEnds"], 0)
+        n0, _ = through_wall(dom, *args)
+        self.assertEqual(n0, n + st["atWallEnds"])
 
 
-@unittest.skipUnless(geometry.rust_available() and hasattr(geometry._core, "merge_wall_faces"),
-                     "Rust extension not built")
 class RustWallMerge(unittest.TestCase):
     """merge_coplanar_wall_faces in Rust gives the faces of the Python version"""
 
@@ -661,8 +589,6 @@ class RustWallMerge(unittest.TestCase):
         self.assertGreater(joined, 100)
 
 
-@unittest.skipUnless(geometry.rust_available() and hasattr(geometry._core, "cut_batch_csr"),
-                     "Rust extension not built")
 class RustCutBatch(unittest.TestCase):
     """the parallel cut (cut_batch_csr) numbers vertices and faces as the sequential one"""
 
@@ -704,8 +630,6 @@ class RustCutBatch(unittest.TestCase):
                 self.assertGreater(len(np1), 10)
 
 
-@unittest.skipUnless(geometry.rust_available() and hasattr(geometry._core, "leaf_vertices"),
-                     "Rust extension not built")
 class RustFaceOps(unittest.TestCase):
     """the per-face / per-leaf reductions in Rust give the NumPy answers of the code
     they replace in mesher.generate"""
@@ -734,7 +658,6 @@ class RustFaceOps(unittest.TestCase):
             np.minimum.at(ref, fverts, np.repeat(val, fn))
             np.testing.assert_array_equal(geometry._core.vertex_min(nv + 3, fptr, fverts, val), ref)
 
-    @unittest.skipUnless(hasattr(geometry._core, "take_ranges"), "Rust extension not built")
     def test_take_ranges(self):
         # the assembly's face vertices: src[ranges] one after the other, then a tail
         rng = np.random.default_rng(9)
@@ -750,7 +673,6 @@ class RustFaceOps(unittest.TestCase):
         with self.assertRaises(ValueError):
             geometry._core.take_ranges(src, np.array([0]), np.array([len(src) + 1]))
 
-    @unittest.skipUnless(hasattr(geometry._core, "assemble_occurrences"), "Rust extension not built")
     def test_assemble_occurrences(self):
         # the face occurrences of the uncut leaves, then the pieces', as the NumPy version
         rng = np.random.default_rng(3)
@@ -777,7 +699,6 @@ class RustFaceOps(unittest.TestCase):
                                                 np.array([nf], np.int64),
                                                 *[np.ascontiguousarray(a, np.int64) for a in args[4:]])
 
-    @unittest.skipUnless(hasattr(geometry._core, "nearest_kept"), "Rust extension not built")
     def test_nearest_kept(self):
         # mesher._nearest_in through the grid search: the KD-tree's distances bit for bit
         # and its points (where several are equally near, the KD-tree's choice)
@@ -818,7 +739,6 @@ class RustFaceOps(unittest.TestCase):
         with self.assertRaises(ValueError):
             geometry._core.nearest_kept(P, np.zeros(500, bool), P)
 
-    @unittest.skipUnless(hasattr(geometry._core, "pieces_volume_bad"), "Rust extension not built")
     @unittest.skipUnless(NUMPY_FMA, NO_FMA)
     def test_pieces_volume_bad(self):
         # mesher._piece_volume / _piece_bad of the clipped cells' pieces, the points read
@@ -938,8 +858,6 @@ class RustFaceOps(unittest.TestCase):
             np.testing.assert_array_equal(geometry._core.leaf_mean(P, lv, vptr, fverts), ref)
 
 
-@unittest.skipUnless(geometry.rust_available() and hasattr(geometry._core, "PlaneClipRs"),
-                     "Rust extension not built")
 class RustPlaneClip(unittest.TestCase):
     """featclip.PlaneClip in Rust (attach_rust) answers as the Python code"""
 
@@ -1061,8 +979,6 @@ class RustPlaneClip(unittest.TestCase):
         Rz = np.array([[np.cos(c), -np.sin(c), 0], [np.sin(c), np.cos(c), 0], [0, 0, 1]])
         return np.array(T, float) @ (Rz @ Ry @ Rx).T
 
-    @unittest.skipUnless(hasattr(geometry._core, "PlaneClipRs") and hasattr(geometry._core.PlaneClipRs, "select_cells"),
-                         "Rust extension not built")
     @unittest.skipUnless(NUMPY_FMA, NO_FMA)
     def test_select_cells(self):
         """mesher.select_clip_cells in Rust (PlaneClipRs.select_cells): the same cells,
@@ -1100,8 +1016,6 @@ class RustPlaneClip(unittest.TestCase):
         self.assertTrue(all(seen), seen)
 
 
-@unittest.skipUnless(geometry.rust_available() and hasattr(geometry._core, "feature_hook"),
-                     "Rust extension not built")
 class RustFeatureHook(unittest.TestCase):
     """the cap hook in Rust (fhook.rs) gives the polygons and new points of the Python
     hook, on the loops the meshing of two shapes hands it"""
@@ -1130,13 +1044,12 @@ class RustFeatureHook(unittest.TestCase):
         return calls
 
     def run_hook(self, feat, h_of_cell, cell, loop, P, flags, rust):
-        real = mesher._core
-
-        class Hidden:
-            def __getattr__(self, k):
-                if k == "feature_hook":
-                    raise AttributeError(k)
-                return getattr(real, k)
+        if not rust:                           # the Python hook: no SegSet to hand to Rust
+            f = geometry.FeatureSet.__new__(geometry.FeatureSet)
+            f.__dict__.update(feat.__dict__)
+            f._rs = None
+            f.closest = feat.closest           # (its nearest points from the SegSet all the same)
+            feat = f
         base = 10 ** 6
         pos = {v: x for v, x in zip(loop, P)}
 
@@ -1153,10 +1066,9 @@ class RustFeatureHook(unittest.TestCase):
             def append(self, x):
                 self.added.append([float(c) for c in x])
         ctx = mesher._HookCtx(Pos(), [], mesher._OnFeat(v for v, f in zip(loop, flags) if f))
-        with mock.patch.object(mesher, "_core", real if rust else Hidden()):
-            hook, st = mesher.make_feature_hook(feat, h_of_cell)
-            st["cell"] = cell
-            polys = hook(ctx, loop)
+        hook, st = mesher.make_feature_hook(feat, h_of_cell)
+        st["cell"] = cell
+        polys = hook(ctx, loop)
         return [list(q) for q in polys], ctx.pos.added, list(ctx.onfeat.new), bool(st.get("did")), st["n"]
 
     def test_same_as_python(self):
@@ -1180,8 +1092,6 @@ class RustFeatureHook(unittest.TestCase):
         self.assertGreater(changed, 10)
 
 
-@unittest.skipUnless(geometry.rust_available() and hasattr(geometry._core, "argsort_stable"),
-                     "Rust extension not built")
 class RustArgsort(unittest.TestCase):
     def test_stable(self):
         rng = np.random.default_rng(7)
@@ -1275,13 +1185,31 @@ class RustTetsOk(unittest.TestCase):
         self.assertTrue(agree[True] and agree[False])
 
 
+def cylinder_ref(c, p):
+    """(sdf, closest point, distance) of the cylinder c in NumPy"""
+    t, r, dv = c._local(p)
+    dr = r - c.R
+    da = np.maximum(-t, t - c.H)
+    sdf = np.minimum(np.maximum(dr, da), 0) + np.hypot(np.maximum(dr, 0), np.maximum(da, 0))
+    outside = (dr > 0) | (da > 0)
+    tc = np.clip(t, 0, c.H)
+    rc = np.minimum(r, c.R)
+    cp_out = c.p1 + tc[:, None] * c.a + rc[:, None] * dv
+    # inside: move to the nearest of side / bottom / top
+    ds, db, dt = c.R - r, t, c.H - t
+    k = np.argmin(np.stack([ds, db, dt], 1), 1)
+    cp_in = np.where((k == 0)[:, None], c.p1 + t[:, None] * c.a + c.R * dv,
+                     np.where((k == 1)[:, None], p - t[:, None] * c.a, p + (c.H - t)[:, None] * c.a))
+    cp = np.where(outside[:, None], cp_out, cp_in)
+    return sdf, cp, np.linalg.norm(cp - p, axis=1)
+
+
 class RustCylinder(unittest.TestCase):
-    """_core.cylinder_sdf / cylinder_closest against geometry.Cylinder's NumPy code"""
+    """_core.cylinder_sdf / cylinder_closest against the same arithmetic in NumPy"""
 
     @unittest.skipUnless(NUMPY_FMA, NO_FMA)
     def test_same_as_numpy(self):
         rng = np.random.default_rng(23)
-        core = geometry._core
         for t in range(60):
             c = geometry.Cylinder(rng.normal(size=3), rng.normal(size=3) * 3,
                                   float(rng.uniform(0.01, 2)))
@@ -1293,12 +1221,7 @@ class RustCylinder(unittest.TestCase):
             if t % 5 == 0:          # near the side and the caps
                 p[n // 2:] = c.p1 + np.outer(rng.choice([0.0, 1.0, 0.5], n - n // 2) * c.H, c.a) \
                     + c.R * c.e1 * rng.choice([0.0, 1.0, 1 - 1e-12], (n - n // 2, 1))
-            try:
-                geometry._core = None
-                s0 = c.sdf(p)
-                cp0, d0, _ = c.closest(p)
-            finally:
-                geometry._core = core
+            s0, cp0, d0 = cylinder_ref(c, p)
             s1 = c.sdf(p)
             cp1, d1, _ = c.closest(p)
             np.testing.assert_array_equal(s0, s1)
@@ -1311,7 +1234,6 @@ class RustSideWidth(unittest.TestCase):
 
     def test_same_as_numpy(self):
         dom = geometry.Surface([("walls", l_prism())])
-        self.assertTrue(hasattr(dom._rs, "side_width"))
         rng = np.random.default_rng(5)
         lo, hi = dom.tris.reshape(-1, 3).min(0), dom.tris.reshape(-1, 3).max(0)
         p = lo - 0.01 + rng.uniform(size=(4000, 3)) * (hi - lo + 0.02)

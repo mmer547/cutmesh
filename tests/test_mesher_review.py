@@ -136,8 +136,6 @@ class ThinGap(unittest.TestCase):
         slot = flip(box((-3, -0.05, 5), (3, 0.05, 15)))
         dom = Surface([("w", np.concatenate([outer, plate, slot]))])
         dom.build_search(0.05)
-        if dom._rs is None or not hasattr(dom._rs, "thin_gap"):
-            self.skipTest("Rust extension not built")
         p, ti = dom.samples(0.3)
         T = dom.tris[ti]
         nrm = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])

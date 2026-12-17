@@ -60,20 +60,7 @@ class OpenSurfaceLeak(STLError):
 
 def _dist_below(tris, spacing):
     """dist_below(c, r) -> distance to tris where it is below r (inf elsewhere)"""
-    if _core is not None:
-        return _core.TriMesh(np.ascontiguousarray(tris, float)).distance_below
-    from scipy.spatial import cKDTree
-
-    from .geometry import _sample_triangles
-    pts, _ = _sample_triangles(tris, spacing)
-    kd = cKDTree(pts)
-
-    def f(c, r):
-        # the nearest sample is up to about the spacing farther than the surface
-        d, _ = kd.query(c, distance_upper_bound=r + spacing, workers=-1)
-        d = np.maximum(d - spacing, 0.0)
-        return np.where(d < r, d, np.inf)
-    return f
+    return _core.TriMesh(np.ascontiguousarray(tris, float)).distance_below
 
 
 def _open_edges(tris):
@@ -130,8 +117,6 @@ class FloodSign:
         self.lo = lo
         self.n = n
         self.hK = self.h0 / 2.0 ** K
-        if dom._rs is None and dom._kd_spacing is None:
-            dom.build_search(2 * self.hK)
         # split the leaves near triangles of a finer level (with a margin of a child cell)
         dist = {L: _dist_below(dom.tris[tri_level >= L], self.h0 / 2.0 ** L / 2)
                 for L in sorted(set(tri_level.tolist())) if L > 0}
@@ -149,10 +134,7 @@ class FloodSign:
         nleaf = len(oc.lev)
         c = oc.centers()
         hd = 0.5 * np.sqrt(3) * oc.leaf_sizes()
-        if hasattr(dom._rs, "distance_below_each"):
-            d = dom._rs.distance_below_each(np.ascontiguousarray(c, float), np.ascontiguousarray(hd * 1.001, float))
-        else:
-            _, d, _ = dom.closest(c)
+        d = dom._rs.distance_below_each(np.ascontiguousarray(c, float), np.ascontiguousarray(hd * 1.001, float))
         free = ~(d < hd * (1 + 1e-9))
         self.state = np.full(nleaf, BLOCKED, np.int8)
         # adjacency of free leaves through their faces (a finer neighbour finds the coarser)
@@ -301,8 +283,7 @@ class FloodSign:
         none = np.nonzero(vin + vout == 0)[0]
         if len(none):
             q = c[fi[first[none]]]
-            par = self.dom._rs.inside_parity(np.ascontiguousarray(q)) if self.dom._rs is not None \
-                else self.dom._parity_inside(q)
+            par = self.dom._rs.inside_parity(np.ascontiguousarray(q))
             pl[none] = np.where(par, INSIDE, OUTSIDE)
             log(f"insidePoint: {len(none)} pockets labelled by the ray parity (no crossing clear of"
                 " the triangles' edges)")
