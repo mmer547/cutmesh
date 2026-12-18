@@ -56,7 +56,8 @@ are filled from it).
 
    Act on each warning by its `code` (table below), change the meshDict and mesh again. To check a
    written mesh, run `cutmesh check CASEDIR/meshDict.json --json`.
-6. **Tell the user** the cell count, the quality figures, any warning left and why, and the next
+6. **Tell the user** the cell count, the quality figures, the time and peak memory (`timings`,
+   `memory.peakGB`; `memory.stagePeakGB` per stage), any warning left and why, and the next
    OpenFOAM steps the log names, such as `splitMeshRegions` for regions.
 
 ## Rules of thumb
