@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -103,9 +104,9 @@ class RoundTrip(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             write_polymesh(d, P, F, own, nei, patches, fmt="binary")
             pm = os.path.join(d, "constant", "polyMesh")
-            faces = open(os.path.join(pm, "faces"), "rb").read()
-            neigh = open(os.path.join(pm, "neighbour"), "rb").read()
-            bnd = open(os.path.join(pm, "boundary"), "rb").read()
+            faces = Path(os.path.join(pm, "faces")).read_bytes()
+            neigh = Path(os.path.join(pm, "neighbour")).read_bytes()
+            bnd = Path(os.path.join(pm, "boundary")).read_bytes()
             m = read_mesh(d)
         self.assertIn(b'format      binary;', faces)
         self.assertIn(b'arch        "LSB;label=32;scalar=64";', faces)
@@ -142,7 +143,8 @@ class RoundTrip(unittest.TestCase):
             write_polymesh(d, P, F, own, nei, patches, cz, fz, fmt="binary")
             pm = os.path.join(d, "constant", "polyMesh")
             _write_binary(pm, P, F[0], F[1], own, nei, "", label_bits=64)
-            self.assertIn(b"label=64", open(os.path.join(pm, "owner"), "rb").read(400))
+            with open(os.path.join(pm, "owner"), "rb") as f:
+                self.assertIn(b"label=64", f.read(400))
             m = read_mesh(d)
         np.testing.assert_array_equal(m["faces"][1], F[1])
         np.testing.assert_array_equal(m["owner"], own)
@@ -154,7 +156,7 @@ class RoundTrip(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             write_polymesh(d, P, F, own, nei, patches, fmt="binary")
             p = os.path.join(d, "constant", "polyMesh", "points")
-            b = open(p, "rb").read()
+            b = Path(p).read_bytes()
             head = b[:b.index(b"* //\n") + 5].replace(b"scalar=64", b"scalar=32")
             with open(p, "wb") as f:
                 f.write(head + b"\n8\n(" + P.astype("<f4").tobytes() + b")\n")
@@ -166,8 +168,8 @@ class RoundTrip(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             write_polymesh(d, P, F, own, nei, patches, fmt="binary")
             p = os.path.join(d, "constant", "polyMesh", "owner")
-            b = open(p, "rb").read()
-            open(p, "wb").write(b[:-10])
+            b = Path(p).read_bytes()
+            Path(p).write_bytes(b[:-10])
             with self.assertRaises(FoamFileError):
                 read_mesh(d)
 

@@ -40,6 +40,8 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-19">2026-12-19</time><span class="ver">v2.8.0</span>
+    <p><strong>メッシュ生成の本体を段階ごとの関数に。</strong>約 1,660 行の 1 つの関数だった <code>cutmesh.mesher.generate</code> を、ログの順の 14 の段階の関数に分け、段階の間で受け渡すものを 1 つのデータにまとめました（<a href="https://github.com/mmer547/cutmesh/issues/120">#120</a>）。AMI の <code>MRFProperties</code> を読む所で閉じていなかったファイルを閉じ、CI は閉じないファイルの警告で失敗にします。メッシュと時間は変わらず、ピークメモリは少し下がります（約 60 万セルの例で 1.37 GB から 1.25 GB）。</p></li>
   <li><time datetime="2026-12-19">2026-12-19</time><span class="ver">v2.7.1</span>
     <p><strong>無視される項目が最小セルを決めていた不具合の修正。</strong><code>autoGapRefinement</code> のリストの項目、<code>distanceRefinement</code> の項目、<code>featureRefinement</code> のキーのうち、STL の solid を 1 つも名指さないもの（警告 <code>meshDict.unknownSolid</code>）は細分化に使われませんが、そのレベルが最大レベルと最小セル幅に残り、ログ・<code>cutmesh validate</code> の最小セル幅と <code>checks.boundaryDistance.smallestCells</code> などの診断が変わっていました（<a href="https://github.com/mmer547/cutmesh/issues/124">#124</a>）。こうした項目は最大レベルからも除きます。例とショーケースのメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-17">2026-12-17</time><span class="ver">v2.7.0</span>

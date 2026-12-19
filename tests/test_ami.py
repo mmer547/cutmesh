@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -74,8 +75,8 @@ class SlidingMesh(unittest.TestCase):
             R = run(make_case(d, "c"), log=logs.append, check=True)
             m = read_mesh(os.path.join(d, "c"))
             const = os.listdir(os.path.join(d, "c", "constant"))
-            dyn = open(os.path.join(d, "c", "constant", "dynamicMeshDict")).read()
-            mrf = open(os.path.join(d, "c", "constant", "MRFProperties")).read()
+            dyn = Path(os.path.join(d, "c", "constant", "dynamicMeshDict")).read_text()
+            mrf = Path(os.path.join(d, "c", "constant", "MRFProperties")).read_text()
         self.assertIn("dynamicMeshDict", const)
         pa = {p["name"]: p for p in m["patches"]}
         a, b = pa["rotor_AMI1"], pa["rotor_AMI2"]
@@ -170,9 +171,9 @@ class SlidingMesh(unittest.TestCase):
         process, so a set of cut-edge tokens is ordered differently every time)"""
         import subprocess
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-        code = ("import hashlib, os, sys; sys.path.insert(0, sys.argv[1]); from cutmesh.mesher import run; "
+        code = ("import hashlib, os, pathlib, sys; sys.path.insert(0, sys.argv[1]); from cutmesh.mesher import run; "
                 "run(sys.argv[2], log=lambda s: None, check=False); d = os.path.join(sys.argv[3], 'constant', 'polyMesh'); "
-                "h = hashlib.sha256(); [h.update(open(os.path.join(d, n), 'rb').read()) for n in sorted(os.listdir(d))]; "
+                "h = hashlib.sha256(); [h.update(pathlib.Path(d, n).read_bytes()) for n in sorted(os.listdir(d))]; "
                 "print(h.hexdigest())")
         with tempfile.TemporaryDirectory() as d:
             p = make_case(d, "det")
@@ -190,7 +191,7 @@ class SlidingMesh(unittest.TestCase):
             logs = []
             run(make_case(d, "o", openfoam="org12"), log=logs.append, check=False)
             m = read_mesh(os.path.join(d, "o"))
-            dyn = open(os.path.join(d, "o", "constant", "dynamicMeshDict")).read()
+            dyn = Path(os.path.join(d, "o", "constant", "dynamicMeshDict")).read_text()
         pa = {p["name"]: p for p in m["patches"]}
         self.assertEqual(pa["rotor_nonCouple1"]["type"], "patch")
         self.assertEqual(pa["rotor_nonCouple2"]["type"], "patch")
@@ -209,8 +210,8 @@ class SlidingMesh(unittest.TestCase):
             ret = ami.main([os.path.join(d, "plain"), "-zone", "rotor", "-out", os.path.join(d, "cli")])
             self.assertEqual(ret, 0)
             a, b = read_mesh(os.path.join(d, "inrun")), read_mesh(os.path.join(d, "cli"))
-            dyn_a = open(os.path.join(d, "inrun", "constant", "dynamicMeshDict")).read()
-            dyn_b = open(os.path.join(d, "cli", "constant", "dynamicMeshDict")).read()
+            dyn_a = Path(os.path.join(d, "inrun", "constant", "dynamicMeshDict")).read_text()
+            dyn_b = Path(os.path.join(d, "cli", "constant", "dynamicMeshDict")).read_text()
         self.assertEqual([(p["name"], p["nFaces"]) for p in a["patches"]],
                          [(p["name"], p["nFaces"]) for p in b["patches"]])
         np.testing.assert_allclose(a["points"], b["points"], atol=1e-12)
@@ -262,10 +263,10 @@ class SlidingMesh(unittest.TestCase):
             plain = [dict(z) for z in TWO_ZONES]; plain[0].pop("ami")
             run(make_case(d, "p", rotatingZones=plain), log=lambda s: None, check=False)
             case = os.path.join(d, "p")
-            before = open(os.path.join(case, "constant", "MRFProperties")).read()
+            before = Path(os.path.join(case, "constant", "MRFProperties")).read_text()
             self.assertEqual(ami.main([case, "-zone", "rotor"]), 0)
-            after = open(os.path.join(case, "constant", "MRFProperties")).read()
-            dyn = open(os.path.join(case, "constant", "dynamicMeshDict")).read()
+            after = Path(os.path.join(case, "constant", "MRFProperties")).read_text()
+            dyn = Path(os.path.join(case, "constant", "dynamicMeshDict")).read_text()
         self.assertIn("MRF_rotor", before)
         self.assertNotIn("MRF_rotor", after)
         self.assertIn("MRF_mrf", after)
@@ -280,7 +281,7 @@ class SlidingMesh(unittest.TestCase):
             both = [dict(z, ami=True) for z in TWO_ZONES]
             logs = []
             run(make_case(d, "r", rotatingZones=both), log=logs.append, check=False)
-            mrf = open(os.path.join(d, "r", "constant", "MRFProperties")).read()
+            mrf = Path(os.path.join(d, "r", "constant", "MRFProperties")).read_text()
         self.assertNotIn("MRF_rotor", mrf)
         self.assertNotIn("MRF_mrf", mrf)
         self.assertTrue(any("MRFProperties: removed 2 entries" in s for s in logs))

@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -78,15 +79,15 @@ class Regions(unittest.TestCase):
     def test_region_properties(self):
         with tempfile.TemporaryDirectory() as d:
             md = write_case(d, defaultRegion="air", case="case")
-            md_ = json.load(open(md))
+            md_ = json.loads(Path(md).read_text())
             md_["regions"][1]["type"] = "fluid"
-            json.dump(md_, open(md, "w"))
+            Path(md).write_text(json.dumps(md_))
             run(md, check=False, log=lambda s: None)
-            txt = open(os.path.join(d, "case", "constant", "regionProperties")).read()
+            txt = Path(os.path.join(d, "case", "constant", "regionProperties")).read_text()
             self.assertIn("fluid       (air rod)", txt)
             self.assertIn("solid       (heater)", txt)
             self.assertFalse(os.path.exists(os.path.join(d, "case", "constant", "MRFProperties")))
-            zones = open(os.path.join(d, "case", "constant", "polyMesh", "cellZones"), "rb").read()
+            zones = Path(os.path.join(d, "case", "constant", "polyMesh", "cellZones")).read_bytes()
             for n in (b"air", b"heater", b"rod"):
                 self.assertIn(n, zones)
 
@@ -98,9 +99,9 @@ class Regions(unittest.TestCase):
             rp = os.path.join(d, "case", "constant", "regionProperties")
             run(md, check=False, log=lambda s: None)
             self.assertTrue(os.path.exists(rp))
-            md_ = json.load(open(md))
+            md_ = json.loads(Path(md).read_text())
             del md_["regions"]
-            json.dump(md_, open(md, "w"))
+            Path(md).write_text(json.dumps(md_))
             msgs = []
             run(md, check=False, log=msgs.append)
             self.assertFalse(os.path.exists(rp))
@@ -119,17 +120,17 @@ class Regions(unittest.TestCase):
             md = write_case(d, case="case", baseCellSize=0.08)
             rp = os.path.join(d, "case", "constant", "regionProperties")
             run(md, check=False, log=lambda s: None)
-            md_ = json.load(open(md))
+            md_ = json.loads(Path(md).read_text())
             md_["regions"][1]["type"] = "fluid"                # cutmesh's own file follows the change
-            json.dump(md_, open(md, "w"))
+            Path(md).write_text(json.dumps(md_))
             run(md, check=False, log=lambda s: None)
-            self.assertIn("fluid       (fluid rod)", open(rp).read())
+            self.assertIn("fluid       (fluid rod)", Path(rp).read_text())
             mine = "// my case\nregions ( fluid (fluid) solid (heater) );\n"
             with open(rp, "w") as f:                           # hand-written, without the rod
                 f.write(mine)
             msgs = []
             run(md, check=False, log=msgs.append)
-            self.assertEqual(open(rp).read(), mine)
+            self.assertEqual(Path(rp).read_text(), mine)
             self.assertTrue(any("kept (not written by cutmesh)" in m and "['rod']" in m for m in msgs))
             # the type keyword fluid and names in comments do not count as region names
             with open(rp, "w") as f:
@@ -144,12 +145,12 @@ class Regions(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             md = write_case(d, case="case", baseCellSize=0.08, defaultRegion="block",
                             defaultRegionType="solid")
-            md_ = json.load(open(md))
+            md_ = json.loads(Path(md).read_text())
             for r in md_["regions"]:
                 r["type"] = "fluid"
-            json.dump(md_, open(md, "w"))
+            Path(md).write_text(json.dumps(md_))
             run(md, check=False, log=lambda s: None)
-            txt = open(os.path.join(d, "case", "constant", "regionProperties")).read()
+            txt = Path(os.path.join(d, "case", "constant", "regionProperties")).read_text()
             self.assertIn("fluid       (heater rod)", txt)
             self.assertIn("solid       (block)", txt)
             md2 = write_case(d, case="case2", baseCellSize=0.08, writeRegionProperties=False)
@@ -230,9 +231,10 @@ class RegionsWithMRF(unittest.TestCase):
         self.assertTrue(np.isin(cz["rotor"], rz["fluid"]).all())            # the rotor in the fluid
         self.assertGreater(len(cz["rotor"]), 100)
         for f in (("MRFProperties",), ("fluid", "MRFProperties")):     # also where the fluid reads it
-            txt = open(os.path.join(self.case, "constant", *f)).read()
+            txt = Path(os.path.join(self.case, "constant", *f)).read_text()
             self.assertIn("cellZone    rotor;", txt)
-        self.assertIn("fluid       (fluid)", open(os.path.join(self.case, "constant", "regionProperties")).read())
+        rp = Path(self.case, "constant", "regionProperties").read_text()
+        self.assertIn("fluid       (fluid)", rp)
         self.assertTrue(any("-cellZonesFileOnly regionZones" in m for m in self.msgs))
 
     def test_decomposed(self):

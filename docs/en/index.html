@@ -40,6 +40,8 @@
 
 <h2 id="news">News</h2>
 <ul class="news">
+  <li><time datetime="2026-12-19">2026-12-19</time><span class="ver">v2.8.0</span>
+    <p><strong>The meshing split into stage functions.</strong> <code>cutmesh.mesher.generate</code>, one function of about 1,660 lines, now calls one function per stage, 14 in the order of the log, and what passes between them is in one object (<a href="https://github.com/mmer547/cutmesh/issues/120">#120</a>). The file left open when reading <code>MRFProperties</code> for AMI is now closed, and CI fails on a warning about a file left open. Meshes and time do not change, and the peak memory goes down a little (1.37 GB to 1.25 GB on an example of about 600,000 cells).</p></li>
   <li><time datetime="2026-12-19">2026-12-19</time><span class="ver">v2.7.1</span>
     <p><strong>Ignored entries no longer set the smallest cell.</strong> An entry of an <code>autoGapRefinement</code> list, a <code>distanceRefinement</code> entry or a <code>featureRefinement</code> key that names no solid of the STL (the warning <code>meshDict.unknownSolid</code>) refines nothing, but its level still counted in the highest level and the smallest cell, which changed the smallest cell of the log and of <code>cutmesh validate</code> and diagnostics such as <code>checks.boundaryDistance.smallestCells</code> (<a href="https://github.com/mmer547/cutmesh/issues/124">#124</a>). Such entries are now left out of the highest level too. The meshes of the examples and the showcase do not change.</p></li>
   <li><time datetime="2026-12-17">2026-12-17</time><span class="ver">v2.7.0</span>

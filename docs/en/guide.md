@@ -311,6 +311,17 @@ python tools/build_rust.py            # Run cargo build --release and copy into 
 python -m unittest discover -s tests  # Run the tests
 ```
 
+CI runs the tests with `-W error::ResourceWarning` and fails on a warning about a file left open (since v2.8.0).
+To find where one comes from, run `python -W always::ResourceWarning -X tracemalloc=5 -m unittest discover -s tests`:
+the warning then gives the line that opened the file.
+
+The meshing itself, `cutmesh.mesher.generate`, calls one function `_stage_*` per stage, in the order of the log
+(input, refinement sources, octree, cells, level set, snapping, classification, STL cut, zone cuts, distorted cells,
+merging, numbering, assembly, finish). What passes between the stages is in a `_StageData` (since v2.8.0). A stage
+takes out with `take` what it changes and what no later stage reads (so an array taken out is freed after that stage),
+reads the rest with `use`, and leaves with `put` what later stages read. When you change a stage, keep what it passes
+on to these rules.
+
 What the extension gave, measured with v0.6.0 (the Python path was removed in v2.5.0):
 
 | Example | Python | With Rust extension |
