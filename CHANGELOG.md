@@ -2,6 +2,10 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## v2.7.1 (2026-12-19)
+
+**無視される項目が最小セルを決めていた（[#124](https://github.com/mmer547/cutmesh/issues/124)）。** `autoGapRefinement` のリストの項目、`distanceRefinement` の項目、`featureRefinement` のキーのうち、STL の solid を 1 つも名指さないもの（綴りの誤りなど）は、警告 `meshDict.unknownSolid` のとおり細分化には使われませんが、その `maxLevel`・レベルが最大レベルと最小セル幅の計算に残っていました。そのため、ログの `max level`・`smallest cell`、`cutmesh validate` の `input.maxLevel`・`input.smallestCell` と、最小セル幅で割る診断（`checks.boundaryDistance.smallestCells` など）が、同じメッシュでも変わりました（報告の例では最小セル幅が 7.8 mm から 0.49 mm、`smallestCells` が 1.4 から 23）。こうした項目は最大レベルからも除き、その項目がないときと同じ結果にします。solid を 1 つでも名指す項目は、これまでどおり数えます。警告は変わりません。例とショーケースのメッシュは変わりません。
+
 ## v2.7.0 (2026-12-17)
 
 **境界層の時間とメモリ（[#119](https://github.com/mmer547/cutmesh/issues/119)）。** 境界層を付ける段階を速くしました。この開発機（4 コア）で、公開ベンチマークの `tank_layers`（`benchmark/suites/large.json`、46 万セル）の境界層の段階は 8.9 秒から 4.4 秒に、DrivAer の半車体（約 370 万セル、3 層）の層は 67 秒から 26 秒になりました。層の段階のピークメモリ（読み込んだメッシュを含む）も、DrivAer で 6.7 GB から 5.5 GB に下がりました。メッシュは変わりません（同じ計算を、要る所だけで行います。例とショーケースの 15 のメッシュはバイト単位で同じで、1・2・4 スレッドでも同じです）:

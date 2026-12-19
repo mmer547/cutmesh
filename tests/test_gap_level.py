@@ -116,6 +116,73 @@ class Samples(unittest.TestCase):
         self.assertEqual(_auto_gap_entries(cfg, sref), [(2.0, 6, ["a"]), (3.0, 4, None)])
         self.assertEqual(_auto_gap_spec(cfg, sref), (2.0, 6))
 
+    def test_entries_of_no_solid(self):
+        """#124: an entry none of whose patches is a solid of the domain is left out, also
+        from the highest level; one with a solid among unknown names stays"""
+        sref = {"default": 1}
+        cfg = {"autoGapRefinement": [{"patches": ["skin"], "cellsAcross": 2, "maxLevel": 4},
+                                     {"patches": ["typo"], "cellsAcross": 8, "maxLevel": 8},
+                                     {"patches": ["typo", "other"], "maxLevel": 5}]}
+        names = ["skin", "other"]
+        self.assertEqual(_auto_gap_entries(cfg, sref, names),
+                         [(2.0, 4, ["skin"]), (3.0, 5, ["typo", "other"])])
+        self.assertEqual(_auto_gap_spec(cfg, sref, names), (3.0, 5))
+        cfg = {"autoGapRefinement": [{"patches": ["typo"], "maxLevel": 8}]}
+        self.assertIsNone(_auto_gap_spec(cfg, sref, names))
+        cfg = {"autoGapRefinement": True}
+        self.assertEqual(_auto_gap_spec(cfg, sref, names), (3.0, 3))
+
+    def test_smallest_cell_without_unknown_entry(self):
+        """#124: cutmesh validate gives the same max level and smallest cell with and without
+        an entry of an unknown patch (only meshDict.unknownSolid tells it is ignored)"""
+        from contextlib import redirect_stderr, redirect_stdout
+        import io
+        from cutmesh.__main__ import main as cli
+        good = {"patches": ["a"], "cellsAcross": 2, "maxLevel": 3}
+        inputs, codes = [], []
+        with tempfile.TemporaryDirectory() as d:
+            write_stl_ascii(os.path.join(d, "s.stl"), [("a", sphere_tris(0.3, 8))])
+            for i, ag in enumerate(([good], [good, {"patches": ["typo"], "cellsAcross": 8, "maxLevel": 8}],
+                                    [{"patches": ["typo"], "maxLevel": 8}])):
+                p = os.path.join(d, f"meshDict{i}.json")
+                with open(p, "w") as f:
+                    json.dump({"domain": "s.stl", "baseCellSize": 0.1, "autoGapRefinement": ag}, f)
+                out = io.StringIO()
+                with redirect_stdout(out), redirect_stderr(io.StringIO()):
+                    self.assertEqual(cli(["validate", p, "--json"]), 0)
+                rep = json.loads(out.getvalue())
+                inputs.append((rep["input"]["maxLevel"], rep["input"]["smallestCell"]))
+                codes.append([w["code"] for w in rep["warnings"]])
+        self.assertEqual(inputs[0], (3, 0.1 / 8))
+        self.assertEqual(inputs[1], inputs[0])
+        self.assertEqual(inputs[2], (0, 0.1))       # nothing but the base cells
+        self.assertEqual(codes[0], [])
+        self.assertIn("meshDict.unknownSolid", codes[1])
+        self.assertIn("meshDict.unknownSolid", codes[2])
+
+    def test_other_ignored_entries(self):
+        """#124: distanceRefinement and featureRefinement entries of no solid are ignored,
+        and do not set the max level either; entries of the solid do"""
+        from contextlib import redirect_stderr, redirect_stdout
+        import io
+        from cutmesh.__main__ import main as cli
+        cases = [({}, 0),
+                 ({"distanceRefinement": [{"patches": ["typo"], "levels": [[0.05, 6]]}]}, 0),
+                 ({"distanceRefinement": [{"patches": ["a"], "levels": [[0.05, 2]]}]}, 2),
+                 ({"featureRefinement": {"typo": 7, "a/typo": 7}}, 0),
+                 ({"featureRefinement": {"a": 2}}, 2)]
+        with tempfile.TemporaryDirectory() as d:
+            write_stl_ascii(os.path.join(d, "s.stl"), [("a", sphere_tris(0.3, 8))])
+            for i, (extra, lmax) in enumerate(cases):
+                p = os.path.join(d, f"meshDict{i}.json")
+                with open(p, "w") as f:
+                    json.dump(dict({"domain": "s.stl", "baseCellSize": 0.1}, **extra), f)
+                out = io.StringIO()
+                with redirect_stdout(out), redirect_stderr(io.StringIO()):
+                    self.assertEqual(cli(["validate", p, "--json"]), 0)
+                with self.subTest(extra=extra):
+                    self.assertEqual(json.loads(out.getvalue())["input"]["maxLevel"], lmax)
+
 
 class Validate(unittest.TestCase):
     def check(self, ag, log=quiet):

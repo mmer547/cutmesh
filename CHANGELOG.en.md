@@ -2,6 +2,10 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.7.1 (2026-12-19)
+
+**Ignored entries set the smallest cell ([#124](https://github.com/mmer547/cutmesh/issues/124)).** An entry of an `autoGapRefinement` list, a `distanceRefinement` entry or a `featureRefinement` key that names no solid of the STL (a misspelt name, say) refines nothing, as the warning `meshDict.unknownSolid` says, but its `maxLevel` or level still counted in the highest level and the smallest cell. So the log's `max level` and `smallest cell`, `input.maxLevel` and `input.smallestCell` of `cutmesh validate`, and the diagnostics divided by the smallest cell (such as `checks.boundaryDistance.smallestCells`) changed for the same mesh (in the report, the smallest cell went from 7.8 mm to 0.49 mm and `smallestCells` from 1.4 to 23). Such entries are now left out of the highest level too, which gives the same results as without them. An entry that names at least one solid counts as before. The warning does not change. The meshes of the examples and the showcase do not change.
+
 ## v2.7.0 (2026-12-17)
 
 **Time and memory of the boundary layers ([#119](https://github.com/mmer547/cutmesh/issues/119)).** The boundary layer stage is faster. On the development machine (4 cores), the boundary layer stage of the public benchmark's `tank_layers` (`benchmark/suites/large.json`, 460,000 cells) went from 8.9 to 4.4 seconds, and the layers of the DrivAer half car (about 3.7 million cells, 3 layers) from 67 to 26 seconds. The peak memory of the layer stage (with the mesh read in) went down too, from 6.7 GB to 5.5 GB on DrivAer. Meshes do not change: the same arithmetic, done only where it is needed. The 15 meshes of the examples and the showcase are the same byte for byte, also with 1, 2 and 4 threads.

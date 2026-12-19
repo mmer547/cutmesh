@@ -40,6 +40,8 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-19">2026-12-19</time><span class="ver">v2.7.1</span>
+    <p><strong>無視される項目が最小セルを決めていた不具合の修正。</strong><code>autoGapRefinement</code> のリストの項目、<code>distanceRefinement</code> の項目、<code>featureRefinement</code> のキーのうち、STL の solid を 1 つも名指さないもの（警告 <code>meshDict.unknownSolid</code>）は細分化に使われませんが、そのレベルが最大レベルと最小セル幅に残り、ログ・<code>cutmesh validate</code> の最小セル幅と <code>checks.boundaryDistance.smallestCells</code> などの診断が変わっていました（<a href="https://github.com/mmer547/cutmesh/issues/124">#124</a>）。こうした項目は最大レベルからも除きます。例とショーケースのメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-17">2026-12-17</time><span class="ver">v2.7.0</span>
     <p><strong>境界層が半分以下の時間に。</strong>境界層の段階は、公開ベンチマークの <code>tank_layers</code>（46 万セル）で 8.9 秒から 4.4 秒、DrivAer の半車体（約 370 万セル）で 67 秒から 26 秒になり、DrivAer の層の段階のピークメモリは 6.7 GB から 5.5 GB に下がりました（4 コア）。妥当性の繰り返しは動きうるセルとその周りの面だけを検査し、重い処理を Rust に移しました。JSON の結果に段階ごとのピークメモリ <code>memory</code>（<code>peakGB</code>・<code>stagePeakGB</code>）と、層の時間の内訳 <code>layers.seconds</code>・繰り返しの回数 <code>layers.iterations</code> を加えました（<a href="https://github.com/mmer547/cutmesh/issues/119">#119</a>）。メッシュは変わりません。</p></li>
   <li><time datetime="2026-12-17">2026-12-17</time><span class="ver">v2.6.0</span>

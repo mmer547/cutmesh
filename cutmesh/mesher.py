@@ -2413,21 +2413,28 @@ def curvature_levels(cfg, dom, h0):
     return lv
 
 
-def _auto_gap_spec(cfg, sref):
+def _auto_gap_spec(cfg, sref, names=None):
     """(cells across a gap, highest level) of autoGapRefinement (true = defaults); with a
-    list of entries, the highest level of all"""
-    return max(((float(e[0]), int(e[1])) for e in _auto_gap_entries(cfg, sref)), key=lambda e: e[1])
+    list of entries, the highest level of all (of those that refine a patch of names, when
+    given); None when no entry refines anything"""
+    es = _auto_gap_entries(cfg, sref, names)
+    return max(((float(e[0]), int(e[1])) for e in es), key=lambda e: e[1]) if es else None
 
 
-def _auto_gap_entries(cfg, sref):
+def _auto_gap_entries(cfg, sref, names=None):
     """[(cells across a gap, highest level, patches or None for all)] of autoGapRefinement:
     true (the defaults), one object for every wall, or a list of entries each for its
-    patches (v2.6.0, #122)"""
+    patches (v2.6.0, #122).  With names (the solids of the domain), an entry none of whose
+    patches is there is left out: meshDict.unknownSolid says it is ignored, and its maxLevel
+    must not set the smallest cell either (#124)."""
     ag = cfg["autoGapRefinement"]
     lev = [int(v) for v in sref.values()] or [0]
     out = []
     for e in (ag if isinstance(ag, list) else [{} if ag is True else ag]):
-        out.append((float(e.get("cellsAcross", 3)), int(e.get("maxLevel", max(lev) + 2)), e.get("patches")))
+        pn = e.get("patches")
+        if pn is not None and names is not None and not any(n in names for n in pn):
+            continue
+        out.append((float(e.get("cellsAcross", 3)), int(e.get("maxLevel", max(lev) + 2)), pn))
     return out
 
 
@@ -2701,7 +2708,12 @@ def read_input(cfg, log=print):
     frf = feature_refinement(cfg)
     flevel = int(frf.get("default", flevel))          # the lines featureRefinement does not name
     regions = refinement_regions(cfg, log)
-    dist_levels = [int(lv) for dr in cfg["distanceRefinement"] for _, lv in dr["levels"]]
+    # (an entry of no solid of the domain is ignored, with a warning: it does not set the
+    # smallest cell either, #124)
+    dist_levels = [int(lv) for dr in cfg["distanceRefinement"] if any(n in dom.names for n in dr["patches"])
+                   for _, lv in dr["levels"]]
+    frf_levels = [int(v) for k, v in frf.items()
+                  if k == "default" or all(p in dom.names for p in k.split("/"))]
     curv_level = None
     if cfg.get("curvatureRefinement"):
         # the triangles curvatureRefinement takes above their surface level
@@ -2716,12 +2728,13 @@ def read_input(cfg, log=print):
             curv_level = None
         else:
             curv_level = np.maximum(curv_level, base)
-    Lmax = int(max([region_level.max(), flevel] + dist_levels + [int(v) for v in frf.values()]
+    ag_spec = _auto_gap_spec(cfg, sref, dom.names) if cfg.get("autoGapRefinement") else None
+    Lmax = int(max([region_level.max(), flevel] + dist_levels + frf_levels
                    + ([int(curv_level.max())] if curv_level is not None else [])
                    + [max(z["surfaceLevel"], z["volumeLevel"]) for z in zones]
                    + [int(z["wallProximity"]["level"]) for z in zones if z["wallProximity"]]
                    + ([int(cfg["gapRefinement"]["level"])] if cfg.get("gapRefinement") else [])
-                   + ([_auto_gap_spec(cfg, sref)[1]] if cfg.get("autoGapRefinement") else [])
+                   + ([ag_spec[1]] if ag_spec else [])
                    + [lv for _, lv in regions]))
     hmin = h0 / 2 ** Lmax
     set_inside_point(cfg, dom, log, region_level)
@@ -2808,12 +2821,10 @@ def generate(cfg, log=print):
             + ", ".join(f"level {int(lv)} within {float(dist):g}" for dist, lv in dr["levels"]))
     T.mark("surface sources")
     if cfg.get("autoGapRefinement"):
-        for nacross, lag, pn in _auto_gap_entries(cfg, sref):
+        for nacross, lag, pn in _auto_gap_entries(cfg, sref, dom.names):
             sel, on = None, ""
             if pn is not None:
                 rr = [dom.names.index(n) for n in pn if n in dom.names]
-                if not rr:
-                    continue
                 sel = np.isin(dom.region, rr)
                 on = f" on {[dom.names[r] for r in rr]}"
             groups, nun = _auto_gap_samples(dom, h0, region_level, nacross, lag, sel)
