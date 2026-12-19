@@ -782,7 +782,8 @@ def read_mrf(case_dir):
     out = {}
     if not os.path.isfile(p):
         return out
-    t = re.sub(r"//[^\n]*", "", open(p).read())
+    with open(p) as f:
+        t = re.sub(r"//[^\n]*", "", f.read())
     for m in re.finditer(r"(\w+)\s*\{([^{}]*)\}", t):
         b = m.group(2)
         z = re.search(r"cellZone\s+(\S+);", b)
@@ -871,7 +872,8 @@ def drop_mrf_entries(case_dir, names):
     p = os.path.join(case_dir, "constant", "MRFProperties")
     if not names or not os.path.isfile(p):
         return 0
-    t = open(p).read()
+    with open(p) as f:
+        t = f.read()
     names = set(names)
     removed = 0
 

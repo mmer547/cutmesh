@@ -8,6 +8,7 @@ import tempfile
 import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 
 import numpy as np
 
@@ -108,7 +109,7 @@ class Templates(unittest.TestCase):
                 self.assertEqual(json.load(f), templates.load("mrf"))
             self.assertEqual(run("init", "--template", "ami", "-o", p)[0], 1)      # exists
             self.assertEqual(run("init", "ami", "-o", p, "--force")[0], 0)
-            self.assertEqual(templates.load("ami"), json.load(open(p, encoding="utf-8")))
+            self.assertEqual(templates.load("ami"), json.loads(Path(p).read_text(encoding="utf-8")))
             self.assertEqual(run("init", "--template", "nope", "-o", p)[0], 1)
             self.assertEqual(run("init")[0], 1)
 

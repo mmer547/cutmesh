@@ -11,6 +11,7 @@ import os
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -76,10 +77,10 @@ class SmallGroups(unittest.TestCase):
         # a case with a region of one cell, decomposed on 4 processors and written
         with tempfile.TemporaryDirectory() as d:
             md = write_case(d, decompose={"n": 4}, baseCellSize=0.1)
-            m = json.load(open(md))
+            m = json.loads(Path(md).read_text())
             m["regions"][0]["box"] = {"min": [0.3, 0.1, 0.1], "max": [0.4, 0.2, 0.2]}
             m["regions"][0]["surfaceLevel"] = 0
-            json.dump(m, open(md, "w"))
+            Path(md).write_text(json.dumps(m))
             run(md, check=False, log=lambda s: None)
             nz = len(read_mesh(os.path.join(d, "case"))["cell_zones"]["heater"])
             self.assertLess(nz, 4)
@@ -192,7 +193,9 @@ class OlderRuns(unittest.TestCase):
             case = os.path.join(d, "case")
             self.assertEqual(len(dcm.processor_dirs(case)), 4)
             # fewer processors: the old ones go
-            m = json.load(open(md)); m["decompose"] = {"n": 2, "method": "hilbert"}; json.dump(m, open(md, "w"))
+            m = json.loads(Path(md).read_text())
+            m["decompose"] = {"n": 2, "method": "hilbert"}
+            Path(md).write_text(json.dumps(m))
             run(md, check=False, log=lambda s: None)
             self.assertEqual([i for i, _ in dcm.processor_dirs(case)], [0, 1])
             # results in a processor directory: not written over (before meshing), kept
@@ -200,7 +203,7 @@ class OlderRuns(unittest.TestCase):
             with self.assertRaises(ConfigError):
                 run(md, check=False, log=lambda s: None)
             # without decompose: the mesh-only one cutmesh wrote goes, the one with results stays
-            del m["decompose"]; json.dump(m, open(md, "w"))
+            del m["decompose"]; Path(md).write_text(json.dumps(m))
             msgs = []
             run(md, check=False, log=msgs.append)
             self.assertEqual([i for i, _ in dcm.processor_dirs(case)], [0])
@@ -215,13 +218,13 @@ class OlderRuns(unittest.TestCase):
                 f.write("numberOfSubdomains 2;\nmethod hierarchical;\n")
             msgs = []
             run(md, check=False, log=msgs.append)
-            self.assertIn("hierarchical", open(p).read())
+            self.assertIn("hierarchical", Path(p).read_text())
             self.assertTrue(any("decomposeParDict kept" in s for s in msgs))
 
 
 def _read_labels(path):
     """a labelList file (binary or ASCII) as written by polymesh.write_label_list"""
-    b = open(path, "rb").read()
+    b = Path(path).read_bytes()
     body = b[b.index(b"// * *"):]
     body = body[body.index(b"\n") + 1:].lstrip()
     nl = body.index(b"\n")

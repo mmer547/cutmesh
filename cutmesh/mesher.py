@@ -2752,8 +2752,26 @@ def read_input(cfg, log=print):
                 curv_level=curv_level)
 
 
-@paused_gc
-def generate(cfg, log=print):
+class _StageData(dict):
+    """what the stages of generate() pass on: a stage takes (removes) what it changes or reads
+    for the last time, uses (reads) the rest, and puts what later stages read (#120)"""
+
+    def use(self, *names):
+        v = tuple(self[n] for n in names)
+        return v if len(v) > 1 else v[0]
+
+    def take(self, *names):
+        v = tuple(self.pop(n) for n in names)
+        return v if len(v) > 1 else v[0]
+
+    def put(self, scope, *names):
+        self.update((n, scope[n]) for n in names if n in scope)
+
+
+
+def _stage_input(S):
+    """the input read and checked (read_input), and the layout of the base mesh"""
+    cfg, log = S.use("cfg", "log")
     T = Timer(log)
     log(f"cutmesh {__version__}")
     checks = {}                          # results of the checks, for the JSON report (report.py)
@@ -2785,6 +2803,16 @@ def generate(cfg, log=print):
 
     T.mark("base mesh layout")
     # ------------------------------------------------------------ search structures
+    S.put(locals(), "Lmax", "T", "checks", "curv_level", "cyl", "dom", "dom_types", "flevel", "frf", "h0",
+                    "hmin", "region_level", "regions", "sref", "zones")
+
+
+def _stage_sources(S):
+    """search structures of the STL and the zones, and the refinement sources (surface
+    levels, curvature, distance bands, narrow gaps, feature edges, zones)"""
+    T, cfg, dom, h0, hmin, log, zones = S.use("T", "cfg", "dom", "h0", "hmin", "log", "zones")
+    curv_level, flevel, frf, region_level = S.take("curv_level", "flevel", "frf", "region_level")
+    regions, sref = S.take("regions", "sref")
     dom.build_search(2 * hmin)
     for z in zones:
         if isinstance(z["geom"], SurfaceZone):
@@ -2906,6 +2934,14 @@ def generate(cfg, log=print):
     for g, lv in regions:
         vsrc.append((g.sdf, lv, nbuf))
     T.mark("feature edges and zone sources")
+    S.put(locals(), "dom_ccv", "dom_feat", "ssrc", "vsrc")
+
+
+def _stage_octree(S):
+    """the octree refined to the sources (the root grid, then near the STL, thin gaps,
+    thin walls and thin cut cells)"""
+    T, cfg, dom, h0, log = S.use("T", "cfg", "dom", "h0", "log")
+    Lmax, cyl, ssrc, vsrc = S.take("Lmax", "cyl", "ssrc", "vsrc")
     T("geometry / search structures")
 
     # ------------------------------------------------------------ octree
@@ -3039,6 +3075,13 @@ def generate(cfg, log=print):
             log(f"thin cut cells at level transitions: split {nsplit}")
         sd_cache = near_v = None
     T(f"octree ({len(oc.lev)} leaves)")
+    S.put(locals(), "oc", "walls_last_pass")
+
+
+def _stage_cells(S):
+    """the polyhedral cells of the octree's leaves"""
+    T = S.use("T")
+    oc = S.take("oc")
     ssrc = vsrc = None                  # done with them (memory: the samples' KD-trees)
     M = oc.build_cells()
     T.mark("build cells")
@@ -3065,7 +3108,14 @@ def generate(cfg, log=print):
     del cvid, M
     T(f"polyhedral cells ({len(pts)} points)")
     oc = M = cvid = None                # the octree's leaves and the cell build: done
+    S.put(locals(), "cptr", "csize", "cvol", "f_cell", "f_key", "fn", "fptr", "fverts", "hang_par",
+                    "hang_size", "hanging", "leaves_total", "nleaf", "pts", "vh_max", "vh_min")
 
+
+def _stage_level_set(S):
+    """per-leaf helpers, and the level set of the STL at the points"""
+    T, cfg, cptr, dom, f_key, fptr, fverts = S.use("T", "cfg", "cptr", "dom", "f_key", "fptr", "fverts")
+    h0, hmin, pts, vh_max = S.use("h0", "hmin", "pts", "vh_max")
     def leaf_faces(ci):
         a, b = int(cptr[ci]), int(cptr[ci + 1])
         fp = fptr[a:b + 1].tolist()              # one conversion per cell, not per face
@@ -3095,6 +3145,18 @@ def generate(cfg, log=print):
     near = dom.approx_below(pts, np.sqrt(3) * vh_max + dom._rmax + hmin)
     phi_d = dom.sdf(pts, exact_mask=near, far_value=dom.L, exact_within=alpha * h0 + 2 * hmin)
     T.mark("level set of the STL")
+    S.put(locals(), "alpha", "cell_any", "classify_leaves", "face_signs", "free_hang", "leaf_faces", "near",
+                    "phi_d")
+
+
+def _stage_snap(S):
+    """the points snapped onto the STL, its feature edges and the zones (passes that undo
+    the snaps breaking cells)"""
+    T, cfg, cptr, csize, dom, dom_ccv = S.use("T", "cfg", "cptr", "csize", "dom", "dom_ccv")
+    dom_feat, fptr, fverts, h0, hmin, log = S.use("dom_feat", "fptr", "fverts", "h0", "hmin", "log")
+    phi_d, pts, zones = S.use("phi_d", "pts", "zones")
+    alpha, free_hang, hang_par, hang_size = S.take("alpha", "free_hang", "hang_par", "hang_size")
+    hanging, near, vh_max, vh_min = S.take("hanging", "near", "vh_max", "vh_min")
     movable = ~hanging
     tol_v = alpha * vh_min
     tol_f = float(cfg["featureSnapTolerance"]) * vh_min
@@ -3539,6 +3601,16 @@ def generate(cfg, log=print):
 
     # ------------------------------------------------------------ pass 1: domain cut
     # Uncut leaves stay in flat arrays ("bulk"); only cut cells become python pieces.
+    S.put(locals(), "leaf_any", "leaf_vptr_full", "moved_any", "on_feat_d", "on_feat_z", "phi_z")
+
+
+def _stage_classify(S):
+    """the leaves classified by the level set, the surface contact and the faces split by it"""
+    T, cfg, classify_leaves, cptr, csize, dom = S.use("T", "cfg", "classify_leaves", "cptr", "csize", "dom")
+    dom_ccv, dom_feat, f_cell, f_key, fn, fptr = S.use("dom_ccv", "dom_feat", "f_cell", "f_key", "fn", "fptr")
+    fverts, hmin, leaf_faces, leaf_vptr_full = S.use("fverts", "hmin", "leaf_faces", "leaf_vptr_full")
+    log, nleaf, phi_d, pts = S.use("log", "nleaf", "phi_d", "pts")
+    cell_any, face_signs, on_feat_d = S.take("cell_any", "face_signs", "on_feat_d")
     signs_d = face_signs(phi_d)
     cls = classify_leaves(phi_d, np.arange(nleaf), signs_d)
     # a leaf with every vertex on the STL is fluid or solid by its centre (#91)
@@ -3640,6 +3712,21 @@ def generate(cfg, log=print):
     log(f"surface contact: {len(splits)} faces split into fluid and wall parts")
     T.mark("contact splits")
     # uncut cells dropping a face or a part of one are cut (closed by the cut)
+    S.put(locals(), "M_nkeys", "apply_splits", "bulk_alive", "bulk_zone", "cb", "cl", "cls", "ctx",
+                    "cut_leaves", "drop", "face_fluid", "fc", "hk", "pieces", "positions", "split_cells",
+                    "split_keep")
+
+
+def _stage_domain_cut(S):
+    """the cells cut by the STL (exact feature cut, the cut kernel, clipping)"""
+    M_nkeys, T, bulk_alive, cfg, cptr, csize = S.use("M_nkeys", "T", "bulk_alive", "cfg", "cptr", "csize")
+    dom, f_cell, f_key, fptr, fverts, h0 = S.use("dom", "f_cell", "f_key", "fptr", "fverts", "h0")
+    hmin, leaf_faces, log, nleaf, phi_z, zones = S.use("hmin", "leaf_faces", "log", "nleaf", "phi_z", "zones")
+    apply_splits, cb, cl, cls, ctx = S.take("apply_splits", "cb", "cl", "cls", "ctx")
+    cut_leaves, dom_ccv, dom_feat, drop = S.take("cut_leaves", "dom_ccv", "dom_feat", "drop")
+    face_fluid, hk, leaf_vptr_full, phi_d = S.take("face_fluid", "hk", "leaf_vptr_full", "phi_d")
+    pieces, positions, pts, split_cells = S.take("pieces", "positions", "pts", "split_cells")
+    split_keep = S.take("split_keep")
     opened = sorted(set(ci for ci in drop if bulk_alive[ci])
                     | set(ci for (ci, _), k in split_keep.items() if not k and bulk_alive[ci]))
     for ci in opened:
@@ -3848,6 +3935,16 @@ def generate(cfg, log=print):
     cnd = mphi = signs_d = cls = cut_leaves = cb = c_sc = c_cs = f_sc = on_feat_d = zone_feats = None
 
     # ------------------------------------------------------------ pass 2..: zone cuts
+    S.put(locals(), "P", "clipped_leaf", "n_orig", "next_id", "on_dom", "pieces")
+
+
+def _stage_zone_cuts(S):
+    """the cells cut by the zones' surfaces"""
+    T, bulk_alive, bulk_zone, cfg, cptr, csize = S.use("T", "bulk_alive", "bulk_zone", "cfg", "cptr", "csize")
+    dom, f_key, fptr, fverts, hmin, log = S.use("dom", "f_key", "fptr", "fverts", "hmin", "log")
+    zones = S.use("zones")
+    P, classify_leaves, fc, n_orig, next_id = S.take("P", "classify_leaves", "fc", "n_orig", "next_id")
+    on_dom, on_feat_z, phi_z, pieces = S.take("on_dom", "on_feat_z", "phi_z", "pieces")
     for zi, z in enumerate(zones):
         if not z["conforming"]:
             continue
@@ -3936,6 +4033,14 @@ def generate(cfg, log=print):
     # ------------------------------------------------------------ distorted uncut cells
     # uncut leaves whose corners were snapped can become non-convex: hand them to the
     # merging stage like cut cells
+    S.put(locals(), "P", "pieces")
+
+
+def _stage_distorted(S):
+    """uncut cells the snapping distorted, cut as polyhedra"""
+    P, T, bulk_alive, bulk_zone, cptr, csize = S.use("P", "T", "bulk_alive", "bulk_zone", "cptr", "csize")
+    f_key, fptr, fverts, log = S.use("f_key", "fptr", "fverts", "log")
+    leaf_any, moved_any, pieces = S.take("leaf_any", "moved_any", "pieces")
     touch = leaf_any(moved_any) & bulk_alive
     tl = np.nonzero(touch)[0]
     nbad_bulk = 0
@@ -3949,6 +4054,15 @@ def generate(cfg, log=print):
 
     T.mark("distorted uncut cells")
     # ------------------------------------------------------------ small-cell merging
+    S.put(locals(), "pieces")
+
+
+def _stage_merge(S):
+    """small cut cells merged into their neighbours, and wall slivers"""
+    P, T, bulk_alive, bulk_zone, cfg, dom = S.use("P", "T", "bulk_alive", "bulk_zone", "cfg", "dom")
+    f_cell, f_key, fptr, fverts, log, pieces = S.use("f_cell", "f_key", "fptr", "fverts", "log", "pieces")
+    M_nkeys, clipped_leaf, cptr, csize, cvol = S.take("M_nkeys", "clipped_leaf", "cptr", "csize", "cvol")
+    leaf_faces = S.take("leaf_faces")
     nP = len(pieces)
     # bulk neighbour of an original octree face key
     bsel = np.nonzero(bulk_alive[f_cell])[0]
@@ -4164,6 +4278,16 @@ def generate(cfg, log=print):
     T.mark("wall slivers")
     # ------------------------------------------------------------ final cell numbering
     # nodes: bulk leaves (alive) and root pieces; ordered by parent leaf
+    S.put(locals(), "bsel", "nP", "p_n", "p_verts", "proot", "py_cell", "py_key", "removed")
+
+
+def _stage_number(S):
+    """cell numbers, face occurrences and the pairing of faces"""
+    T, log = S.use("T", "log")
+    bsel, bulk_alive, bulk_zone, f_cell, f_key = S.take("bsel", "bulk_alive", "bulk_zone", "f_cell", "f_key")
+    fn, fptr, fverts, nP, nleaf, p_n = S.take("fn", "fptr", "fverts", "nP", "nleaf", "p_n")
+    p_verts, pieces, proot, py_cell, py_key = S.take("p_verts", "pieces", "proot", "py_cell", "py_key")
+    removed = S.take("removed")
     alive = np.nonzero(bulk_alive)[0]
     rp = np.nonzero((proot == np.arange(nP)) & ~removed)[0]
     node_leaf = np.concatenate([alive, pieces.leaf[rp]])
@@ -4204,7 +4328,15 @@ def generate(cfg, log=print):
     o_key = o_cell = None
     T.mark("pair faces")
     T("assembly and small-cell merging")
+    S.put(locals(), "b_occ", "b_own", "cell_zone", "i_nei", "i_occ", "i_own", "nC", "o_n", "o_ptr", "o_verts")
 
+
+def _stage_assemble(S):
+    """isolated fluid regions, the volume check, patches, face lists and zones"""
+    P, T, cfg, checks, dom, hmin, log, zones = S.use("P", "T", "cfg", "checks", "dom", "hmin", "log", "zones")
+    b_occ, b_own, cell_zone, dom_types, h0 = S.take("b_occ", "b_own", "cell_zone", "dom_types", "h0")
+    i_nei, i_occ, i_own, nC, o_n, o_ptr = S.take("i_nei", "i_occ", "i_own", "nC", "o_n", "o_ptr")
+    o_verts = S.take("o_verts")
     def gather(occs):
         n_ = o_n[occs]
         lo = np.ascontiguousarray(o_ptr[occs], np.int64)
@@ -4374,6 +4506,16 @@ def generate(cfg, log=print):
 
     T.mark("zones")
     # ------------------------------------------------------------ compact points
+    S.put(locals(), "cell_zone", "cell_zones", "face_zones", "neighbour", "nn_", "owner", "patches",
+                    "region_zones", "vv")
+
+
+def _stage_finish(S):
+    """the points compacted, the leak check and wall pockets: the mesh"""
+    P, T, cell_zone, cell_zones, cfg, checks = S.take("P", "T", "cell_zone", "cell_zones", "cfg", "checks")
+    dom, face_zones, hmin, leaves_total, log = S.take("dom", "face_zones", "hmin", "leaves_total", "log")
+    neighbour, nn_, owner, patches = S.take("neighbour", "nn_", "owner", "patches")
+    region_zones, vv, walls_last_pass, zones = S.take("region_zones", "vv", "walls_last_pass", "zones")
     used = np.zeros(len(P), bool)
     used[vv] = True
     remap = np.cumsum(used) - 1
@@ -4415,6 +4557,26 @@ def generate(cfg, log=print):
     return dict(points=Pout, faces=faces, owner=owner, neighbour=neighbour, patches=patches,
                 cell_zones=cell_zones, face_zones=face_zones, region_zones=region_zones, zones=zones, timer=T,
                 cell_zone=cell_zone, leaves=leaves_total, geometry=geom, checks=checks, leak_lines=leak_lines)
+
+
+@paused_gc
+def generate(cfg, log=print):
+    """the mesh of the meshDict cfg, stage by stage (the _stage_ functions above, in the order of the log)"""
+    S = _StageData(cfg=cfg, log=log)
+    _stage_input(S)
+    _stage_sources(S)
+    _stage_octree(S)
+    _stage_cells(S)
+    _stage_level_set(S)
+    _stage_snap(S)
+    _stage_classify(S)
+    _stage_domain_cut(S)
+    _stage_zone_cuts(S)
+    _stage_distorted(S)
+    _stage_merge(S)
+    _stage_number(S)
+    _stage_assemble(S)
+    return _stage_finish(S)
 
 
 def wall_pocket_check(points, faces, owner, neighbour, patches, geom=None, log=print):

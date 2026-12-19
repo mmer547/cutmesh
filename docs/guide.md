@@ -296,6 +296,16 @@ python tools/build_rust.py            # cargo build --release + パッケージ�
 python -m unittest discover -s tests  # テスト
 ```
 
+CI はテストを `-W error::ResourceWarning` で走らせ、閉じていないファイルの警告が出ると失敗にします（v2.8.0 から）。
+手元で出所を調べるときは `python -W always::ResourceWarning -X tracemalloc=5 -m unittest discover -s tests` で、
+警告に開いた所の行が付きます。
+
+メッシュ生成の本体 `cutmesh.mesher.generate` は、ログの順の段階（入力、細分化の元、八分木、セル、レベルセット、スナップ、
+分類、STL のカット、ゾーンのカット、ゆがんだセル、統合、番号付け、組み立て、仕上げ）を関数 `_stage_*` に分け、
+段階の間で受け渡すものを `_StageData` に入れて順に呼びます（v2.8.0 から）。段階は、変える値と以後の段階が読まない値を
+`take` で取り出し（取り出した配列はその段階の後で解放される）、読むだけの値は `use` で参照し、以後の段階が読む値を
+`put` で残します。段階の中身を変えたら、受け渡すものもこの規則に合わせます。
+
 v0.6.0 で測った、Rust 拡張の効果（Python の処理は v2.5.0 で廃止）:
 
 | 例題 | Python | Rust 拡張あり |
