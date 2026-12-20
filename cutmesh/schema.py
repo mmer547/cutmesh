@@ -13,7 +13,9 @@ Besides the standard keywords, each property carries a few "x-" annotations for 
     x-widget    how to edit a value the standard keywords do not describe well:
                 "vec3", "stl" (file name), "stlList" (file names), "solidLevels" / "solidTypes" /
                 "solidGroups" (patch name -> value), "solidNames" (solid name -> patch name),
-                "solidList" (patch names)
+                "solidList" (patch names), "patchSettings" (patch name -> object), "boxNames"
+                (box face -> name), "points" (list of points), "pairs" ([distance, level] list),
+                "numList" (numbers), "json" (JSON text)
     x-doc       anchor of the section in docs/manual.html
     x-unit      unit shown next to the field
 
@@ -65,6 +67,31 @@ def _p(typ, desc, default=None, *, group=None, advanced=False, widget=None, unit
 def _vec3(desc, default=None, **kw):
     kw.setdefault("widget", "vec3")
     return _p("array", desc, default, items={"type": "number"}, minItems=3, maxItems=3, **kw)
+
+
+def _num(desc, **kw):
+    """a number (or integer: typ=...) inside an object, without a default"""
+    typ = kw.pop("typ", "number")
+    return _p(typ, desc, has_default=False, **kw)
+
+
+def _yplus_props():
+    """the keys of addLayers.yPlus (also of a patch's yPlus in patchLayers)"""
+    return {
+        "target": _num(("目標の y⁺", "Target y+"), exclusiveMinimum=0),
+        "velocity": _num(("流速", "Velocity"), exclusiveMinimum=0, unit="m/s"),
+        "length": _num(("代表長さ", "Characteristic length"), exclusiveMinimum=0, unit="m"),
+        "nu": _num(("動粘度", "Kinematic viscosity"), exclusiveMinimum=0, unit="m²/s"),
+    }
+
+
+def _criteria_props():
+    """maxNonOrtho and maxSkewness of meshQuality, meshQuality.relaxed and addLayers.relaxed"""
+    return {
+        "maxNonOrtho": _num(("非直交角の上限", "Non-orthogonality limit"), exclusiveMinimum=0, maximum=90,
+                            unit="deg"),
+        "maxSkewness": _num(("歪度の上限", "Skewness limit"), exclusiveMinimum=0),
+    }
 
 
 def _box(desc):
@@ -122,7 +149,7 @@ def _line(desc):
         "additionalProperties": False,
         "properties": {
             "points": _p("array", ("折れ線の点（2 つ以上）", "Points of the polyline (2 or more)"),
-                         has_default=False, minItems=2, widget="json",
+                         has_default=False, minItems=2, widget="points",
                          items={"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}),
             "radius": _p("number", ("線からの距離", "Distance from the line"), has_default=False,
                          exclusiveMinimum=0, unit="m"),
@@ -190,7 +217,7 @@ def _top(D):
                 " patchTypes で指定がなければ patch）",
                 "Patch names of the box faces (xmin, xmax, ymin, ymax, zmin, zmax -> name; faces with one name "
                 "make one patch, of type patch unless patchTypes says otherwise)",
-            ), {}, additionalProperties={"type": "string", "minLength": 1}, widget="json",
+            ), {}, additionalProperties={"type": "string", "minLength": 1}, widget="boxNames",
                 propertyNames={"enum": ["xmin", "xmax", "ymin", "ymax", "zmin", "zmax"]}),
             "seed": _vec3((
                 "種点：この点を含む流体の領域だけを残す（物体の中の閉じた空洞などを除く）",
@@ -348,7 +375,7 @@ def _top(D):
                    "levels": _p("array", (
                        "[距離, レベル] の組の並び（例 [[0.05, 4], [0.2, 3]]）",
                        "List of [distance, level] pairs (e.g. [[0.05, 4], [0.2, 3]])",
-                   ), has_default=False, minItems=1, widget="json",
+                   ), has_default=False, minItems=1, widget="pairs",
                        items={"type": "array", "minItems": 2, "maxItems": 2,
                               "prefixItems": [{"type": "number", "exclusiveMinimum": 0},
                                               {"type": "integer", "minimum": 0}]})}}))
@@ -405,10 +432,17 @@ def _top(D):
                                 has_default=False, group="refine", doc="md-refine",
                                 additionalProperties=False,
                                 items={"type": "object", "additionalProperties": False, "properties": {
-                                    "patches": {"type": "array", "items": {"type": "string", "minLength": 1},
-                                                "minItems": 1},
-                                    "cellsAcross": {"type": "number", "exclusiveMinimum": 0},
-                                    "maxLevel": {"type": "integer", "minimum": 0}}},
+                                    "patches": _p("array", (
+                                        "細分化する壁のパッチ（省くと全パッチ）",
+                                        "Patches whose walls are refined (all patches if left out)",
+                                    ), has_default=False, items={"type": "string", "minLength": 1}, minItems=1,
+                                        widget="solidList"),
+                                    "cellsAcross": _num(("隙間に入れるセルの数", "Number of cells across the gap"),
+                                                        exclusiveMinimum=0),
+                                    "maxLevel": _num((
+                                        "レベルの上限（既定: 表面レベルの最大 + 2）",
+                                        "Maximum level (defaults to the maximum surface level + 2)",
+                                    ), typ="integer", minimum=0)}},
                                 properties={
                                     "cellsAcross": _p("number", (
                                         "隙間に入れるセルの数",
@@ -670,14 +704,16 @@ def _top(D):
         "They go to the boundary layers and the merging of cells, and the faces breaking them are reported at "
         "the end. relaxed: looser criteria the boundary layers use when thinning them is not enough. "
         "onViolation: warn or error. Since v1.4.0",
-    ), D["meshQuality"], group="check", doc="md-check", widget="json", additionalProperties=False,
-        properties={
-            "maxNonOrtho": {"type": "number", "exclusiveMinimum": 0, "maximum": 90},
-            "maxSkewness": {"type": "number", "exclusiveMinimum": 0},
-            "relaxed": {"type": "object", "additionalProperties": False, "properties": {
-              "maxNonOrtho": {"type": "number", "exclusiveMinimum": 0, "maximum": 90},
-              "maxSkewness": {"type": "number", "exclusiveMinimum": 0}}},
-            "onViolation": {"type": "string", "enum": ["warn", "error"]}}))
+    ), D["meshQuality"], group="check", doc="md-check", additionalProperties=False,
+        properties=dict(_criteria_props(), **{
+            "relaxed": _p("object", (
+                "境界層が層を薄くしても満たせないときに使う緩い基準",
+                "Looser criteria the boundary layers use when thinning them is not enough",
+            ), has_default=False, additionalProperties=False, properties=_criteria_props()),
+            "onViolation": _p("string", (
+                "違反したときの扱い（warn: 警告、error: 終了コード 2）",
+                "What a breach does (warn: a warning; error: exit code 2)",
+            ), has_default=False, enum=["warn", "error"])})))
     add("decompose", _p(["object", "null"], (
         "分割済みケースを書く：n 個の processor0..（processor パッチ、ゾーン、decomposePar と同じ対応表、"
         "system/decomposeParDict）。method は分割の方法（auto・rcb・hilbert）、balanceRegions は領域ごとに均等に分けるか。"
@@ -685,11 +721,13 @@ def _top(D):
         "Write a decomposed case: n processor directories (processor patches, zones, the addressing decomposePar "
         "writes, system/decomposeParDict). method: how the cells are cut (auto, rcb, hilbert); balanceRegions: "
         "cut each region evenly. Since v1.5.0",
-    ), D["decompose"], group="check", doc="decompose", widget="json", additionalProperties=False,
+    ), D["decompose"], group="check", doc="decompose", additionalProperties=False,
         properties={
-            "n": {"type": "integer", "minimum": 1},
-            "method": {"type": "string", "enum": ["auto", "rcb", "hilbert"]},
-            "balanceRegions": {"type": "boolean"}}))
+            "n": _num(("processor の数", "Number of processors"), typ="integer", minimum=1),
+            "method": _p("string", ("分割の方法", "How the cells are cut"), has_default=False,
+                         enum=["auto", "rcb", "hilbert"]),
+            "balanceRegions": _p("boolean", ("領域ごとに均等に分ける", "Cut each region evenly"),
+                                 has_default=False)}))
     add("writeMRFProperties", _p("boolean", (
         "回転ゾーンがあるとき constant/MRFProperties の雛形を書く",
         "Write a constant/MRFProperties template when rotating zones are present.",
@@ -763,7 +801,7 @@ def _top(D):
                                "手動配置: 中心の正方形ブロック（blocks と一緒に書く）",
                                "Central square block for manual layout. Specify it together with blocks.",
                            ),
-                                      has_default=False, advanced=True, widget="json",
+                                      has_default=False, advanced=True,
                                       required=["halfWidth", "n"],
                                       properties={
                                           "halfWidth": _p("number", ("半幅", "Half-width"), has_default=False,
@@ -778,14 +816,21 @@ def _top(D):
                                "Outward sequence of concentric blocks for manual layout. Specify it "
                                "together with core.",
                            ),
-                                        has_default=False, advanced=True, widget="json",
+                                        has_default=False, advanced=True,
                                         items={"type": "object", "required": ["rOuter", "nr"],
                                                "properties": {
-                                                   "rOuter": {"type": "number", "exclusiveMinimum": 0},
-                                                   "nr": {"type": "integer", "minimum": 1},
-                                                   "nTheta": {"type": "integer", "minimum": 4},
-                                                   "radii": {"type": "array",
-                                                             "items": {"type": "number"}}}}),
+                                                   "rOuter": _num(("外半径", "Outer radius"),
+                                                                  exclusiveMinimum=0, unit="m"),
+                                                   "nr": _num(("半径方向の分割数", "Radial divisions"),
+                                                              typ="integer", minimum=1),
+                                                   "nTheta": _num(("周方向の分割数", "Divisions around"),
+                                                                  typ="integer", minimum=4),
+                                                   "radii": _p("array", (
+                                                       "半径方向の節点の半径（カンマ区切り。nr の代わりに分割を指定）",
+                                                       "Radii of the radial nodes (comma-separated; the divisions "
+                                                       "instead of nr)",
+                                                   ), has_default=False, items={"type": "number"},
+                                                       widget="numList", unit="m")}}),
                        }))
     return G
 
@@ -828,30 +873,27 @@ def _layers(LD):
             "turbulent flat plate, Cf = (2 log10 Re - 0.65)^-2.3, and the layer is as thick (in metres, whatever "
             "relativeSizes is) as puts the centre of the cell at the wall at that y+. Not with finalLayerThickness or "
             "firstLayerThickness (since v2.2.0)",
-        ), widget="json", additionalProperties=False, required=list(("target", "velocity", "length", "nu")),
-          properties={
-              "target": {"type": "number", "exclusiveMinimum": 0},
-              "velocity": {"type": "number", "exclusiveMinimum": 0},
-              "length": {"type": "number", "exclusiveMinimum": 0},
-              "nu": {"type": "number", "exclusiveMinimum": 0}}),
+        ), additionalProperties=False, required=list(("target", "velocity", "length", "nu")),
+          properties=_yplus_props()),
         p("patchLayers", "object", (
             "パッチごとの層数・成長率・厚さ（パッチ名 → 上書きする値）。挙げたパッチにも層が付く。yPlus は addLayers の"
             " yPlus の値を一部だけ上書きできる",
             "Number of layers, expansion ratio and thickness per patch (patch name -> the values to override). "
             "The patches listed get layers too. A yPlus may override some of the values of addLayers' yPlus.",
         ),
-          widget="json", additionalProperties={
+          widget="patchSettings", additionalProperties={
               "type": "object", "additionalProperties": False,
               "properties": {
-                  "nLayers": {"type": "integer", "minimum": 1},
-                  "expansionRatio": {"type": "number", "exclusiveMinimum": 0},
-                  "finalLayerThickness": {"type": "number", "exclusiveMinimum": 0},
-                  "firstLayerThickness": {"type": "number", "exclusiveMinimum": 0},
-                  "yPlus": {"type": "object", "additionalProperties": False, "properties": {
-              "target": {"type": "number", "exclusiveMinimum": 0},
-              "velocity": {"type": "number", "exclusiveMinimum": 0},
-              "length": {"type": "number", "exclusiveMinimum": 0},
-              "nu": {"type": "number", "exclusiveMinimum": 0}}}}}),
+                  "nLayers": _num(("層の数", "Number of layers"), typ="integer", minimum=1),
+                  "expansionRatio": _num(("成長率", "Expansion ratio"), exclusiveMinimum=0),
+                  "finalLayerThickness": _num(("最も外側の層の厚さ", "Thickness of the outermost layer"),
+                                              exclusiveMinimum=0),
+                  "firstLayerThickness": _num(("壁に接する層の厚さ", "Thickness of the layer at the wall"),
+                                              exclusiveMinimum=0),
+                  "yPlus": _p("object", (
+                      "addLayers の yPlus のうち、このパッチで変える値",
+                      "The values of addLayers' yPlus to change on this patch",
+                  ), has_default=False, additionalProperties=False, properties=_yplus_props())}}),
         p("relativeSizes", "boolean", (
             "厚さを局所セル寸法に対する比で与える",
             "Specify thickness as a fraction of the local cell size.",
@@ -870,9 +912,7 @@ def _layers(LD):
             "層を nIter 回薄くしても基準を満たせないとき、層をつぶす前に使う緩い基準 {maxNonOrtho, maxSkewness}（v1.4.0 から）",
             "Looser criteria {maxNonOrtho, maxSkewness} used after the nIter halvings, before layers are collapsed "
             "(since v1.4.0)",
-        ), widget="json", additionalProperties=False, properties={
-              "maxNonOrtho": {"type": "number", "exclusiveMinimum": 0, "maximum": 90},
-              "maxSkewness": {"type": "number", "exclusiveMinimum": 0}}),
+        ), additionalProperties=False, properties=_criteria_props()),
         p("maxSkewness", ["number", "null"], (
             "歪度がこれを超える面のセルは不正とみなす（null で無効）",
             "Treat cells adjacent to faces above this skewness limit as invalid. null disables the check.",
@@ -940,6 +980,8 @@ def _localize_descriptions(schema, locale):
             _localize_descriptions(child, locale)
     if "items" in schema:
         _localize_descriptions(schema["items"], locale)
+    if isinstance(schema.get("additionalProperties"), dict):     # patch name -> settings
+        _localize_descriptions(schema["additionalProperties"], locale)
 
 
 def meshdict_schema(language="ja"):

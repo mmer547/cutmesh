@@ -213,6 +213,8 @@ button.btn.primary { background: var(--accent); }
 .btn.mdf-plain { border-color: var(--line); color: var(--fg-soft); }
 .btn.mdf-small { padding: 4px 12px; font-size: 0.85rem; }
 .mdf-select { display: inline-flex; align-items: center; gap: 8px; font-size: 0.92rem; color: var(--fg-soft); }
+.mdf-select select { min-width: 0; max-width: 100%; }
+@media (max-width: 480px) { .mdf-select { display: flex; flex-wrap: wrap; } }
 .mdf-check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.92rem; color: var(--fg-soft); cursor: pointer; }
 .mdf-drop-hint { margin: 0 0 1em; font-size: 0.82rem; color: var(--fg-faint); }
 .mdf select, .mdf-toolbar select, .mdf-text, .mdf-textarea {
@@ -246,6 +248,10 @@ button.btn.primary { background: var(--accent); }
 .mdf-map { display: grid; gap: 6px; }
 .mdf-maprow { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 120px) auto; gap: 6px; align-items: center; }
 .mdf-maprow.mdf-wide { grid-template-columns: minmax(0, 200px) minmax(0, 260px) auto; }
+.mdf-rowkey { font-size: 0.88rem; color: var(--fg-soft); }
+.mdf-rowline { display: flex; gap: 6px; align-items: center; }
+.mdf-rowline .mdf-vec { flex: 0 1 auto; }
+.mdf-pair { grid-template-columns: repeat(2, minmax(0, 120px)); }
 .mdf-mapadd { display: flex; flex-wrap: wrap; gap: 14px; }
 .mdf-link { border: 0; background: none; padding: 2px 0; color: var(--accent); font: inherit; font-size: 0.88rem; cursor: pointer; }
 .mdf-link:hover { text-decoration: underline; }
