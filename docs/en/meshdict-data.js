@@ -69,7 +69,7 @@ window.MESHDICT_SCHEMA = {
       "type": "string",
       "minLength": 1
      },
-     "x-widget": "solidList"
+     "x-widget": "stlList"
     },
     "names": {
      "type": "object",
@@ -178,6 +178,7 @@ window.MESHDICT_SCHEMA = {
    },
    "x-group": "basic",
    "x-advanced": true,
+   "x-widget": "solidNames",
    "x-doc": "md-basic"
   },
   "patchGroups": {
@@ -193,6 +194,7 @@ window.MESHDICT_SCHEMA = {
    },
    "x-group": "basic",
    "x-advanced": true,
+   "x-widget": "solidGroups",
    "x-doc": "md-basic"
   },
   "keepEmptyPatches": {

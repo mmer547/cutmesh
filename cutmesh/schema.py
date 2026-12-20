@@ -11,8 +11,9 @@ Besides the standard keywords, each property carries a few "x-" annotations for 
     x-group     section of the form ("basic", "refine", "snap", "thin", "check", ...)
     x-advanced  true: shown only with "詳細な設定も表示"
     x-widget    how to edit a value the standard keywords do not describe well:
-                "vec3", "stl" (file name), "solidLevels" / "solidTypes" (solid name -> value),
-                "solidList" (solid names)
+                "vec3", "stl" (file name), "stlList" (file names), "solidLevels" / "solidTypes" /
+                "solidGroups" (patch name -> value), "solidNames" (solid name -> patch name),
+                "solidList" (patch names)
     x-doc       anchor of the section in docs/manual.html
     x-unit      unit shown next to the field
 
@@ -183,7 +184,7 @@ def _top(D):
                 " では閉曲面、fill では穴があってもよい）",
                 "STLs of the bodies to take out (solid names become wall patches; they may cut the box faces and "
                 "each other; watertight for method boolean, with holes allowed for fill)",
-            ), [], items={"type": "string", "minLength": 1}, widget="solidList"),
+            ), [], items={"type": "string", "minLength": 1}, widget="stlList"),
             "names": _p("object", (
                 "箱の面のパッチ名（xmin, xmax, ymin, ymax, zmin, zmax → 名前。同じ名前の面は 1 つのパッチ。型は"
                 " patchTypes で指定がなければ patch）",
@@ -245,7 +246,7 @@ def _top(D):
         "Solid name → patch name. Renames solids; solids given the same name make one patch. The other"
         " keys (patchTypes, surfaceRefinement, addLayers, ...) use the new names. Since v2.3.0.",
     ),
-                         D["patchNames"], group="basic", advanced=True,
+                         D["patchNames"], group="basic", advanced=True, widget="solidNames",
                          additionalProperties={"type": "string", "pattern": FOAM_WORD},
                          doc="md-basic"))
     add("patchGroups", _p("object", (
@@ -254,7 +255,7 @@ def _top(D):
         "Patch name → list of group names, written in inGroups of the boundary, so that the boundary"
         " conditions in 0/ can name a group (patches of type wall are in the group wall anyway). Since v2.3.0.",
     ),
-                         D["patchGroups"], group="basic", advanced=True,
+                         D["patchGroups"], group="basic", advanced=True, widget="solidGroups",
                          additionalProperties={"type": "array",
                                                "items": {"type": "string", "pattern": FOAM_WORD}},
                          doc="md-basic"))

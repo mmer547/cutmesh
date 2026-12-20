@@ -245,6 +245,7 @@ button.btn.primary { background: var(--accent); }
 .mdf-inline .mdf-text { width: 160px; }
 .mdf-map { display: grid; gap: 6px; }
 .mdf-maprow { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 120px) auto; gap: 6px; align-items: center; }
+.mdf-maprow.mdf-wide { grid-template-columns: minmax(0, 200px) minmax(0, 260px) auto; }
 .mdf-mapadd { display: flex; flex-wrap: wrap; gap: 14px; }
 .mdf-link { border: 0; background: none; padding: 2px 0; color: var(--accent); font: inherit; font-size: 0.88rem; cursor: pointer; }
 .mdf-link:hover { text-decoration: underline; }
@@ -310,5 +311,6 @@ button.btn.primary { background: var(--accent); }
   .mdf-field, .mdf-subbody .mdf-field, .mdf-card .mdf-field { grid-template-columns: minmax(0, 1fr); }
   .mdf-help { grid-column: 1; }
   .mdf-maprow { grid-template-columns: minmax(0, 1fr) minmax(0, 90px) auto; }
+  .mdf-maprow.mdf-wide { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
   .mdf-toolbar-sep { display: none; }
 }
