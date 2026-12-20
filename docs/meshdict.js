@@ -344,7 +344,9 @@
         try { setAt(path, JSON.parse(s)); ta.classList.remove("mdf-bad"); }
         catch (e) { setAt(path, { "!json": s }); ta.classList.add("mdf-bad"); }
         changed();
-      }
+      },
+      // the box-face names are patch names: draw the patch buttons again once the edit is done
+      onchange: pathName(path) === "externalFlow.names" ? function () { rerender(); } : null
     });
     ta.value = v === undefined ? "" : (isObj(v) && "!json" in v ? v["!json"] : JSON.stringify(v));
     return ta;
