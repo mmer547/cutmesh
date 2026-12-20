@@ -352,15 +352,12 @@
     return ta;
   }
 
-  // the patch names the other keys use: the STL's solids after patchNames (solids given one
-  // name make one patch), and with externalFlow the faces of the box (externalFlow.names)
-  function patchNames() {
+  // the solids before patchNames: the STL's, and with externalFlow the faces of the box
+  // (externalFlow.names); cutmesh renames them all by patchNames (external.domain_solids)
+  function solidNames() {
     var out = [], seen = {};
     function add(n) { if (n && !seen[n]) { seen[n] = true; out.push(n); } }
-    var pn = isObj(state.patchNames) ? state.patchNames : {};
-    (stl ? stl.solids : []).forEach(function (s) {
-      add(typeof pn[s] === "string" && pn[s].trim() ? pn[s].trim() : s);
-    });
+    (stl ? stl.solids : []).forEach(add);
     var ef = state.externalFlow;
     if (isObj(ef)) {
       var nm = isObj(ef.names) ? ef.names : {};
@@ -368,6 +365,18 @@
         add(typeof nm[f] === "string" && nm[f] ? nm[f] : f);
       });
     }
+    return out;
+  }
+
+  // the patch names the other keys use: those solids after patchNames (solids given one name
+  // make one patch)
+  function patchNames() {
+    var out = [], seen = {};
+    var pn = isObj(state.patchNames) ? state.patchNames : {};
+    solidNames().forEach(function (s) {
+      var n = typeof pn[s] === "string" && pn[s].trim() ? pn[s].trim() : s;
+      if (!seen[n]) { seen[n] = true; out.push(n); }
+    });
     return out;
   }
 
@@ -386,11 +395,11 @@
 
   // patch name -> value: surfaceRefinement, featureRefinement (solidLevels), patchTypes
   // (solidTypes), patchGroups (solidGroups: a list of group names), and solid name -> patch name
-  // (patchNames: solidNames, keyed by the STL's own solid names)
+  // (patchNames: solidNames, keyed by the solids before renaming)
   function mapInput(path, p, widget) {
     var box = el("div", { class: "mdf-map" });
     var levels = widget === "solidLevels", groups = widget === "solidGroups", renames = widget === "solidNames";
-    function candidates() { return renames ? (stl ? stl.solids.slice() : []) : patchNames(); }
+    function candidates() { return renames ? solidNames() : patchNames(); }
     function initial(cur, k) {
       if (levels) return "default" in cur && typeof cur["default"] === "number" ? cur["default"] : 1;
       if (groups) return [];
@@ -849,7 +858,7 @@
       if (isObj(cfg.patchGroups)) names(Object.keys(cfg.patchGroups), "patchGroups");
       if (isObj(cfg.patchNames)) {
         Object.keys(cfg.patchNames).forEach(function (k) {
-          if (!isComment(k) && stl.solids.indexOf(k) < 0) out.push(["warn", msg(ui.unknownSolid, "patchNames", show(k))]);
+          if (!isComment(k) && solidNames().indexOf(k) < 0) out.push(["warn", msg(ui.unknownSolid, "patchNames", show(k))]);
         });
       }
       list(cfg.rotatingZones).forEach(function (z, i) {
