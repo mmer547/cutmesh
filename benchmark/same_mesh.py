@@ -25,9 +25,11 @@ sys.path.insert(0, HERE)
 from mesh_hash import mesh_hash  # noqa: E402
 
 # the stirred-tank examples (rotating zone, AMI interface, cylindrical base, boundary
-# layers, a coarse rotor, an STL rotor, a 1 mm rotor-stator gap)
+# layers, a coarse rotor, an STL rotor, rotor-stator gaps of 1 mm and 0.5 mm: every change
+# is checked on both rotor-stator cases)
 TANK_CASES = ["meshDict.json", "meshDict_ami.json", "meshDict_cylindrical.json", "meshDict_layers.json",
-              "meshDict_coarseRotor.json", "meshDict_stlRotor.json", "meshDict_stator_1mm.json"]
+              "meshDict_coarseRotor.json", "meshDict_stlRotor.json", "meshDict_stator_1mm.json",
+              "meshDict_stator.json"]
 
 
 def run(cmd, cwd, env=None, log=None):

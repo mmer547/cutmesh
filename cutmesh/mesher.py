@@ -10,7 +10,7 @@ from scipy.spatial import cKDTree
 
 from .geometry import (Surface, Cylinder, Box, SurfaceZone, FeatureSet, read_surface,
                        cylinder_features, paused_gc, _core, LevelSet, unique, STLError,
-                       subdivide_triangles, Sphere, Cone, Polyline, RegionMode)
+                       Sphere, Cone, Polyline, RegionMode)
 from .octree import Octree
 from .cylbase import CylindricalBase
 from .cutcell import CutContext, split_components
@@ -2438,12 +2438,14 @@ def _auto_gap_entries(cfg, sref, names=None):
     return out
 
 
-def _interior_samples(tris, spacing):
-    """Centroids of a longest-edge bisection of the triangles (every edge <= spacing): one
-    point per piece and none on an edge (a point on an edge shared with another wall
-    measures a zero-width gap along that wall).  Returns (pts, tri_index)."""
-    T, par = subdivide_triangles(tris, spacing)
-    return T.mean(1), par
+def _interior_samples(dom, tri, spacing):
+    """Centroids of a longest-edge bisection of the triangles tri (every edge <= spacing):
+    one point per piece and none on an edge (a point on an edge shared with another wall
+    measures a zero-width gap along that wall).  Returns (pts, triangle ids): the points of
+    subdivide_triangles(dom.tris[tri], spacing)[0].mean(1), in Rust and in parallel, grouped
+    by triangle in the order of tri (the order within a triangle does not depend on the
+    other triangles)."""
+    return dom._rs.interior_samples(np.ascontiguousarray(tri, np.int64), float(spacing))
 
 
 def _gap_widths(dom, p, ti, lw, h0, nacross, eps):
@@ -2487,8 +2489,7 @@ def _auto_gap_samples(dom, h0, region_level, nacross, lmax, tri_sel=None):
         if lv >= lmax:
             continue
         sel = np.nonzero((tri_level == lv) if tri_sel is None else (tri_level == lv) & tri_sel)[0]
-        p, ids = _interior_samples(dom.tris[sel], h0 / 2.0 ** lv / 2)
-        ti = sel[ids]
+        p, ti = _interior_samples(dom, sel, h0 / 2.0 ** lv / 2)
         w = _gap_widths(dom, p, ti, tri_level[ti], h0, nacross, eps)
         cand.append(np.unique(ti[w < nacross * h0 / 2.0 ** lv]))
         if lv + 1 == lmax:
@@ -2505,14 +2506,14 @@ def _auto_gap_samples(dom, h0, region_level, nacross, lmax, tri_sel=None):
         # coarse pass (finest spacing over every lmax - 1 wall) before sampling again.
         coarse_ti, coarse_w = finest_coarse
         reused = coarse_w[np.isin(coarse_ti, cand)]
-    finest_coarse = coarse_ti = coarse_w = p = ids = ti = w = None
-    p, ids = _interior_samples(dom.tris[cand], h0 / 2 ** lmax)
-    ti = cand[ids]
+    finest_coarse = coarse_ti = coarse_w = p = ti = w = None
+    p, ti = _interior_samples(dom, cand, h0 / 2 ** lmax)
     lw = tri_level[ti]
     if reused is None:
         w = _gap_widths(dom, p, ti, lw, h0, nacross, eps)
     else:
-        # Both subdivisions visit pieces breadth-first in original triangle order.
+        # Both subdivisions list the pieces triangle by triangle, in ascending triangle
+        # order (sel and cand are sorted), each triangle's the same whatever the others.
         # At the same spacing, filtering to their common parents gives identical rows.
         reuse = lw == lmax - 1
         w = np.empty(len(p))

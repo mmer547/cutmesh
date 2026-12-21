@@ -179,3 +179,50 @@ pub(super) fn samples_by_triangle(tris: &[[V3; 3]], selected: &[i64], spacing: f
     });
     (pts, ids)
 }
+
+/// The centroids of geometry.subdivide_triangles of the selected triangles, with their
+/// original triangle ids (mesher._interior_samples): the same points (the same arithmetic
+/// on each piece) in another order - triangle by triangle in the order of `selected`, and
+/// depth first within a triangle.  Triangles run in parallel, and so do the halves of a
+/// large one.
+pub(super) fn interior_samples(tris: &[[V3; 3]], selected: &[i64], spacing: f64) -> (Vec<V3>, Vec<i64>) {
+    let limit = spacing * spacing;
+    let per: Vec<Vec<V3>> = selected.par_iter().map(|&t| {
+        let mut out = Vec::new();
+        bisect(tris[t as usize], limit, 0, &mut out);
+        out
+    }).collect();
+    let n: usize = per.iter().map(|v| v.len()).sum();
+    let mut points = Vec::with_capacity(n);
+    let mut ids = Vec::with_capacity(n);
+    for (v, &t) in per.iter().zip(selected) {
+        points.extend_from_slice(v);
+        ids.extend(std::iter::repeat(t).take(v.len()));
+    }
+    (points, ids)
+}
+
+/// Centroids of the pieces of one triangle, depth first (first half, then second half);
+/// the halves of a triangle with many pieces below are done side by side.
+fn bisect(tri: [V3; 3], limit: f64, depth: u32, out: &mut Vec<V3>) {
+    match split_edge(tri, limit) {
+        None => out.push(centroid(tri)),
+        Some(k) => {
+            let mut tri = tri;
+            tri.rotate_left(k);
+            let [a, b, c] = tri;
+            let mid: V3 = std::array::from_fn(|i| 0.5 * (a[i] + b[i]));
+            let (x, y) = ([a, mid, c], [mid, b, c]);
+            // the longest edge over 2^7 spacings: thousands of pieces below
+            if depth < 12 && dist2(a, b) > limit * 16384.0 {
+                let (mut l, mut r) = (Vec::new(), Vec::new());
+                rayon::join(|| bisect(x, limit, depth + 1, &mut l), || bisect(y, limit, depth + 1, &mut r));
+                out.append(&mut l);
+                out.append(&mut r);
+            } else {
+                bisect(x, limit, depth + 1, out);
+                bisect(y, limit, depth + 1, out);
+            }
+        }
+    }
+}

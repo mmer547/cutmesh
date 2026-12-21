@@ -40,16 +40,18 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-21">2026-12-21</time><span class="ver">v2.9.0</span>
+    <p><strong><code>autoGapRefinement</code> の高速化。</strong>壁の点取り（三角形の二分割と重心）を NumPy から Rust に移し、三角形ごとに並列にしました（<a href="https://github.com/mmer547/cutmesh/issues/130">#130</a>）。メッシュは変わりません。ローター・ステーターの例で autoGapRefinement が 4.1 秒から 1.4 秒（隙間 1 mm、約 60 万セル）、7.2 秒から 2.4 秒（隙間 0.5 mm、約 200 万セル）になり、全体では 1 割ほど速くなります。隙間 0.5 mm の例も、メッシュが変わらないことの CI と checkMesh の CI の対象に加えました。</p></li>
   <li><time datetime="2026-12-19">2026-12-19</time><span class="ver">v2.8.0</span>
     <p><strong>メッシュ生成の本体を段階ごとの関数に。</strong>約 1,660 行の 1 つの関数だった <code>cutmesh.mesher.generate</code> を、ログの順の 14 の段階の関数に分け、段階の間で受け渡すものを 1 つのデータにまとめました（<a href="https://github.com/mmer547/cutmesh/issues/120">#120</a>）。AMI の <code>MRFProperties</code> を読む所で閉じていなかったファイルを閉じ、CI は閉じないファイルの警告で失敗にします。メッシュと時間は変わらず、ピークメモリは少し下がります（約 60 万セルの例で 1.37 GB から 1.25 GB）。</p></li>
   <li><time datetime="2026-12-19">2026-12-19</time><span class="ver">v2.7.1</span>
     <p><strong>無視される項目が最小セルを決めていた不具合の修正。</strong><code>autoGapRefinement</code> のリストの項目、<code>distanceRefinement</code> の項目、<code>featureRefinement</code> のキーのうち、STL の solid を 1 つも名指さないもの（警告 <code>meshDict.unknownSolid</code>）は細分化に使われませんが、そのレベルが最大レベルと最小セル幅に残り、ログ・<code>cutmesh validate</code> の最小セル幅と <code>checks.boundaryDistance.smallestCells</code> などの診断が変わっていました（<a href="https://github.com/mmer547/cutmesh/issues/124">#124</a>）。こうした項目は最大レベルからも除きます。例とショーケースのメッシュは変わりません。</p></li>
-  <li><time datetime="2026-12-17">2026-12-17</time><span class="ver">v2.7.0</span>
-    <p><strong>境界層が半分以下の時間に。</strong>境界層の段階は、公開ベンチマークの <code>tank_layers</code>（46 万セル）で 8.9 秒から 4.4 秒、DrivAer の半車体（約 370 万セル）で 67 秒から 26 秒になり、DrivAer の層の段階のピークメモリは 6.7 GB から 5.5 GB に下がりました（4 コア）。妥当性の繰り返しは動きうるセルとその周りの面だけを検査し、重い処理を Rust に移しました。JSON の結果に段階ごとのピークメモリ <code>memory</code>（<code>peakGB</code>・<code>stagePeakGB</code>）と、層の時間の内訳 <code>layers.seconds</code>・繰り返しの回数 <code>layers.iterations</code> を加えました（<a href="https://github.com/mmer547/cutmesh/issues/119">#119</a>）。メッシュは変わりません。</p></li>
 </ul>
 <details class="news-more">
 <summary>それ以前の更新情報</summary>
 <ul class="news">
+  <li><time datetime="2026-12-17">2026-12-17</time><span class="ver">v2.7.0</span>
+    <p><strong>境界層が半分以下の時間に。</strong>境界層の段階は、公開ベンチマークの <code>tank_layers</code>（46 万セル）で 8.9 秒から 4.4 秒、DrivAer の半車体（約 370 万セル）で 67 秒から 26 秒になり、DrivAer の層の段階のピークメモリは 6.7 GB から 5.5 GB に下がりました（4 コア）。妥当性の繰り返しは動きうるセルとその周りの面だけを検査し、重い処理を Rust に移しました。JSON の結果に段階ごとのピークメモリ <code>memory</code>（<code>peakGB</code>・<code>stagePeakGB</code>）と、層の時間の内訳 <code>layers.seconds</code>・繰り返しの回数 <code>layers.iterations</code> を加えました（<a href="https://github.com/mmer547/cutmesh/issues/119">#119</a>）。メッシュは変わりません。</p></li>
   <li><time datetime="2026-12-17">2026-12-17</time><span class="ver">v2.6.0</span>
     <p><strong>パッチごとの狭い隙間の細分化。</strong><code>autoGapRefinement</code> は、項目ごとにそのパッチの壁だけを細分化するリスト <code>[{"patches": [...], "cellsAcross": n, "maxLevel": L}, ...]</code> も受け付けます。<code>cutmesh convert</code> と <code>--snappy</code> は、<code>refinementSurfaces</code> の領域ごと（なければ面の）<code>gapLevel</code> を、そのパッチの項目にします。これまでは 1 つの全体の値にまとめていたため、STL の solid の順で結果が変わり、<code>gapLevel</code> のない面の壁も細分化していました（<a href="https://github.com/mmer547/cutmesh/issues/122">#122</a>）。<code>true</code> とオブジェクトの書き方は同じ意味で、例とショーケースのメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-17">2026-12-17</time><span class="ver">v2.5.0</span>
