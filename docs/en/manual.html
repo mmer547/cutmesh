@@ -583,14 +583,17 @@ cutmesh meshDict.json ...        # the same as mesh (the 1.x form); python -m cu
   <tr><td><code>stl.nonManifoldEdges</code></td><td>The STL has edges shared by more than two triangles</td></tr>
   <tr><td><code>stl.inconsistentOrientation</code></td><td>The STL triangles are not consistently oriented</td></tr>
   <tr><td><code>size.memory</code></td><td>The mesh may need more memory than is free</td></tr>
+  <tr><td><code>size.cellsLargerThanDomain</code></td><td>The smallest cell is larger than the bounding box of the geometry (the fluid is lost). Check <code>baseCellSize</code> and the unit of the STL. Since v2.9.1</td></tr>
   <tr><td><code>cylindricalBase.cartesianOnly</code></td><td>Cartesian-only options with the cylindrical base</td></tr>
   <tr><td><code>cylindricalBase.stlClipped</code></td><td>The cylindrical base&#x27;s outer radius is smaller than the STL</td></tr>
   <tr><td><code>distanceRefinement.noPatch</code></td><td>distanceRefinement names no patch of the domain</td></tr>
   <tr><td><code>mesh.facesSharedByMoreThanTwoCells</code></td><td>Faces shared by more than two cells (internal error)</td></tr>
   <tr><td><code>externalFlow.seedOutside</code></td><td>The external-flow seed point is in no cell</td></tr>
   <tr><td><code>fluid.separateRegions</code></td><td>The fluid is split into separate regions</td></tr>
+  <tr><td><code>fluid.bothSides</code></td><td>The fluid is on both sides of a solid and the mesh has no wall there (it went into the body through a large hole, or <code>insidePoint</code> or <code>externalFlow.seed</code> is in the body). <code>validate</code> gives it too. Since v2.9.1</td></tr>
   <tr><td><code>volume.mismatch</code></td><td>The mesh volume differs from the STL volume</td></tr>
   <tr><td><code>boundary.farFromSTL</code></td><td>Boundary faces far from the STL (the STL is not closed)</td></tr>
+  <tr><td><code>boundary.solidLost</code></td><td>A solid that touches the fluid got no face in the mesh (it is smaller than the cells). Since v2.9.1</td></tr>
   <tr><td><code>boundary.symmetryPlaneNotPlanar</code></td><td>A patch of type symmetryPlane is not planar (a body, or a feature thinner than the cells, meets the plane and bends its faces). OpenFOAM does not read the mesh: refine where the log says, or use the type symmetry. Since v2.3.0</td></tr>
   <tr><td><code>leak.throughWall</code></td><td>Fluid joined through a solid wall (with positions)</td></tr>
   <tr><td><code>leak.fillThinWallsExhausted</code></td><td>fillThinWalls used all its passes</td></tr>

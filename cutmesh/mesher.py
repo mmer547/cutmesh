@@ -17,7 +17,7 @@ from .cutcell import CutContext, split_components
 from .external import domain_solids
 from .polymesh import write_polymesh
 from .featclip import PlaneClip, clip_cell, clipped_face, make_alloc
-from .config import validate_config, check_names, upgrade_keys, ConfigError  # noqa: F401
+from .config import validate_config, check_names, upgrade_keys, ConfigError, _is_comment  # noqa: F401
 from . import quality, __version__
 from . import diagnose
 
@@ -2426,9 +2426,11 @@ def _auto_gap_entries(cfg, sref, names=None):
     true (the defaults), one object for every wall, or a list of entries each for its
     patches (v2.6.0, #122).  With names (the solids of the domain), an entry none of whose
     patches is there is left out: meshDict.unknownSolid says it is ignored, and its maxLevel
-    must not set the smallest cell either (#124)."""
+    must not set the smallest cell either (#124).  The same for the names of surfaceRefinement
+    that the default maxLevel (2 above its highest level) is taken from, and its comments (#134)."""
     ag = cfg["autoGapRefinement"]
-    lev = [int(v) for v in sref.values()] or [0]
+    lev = [int(v) for k, v in sref.items()
+           if not _is_comment(k) and (k == "default" or names is None or k in names)] or [0]
     out = []
     for e in (ag if isinstance(ag, list) else [{} if ag is True else ag]):
         pn = e.get("patches")
@@ -2684,6 +2686,48 @@ def set_inside_point(cfg, dom, log=print, region_level=None):
         raise
 
 
+def _fluid_sides(dom, h, regions=None, n_max=5000):
+    """the sides of the solids of dom (all, or the solid ids regions) that are fluid: {solid id:
+    (area fraction with fluid on one side, on both)}, from points on either side of the
+    centroids of at most n_max triangles of each, weighted by area; h: the cell size of each
+    solid id.  One side: by points a thousandth of h off the surface.  Both sides: by points h
+    off it that no other surface parts from it: the inside of a tube or plate thinner than the
+    cells, open somewhere, is no fluid the mesh could show (and close to the surface the fill
+    is not sure of the side).  Solids without area are left out."""
+    T = dom.tris
+    out = {}
+    for r in (range(len(dom.names)) if regions is None else regions):
+        t = np.nonzero(dom.region == r)[0]
+        t = t[np.linspace(0, len(t) - 1, min(len(t), n_max)).astype(np.int64)] if len(t) else t
+        n = np.cross(T[t, 1] - T[t, 0], T[t, 2] - T[t, 0])
+        a = np.linalg.norm(n, axis=1)
+        t, n, a = t[a > 0], n[a > 0], a[a > 0]
+        if not len(t):
+            continue
+        c, n = T[t].mean(1), n / a[:, None]
+        hr = float(h[r])
+        d = max(1e-3 * hr, 4 * dom.inside_shift)
+        one = dom.inside(c + d * n) != dom.inside(c - d * n)
+        both = np.ones(len(t), bool)
+        for s in (d, -d):
+            far = c + np.sign(s) * hr * n
+            both[dom.segment_hits(c + s * n, far)[0]] = False
+            both &= dom.inside(far)
+        out[int(r)] = (float(a[one].sum() / a.sum()), float(a[both].sum() / a.sum()))
+    return out
+
+
+def _warn_fluid_both_sides(dom, h, log):
+    """warn of the solids with fluid on both sides, by the fill of insidePoint / externalFlow.seed
+    (the parity of a closed surface cannot give it): the mesh has no wall there (#142).  Under 2%
+    of the solid's area it is the ends of open tubes and sheets"""
+    lost = [(dom.names[r], both) for r, (_, both) in _fluid_sides(dom, h).items() if both >= 0.02]
+    if lost:
+        log("WARNING: the fluid is on both sides of " + ", ".join(f"{n!r} ({f:.0%} of its area)" for n, f in lost[:8])
+            + (f" and {len(lost) - 8} more solids" if len(lost) > 8 else "") + ": the mesh has no wall there"
+            " (the fill went into the body through a hole, or the point is in the body)")
+
+
 def read_input(cfg, log=print):
     """the input checked and read: the meshDict validated, the domain STL read and repaired, the
     names checked, the zones built, the refinement levels and a lower bound of the cell count
@@ -2744,6 +2788,12 @@ def read_input(cfg, log=print):
             g.g.s.build_search(2 * hmin)        # (the cell estimate below measures distances)
     log(f"domain: {len(dom.tris)} triangles, regions {dom.names}")
     log(f"base cell {h0:g}, max level {Lmax} (smallest cell {hmin:g})")
+    if dom._flood is not None:
+        _warn_fluid_both_sides(dom, h0 / 2.0 ** region_level, log)
+    ext = dom.bbmax - dom.bbmin
+    if (cfg.get("baseMesh") or {}).get("type", "cartesian") != "cylindrical" and hmin > ext.min() * (1 + 1e-6):
+        log(f"WARNING: the smallest cell ({hmin:g}) is larger than the domain in {'xyz'[int(ext.argmin())]}"
+            f" ({ext.min():g}): the fluid is lost there, or everywhere")
     n_min = _min_cells(cfg, dom, zones, regions, h0, region_level,
                        cartesian=(cfg.get("baseMesh") or {}).get("type", "cartesian") != "cylindrical",
                        tri_level=curv_level)
@@ -4338,6 +4388,12 @@ def _stage_assemble(S):
     b_occ, b_own, cell_zone, dom_types, h0 = S.take("b_occ", "b_own", "cell_zone", "dom_types", "h0")
     i_nei, i_occ, i_own, nC, o_n, o_ptr = S.take("i_nei", "i_occ", "i_own", "nC", "o_n", "o_ptr")
     o_verts = S.take("o_verts")
+    if not nC or not len(b_occ):
+        raise ConfigError("baseCellSize: the mesh has no cells: no cell found the fluid of the domain ("
+                          + " x ".join(f"{v:g}" for v in dom.bbmax - dom.bbmin)
+                          + f"; base cell {h0:g}, smallest cell {hmin:g}).  Use cells smaller than the fluid is"
+                          " wide (baseCellSize, surfaceRefinement)")
+
     def gather(occs):
         n_ = o_n[occs]
         lo = np.ascontiguousarray(o_ptr[occs], np.int64)
@@ -4352,6 +4408,7 @@ def _stage_assemble(S):
                                       directed=False)
     seed = (cfg.get("externalFlow") or {}).get("seed")
     checks["fluidRegions"] = int(ncomp)
+    removed = np.zeros(0, np.int64)         # the solids next to the fluid regions removed
     if ncomp > 1:
         ann, avv = gather(np.concatenate([i_occ, b_occ]))
         Cf_, Sf_ = diagnose._face_geometry(P, (ann, avv))
@@ -4393,6 +4450,8 @@ def _stage_assemble(S):
             ki = kc[i_own]
             i_occ, i_own, i_nei = i_occ[ki], new[i_own[ki]], new[i_nei[ki]]
             kb = kc[b_own]
+            fc, _ = quality.face_geometry(P, quality.FlatFaces(gather(b_occ[~kb])))
+            removed = np.unique(dom.region[dom.closest(fc)[2]])
             b_occ, b_own = b_occ[kb], new[b_own[kb]]
             cell_zone = cell_zone[kc]
             log(f"isolated fluid regions: {int(drop.sum())} removed ({int((~kc).sum())} cells,"
@@ -4448,6 +4507,13 @@ def _stage_assemble(S):
         b_order.append(sel)
         start += len(sel)
     b_order = np.concatenate(b_order)
+    # a solid with fluid on one side that got no face: thinner or smaller than the cells (#142)
+    # (fluid on both sides: read_input; on none, in another body for example: nothing to find)
+    empty = [r for r, p in enumerate(patches) if not p["nFaces"] and r not in removed]
+    lost = [dom.names[r] for r, (one, _) in _fluid_sides(dom, np.full(len(patches), hmin), empty).items() if one >= 0.01]
+    if lost:
+        log(f"WARNING: the solids {lost} touch the fluid but got no faces in the mesh: they are smaller than"
+            " the cells there")
     all_occ = np.concatenate([i_occ, b_occ[b_order]])
     owner = np.concatenate([i_own, b_own[b_order]])
     neighbour = i_nei

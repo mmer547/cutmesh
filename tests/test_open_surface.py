@@ -283,6 +283,20 @@ class Mesh(unittest.TestCase):
             self.assertIn("cutmesh hole path", f.read())
         self.assertEqual(report.errors_of(e)[0]["code"], "insidePoint.leak")
 
+    def test_point_in_a_body(self):
+        """#142: insidePoint in a closed body instead of the fluid around it: its walls are
+        lost in the mesh, and validate says so too"""
+        d = self.tmp.name
+        write_stl(os.path.join(d, "body.stl"), np.concatenate([
+            box_tris((0, 0, 0), HI), box_tris((0.35, 0.35, 0.35), (0.65, 0.65, 0.65), n=6, inward=True)]))
+        for ip, codes in (([0.5, 0.5, 0.5], ["fluid.bothSides"]), ([0.1, 0.1, 0.1], [])):
+            logs = []
+            with open(os.path.join(d, "body.json"), "w") as f:
+                json.dump({"domain": "body.stl", "baseCellSize": 0.1, "surfaceRefinement": {"default": 1},
+                           "insidePoint": ip}, f)
+            mesher.read_input(mesher.load_config(os.path.join(d, "body.json")), logs.append)
+            self.assertEqual([w["code"] for w in report.warnings_of(logs)], codes)
+
     def test_without_inside_point_warns(self):
         """the default stays: an open STL warns (stl.openEdges) and the parity decides"""
         R, logs, _ = self.mesh("s0", "small.stl", None)

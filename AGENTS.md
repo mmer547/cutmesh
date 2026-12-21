@@ -143,14 +143,17 @@ between versions, even when the log text does.
 | `stl.nonManifoldEdges` | Repair the STL so that each edge has two triangles; strictInput true stops here. |
 | `stl.inconsistentOrientation` | Orient all triangles of the STL consistently (normals out of the fluid); the volume check is skipped. |
 | `size.memory` | Lower the refinement levels or raise baseCellSize, or mesh on a machine with more memory. |
+| `size.cellsLargerThanDomain` | Lower baseCellSize, or refine the surfaces (surfaceRefinement), to at least 3 cells across the fluid (one for a 2D mesh); check the unit of the STL (metres). |
 | `cylindricalBase.cartesianOnly` | Remove fillThinGaps / fillThinWalls / thinCutCells, or refine the surfaces one level more (see the manual). |
 | `cylindricalBase.stlClipped` | Raise baseMesh.rOuter (or the outer block radius) to cover the STL. |
 | `distanceRefinement.noPatch` | Name patches (solids) of the domain STL in distanceRefinement.patches. |
 | `mesh.facesSharedByMoreThanTwoCells` | Internal error of the cut: report it with the STL and the meshDict. |
 | `externalFlow.seedOutside` | Move externalFlow.seed into the fluid (outside the bodies, inside the box). |
 | `fluid.separateRegions` | Check for gaps closed by the mesh: refine there (gapRefinement, autoGapRefinement) or check the STL. |
+| `fluid.bothSides` | The mesh has no wall where the fluid is on both sides of the surface: put insidePoint (externalFlow.seed) in the fluid, not in a body, and close the holes of the solids the message names (a hole larger than about 1.5 cells of the surface level lets the fluid in). A plate must have a thickness. |
 | `volume.mismatch` | Check that the STL is closed and not self-intersecting, or refine where fluid thinner than the cells was lost. |
 | `boundary.farFromSTL` | The STL is probably not watertight: close it. |
+| `boundary.solidLost` | Refine the solids the message names (surfaceRefinement) to cells smaller than they are, or take them out of the STL if the mesh does not need them. |
 | `boundary.symmetryPlaneNotPlanar` | Refine where the log says (a body, or a feature thinner than the cells, meets the plane and bends its faces), or give the patch the type symmetry. |
 | `leak.throughWall` | Fluid on both sides of a solid wall is joined: refine that solid at the positions given (surfaceRefinement of that solid, refinementRegions) to cells about as thick as the wall. Raise fillThinWalls only when leak.fillThinWallsExhausted is reported too. |
 | `leak.fillThinWallsExhausted` | Raise fillThinWalls, or refine the thin walls. |

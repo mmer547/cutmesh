@@ -2,6 +2,23 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## v2.9.1 (2026-12-21)
+
+不具合の修正です。これまで警告なしで作れていたメッシュは変わりません。
+
+**manifold3d 4.0 で、閉じていない物体の `externalFlow` が落ちていた（[#141](https://github.com/mmer547/cutmesh/issues/141)）。** manifold3d 4.0 は、閉じていない物体に例外 `ManifoldError` を出すようになりました（3.x までは状態で返していた）。これを受け止め、3.x と同じように、`"method": "auto"` なら塗りつぶしに切り替え、`"boolean"` なら原因を示すエラーにします。
+
+**消えた solid の警告（[#142](https://github.com/mmer547/cutmesh/issues/142)）。** 物体の面がメッシュから消えても、警告なしの `ok` で終わることがありました。次の 2 つを警告します。
+
+- `fluid.bothSides`: 流体が solid の両側にある（大きな穴から流体が物体の中に入った、`insidePoint` や `externalFlow.seed` を物体の中に置いた）。solid の面積の 2 % 以上で、両側にセル 1 つ分以上の空きがあるときに出します。メッシュを作る前に分かるので、`cutmesh validate` でも出ます。
+- `boundary.solidLost`: 流体に接しているのに、メッシュで面を 1 つも得なかった solid（セルより小さい）。ほかの物体の中にある solid や、`seed` で取り除いた領域の solid は警告しません。
+
+**形状より大きいセル（[#143](https://github.com/mmer547/cutmesh/issues/143)）。** 流体に入るセルが 1 つもないと、想定外の失敗（exit 3）で落ちていました。`baseCellSize` を名指すエラー（exit 1）にし、最小セルが形状の外形より大きいときは警告 `size.cellsLargerThanDomain` を出します（`cutmesh validate` でも）。
+
+**`autoGapRefinement` の既定の最大レベル（[#134](https://github.com/mmer547/cutmesh/issues/134)）。** 既定値（`surfaceRefinement` の最大 + 2）に、`surfaceRefinement` の存在しない solid 名とコメント（`_` や `//` で始まるキー）も数えていました。名前の間違いで最小セルが小さく表示され、文字列のコメントでは exit 3 で落ちていました。どちらも数えません。
+
+ドキュメントのトップページのクイックスタートに、Rust 拡張が「任意」と残っていたのを直しました（v2.5.0 から必須で、`pip install` でビルドされる）。詳細ガイドの表に `addLayers.yPlus` を加えました。
+
 ## v2.9.0 (2026-12-21)
 
 **`autoGapRefinement` の高速化（[#130](https://github.com/mmer547/cutmesh/issues/130)）。** 狭い隙間を探すために壁の三角形を最長辺で二分割して重心を取る処理（`mesher._interior_samples`）を、NumPy（1 スレッドで、段ごとに全部の三角形の配列を作り直す）から Rust に移し、三角形ごとに並列にしました（大きな三角形は半分ずつも並列）。点は同じ計算で同じ値になり、順番だけが三角形ごとになります。点は細分化の元にする前に並べ直すので、メッシュは変わりません（例とショーケースの 16 のメッシュはバイト単位で同じです）。この開発機（4 コア）のローター・ステーターの例で、`examples/stirred_tank/meshDict_stator_1mm.json`（隙間 1 mm、約 60 万セル）は autoGapRefinement が 4.1 秒から 1.4 秒、全体が 23.7 秒から 20.8 秒、`meshDict_stator.json`（隙間 0.5 mm、約 200 万セル）は 7.2 秒から 2.4 秒、全体が 72.5 秒から 66.0 秒です（3 回の最短）。プロセスのピークメモリは変わりません。隙間の幅の測定（光線による内外判定）は、結果を変えずに速くする方法がないので変えていません。

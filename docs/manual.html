@@ -582,14 +582,17 @@ cutmesh meshDict.json ...        # mesh と同じ（1.x からの書き方）。
   <tr><td><code>stl.nonManifoldEdges</code></td><td>STL に 3 枚以上の三角形が共有する辺がある</td></tr>
   <tr><td><code>stl.inconsistentOrientation</code></td><td>STL の三角形の向きがそろっていない</td></tr>
   <tr><td><code>size.memory</code></td><td>必要なメモリーが空きメモリーを超えそう</td></tr>
+  <tr><td><code>size.cellsLargerThanDomain</code></td><td>最小セルが形状の外形より大きい（流体がなくなる）。<code>baseCellSize</code> と STL の単位を確かめる。v2.9.1 から</td></tr>
   <tr><td><code>cylindricalBase.cartesianOnly</code></td><td>円筒ベースで直交格子専用のオプションを指定</td></tr>
   <tr><td><code>cylindricalBase.stlClipped</code></td><td>円筒ベースの外半径が STL より小さい</td></tr>
   <tr><td><code>distanceRefinement.noPatch</code></td><td>distanceRefinement のパッチが domain にない</td></tr>
   <tr><td><code>mesh.facesSharedByMoreThanTwoCells</code></td><td>3 つ以上のセルが共有する面（内部の不具合）</td></tr>
   <tr><td><code>externalFlow.seedOutside</code></td><td>外部流れの種点がどのセルにもない</td></tr>
   <tr><td><code>fluid.separateRegions</code></td><td>流体が複数の領域に分かれている</td></tr>
+  <tr><td><code>fluid.bothSides</code></td><td>流体が solid の両側にあり、メッシュに壁ができない（大きな穴から流体が物体に入った、<code>insidePoint</code>・<code>externalFlow.seed</code> が物体の中にある）。<code>validate</code> でも出る。v2.9.1 から</td></tr>
   <tr><td><code>volume.mismatch</code></td><td>メッシュの体積が STL の体積と違う</td></tr>
   <tr><td><code>boundary.farFromSTL</code></td><td>STL から離れた境界面がある（STL が閉じていない）</td></tr>
+  <tr><td><code>boundary.solidLost</code></td><td>流体に接しているのに、メッシュで面を 1 つも得なかった solid がある（セルより小さい）。v2.9.1 から</td></tr>
   <tr><td><code>boundary.symmetryPlaneNotPlanar</code></td><td>symmetryPlane のパッチが平面でない（物体やセルより薄い形が面に接して、面が曲がった）。OpenFOAM はこのメッシュを読まないので、ログの位置を細かくするか、型を symmetry にする。v2.3.0 から</td></tr>
   <tr><td><code>leak.throughWall</code></td><td>固体の壁を越えて流体がつながっている（位置を示す）</td></tr>
   <tr><td><code>leak.fillThinWallsExhausted</code></td><td>fillThinWalls の回数を使い切った</td></tr>

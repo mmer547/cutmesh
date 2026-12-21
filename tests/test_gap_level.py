@@ -132,6 +132,18 @@ class Samples(unittest.TestCase):
         cfg = {"autoGapRefinement": True}
         self.assertEqual(_auto_gap_spec(cfg, sref, names), (3.0, 3))
 
+    def test_default_level_without_unknown_names_and_comments(self):
+        """#134: the default maxLevel (2 above the highest of surfaceRefinement) does not count
+        the comments and the unknown names there; `default` and a given maxLevel stay"""
+        names = ["a", "b"]
+        plain = {"default": 1, "a": 2}
+        noisy = {**plain, "typo": 6, "_memo": "keep", "//memo": "keep"}
+        for ag in (True, {"cellsAcross": 2}, {"maxLevel": 3}, [{"patches": ["a"]}, {"patches": ["b"], "maxLevel": 5}]):
+            cfg = {"autoGapRefinement": ag}
+            self.assertEqual(_auto_gap_entries(cfg, noisy, names), _auto_gap_entries(cfg, plain, names))
+        self.assertEqual(_auto_gap_entries({"autoGapRefinement": True}, noisy, names), [(3.0, 4, None)])
+        self.assertEqual(_auto_gap_entries({"autoGapRefinement": True}, {"_memo": "keep"}, names), [(3.0, 2, None)])
+
     def test_smallest_cell_without_unknown_entry(self):
         """#124: cutmesh validate gives the same max level and smallest cell with and without
         an entry of an unknown patch (only meshDict.unknownSolid tells it is ignored)"""
