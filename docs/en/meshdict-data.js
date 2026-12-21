@@ -69,7 +69,7 @@ window.MESHDICT_SCHEMA = {
       "type": "string",
       "minLength": 1
      },
-     "x-widget": "solidList"
+     "x-widget": "stlList"
     },
     "names": {
      "type": "object",
@@ -89,7 +89,7 @@ window.MESHDICT_SCHEMA = {
        "zmax"
       ]
      },
-     "x-widget": "json"
+     "x-widget": "boxNames"
     },
     "seed": {
      "type": "array",
@@ -178,6 +178,7 @@ window.MESHDICT_SCHEMA = {
    },
    "x-group": "basic",
    "x-advanced": true,
+   "x-widget": "solidNames",
    "x-doc": "md-basic"
   },
   "patchGroups": {
@@ -193,6 +194,7 @@ window.MESHDICT_SCHEMA = {
    },
    "x-group": "basic",
    "x-advanced": true,
+   "x-widget": "solidGroups",
    "x-doc": "md-basic"
   },
   "keepEmptyPatches": {
@@ -462,7 +464,7 @@ window.MESHDICT_SCHEMA = {
          "minItems": 3,
          "maxItems": 3
         },
-        "x-widget": "json"
+        "x-widget": "points"
        },
        "radius": {
         "type": "number",
@@ -545,7 +547,7 @@ window.MESHDICT_SCHEMA = {
         }
        ]
       },
-      "x-widget": "json"
+      "x-widget": "pairs"
      }
     }
    },
@@ -642,18 +644,22 @@ window.MESHDICT_SCHEMA = {
     "properties": {
      "patches": {
       "type": "array",
+      "description": "Patches whose walls are refined (all patches if left out)",
       "items": {
        "type": "string",
        "minLength": 1
       },
-      "minItems": 1
+      "minItems": 1,
+      "x-widget": "solidList"
      },
      "cellsAcross": {
       "type": "number",
+      "description": "Number of cells across the gap",
       "exclusiveMinimum": 0
      },
      "maxLevel": {
       "type": "integer",
+      "description": "Maximum level (defaults to the maximum surface level + 2)",
       "minimum": 0
      }
     }
@@ -1232,30 +1238,38 @@ window.MESHDICT_SCHEMA = {
    "properties": {
     "maxNonOrtho": {
      "type": "number",
+     "description": "Non-orthogonality limit",
      "exclusiveMinimum": 0,
-     "maximum": 90
+     "maximum": 90,
+     "x-unit": "deg"
     },
     "maxSkewness": {
      "type": "number",
+     "description": "Skewness limit",
      "exclusiveMinimum": 0
     },
     "relaxed": {
      "type": "object",
+     "description": "Looser criteria the boundary layers use when thinning them is not enough",
      "additionalProperties": false,
      "properties": {
       "maxNonOrtho": {
        "type": "number",
+       "description": "Non-orthogonality limit",
        "exclusiveMinimum": 0,
-       "maximum": 90
+       "maximum": 90,
+       "x-unit": "deg"
       },
       "maxSkewness": {
        "type": "number",
+       "description": "Skewness limit",
        "exclusiveMinimum": 0
       }
      }
     },
     "onViolation": {
      "type": "string",
+     "description": "What a breach does (warn: a warning; error: exit code 2)",
      "enum": [
       "warn",
       "error"
@@ -1263,7 +1277,6 @@ window.MESHDICT_SCHEMA = {
     }
    },
    "x-group": "check",
-   "x-widget": "json",
    "x-doc": "md-check"
   },
   "decompose": {
@@ -1277,10 +1290,12 @@ window.MESHDICT_SCHEMA = {
    "properties": {
     "n": {
      "type": "integer",
+     "description": "Number of processors",
      "minimum": 1
     },
     "method": {
      "type": "string",
+     "description": "How the cells are cut",
      "enum": [
       "auto",
       "rcb",
@@ -1288,11 +1303,11 @@ window.MESHDICT_SCHEMA = {
      ]
     },
     "balanceRegions": {
-     "type": "boolean"
+     "type": "boolean",
+     "description": "Cut each region evenly"
     }
    },
    "x-group": "check",
-   "x-widget": "json",
    "x-doc": "decompose"
   },
   "writeMRFProperties": {
@@ -1442,8 +1457,7 @@ window.MESHDICT_SCHEMA = {
        "minimum": 1
       }
      },
-     "x-advanced": true,
-     "x-widget": "json"
+     "x-advanced": true
     },
     "blocks": {
      "type": "array",
@@ -1457,26 +1471,32 @@ window.MESHDICT_SCHEMA = {
       "properties": {
        "rOuter": {
         "type": "number",
-        "exclusiveMinimum": 0
+        "description": "Outer radius",
+        "exclusiveMinimum": 0,
+        "x-unit": "m"
        },
        "nr": {
         "type": "integer",
+        "description": "Radial divisions",
         "minimum": 1
        },
        "nTheta": {
         "type": "integer",
+        "description": "Divisions around",
         "minimum": 4
        },
        "radii": {
         "type": "array",
+        "description": "Radii of the radial nodes (comma-separated; the divisions instead of nr)",
         "items": {
          "type": "number"
-        }
+        },
+        "x-widget": "numList",
+        "x-unit": "m"
        }
       }
      },
-     "x-advanced": true,
-     "x-widget": "json"
+     "x-advanced": true
     }
    },
    "x-group": "baseMesh",
@@ -1546,22 +1566,28 @@ window.MESHDICT_SCHEMA = {
      "properties": {
       "target": {
        "type": "number",
+       "description": "Target y+",
        "exclusiveMinimum": 0
       },
       "velocity": {
        "type": "number",
-       "exclusiveMinimum": 0
+       "description": "Velocity",
+       "exclusiveMinimum": 0,
+       "x-unit": "m/s"
       },
       "length": {
        "type": "number",
-       "exclusiveMinimum": 0
+       "description": "Characteristic length",
+       "exclusiveMinimum": 0,
+       "x-unit": "m"
       },
       "nu": {
        "type": "number",
-       "exclusiveMinimum": 0
+       "description": "Kinematic viscosity",
+       "exclusiveMinimum": 0,
+       "x-unit": "m²/s"
       }
-     },
-     "x-widget": "json"
+     }
     },
     "patchLayers": {
      "type": "object",
@@ -1573,45 +1599,57 @@ window.MESHDICT_SCHEMA = {
       "properties": {
        "nLayers": {
         "type": "integer",
+        "description": "Number of layers",
         "minimum": 1
        },
        "expansionRatio": {
         "type": "number",
+        "description": "Expansion ratio",
         "exclusiveMinimum": 0
        },
        "finalLayerThickness": {
         "type": "number",
+        "description": "Thickness of the outermost layer",
         "exclusiveMinimum": 0
        },
        "firstLayerThickness": {
         "type": "number",
+        "description": "Thickness of the layer at the wall",
         "exclusiveMinimum": 0
        },
        "yPlus": {
         "type": "object",
+        "description": "The values of addLayers' yPlus to change on this patch",
         "additionalProperties": false,
         "properties": {
          "target": {
           "type": "number",
+          "description": "Target y+",
           "exclusiveMinimum": 0
          },
          "velocity": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "description": "Velocity",
+          "exclusiveMinimum": 0,
+          "x-unit": "m/s"
          },
          "length": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "description": "Characteristic length",
+          "exclusiveMinimum": 0,
+          "x-unit": "m"
          },
          "nu": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "description": "Kinematic viscosity",
+          "exclusiveMinimum": 0,
+          "x-unit": "m²/s"
          }
         }
        }
       }
      },
-     "x-widget": "json"
+     "x-widget": "patchSettings"
     },
     "relativeSizes": {
      "type": "boolean",
@@ -1643,15 +1681,17 @@ window.MESHDICT_SCHEMA = {
      "properties": {
       "maxNonOrtho": {
        "type": "number",
+       "description": "Non-orthogonality limit",
        "exclusiveMinimum": 0,
-       "maximum": 90
+       "maximum": 90,
+       "x-unit": "deg"
       },
       "maxSkewness": {
        "type": "number",
+       "description": "Skewness limit",
        "exclusiveMinimum": 0
       }
-     },
-     "x-widget": "json"
+     }
     },
     "maxSkewness": {
      "type": [

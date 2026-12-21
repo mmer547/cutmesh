@@ -69,7 +69,7 @@ window.MESHDICT_SCHEMA = {
       "type": "string",
       "minLength": 1
      },
-     "x-widget": "solidList"
+     "x-widget": "stlList"
     },
     "names": {
      "type": "object",
@@ -89,7 +89,7 @@ window.MESHDICT_SCHEMA = {
        "zmax"
       ]
      },
-     "x-widget": "json"
+     "x-widget": "boxNames"
     },
     "seed": {
      "type": "array",
@@ -178,6 +178,7 @@ window.MESHDICT_SCHEMA = {
    },
    "x-group": "basic",
    "x-advanced": true,
+   "x-widget": "solidNames",
    "x-doc": "md-basic"
   },
   "patchGroups": {
@@ -193,6 +194,7 @@ window.MESHDICT_SCHEMA = {
    },
    "x-group": "basic",
    "x-advanced": true,
+   "x-widget": "solidGroups",
    "x-doc": "md-basic"
   },
   "keepEmptyPatches": {
@@ -462,7 +464,7 @@ window.MESHDICT_SCHEMA = {
          "minItems": 3,
          "maxItems": 3
         },
-        "x-widget": "json"
+        "x-widget": "points"
        },
        "radius": {
         "type": "number",
@@ -545,7 +547,7 @@ window.MESHDICT_SCHEMA = {
         }
        ]
       },
-      "x-widget": "json"
+      "x-widget": "pairs"
      }
     }
    },
@@ -642,18 +644,22 @@ window.MESHDICT_SCHEMA = {
     "properties": {
      "patches": {
       "type": "array",
+      "description": "細分化する壁のパッチ（省くと全パッチ）",
       "items": {
        "type": "string",
        "minLength": 1
       },
-      "minItems": 1
+      "minItems": 1,
+      "x-widget": "solidList"
      },
      "cellsAcross": {
       "type": "number",
+      "description": "隙間に入れるセルの数",
       "exclusiveMinimum": 0
      },
      "maxLevel": {
       "type": "integer",
+      "description": "レベルの上限（既定: 表面レベルの最大 + 2）",
       "minimum": 0
      }
     }
@@ -1232,30 +1238,38 @@ window.MESHDICT_SCHEMA = {
    "properties": {
     "maxNonOrtho": {
      "type": "number",
+     "description": "非直交角の上限",
      "exclusiveMinimum": 0,
-     "maximum": 90
+     "maximum": 90,
+     "x-unit": "deg"
     },
     "maxSkewness": {
      "type": "number",
+     "description": "歪度の上限",
      "exclusiveMinimum": 0
     },
     "relaxed": {
      "type": "object",
+     "description": "境界層が層を薄くしても満たせないときに使う緩い基準",
      "additionalProperties": false,
      "properties": {
       "maxNonOrtho": {
        "type": "number",
+       "description": "非直交角の上限",
        "exclusiveMinimum": 0,
-       "maximum": 90
+       "maximum": 90,
+       "x-unit": "deg"
       },
       "maxSkewness": {
        "type": "number",
+       "description": "歪度の上限",
        "exclusiveMinimum": 0
       }
      }
     },
     "onViolation": {
      "type": "string",
+     "description": "違反したときの扱い（warn: 警告、error: 終了コード 2）",
      "enum": [
       "warn",
       "error"
@@ -1263,7 +1277,6 @@ window.MESHDICT_SCHEMA = {
     }
    },
    "x-group": "check",
-   "x-widget": "json",
    "x-doc": "md-check"
   },
   "decompose": {
@@ -1277,10 +1290,12 @@ window.MESHDICT_SCHEMA = {
    "properties": {
     "n": {
      "type": "integer",
+     "description": "processor の数",
      "minimum": 1
     },
     "method": {
      "type": "string",
+     "description": "分割の方法",
      "enum": [
       "auto",
       "rcb",
@@ -1288,11 +1303,11 @@ window.MESHDICT_SCHEMA = {
      ]
     },
     "balanceRegions": {
-     "type": "boolean"
+     "type": "boolean",
+     "description": "領域ごとに均等に分ける"
     }
    },
    "x-group": "check",
-   "x-widget": "json",
    "x-doc": "decompose"
   },
   "writeMRFProperties": {
@@ -1442,8 +1457,7 @@ window.MESHDICT_SCHEMA = {
        "minimum": 1
       }
      },
-     "x-advanced": true,
-     "x-widget": "json"
+     "x-advanced": true
     },
     "blocks": {
      "type": "array",
@@ -1457,26 +1471,32 @@ window.MESHDICT_SCHEMA = {
       "properties": {
        "rOuter": {
         "type": "number",
-        "exclusiveMinimum": 0
+        "description": "外半径",
+        "exclusiveMinimum": 0,
+        "x-unit": "m"
        },
        "nr": {
         "type": "integer",
+        "description": "半径方向の分割数",
         "minimum": 1
        },
        "nTheta": {
         "type": "integer",
+        "description": "周方向の分割数",
         "minimum": 4
        },
        "radii": {
         "type": "array",
+        "description": "半径方向の節点の半径（カンマ区切り。nr の代わりに分割を指定）",
         "items": {
          "type": "number"
-        }
+        },
+        "x-widget": "numList",
+        "x-unit": "m"
        }
       }
      },
-     "x-advanced": true,
-     "x-widget": "json"
+     "x-advanced": true
     }
    },
    "x-group": "baseMesh",
@@ -1546,22 +1566,28 @@ window.MESHDICT_SCHEMA = {
      "properties": {
       "target": {
        "type": "number",
+       "description": "目標の y⁺",
        "exclusiveMinimum": 0
       },
       "velocity": {
        "type": "number",
-       "exclusiveMinimum": 0
+       "description": "流速",
+       "exclusiveMinimum": 0,
+       "x-unit": "m/s"
       },
       "length": {
        "type": "number",
-       "exclusiveMinimum": 0
+       "description": "代表長さ",
+       "exclusiveMinimum": 0,
+       "x-unit": "m"
       },
       "nu": {
        "type": "number",
-       "exclusiveMinimum": 0
+       "description": "動粘度",
+       "exclusiveMinimum": 0,
+       "x-unit": "m²/s"
       }
-     },
-     "x-widget": "json"
+     }
     },
     "patchLayers": {
      "type": "object",
@@ -1573,45 +1599,57 @@ window.MESHDICT_SCHEMA = {
       "properties": {
        "nLayers": {
         "type": "integer",
+        "description": "層の数",
         "minimum": 1
        },
        "expansionRatio": {
         "type": "number",
+        "description": "成長率",
         "exclusiveMinimum": 0
        },
        "finalLayerThickness": {
         "type": "number",
+        "description": "最も外側の層の厚さ",
         "exclusiveMinimum": 0
        },
        "firstLayerThickness": {
         "type": "number",
+        "description": "壁に接する層の厚さ",
         "exclusiveMinimum": 0
        },
        "yPlus": {
         "type": "object",
+        "description": "addLayers の yPlus のうち、このパッチで変える値",
         "additionalProperties": false,
         "properties": {
          "target": {
           "type": "number",
+          "description": "目標の y⁺",
           "exclusiveMinimum": 0
          },
          "velocity": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "description": "流速",
+          "exclusiveMinimum": 0,
+          "x-unit": "m/s"
          },
          "length": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "description": "代表長さ",
+          "exclusiveMinimum": 0,
+          "x-unit": "m"
          },
          "nu": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "description": "動粘度",
+          "exclusiveMinimum": 0,
+          "x-unit": "m²/s"
          }
         }
        }
       }
      },
-     "x-widget": "json"
+     "x-widget": "patchSettings"
     },
     "relativeSizes": {
      "type": "boolean",
@@ -1643,15 +1681,17 @@ window.MESHDICT_SCHEMA = {
      "properties": {
       "maxNonOrtho": {
        "type": "number",
+       "description": "非直交角の上限",
        "exclusiveMinimum": 0,
-       "maximum": 90
+       "maximum": 90,
+       "x-unit": "deg"
       },
       "maxSkewness": {
        "type": "number",
+       "description": "歪度の上限",
        "exclusiveMinimum": 0
       }
-     },
-     "x-widget": "json"
+     }
     },
     "maxSkewness": {
      "type": [

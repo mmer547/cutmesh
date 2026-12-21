@@ -72,6 +72,21 @@ class SchemaKeys(unittest.TestCase):
             self.assertIn(v.get("x-group"), groups, k)
             self.assertTrue(v.get("description"), k)
 
+    def test_descriptions_are_localized(self):
+        # every description, at every depth (also under a patch name -> settings map), is one
+        # language's text, not the (ja, en) pair
+        def walk(node, where):
+            if isinstance(node, dict):
+                if "description" in node:
+                    self.assertIsInstance(node["description"], str, where)
+                for k, v in node.items():
+                    walk(v, where + "." + str(k))
+            elif isinstance(node, list):
+                for i, v in enumerate(node):
+                    walk(v, "%s[%d]" % (where, i))
+        for lang in ("ja", "en"):
+            walk(meshdict_schema(lang), lang)
+
     def test_examples_use_known_keys(self):
         for path in glob.glob(os.path.join(ROOT, "examples", "*", "meshDict*.json")):
             with open(path, encoding="utf-8") as f:

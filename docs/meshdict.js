@@ -15,6 +15,7 @@
     unknownValue: ["{0}（不明な値）", "{0} (unknown value)"],
     rowName: ["{0} の名前", "{0} name"],
     solidName: ["solid 名", "Solid name"],
+    patchName: ["パッチ名", "Patch name"],
     level: ["レベル", "Level"],
     removeRow: ["この行を消す", "Remove this row"],
     removeNamed: ["{0} を消す", "Remove {0}"],
@@ -27,6 +28,19 @@
     unused: ["使わない", "Off"],
     useDefaults: ["true（既定値で使う）", "true (use defaults)"],
     customValues: ["値を指定する", "Set values"],
+    perPatch: ["パッチごとに指定する", "Set per patch"],
+    entryName: ["項目 {0}", "Entry {0}"],
+    addEntry: ["＋ 項目を足す", "＋ Add entry"],
+    blockName: ["ブロック {0}", "Block {0}"],
+    addBlock: ["＋ ブロックを足す", "＋ Add block"],
+    namedRegion: ["領域 {0}{1}", "Region {0}{1}"],
+    addNamedRegion: ["＋ 領域を足す", "＋ Add region"],
+    curvatureName: ["曲率 {0}", "Curvature {0}"],
+    addPoint: ["＋ 点を足す", "＋ Add point"],
+    pointName: ["点 {0}", "Point {0}"],
+    distance: ["距離", "Distance"],
+    faceName: ["{0} の面の名前", "Name of face {0}"],
+    numbers: ["数をカンマ区切りで", "Comma-separated numbers"],
     enable: [" 使う", " Enable"],
     remove: ["消す", "Remove"],
     addZone: ["＋ 回転ゾーンを足す", "＋ Add rotating zone"],
@@ -349,67 +363,138 @@
     return ta;
   }
 
-  // solid name -> value (surfaceRefinement, patchTypes)
+  // the solids before patchNames: the STL's, and with externalFlow the faces of the box
+  // (externalFlow.names); cutmesh renames them all by patchNames (external.domain_solids)
+  function solidNames() {
+    var out = [], seen = {};
+    function add(n) { if (n && !seen[n]) { seen[n] = true; out.push(n); } }
+    (stl ? stl.solids : []).forEach(add);
+    var ef = state.externalFlow;
+    if (isObj(ef)) {
+      var nm = isObj(ef.names) ? ef.names : {};
+      ["xmin", "xmax", "ymin", "ymax", "zmin", "zmax"].forEach(function (f) {
+        add(typeof nm[f] === "string" && nm[f] ? nm[f] : f);
+      });
+    }
+    return out;
+  }
+
+  // the patch names the other keys use: those solids after patchNames (solids given one name
+  // make one patch)
+  function patchNames() {
+    var out = [], seen = {};
+    var pn = isObj(state.patchNames) ? state.patchNames : {};
+    solidNames().forEach(function (s) {
+      var n = typeof pn[s] === "string" && pn[s].trim() ? pn[s].trim() : s;
+      if (!seen[n]) { seen[n] = true; out.push(n); }
+    });
+    return out;
+  }
+
+  // buttons, one per name, pressed when the name is in use: the same row of buttons for every
+  // key that names patches (lists and patch name -> value)
+  function chipRow(names, isOn, toggle) {
+    var box = el("div", { class: "mdf-chips" });
+    names.forEach(function (n) {
+      box.appendChild(el("button", {
+        type: "button", class: "mdf-chip", "aria-pressed": isOn(n) ? "true" : "false",
+        onclick: function () { toggle(n); }
+      }, n));
+    });
+    return box;
+  }
+
+  // patch name -> value: surfaceRefinement, featureRefinement (solidLevels), patchTypes
+  // (solidTypes), patchGroups (solidGroups: a list of group names), and solid name -> patch name
+  // (patchNames: solidNames, keyed by the solids before renaming)
   function mapInput(path, p, widget) {
     var box = el("div", { class: "mdf-map" });
+    var levels = widget === "solidLevels", groups = widget === "solidGroups", renames = widget === "solidNames";
+    function candidates() { return renames ? solidNames() : patchNames(); }
+    function initial(cur, k) {
+      if (levels) return "default" in cur && typeof cur["default"] === "number" ? cur["default"] : 1;
+      if (groups) return [];
+      if (renames) return k;
+      return "patch";
+    }
+    function shown(v) {
+      if (v === undefined) return "";
+      return groups && Array.isArray(v) ? v.join(", ") : String(v);
+    }
+    function parse(text) {
+      if (levels) { var n = parseNum(text); return n === undefined ? "" : n; }
+      if (groups) return text.split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+      return text.trim();
+    }
+    // a new patch name changes the buttons of the other keys: draw the form again once the
+    // name is complete (on change, not on every key)
+    function settled() { if (renames) rerender(); else changed(); }
     function draw() {
       box.textContent = "";
       var m = getAt(path) || {};
-      var keys = Object.keys(m);
-      keys.forEach(function (k) {
+      var cand = candidates();
+      if (cand.length) {
+        box.appendChild(chipRow(cand, function (n) { return n in m; }, function (n) {
+          var cur = getAt(path) || {};
+          if (n in cur) delete cur[n]; else cur[n] = initial(cur, n);
+          setAt(path, Object.keys(cur).length ? cur : undefined); draw(); settled();
+        }));
+      }
+      Object.keys(m).forEach(function (k) {
         var name = el("input", {
           type: "text", class: "mdf-text", value: k, "aria-label": msg(ui.rowName, pathName(path)),
-          list: widget === "solidLevels" ? "mdf-solids-default" : "mdf-solids", placeholder: ui.solidName,
+          placeholder: ui.solidName,
           onchange: function (e) {
             var nk = e.target.value.trim();
             var cur = getAt(path) || {};
-            if (!nk || nk === k) { e.target.value = k; return; }
+            if (!nk || nk === k || nk in cur) { e.target.value = k; return; }
             var out = {};
             Object.keys(cur).forEach(function (kk) { out[kk === k ? nk : kk] = cur[kk]; });
-            setAt(path, out); draw(); changed();
+            setAt(path, out); draw(); settled();
           }
         });
         var val = el("input", {
-          type: "text", class: "mdf-text" + (widget === "solidLevels" ? " mdf-num" : ""),
-          inputmode: widget === "solidLevels" ? "numeric" : null,
+          type: "text", class: "mdf-text" + (levels ? " mdf-num" : ""),
+          inputmode: levels ? "numeric" : null,
           list: widget === "solidTypes" ? "mdf-ptypes" : null,
-          placeholder: widget === "solidLevels" ? ui.level : "wall",
-          value: m[k] === undefined ? "" : String(m[k]), "aria-label": pathName(path) + "." + k,
+          placeholder: levels ? ui.level : groups ? ui.commaSeparated : renames ? ui.patchName : "wall",
+          value: shown(m[k]), "aria-label": pathName(path) + "." + k,
           oninput: function (e) {
             var cur = getAt(path) || {};
-            cur[k] = widget === "solidLevels" ? parseNum(e.target.value) : e.target.value.trim();
-            if (cur[k] === undefined) cur[k] = "";
+            cur[k] = parse(e.target.value);
             setAt(path, cur); changed();
-          }
+          },
+          onchange: function () { if (renames) rerender(); }
         });
         var del = el("button", {
           type: "button", class: "mdf-x", title: ui.removeRow, "aria-label": msg(ui.removeNamed, k),
           onclick: function () {
             var cur = getAt(path) || {};
             delete cur[k];
-            setAt(path, Object.keys(cur).length ? cur : undefined); draw(); changed();
+            setAt(path, Object.keys(cur).length ? cur : undefined); draw(); settled();
           }
         }, "×");
-        box.appendChild(el("div", { class: "mdf-maprow" }, name, val, del));
+        box.appendChild(el("div", { class: "mdf-maprow" + (groups ? " mdf-wide" : "") }, name, val, del));
       });
+      // a name that is not a button: "default", a pair of solids, or any name without an STL
       var add = el("div", { class: "mdf-mapadd" },
         el("button", {
           type: "button", class: "mdf-link", onclick: function () {
             var cur = getAt(path) || {};
-            var base = widget === "solidLevels" && !("default" in cur) ? "default" : "", nk = base, i = 1;
+            var nk = levels && !("default" in cur) ? "default" : "", i = 1;
             if (!nk) {
-              var unused = (stl ? stl.solids : []).filter(function (s) { return !(s in cur); });
-              nk = unused.length ? unused[0] : "solid";
-              while (nk in cur) nk = "solid" + (i++);
+              var unused = candidates().filter(function (s) { return !(s in cur); });
+              nk = unused.length ? unused[0] : "patch";
+              while (nk in cur) nk = "patch" + (i++);
             }
-            cur[nk] = widget === "solidLevels" ? 1 : "patch";
-            setAt(path, cur); draw(); changed();
+            cur[nk] = initial(cur, nk);
+            setAt(path, cur); draw(); settled();
             var ins = box.querySelectorAll(".mdf-maprow input");
             if (ins.length) ins[ins.length - 2].focus();
           }
         }, ui.addRow));
-      if (stl && stl.solids.length && widget === "solidLevels") {
-        var missing = stl.solids.filter(function (s) { return !(s in m); });
+      if (levels && cand.length) {
+        var missing = cand.filter(function (s) { return !(s in m); });
         if (missing.length) {
           add.appendChild(el("button", {
             type: "button", class: "mdf-link", onclick: function () {
@@ -427,41 +512,169 @@
     return box;
   }
 
-  // list of solid names (nonRotatingPatches, addLayers.patches)
-  function listInput(path, p) {
+  // a list of names: patches (solidList: nonRotatingPatches, addLayers.patches, the patches of
+  // distanceRefinement and curvatureRefinement) with a button per patch, or STL files (stlList:
+  // externalFlow.bodies) typed in
+  function listInput(path, p, files) {
     var v = getAt(path);
     var box = el("div", { class: "mdf-list" });
+    function current() {
+      return inp.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+    }
     var inp = el("input", {
       type: "text", class: "mdf-text", "aria-label": pathName(path),
-      placeholder: p.default === null ? ui.allWalls : ui.commaSeparated,
+      placeholder: files ? "body.stl" : p.default === null ? ui.allWalls : ui.commaSeparated,
       value: Array.isArray(v) ? v.join(", ") : "",
       oninput: function () { sync(); }
     });
     function sync() {
-      var names = inp.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+      var names = current();
       setAt(path, names.length ? names : undefined);
       changed(); chips();
     }
-    var chipBox = el("div", { class: "mdf-chips" });
+    var chipBox = el("div");
     function chips() {
       chipBox.textContent = "";
-      if (!stl || !stl.solids.length) return;
-      var cur = inp.value.split(",").map(function (s) { return s.trim(); });
-      stl.solids.forEach(function (s) {
-        var on = cur.indexOf(s) >= 0;
-        chipBox.appendChild(el("button", {
-          type: "button", class: "mdf-chip", "aria-pressed": on ? "true" : "false",
-          onclick: function () {
-            var names = inp.value.split(",").map(function (x) { return x.trim(); }).filter(Boolean);
-            var i = names.indexOf(s);
-            if (i >= 0) names.splice(i, 1); else names.push(s);
-            inp.value = names.join(", "); sync();
-          }
-        }, s));
-      });
+      var cand = files ? [] : patchNames();
+      if (!cand.length) return;
+      chipBox.appendChild(chipRow(cand, function (n) { return current().indexOf(n) >= 0; }, function (n) {
+        var names = current(), i = names.indexOf(n);
+        if (i >= 0) names.splice(i, 1); else names.push(n);
+        inp.value = names.join(", "); sync();
+      }));
     }
     box.appendChild(inp); box.appendChild(chipBox); chips();
     return box;
+  }
+
+  // externalFlow.names: a name per face of the box (empty: the face keeps its own name)
+  function boxNamesInput(path) {
+    var box = el("div", { class: "mdf-map" });
+    ["xmin", "xmax", "ymin", "ymax", "zmin", "zmax"].forEach(function (f) {
+      var m = getAt(path) || {};
+      box.appendChild(el("div", { class: "mdf-maprow" },
+        el("code", { class: "mdf-rowkey", text: f }),
+        el("input", {
+          type: "text", class: "mdf-text", placeholder: f, value: typeof m[f] === "string" ? m[f] : "",
+          "aria-label": msg(ui.faceName, f),
+          oninput: function (e) {
+            var cur = getAt(path) || {}, v = e.target.value.trim();
+            if (v) cur[f] = v; else delete cur[f];
+            setAt(path, Object.keys(cur).length ? cur : undefined); changed();
+          },
+          // the face names are patch names: draw the patch buttons again once the name is done
+          onchange: function () { rerender(); }
+        })));
+    });
+    return box;
+  }
+
+  // a list of rows of numbers: the points of a line (3 per row) or the [distance, level] pairs
+  // of a distance band (2 per row)
+  function rowsInput(path, n) {
+    var box = el("div", { class: "mdf-map" });
+    var heads = n === 3 ? ["x", "y", "z"] : [ui.distance, ui.level];
+    function draw() {
+      box.textContent = "";
+      var a = getAt(path);
+      if (!Array.isArray(a)) a = [];
+      a.forEach(function (r, i) {
+        var cells = el("div", { class: "mdf-vec" + (n === 2 ? " mdf-pair" : "") });
+        for (var j = 0; j < n; j++) {
+          (function (j) {
+            cells.appendChild(el("input", {
+              type: "text", class: "mdf-text mdf-num", inputmode: "decimal", placeholder: heads[j],
+              value: Array.isArray(r) && r[j] !== undefined && r[j] !== null ? String(r[j]) : "",
+              "aria-label": pathName(path) + "[" + i + "] " + heads[j],
+              oninput: function (e) {
+                var cur = getAt(path);
+                if (!Array.isArray(cur[i])) cur[i] = [];
+                var v = parseNum(e.target.value);
+                cur[i][j] = v === undefined ? null : v;
+                setAt(path, cur); changed();
+              }
+            }));
+          })(j);
+        }
+        var name = n === 3 ? msg(ui.pointName, i + 1) : String(i + 1);
+        box.appendChild(el("div", { class: "mdf-rowline" }, cells, el("button", {
+          type: "button", class: "mdf-x", title: ui.removeRow, "aria-label": msg(ui.removeNamed, name),
+          onclick: function () {
+            var cur = getAt(path); cur.splice(i, 1);
+            setAt(path, cur.length ? cur : undefined); draw(); changed();
+          }
+        }, "×")));
+      });
+      box.appendChild(el("div", { class: "mdf-mapadd" }, el("button", {
+        type: "button", class: "mdf-link", onclick: function () {
+          var cur = getAt(path); if (!Array.isArray(cur)) cur = [];
+          var row = []; for (var j = 0; j < n; j++) row.push(null);
+          cur.push(row);
+          if (n === 3 && cur.length < 2) cur.push(row.slice());      // a line needs two points
+          setAt(path, cur); draw(); changed();
+          var ins = box.querySelectorAll("input");
+          if (ins.length) ins[ins.length - n].focus();
+        }
+      }, n === 3 ? ui.addPoint : ui.addRow)));
+    }
+    draw();
+    return box;
+  }
+
+  // numbers, comma-separated (baseMesh.blocks[].radii)
+  function numListInput(path, p) {
+    var v = getAt(path);
+    return el("input", {
+      type: "text", class: "mdf-text", placeholder: ui.numbers, "aria-label": pathName(path),
+      value: Array.isArray(v) ? v.join(", ") : "",
+      oninput: function (e) {
+        var parts = e.target.value.split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+        var nums = parts.map(function (x) { var n = parseNum(x); return n === undefined ? x : n; });
+        setAt(path, nums.length ? nums : undefined); changed();
+      }
+    });
+  }
+
+  // patch name -> settings (addLayers.patchLayers): a button per patch adds or removes its
+  // settings, each a card with the fields of one patch
+  function patchSettingsInput(key, p, path) {
+    var wrap = el("div", { class: "mdf-field mdf-listfield", "data-path": pathName(path) });
+    wrap.appendChild(el("div", { class: "mdf-subhead" }, label(key, p, false)));
+    wrap.appendChild(help(p));
+    var m = getAt(path) || {};
+    var cand = patchNames();
+    if (cand.length) {
+      wrap.appendChild(chipRow(cand, function (n) { return n in m; }, function (n) {
+        var cur = getAt(path) || {};
+        if (n in cur) delete cur[n]; else cur[n] = {};
+        setAt(path, Object.keys(cur).length ? cur : undefined); rerender();
+      }));
+    }
+    Object.keys(m).forEach(function (k) {
+      if (isComment(k)) return;
+      var card = el("div", { class: "mdf-card" });
+      card.appendChild(el("div", { class: "mdf-cardhead" }, el("strong", { text: k }),
+        el("button", {
+          type: "button", class: "mdf-x", title: ui.remove, "aria-label": msg(ui.removeNamed, k),
+          onclick: function () {
+            var cur = getAt(path) || {}; delete cur[k];
+            setAt(path, Object.keys(cur).length ? cur : undefined); rerender();
+          }
+        }, "×")));
+      if (!isObj(m[k])) { var cur = getAt(path); cur[k] = {}; setAt(path, cur); }
+      fields(p.additionalProperties.properties, path.concat([k]), [], card);
+      wrap.appendChild(card);
+    });
+    // a patch that is not a button (no STL read yet): typed in
+    var name = el("input", { type: "text", class: "mdf-text", placeholder: ui.patchName, "aria-label": msg(ui.rowName, pathName(path)) });
+    wrap.appendChild(el("div", { class: "mdf-mapadd" }, name, el("button", {
+      type: "button", class: "mdf-link", onclick: function () {
+        var n = name.value.trim(); if (!n) { name.focus(); return; }
+        var cur = getAt(path) || {}; if (!(n in cur)) cur[n] = {};
+        setAt(path, cur); rerender();
+      }
+    }, ui.addRow)));
+    return wrap;
   }
 
   // a nullable number whose default is not null: input + "null" switch
@@ -486,11 +699,17 @@
   function scalarField(key, p, path, required) {
     var t = types(p), w = p["x-widget"];
     if (w === "vec3") return row(key, p, path, required, vecInput(path, p, 3));
-    if (t[0] === "array" && p.items && p.items.type === "number" && p.minItems === p.maxItems) {
+    if (w === "numList") return row(key, p, path, required, numListInput(path, p));
+    if (t[0] === "array" && p.items && p.items.type === "number" && p.minItems && p.minItems === p.maxItems) {
       return row(key, p, path, required, vecInput(path, p, p.minItems));
     }
-    if (w === "solidLevels" || w === "solidTypes") return row(key, p, path, required, mapInput(path, p, w));
-    if (w === "solidList") return row(key, p, path, required, listInput(path, p));
+    if (w === "solidLevels" || w === "solidTypes" || w === "solidGroups" || w === "solidNames") {
+      return row(key, p, path, required, mapInput(path, p, w));
+    }
+    if (w === "solidList" || w === "stlList") return row(key, p, path, required, listInput(path, p, w === "stlList"));
+    if (w === "boxNames") return row(key, p, path, required, boxNamesInput(path));
+    if (w === "points") return row(key, p, path, required, rowsInput(path, 3));
+    if (w === "pairs") return row(key, p, path, required, rowsInput(path, 2));
     if (w === "json") return row(key, p, path, required, jsonInput(path, p));
     if (w === "stl") return row(key, p, path, required, textInput(path, p, { placeholder: "model.stl" }));
     if (p["enum"]) {
@@ -531,7 +750,9 @@
     var head = el("div", { class: "mdf-subhead" }, label(key, p, required));
     if (t.indexOf("boolean") >= 0) {        // autoGapRefinement: off / true / settings
       var modes = [[undefined, ui.unused], [true, ui.useDefaults], [{}, ui.customValues]];
-      var cur = v === undefined || v === null ? 0 : v === true ? 1 : isObj(v) ? 2 : -1;
+      if (t.indexOf("array") >= 0 && p.items) modes.push([[{ cellsAcross: 3 }], ui.perPatch]);
+      var cur = v === undefined || v === null ? 0 : v === true ? 1 : isObj(v) ? 2 :
+        Array.isArray(v) && modes.length > 3 ? 3 : -1;
       var sel = el("select", { "aria-label": pathName(path), onchange: function (e) {
         var i = e.target.selectedIndex;
         if (i < modes.length) { setAt(path, clone(modes[i][0])); rerender(); }
@@ -548,6 +769,10 @@
     }
     wrap.appendChild(head);
     wrap.appendChild(help(p));
+    if (Array.isArray(v) && p.items && p.items.properties) {
+      wrap.appendChild(objectList(key, p, path, true));
+      return wrap;
+    }
     if (on || required) {
       if (!isObj(getAt(path))) setAt(path, {});      // required: always an object
       wrap.appendChild(fields(p.properties, path, p.required || [], el("div", { class: "mdf-subbody" })));
@@ -555,10 +780,32 @@
     return wrap;
   }
 
-  function objectList(key, p, path, itemTitle) {
-    var wrap = el("div", { class: "mdf-field mdf-listfield", "data-path": pathName(path) });
-    wrap.appendChild(el("div", { class: "mdf-subhead" }, label(key, p, false)));
-    wrap.appendChild(help(p));
+  // what each list of objects calls its items, its add button and what a new item holds
+  var LISTS = {
+    rotatingZones: [function (z, i) { return msg(ui.zoneName, i + 1, isObj(z) && z.name ? msg(ui.inParens, z.name) : ""); },
+      "addZone", function (a) { return { name: "rotor" + (a.length ? a.length : ""), cylinder: {} }; }],
+    refinementRegions: [function (r, i) { return msg(ui.regionName, i + 1); },
+      "addRegion", function () { return { cylinder: {}, level: 1 }; }],
+    distanceRefinement: [function (r, i) { return String(i + 1); },
+      "addBand", function () { return { patches: [], levels: [] }; }],
+    curvatureRefinement: [function (r, i) { return msg(ui.curvatureName, i + 1); },
+      "addEntry", function () { return { angle: 10, maxLevel: 2 }; }],
+    regions: [function (r, i) { return msg(ui.namedRegion, i + 1, isObj(r) && r.name ? msg(ui.inParens, r.name) : ""); },
+      "addNamedRegion", function (a) { return { name: "solid" + (a.length + 1) }; }],
+    blocks: [function (r, i) { return msg(ui.blockName, i + 1); }, "addBlock", function () { return {}; }],
+    autoGapRefinement: [function (r, i) { return msg(ui.entryName, i + 1); },
+      "addEntry", function () { return { cellsAcross: 3 }; }]
+  };
+
+  // bare: only the items and the add button (autoGapRefinement's list, under its own heading)
+  function objectList(key, p, path, bare) {
+    var spec = LISTS[key] || [function (r, i) { return msg(ui.entryName, i + 1); }, "addEntry", function () { return {}; }];
+    var itemTitle = spec[0];
+    var wrap = el("div", { class: bare ? "mdf-subbody" : "mdf-field mdf-listfield", "data-path": bare ? null : pathName(path) });
+    if (!bare) {
+      wrap.appendChild(el("div", { class: "mdf-subhead" }, label(key, p, false)));
+      wrap.appendChild(help(p));
+    }
     var arr = getAt(path);
     if (!Array.isArray(arr)) arr = [];
     arr.forEach(function (item, i) {
@@ -591,11 +838,10 @@
     wrap.appendChild(el("button", {
       type: "button", class: "btn mdf-small", onclick: function () {
         var a = getAt(path); if (!Array.isArray(a)) a = [];
-        a.push(key === "rotatingZones" ? { name: "rotor" + (a.length ? a.length : ""), cylinder: {} } :
-          key === "distanceRefinement" ? { patches: [], levels: [] } : { cylinder: {}, level: 1 });
+        a.push(spec[2](a));
         setAt(path, a); rerender();
       }
-    }, key === "rotatingZones" ? ui.addZone : key === "distanceRefinement" ? ui.addBand : ui.addRegion));
+    }, ui[spec[1]]));
     return wrap;
   }
 
@@ -620,10 +866,9 @@
   function field(key, p, path, required) {
     var t = types(p);
     if (p["x-widget"] === "json") return scalarField(key, p, path, required);
+    if (p["x-widget"] === "patchSettings") return patchSettingsInput(key, p, path);
     if (t[0] === "array" && p.items && p.items.type === "object" && p.items.properties) {
-      return objectList(key, p, path, key === "rotatingZones" ?
-        function (z, i) { return msg(ui.zoneName, i + 1, isObj(z) && z.name ? msg(ui.inParens, z.name) : ""); } :
-        function (r, i) { return msg(ui.regionName, i + 1); });
+      return objectList(key, p, path);
     }
     if (t.indexOf("object") >= 0 && p.properties) {
       return optionalObject(key, p, path, required);
@@ -665,15 +910,9 @@
   }
 
   function updateDatalists() {
-    var solids = stl ? stl.solids : [];
-    function fill(id, names) {
-      var dl = document.getElementById(id);
-      dl.textContent = "";
-      names.forEach(function (n) { dl.appendChild(el("option", { value: n })); });
-    }
-    fill("mdf-solids", solids);
-    fill("mdf-solids-default", ["default"].concat(solids));
-    fill("mdf-ptypes", S["x-patchTypes"]);
+    var dl = document.getElementById("mdf-ptypes");
+    dl.textContent = "";
+    S["x-patchTypes"].forEach(function (n) { dl.appendChild(el("option", { value: n })); });
   }
 
   // ---------------------------------------------------------------- checks
@@ -771,20 +1010,41 @@
       out.push(["warn", ui.ignoredBaseMesh]);
     }
     if (isObj(bm) && "nz" in bm && "dz" in bm) out.push(["warn", ui.nzWins]);
-    if (stl && stl.solids.length) {       // config.check_names
+    if (stl && stl.solids.length) {       // config.check_names (on the names after patchNames)
       var have = {};
-      stl.solids.forEach(function (s) { have[s] = true; });
+      patchNames().forEach(function (s) { have[s] = true; });
       function names(list, where) {
         list.forEach(function (k) {
           if (!isComment(k) && !have[k]) out.push(["warn", msg(ui.unknownSolid, where, show(k))]);
         });
       }
+      function list(v) { return Array.isArray(v) ? v : []; }
       if (isObj(cfg.surfaceRefinement)) names(Object.keys(cfg.surfaceRefinement).filter(function (k) { return k !== "default"; }), "surfaceRefinement");
+      if (isObj(cfg.featureRefinement)) {
+        Object.keys(cfg.featureRefinement).forEach(function (k) {
+          if (k !== "default" && !isComment(k)) names(k.split("/").filter(Boolean), "featureRefinement");
+        });
+      }
       if (isObj(cfg.patchTypes)) names(Object.keys(cfg.patchTypes), "patchTypes");
-      (Array.isArray(cfg.rotatingZones) ? cfg.rotatingZones : []).forEach(function (z, i) {
-        if (isObj(z) && Array.isArray(z.nonRotatingPatches)) names(z.nonRotatingPatches, "rotatingZones[" + i + "].nonRotatingPatches");
+      if (isObj(cfg.patchGroups)) names(Object.keys(cfg.patchGroups), "patchGroups");
+      if (isObj(cfg.patchNames)) {
+        Object.keys(cfg.patchNames).forEach(function (k) {
+          if (!isComment(k) && solidNames().indexOf(k) < 0) out.push(["warn", msg(ui.unknownSolid, "patchNames", show(k))]);
+        });
+      }
+      list(cfg.rotatingZones).forEach(function (z, i) {
+        if (isObj(z)) names(list(z.nonRotatingPatches), "rotatingZones[" + i + "].nonRotatingPatches");
       });
-      if (isObj(cfg.addLayers) && Array.isArray(cfg.addLayers.patches)) names(cfg.addLayers.patches, "addLayers.patches");
+      if (isObj(cfg.addLayers)) {
+        names(list(cfg.addLayers.patches), "addLayers.patches");
+        if (isObj(cfg.addLayers.patchLayers)) names(Object.keys(cfg.addLayers.patchLayers), "addLayers.patchLayers");
+      }
+      list(cfg.distanceRefinement).forEach(function (d, i) {
+        if (isObj(d)) names(list(d.patches), "distanceRefinement[" + i + "].patches");
+      });
+      list(cfg.curvatureRefinement).forEach(function (c, i) {
+        if (isObj(c)) names(list(c.patches), "curvatureRefinement[" + i + "].patches");
+      });
     }
     var zs = Array.isArray(cfg.rotatingZones) ? cfg.rotatingZones : [];
     if (zs.some(function (z) { return isObj(z) && z.ami === true; }) && !("openfoam" in cfg)) {
