@@ -16,6 +16,9 @@ python benchmark/same_threads.py --threads 1 2 4                # スレッド�
 python benchmark/stl_check.py some.stl                          # 入力 STL の診断だけ
 ```
 
+変更はどれも、ローター・ステーターの例（`examples/stirred_tank/meshDict_stator_1mm.json` と `meshDict_stator.json`、隙間 1 mm と 0.5 mm）でも確かめます。
+どちらも `same_mesh.py`・`same_threads.py`・`check_openfoam.py`（CI）の対象で、変更ごとに時間・ピークメモリ・品質を報告します。
+
 結果は `benchmark/results/<suite>-<日時>/` に出ます（`summary.md`, `results.csv`, `results.json`,
 ケースごとの `cases/<name>/` に `log.txt`、`overview.png`、`cut.png`、polyMesh）。
 PASS したケースの polyMesh は削除します（`--keep` で残す）。画像は残ります。
@@ -29,7 +32,7 @@ PASS したケースの polyMesh は削除します（`--keep` で残す）。�
 | `mesh_hash.py` | 書き出した polyMesh の各ファイルの SHA-256。2 つのケースが同じメッシュかを比べる（`--save` / `--check` で保存した値とも比べられる）。`run_bench.py` が毎回記録する。値はマシンごとに違う（CPU・NumPy・OS で丸めが変わる）ので、同じマシンで作ったものどうしを比べる |
 | `check_openfoam.py` | 攪拌槽の例と `showcase` のメッシュを作り、OpenFOAM の `checkMesh` をかける（既定は Docker の `opencfd/openfoam-default:2512`、`--native` で手元の OpenFOAM）。`Mesh OK.` にならないケースが `checkmesh_known.json` にないと終了コード 1。CI（`.github/workflows/checkmesh.yml`）が毎回実行する |
 | `check_snappy.py` | OpenFOAM のチュートリアルにある snappyHexMesh のケース（flange・simpleCarSolarPanel・sloshingCylinder・DTCHull・motorBike）を、実行時に Docker のイメージから取り出して（リポジトリには入れない）`cutmesh mesh -case DIR --snappy` でメッシュし、`checkMesh` が `Mesh OK.` か、パッチ名がどれも `0.orig/U` の `boundaryField` にあるか（名前・正規表現・グループ・`setConstraintTypes`）を確かめる。DTCHull は対称面に船体がセルより細く接するので、警告 `boundary.symmetryPlaneNotPlanar` が出ること（checkMesh は通らない）を確かめる。motorBike は面が閉じていない外部流れ（`externalFlow` の `fill`）で、バイクの板がセルより薄いので警告 `leak.throughWall` が出ることを確かめる。CI（`.github/workflows/checkmesh.yml`）が毎回実行する |
-| `same_mesh.py` | 2 つのチェックアウト（例: main とプルリクエスト）のコードで、攪拌槽の例と `showcase` を同じマシンで作って比べる。CI（`.github/workflows/same-mesh.yml`）がプルリクエストごとに実行する。メッシュを意図して変えるプルリクエストはラベル `mesh-change` を付けると、違いを報告したうえで通る |
+| `same_mesh.py` | 2 つのチェックアウト（例: main とプルリクエスト）のコードで、攪拌槽の例（ローター・ステーターの隙間 1 mm と 0.5 mm を含む。`TANK_CASES`）と `showcase` を同じマシンで作って比べる。CI（`.github/workflows/same-mesh.yml`）がプルリクエストごとに実行する。メッシュを意図して変えるプルリクエストはラベル `mesh-change` を付けると、違いを報告したうえで通る |
 | `same_threads.py` | 1 つのチェックアウトのコードで、攪拌槽の例と `showcase` を Rust のスレッド数（`RAYON_NUM_THREADS`）を変えて作り、バイト単位で比べる。Rust の計算は仕事をスレッドに分けても決まった順に合わせるので、スレッド数でメッシュが変わってはいけない。CI（`.github/workflows/same-threads.yml`）がプルリクエストと main への push ごとに 1・2・4 スレッドで実行する |
 | `stirred_tank_bench.py` | 翼端に狭い隙間がある攪拌槽を粗・中・細の格子で作り、隙間を横切るセルを数え、MRF の層流計算（`examples/stirred_tank/mrf`）で軸トルクの格子依存性を測る（[下](#攪拌槽の翼端隙間と軸トルクstirred_tank_benchpy)） |
 | `stl_check.py` | 入力 STL の診断: 開いた辺、非多様体の辺、向きの不一致、潰れた三角形、重複した三角形、部品の数、オイラー標数、符号付き体積 |

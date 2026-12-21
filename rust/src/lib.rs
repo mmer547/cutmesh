@@ -953,6 +953,23 @@ impl TriMesh {
         Ok((vec3_array(py, p)?, ids.into_pyarray(py)))
     }
 
+    /// Centroids of the longest-edge bisection of the selected triangles (every edge <=
+    /// spacing), with their triangle ids: the points of
+    /// geometry.subdivide_triangles(tris[selected], spacing)[0].mean(1), grouped by triangle
+    /// in the order of `selected` (autoGapRefinement)
+    fn interior_samples<'py>(&self, py: Python<'py>, selected: PyReadonlyArray1<'py, i64>, spacing: f64)
+        -> PyResult<(Bound<'py, PyArray2<f64>>, Bound<'py, PyArray1<i64>>)> {
+        let selected = selected.as_array().to_vec();
+        if selected.iter().any(|&i| i < 0 || i as usize >= self.t.len()) {
+            return Err(pyo3::exceptions::PyValueError::new_err("triangle id out of range"));
+        }
+        if !(spacing > 0.0) {
+            return Err(pyo3::exceptions::PyValueError::new_err("sample spacing must be positive"));
+        }
+        let (p, ids) = py.detach(|| sampling::interior_samples(&self.t, &selected, spacing));
+        Ok((vec3_array(py, p)?, ids.into_pyarray(py)))
+    }
+
     /// samples() triangle by triangle, in parallel: the same points and triangle ids in
     /// another order (for callers that use the point set only)
     fn samples_by_triangle<'py>(&self, py: Python<'py>, selected: PyReadonlyArray1<'py, i64>, spacing: f64)

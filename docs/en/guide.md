@@ -299,8 +299,9 @@ case"). Since v2.3.0.
 
 The Rust extension in `rust/` covers nearly every meshing stage. It uses a BVH for geometry queries (nearest points,
 inside/outside tests, signed distances) and Rayon for parallelism. It also handles octree refinement and balancing,
-vertex snapping, STL and rotating-zone cuts, merging, assembly, leak and quality checks, and the boundary layers (building the layer faces, smoothing, sliding at concave corners,
-tapering the thickness, validity checks).
+vertex snapping, STL and rotating-zone cuts, merging, assembly, leak and quality checks, the boundary layers (building the layer faces, smoothing, sliding at concave corners,
+tapering the thickness, validity checks), and the wall samples of `autoGapRefinement` (the bisection of the triangles
+and their centroids, triangle by triangle in parallel; since v2.9.0).
 The wheels include it. To run from a checkout, build it with the Rust toolchain (cargo) as below; the build installs
 `cutmesh/_core.pyd` (`.so` on Linux and macOS). Since v2.5.0 the extension is required: without it (or with one built
 from the source of another version) the `cutmesh` commands (and an import of `cutmesh.mesher` and the like) stop with
