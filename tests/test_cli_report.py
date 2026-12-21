@@ -113,6 +113,18 @@ class CLI(unittest.TestCase):
         self.assertEqual(self.cli("validate")[0], 1)
         self.assertEqual(self.cli("schema", "--lang", "fr")[0], 1)
 
+    def test_cells_larger_than_the_domain(self):
+        """#143: no cell in the fluid is an input error, not an unexpected failure; validate
+        warns of it.  A cell as thick as the domain (a 2D mesh) is fine"""
+        p = self.meshdict(baseCellSize=1.5)
+        rc, rep, _ = self.cli_json("mesh", p)
+        self.assertEqual((rc, rep["status"]), (1, "error"))
+        self.assertEqual([(e["code"], e["path"]) for e in rep["errors"]], [("meshDict.invalid", "baseCellSize")])
+        rc, rep, _ = self.cli_json("validate", p)
+        self.assertEqual((rc, [w["code"] for w in rep["warnings"]]), (0, ["size.cellsLargerThanDomain"]))
+        rc, rep, _ = self.cli_json("mesh", self.meshdict(baseCellSize=1.0))
+        self.assertEqual((rc, rep["warnings"], rep["mesh"]["cells"]), (0, [], 1))
+
     def test_error_paths(self):
         """the key a meshDict problem names (and none for a file name or a sentence)"""
         p = self.meshdict("m3.json", rotatingZones=[{"name": "r", "cylinder": {"point1": [0, 0, 0],

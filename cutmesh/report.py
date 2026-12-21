@@ -41,6 +41,9 @@ WARNING_CODES = [
      "Orient all triangles of the STL consistently (normals out of the fluid); the volume check is skipped."),
     ("size.memory", r"the settings ask for at least|: the fill from it needs about",
      "Lower the refinement levels or raise baseCellSize, or mesh on a machine with more memory."),
+    ("size.cellsLargerThanDomain", r"the smallest cell \(.*\) is larger than the domain",
+     "Lower baseCellSize, or refine the surfaces (surfaceRefinement), to at least 3 cells across the fluid"
+     " (one for a 2D mesh); check the unit of the STL (metres)."),
     ("cylindricalBase.cartesianOnly", r"work on a Cartesian base only",
      "Remove fillThinGaps / fillThinWalls / thinCutCells, or refine the surfaces one level more (see the manual)."),
     ("cylindricalBase.stlClipped", r"baseMesh: outer radius",
@@ -53,10 +56,17 @@ WARNING_CODES = [
      "Move externalFlow.seed into the fluid (outside the bodies, inside the box)."),
     ("fluid.separateRegions", r"the fluid has \d+ separate regions",
      "Check for gaps closed by the mesh: refine there (gapRefinement, autoGapRefinement) or check the STL."),
+    ("fluid.bothSides", r"the fluid is on both sides of",
+     "The mesh has no wall where the fluid is on both sides of the surface: put insidePoint (externalFlow.seed)"
+     " in the fluid, not in a body, and close the holes of the solids the message names (a hole larger than about"
+     " 1.5 cells of the surface level lets the fluid in). A plate must have a thickness."),
     ("volume.mismatch", r"mesh volume differs from the STL volume",
      "Check that the STL is closed and not self-intersecting, or refine where fluid thinner than the cells was lost."),
     ("boundary.farFromSTL", r"boundary faces far from the STL",
      "The STL is probably not watertight: close it."),
+    ("boundary.solidLost", r"touch the fluid but got no faces in the mesh",
+     "Refine the solids the message names (surfaceRefinement) to cells smaller than they are, or take them out"
+     " of the STL if the mesh does not need them."),
     ("boundary.symmetryPlaneNotPlanar", r"of type symmetryPlane is not planar",
      "Refine where the log says (a body, or a feature thinner than the cells, meets the plane and bends its faces),"
      " or give the patch the type symmetry."),

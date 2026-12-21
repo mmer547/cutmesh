@@ -76,10 +76,15 @@ def _manifold(m3, V, F, fid, what):
     mesh = m3.Mesh64(vert_properties=np.ascontiguousarray(V, float),
                      tri_verts=np.ascontiguousarray(F, np.uint64),
                      face_id=np.ascontiguousarray(fid, np.uint64))
-    m = m3.Manifold(mesh)
-    st = m.status()
-    if st != m3.Error.NoError:
-        raise NotClosed(f"{what}: not a closed, consistently oriented surface ({st.name}); the boolean"
+    # a body that is not closed: manifold3d up to 3.x gives a Manifold with an error status,
+    # 4.0 raises ManifoldError (#141)
+    try:
+        m = m3.Manifold(mesh)
+        why = None if m.status() == m3.Error.NoError else m.status().name
+    except getattr(m3, "ManifoldError", ()) as e:
+        why = str(e)
+    if why is not None:
+        raise NotClosed(f"{what}: not a closed, consistently oriented surface ({why}); the boolean"
                         " that takes the bodies out of the box needs watertight bodies (method \"fill\" does not)")
     return m
 

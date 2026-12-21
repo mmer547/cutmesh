@@ -230,6 +230,7 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
 | `expansionRatio` | Ratio of successive layer thicknesses away from the wall | 1.2 |
 | `finalLayerThickness` | Thickness of the innermost layer, as a fraction of the local cell size if `relativeSizes` is enabled | 0.3 |
 | `firstLayerThickness` | Thickness of the layer at the wall, instead of `finalLayerThickness` (both is an error; innermost layer = this × `expansionRatio`^(nLayers−1); since v1.1.0) | null |
+| `yPlus` | The thickness of the layer at the wall from a target y⁺ (`{"target": 1, "velocity": 10, "length": 0.5, "nu": 1.5e-5}`, all four needed; by the turbulent flat plate, in metres, so that the centre of the first cell is at that y⁺; not with `finalLayerThickness` or `firstLayerThickness`; since v2.2.0) | null |
 | `patchLayers` | `nLayers`, `expansionRatio` and `firstLayerThickness`/`finalLayerThickness` per patch (`{"patch": {...}}`; the patches listed get layers too; patches with the same settings get their layers together, the thickest first, and later groups leave earlier layers as they are; since v1.1.0) | {} |
 | `relativeSizes` | Specify thickness relative to the local cell size (the largest dimension of the wall cell). | true |
 | `minThickness` | Omit layers below this total thickness. | 0.05 |

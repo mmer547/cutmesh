@@ -2,6 +2,23 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.9.1 (2026-12-21)
+
+Bug fixes. Meshes made without a warning so far do not change.
+
+**`externalFlow` with bodies that are not closed failed with manifold3d 4.0 ([#141](https://github.com/mmer547/cutmesh/issues/141)).** manifold3d 4.0 raises `ManifoldError` for a body that is not closed (up to 3.x it returned a status). It is now handled as with 3.x: `"method": "auto"` goes on with the fill, `"boolean"` stops with an error that gives the reason.
+
+**Warnings for lost solids ([#142](https://github.com/mmer547/cutmesh/issues/142)).** The walls of a body could be missing from the mesh with the status `ok` and no warning. Two warnings tell it now:
+
+- `fluid.bothSides`: the fluid is on both sides of a solid (it went into the body through a large hole, or `insidePoint` or `externalFlow.seed` is in the body). It is given from 2% of the solid's area on, where both sides have room for a cell. This is known before meshing, so `cutmesh validate` gives it too.
+- `boundary.solidLost`: a solid that touches the fluid got no face in the mesh (it is smaller than the cells). Solids inside another body, and those of a region that `seed` removes, give no warning.
+
+**Cells larger than the geometry ([#143](https://github.com/mmer547/cutmesh/issues/143)).** When no cell was in the fluid, meshing ended in an unexpected failure (exit 3). It is now an error that names `baseCellSize` (exit 1), and a smallest cell larger than the bounding box of the geometry gives the warning `size.cellsLargerThanDomain` (`cutmesh validate` too).
+
+**The default highest level of `autoGapRefinement` ([#134](https://github.com/mmer547/cutmesh/issues/134)).** The default (2 above the highest level of `surfaceRefinement`) also counted the names there that are no solid, and the comments (keys starting with `_` or `//`). A misspelt name made the reported smallest cell smaller, and a text comment ended in exit 3. Neither counts now.
+
+The quick start on the documentation's front page still called the Rust extension optional (it is required since v2.5.0, and `pip install` builds it); fixed. The detailed guide's table now has `addLayers.yPlus`.
+
 ## v2.9.0 (2026-12-21)
 
 **Faster `autoGapRefinement` ([#130](https://github.com/mmer547/cutmesh/issues/130)).** To find narrow gaps, the wall triangles are bisected along their longest edges and their centroids sampled (`mesher._interior_samples`). This moved from NumPy (one thread, rebuilding the array of all triangles at each level) to Rust, triangle by triangle in parallel (and the halves of a large triangle in parallel too). The points are the same, by the same arithmetic; only their order is now triangle by triangle. The points are sorted again before they become refinement sources, so meshes do not change (the 16 meshes of the examples and the showcase are the same byte for byte). On the development machine (4 cores), the rotor-stator examples: `examples/stirred_tank/meshDict_stator_1mm.json` (1 mm gap, about 600,000 cells) goes from 4.1 to 1.4 seconds in autoGapRefinement and from 23.7 to 20.8 seconds in all; `meshDict_stator.json` (0.5 mm gap, about 2 million cells) from 7.2 to 2.4 seconds and from 72.5 to 66.0 seconds (shortest of 3 runs). The peak memory of the process does not change. The gap widths (measured with rays and inside tests) are unchanged: there is no way to make them faster without changing their results.

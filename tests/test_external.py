@@ -187,6 +187,71 @@ class ExternalFill(unittest.TestCase):
                 mesh(d, ext)
             self.assertIn('method "fill" does not', str(cm.exception))
 
+    def test_not_manifold_of_both_manifold3d_versions(self):
+        """a body that is not closed: up to 3.x Manifold() has an error status, 4.0 raises
+        ManifoldError; the same NotClosed (#141)"""
+        from types import SimpleNamespace as NS
+        from cutmesh.external import NotClosed, _manifold
+
+        class ManifoldError(Exception):
+            pass
+
+        def raises(mesh):
+            raise ManifoldError("Not manifold")
+        errors = NS(NoError=NS(name="NoError"), NotManifold=NS(name="NotManifold"))
+        old = NS(Mesh64=lambda **k: None, Error=errors, Manifold=lambda m: NS(status=lambda: errors.NotManifold))
+        new = NS(Mesh64=lambda **k: None, Error=errors, Manifold=raises, ManifoldError=ManifoldError)
+        for m3, why in ((old, "(NotManifold)"), (new, "(Not manifold)")):
+            with self.assertRaises(NotClosed) as cm:
+                _manifold(m3, np.zeros((3, 3)), np.zeros((1, 3)), np.zeros(1), "body a.stl")
+            self.assertIn(why, str(cm.exception))
+
+    def test_body_filled_through_a_hole(self):
+        """#142: the fluid goes into a body through a hole larger than the cells: the mesh has
+        no wall there, and a warning says so (none with a hole smaller than the cells)"""
+        from test_open_surface import box_tris as grid_box
+        from cutmesh.report import warnings_of
+        with tempfile.TemporaryDirectory() as d:
+            for name, skip in (("large", {(1, i, j) for i in range(10) for j in range(10)}), ("small", {(1, 4, 4)})):
+                write_stl_ascii(os.path.join(d, name + ".stl"),
+                                [(name, grid_box((1, 0.6, 0.6), (2, 1.4, 1.4), n=10, skip=skip))])
+            ext = {"box": {"min": [0, 0, 0], "max": [4, 2, 2]}, "seed": [0.3, 0.3, 1.5], "method": "fill"}
+            M, _, msgs = mesh(d, dict(ext, bodies=["large.stl"]))
+            self.assertEqual({p["name"]: p["nFaces"] for p in M["patches"]}["large"], 0)
+            w = warnings_of(msgs)
+            self.assertEqual([x["code"] for x in w if x["code"] != "stl.openEdges"], ["fluid.bothSides"])
+            self.assertIn("'large' (100% of its area)", w[-1]["message"])
+            _, _, msgs = mesh(d, dict(ext, bodies=["small.stl"]))
+            self.assertNotIn("fluid.bothSides", [x["code"] for x in warnings_of(msgs)])
+
+    def test_solids_the_mesh_lost(self):
+        """#142: a solid smaller than the cells gets no face: a warning; one in another body
+        (no fluid at it) and one in a region the seed removes do not"""
+        from cutmesh.report import warnings_of
+        with tempfile.TemporaryDirectory() as d:
+            write_stl_ascii(os.path.join(d, "big.stl"), [("big", box_tris([1, 0.6, 0.6], [2, 1.4, 1.4]))])
+            write_stl_ascii(os.path.join(d, "hidden.stl"), [("hidden", box_tris([1.3, 0.8, 0.8], [1.7, 1.2, 1.2]))])
+            write_stl_ascii(os.path.join(d, "tiny.stl"), [("tiny", box_tris([3.08, 1.08, 1.08], [3.12, 1.12, 1.12]))])
+            ext = {"box": {"min": [0, 0, 0], "max": [4, 2, 2]}, "seed": [0.3, 0.3, 1.5], "method": "fill",
+                   "bodies": ["big.stl", "hidden.stl", "tiny.stl"]}
+            M, _, msgs = mesh(d, ext)
+            n = {p["name"]: p["nFaces"] for p in M["patches"]}
+            self.assertEqual((n["hidden"], n["tiny"]), (0, 0))
+            w = warnings_of(msgs)
+            self.assertEqual([x["code"] for x in w], ["boundary.solidLost"], w)
+            self.assertIn("['tiny']", w[0]["message"])
+
+    @unittest.skipUnless(HAVE_M3, "manifold3d is not installed")
+    def test_solid_of_a_removed_region_is_not_lost(self):
+        from cutmesh.report import warnings_of
+        with tempfile.TemporaryDirectory() as d:
+            write_stl_ascii(os.path.join(d, "hollow.stl"), [
+                ("shell", box_tris([1, 1, 1], [3, 3, 3])), ("cavity", box_tris([1.4, 1.4, 1.4], [2.6, 2.6, 2.6], True))])
+            ext = {"box": {"min": [0, 0, 0], "max": [4, 4, 4]}, "bodies": ["hollow.stl"], "seed": [0.5, 0.5, 0.5]}
+            M, _, msgs = mesh(d, ext, minRegionVolume=0)
+            self.assertEqual({p["name"]: p["nFaces"] for p in M["patches"]}["cavity"], 0)
+            self.assertEqual(warnings_of(msgs), [])
+
 
 class SeedCell(unittest.TestCase):
     def test_the_cell_holding_the_seed(self):
