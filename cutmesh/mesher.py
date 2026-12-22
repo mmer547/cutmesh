@@ -1666,6 +1666,37 @@ def _parents_array(par):
     return par.array() if isinstance(par, _PosList) else np.array(par, np.int64).reshape(-1, 2)
 
 
+def _crossings_on_edges(dom, P, newv, par, cp, ok, tol=0.01):
+    """the closest points cp of the new vertices newv (edge crossings with parents par),
+    kept on their edges: a crossing interpolated inside a wall thinner than the cell can be
+    nearer the wall's other side, and its closest point lies off its edge (past an end by more
+    than tol of the edge).  Two faces of a cell crossing one line on two edges then get two
+    points at the same place, and the wall vanishes there (#144: open cells and a leak).
+    Those go where their edge crosses the surface (the crossing nearest the interpolated
+    point), or stay where they are (ok False) if it does not."""
+    e = np.flatnonzero(ok & (par[:, 0] >= 0))
+    if not len(e):
+        return
+    a, b = P[par[e, 0]], P[par[e, 1]]
+    ab = b - a
+    t = np.einsum("ij,ij->i", cp[e] - a, ab) / np.maximum(np.einsum("ij,ij->i", ab, ab), 1e-300)
+    off = (t < -tol) | (t > 1 + tol)
+    if not off.any():
+        return
+    e, a, b = e[off], a[off], b[off]
+    t0 = np.einsum("ij,ij->i", P[newv[e]] - a, b - a) / np.maximum(np.einsum("ij,ij->i", b - a, b - a), 1e-300)
+    seg, th, _ = dom.segment_hits(a, b)
+    seg, th = np.asarray(seg, np.int64), np.asarray(th, float)
+    best = np.full(len(e), np.inf)
+    hit = np.full(len(e), np.nan)
+    for s_, t_ in zip(seg.tolist(), th.tolist()):
+        if abs(t_ - t0[s_]) < best[s_]:
+            best[s_], hit[s_] = abs(t_ - t0[s_]), t_
+    found = np.isfinite(best)
+    cp[e[found]] = a[found] + hit[found, None] * (b[found] - a[found])
+    ok[e[~found]] = False
+
+
 class _PosView:
     """positions for a Python hook called from the Rust cut kernel: the vertices it was
     given, and the ones it adds (ids from base on)"""
@@ -3968,11 +3999,13 @@ def _stage_domain_cut(S):
         + (f", {nsh} cells follow feature edges ({nfb} fell back to chamfers to stay convex)"
            if hk else ""))
     newv = np.array(ctx.new_vertices, np.int64)
+    par = _parents_array(ctx.new_parents)
     P = positions.array()
     del positions, ctx
     if len(newv):
         cp, d, _ = dom.closest(P[newv])
         ok = d < 0.5 * h0            # safety: never move a crossing absurdly far
+        _crossings_on_edges(dom, P, newv, par, cp, ok)
         P[newv[ok]] = cp[ok]
     on_dom = np.zeros(len(P), bool)
     on_dom[:len(phi_d)] = phi_d == 0
