@@ -3,7 +3,8 @@
 # tests check that the Rust kernels add in NumPy's order, bit for bit.  Two more jobs on
 # Linux run them with what a user gets from pip: the latest versions of every package on the
 # latest Python (a new release that breaks cutmesh shows here, as manifold3d 4.0.0 did), and
-# on Python 3.9, the oldest that pyproject.toml allows, with the latest versions for it.
+# on Python 3.9, the oldest that pyproject.toml allows, with the latest versions for it
+# (on Ubuntu 24.04: setup-python has no Python 3.9 for later ones).
 name: tests
 
 on:
@@ -28,7 +29,7 @@ jobs:
           - { os: ubuntu-latest, python: "3.11", deps: pinned }
           - { os: windows-latest, python: "3.11", deps: pinned }
           - { os: ubuntu-latest, python: "3.x", deps: latest }
-          - { os: ubuntu-latest, python: "3.9", deps: latest }
+          - { os: ubuntu-24.04, python: "3.9", deps: latest }    # no Python 3.9 for Ubuntu 26.04
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
