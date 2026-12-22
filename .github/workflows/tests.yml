@@ -1,6 +1,10 @@
 # Unit tests with the Rust extension built, on Linux and Windows.
 # numpy / scipy are pinned to the versions the tests were written against: several
-# tests check that the Rust kernels add in NumPy's order, bit for bit.
+# tests check that the Rust kernels add in NumPy's order, bit for bit.  Two more jobs on
+# Linux run them with what a user gets from pip: the latest versions of every package on the
+# latest Python (a new release that breaks cutmesh shows here, as manifold3d 4.0.0 did), and
+# on Python 3.9, the oldest that pyproject.toml allows, with the latest versions for it
+# (on Ubuntu 24.04: setup-python has no Python 3.9 for later ones).
 name: tests
 
 on:
@@ -17,18 +21,23 @@ concurrency:
 
 jobs:
   tests:
+    name: tests (${{ matrix.os }}, Python ${{ matrix.python }}, ${{ matrix.deps }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - { os: ubuntu-latest, python: "3.11", deps: pinned }
+          - { os: windows-latest, python: "3.11", deps: pinned }
+          - { os: ubuntu-latest, python: "3.x", deps: latest }
+          - { os: ubuntu-24.04, python: "3.9", deps: latest }    # no Python 3.9 for Ubuntu 26.04
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python }}
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -37,7 +46,14 @@ jobs:
           workspaces: rust
 
       - name: Install the Python packages
-        run: python -m pip install numpy==2.4.6 scipy==1.17.1 matplotlib==3.11.2 jsonschema==4.26.0 manifold3d==3.5.5
+        shell: bash
+        run: |
+          if [ "${{ matrix.deps }}" = pinned ]; then
+            python -m pip install numpy==2.4.6 scipy==1.17.1 matplotlib==3.11.2 jsonschema==4.26.0 manifold3d==3.5.5
+          else
+            python -m pip install --upgrade numpy scipy matplotlib jsonschema manifold3d
+          fi
+          python -m pip list
 
       - name: Build the Rust extension
         run: python tools/build_rust.py

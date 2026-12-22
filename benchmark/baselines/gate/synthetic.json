@@ -1,6 +1,6 @@
 {
  "suite": "synthetic",
- "mesherRevision": "588953b9081bacbebbd15d66d4885a147fbb6bb0",
+ "mesherRevision": "d7204b4",
  "platform": "Windows AMD64 AMD64 Family 26 Model 112 Stepping 0, AuthenticAMD | Python 3.11.9 | NumPy 2.4.6",
  "results": [
   {
@@ -27,11 +27,14 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 1.201519224175513e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.10179423405718925
    },
-   "featureEdges": null,
-   "layers": null
+   "layers": null,
+   "featureEdges": null
   },
   {
    "name": "cube",
@@ -57,17 +60,20 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 0.00010850694444444079,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.9999904000613992
    },
+   "layers": null,
    "featureEdges": {
     "samples": 4620,
     "mean": 1.8023043375370884e-19,
     "p95": 0.0,
     "max": 8.326646039421348e-17,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "cube_rotated",
@@ -93,17 +99,46 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 9,
     "minFaceArea": 1.4921435253767375e-06,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      -0.580704,
+      -0.072136,
+      -0.390862
+     ],
+     [
+      0.73571,
+      -0.239708,
+      0.109543
+     ],
+     [
+      0.587739,
+      -0.091697,
+      -0.465656
+     ],
+     [
+      -0.48936,
+      0.057015,
+      0.670573
+     ],
+     [
+      -0.506662,
+      0.041265,
+      0.670728
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 15,
     "minVolRel": 0.023138051149059424
    },
+   "layers": null,
    "featureEdges": {
     "samples": 2940,
     "mean": 0.00042794651943926055,
     "p95": 7.552813146877827e-15,
     "max": 0.3590259008515159,
     "over02": 0.0010204081632653062
-   },
-   "layers": null
+   }
   },
   {
    "name": "cube_aligned",
@@ -129,17 +164,20 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 0.000244140625,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 1.0
    },
+   "layers": null,
    "featureEdges": {
     "samples": 3084,
     "mean": 0.0,
     "p95": 0.0,
     "max": 0.0,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "cylinder",
@@ -165,17 +203,46 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 52,
     "minFaceArea": 1.1338158961698893e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      -0.392314,
+      0.068895,
+      0.006876
+     ],
+     [
+      0.068895,
+      -0.392314,
+      0.006876
+     ],
+     [
+      -0.392314,
+      0.068895,
+      0.993124
+     ],
+     [
+      0.068895,
+      -0.392314,
+      0.993124
+     ],
+     [
+      -0.108571,
+      0.38352,
+      0.993135
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.20001276683464447
    },
+   "layers": null,
    "featureEdges": {
     "samples": 2176,
     "mean": 0.0039515715595958316,
     "p95": 0.022498704007259118,
     "max": 0.03483434086908233,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "duct_patches",
@@ -201,17 +268,20 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 1.736111111111122e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.3199969280196636
    },
+   "layers": null,
    "featureEdges": {
     "samples": 2780,
     "mean": 1.5350844957976582e-16,
     "p95": 0.0,
     "max": 7.536419685139129e-15,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "l_bracket",
@@ -237,17 +307,20 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 5.208360652157253e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.47999790970812706
    },
+   "layers": null,
    "featureEdges": {
     "samples": 4480,
     "mean": 8.004016653247648e-17,
     "p95": 0.0,
     "max": 1.1916125803984339e-14,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "stepped_shaft",
@@ -273,17 +346,46 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 103,
     "minFaceArea": 1.6469352486355824e-07,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      -0.085734,
+      -0.233419,
+      0.30816
+     ],
+     [
+      -0.233419,
+      -0.085734,
+      0.30816
+     ],
+     [
+      0.123148,
+      -0.43138,
+      0.006866
+     ],
+     [
+      -0.43138,
+      0.123148,
+      0.006866
+     ],
+     [
+      0.114952,
+      0.029422,
+      0.993137
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.19834077545033443
    },
+   "layers": null,
    "featureEdges": {
     "samples": 4480,
     "mean": 0.006578172404890508,
     "p95": 0.023689915439631615,
     "max": 0.40259542119817876,
     "over02": 0.0035714285714285713
-   },
-   "layers": null
+   }
   },
   {
    "name": "star_prism",
@@ -309,17 +411,46 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 14,
     "minFaceArea": 3.3190650243777897e-06,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      -0.007803,
+      -0.185387,
+      0.4
+     ],
+     [
+      0.007803,
+      -0.185387,
+      0.4
+     ],
+     [
+      0.234546,
+      0.405523,
+      0.397917
+     ],
+     [
+      -0.234546,
+      0.405523,
+      0.397917
+     ],
+     [
+      0.007364,
+      0.184462,
+      0.4
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 8,
     "minVolRel": 0.033567812921024995
    },
+   "layers": null,
    "featureEdges": {
     "samples": 5172,
     "mean": 6.533992749580581e-16,
     "p95": 2.6645267326148315e-15,
     "max": 1.6479187741279284e-14,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "cone_tip",
@@ -345,17 +476,20 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 9.877163252886668e-06,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.25041639729196635
    },
+   "layers": null,
    "featureEdges": {
     "samples": 1088,
     "mean": 0.0866320760413801,
     "p95": 0.4378663037794859,
     "max": 0.684431508473362,
     "over02": 0.19301470588235295
-   },
-   "layers": null
+   }
   },
   {
    "name": "wedge_10deg",
@@ -381,17 +515,20 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 1.850170015800194e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.25004023812837606
    },
+   "layers": null,
    "featureEdges": {
     "samples": 2269,
     "mean": 0.4009460998783565,
     "p95": 3.9999872000409593,
     "max": 3.999987200040961,
     "over02": 0.1132657558395769
-   },
-   "layers": null
+   }
   },
   {
    "name": "torus",
@@ -417,11 +554,40 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 8,
     "minFaceArea": 8.975353934864492e-06,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.195535,
+      0.132022,
+      0.03183
+     ],
+     [
+      0.132022,
+      -0.195535,
+      0.03183
+     ],
+     [
+      -0.195535,
+      -0.132022,
+      0.03183
+     ],
+     [
+      -0.132022,
+      0.195535,
+      0.03183
+     ],
+     [
+      -0.195535,
+      0.132022,
+      0.03183
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.06870495508098518
    },
-   "featureEdges": null,
-   "layers": null
+   "layers": null,
+   "featureEdges": null
   },
   {
    "name": "shell_nested",
@@ -447,11 +613,14 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 1.000876337178599e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.20281081705425863
    },
-   "featureEdges": null,
-   "layers": null
+   "layers": null,
+   "featureEdges": null
   },
   {
    "name": "two_spheres",
@@ -477,11 +646,14 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 1.9835285685772025e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.25049950288389694
    },
-   "featureEdges": null,
-   "layers": null
+   "layers": null,
+   "featureEdges": null
   },
   {
    "name": "thin_channels",
@@ -507,125 +679,184 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 1.5625007450559477e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.27359693400799495
    },
+   "layers": null,
    "featureEdges": {
     "samples": 10246,
     "mean": 5.2814724721103366e-05,
     "p95": 0.0,
     "max": 0.21128543740181976,
     "over02": 9.759906304899473e-05
-   },
-   "layers": null
+   }
   },
   {
    "name": "thin_walls",
    "status": "PASS",
    "quality": {
-    "nPoints": 479669,
-    "nCells": 274846,
-    "nFaces": 988330,
-    "nInternalFaces": 816334,
+    "nPoints": 479781,
+    "nCells": 274844,
+    "nFaces": 988386,
+    "nInternalFaces": 816332,
     "upperTriangular": true,
     "maxClosedness": 1.3316481460845244e-16,
     "openCellEdges": 0,
     "duplicateCellEdges": 0,
     "minVol": 4.9590286730412375e-09,
     "maxVol": 7.233796296296327e-05,
-    "totalVol": 0.2956929574515667,
+    "totalVol": 0.29568673080415553,
     "nNegVol": 0,
-    "maxNonOrth": 38.527814591013005,
-    "avgNonOrth": 6.932277463834585,
+    "maxNonOrth": 41.759715664525714,
+    "avgNonOrth": 6.931298226205777,
     "nNonOrth70": 0,
-    "maxSkewness": 1.6666603088621952,
+    "maxSkewness": 2.2643092172974835,
     "nSkew4": 0,
     "nBadPyramids": 0,
     "nBadTetDecomp": 4,
     "minFaceArea": 1.0986113920807843e-06,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.402,
+      0.997485,
+      0.298152
+     ],
+     [
+      0.598,
+      0.997485,
+      0.298152
+     ],
+     [
+      0.202352,
+      0.102863,
+      0.001308
+     ],
+     [
+      0.797648,
+      0.102863,
+      0.001308
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 1358,
     "minVolRel": 0.004387389073001931
    },
+   "layers": null,
    "featureEdges": {
     "samples": 11000,
-    "mean": 0.029089999102786354,
+    "mean": 0.02599616674225619,
     "p95": 0.1377761747155698,
-    "max": 0.5544858118148044,
+    "max": 0.40004416418327116,
     "over02": 0.042545454545454546
-   },
-   "layers": null
+   }
   },
   {
    "name": "tapered_slot",
    "status": "PASS",
    "quality": {
-    "nPoints": 53679,
-    "nCells": 38766,
-    "nFaces": 131353,
-    "nInternalFaces": 113657,
+    "nPoints": 53687,
+    "nCells": 38770,
+    "nFaces": 131365,
+    "nInternalFaces": 113662,
     "upperTriangular": true,
     "maxClosedness": 1.7022517292977205e-16,
     "openCellEdges": 0,
     "duplicateCellEdges": 0,
-    "minVol": 6.64596044855675e-08,
+    "minVol": 2.586594958910733e-07,
     "maxVol": 7.233796296296322e-05,
-    "totalVol": 0.12449988542676771,
+    "totalVol": 0.12449995152893463,
     "nNegVol": 0,
-    "maxNonOrth": 56.70842075237009,
-    "avgNonOrth": 3.553525222353423,
+    "maxNonOrth": 56.03919761458648,
+    "avgNonOrth": 3.558474052837686,
     "nNonOrth70": 0,
-    "maxSkewness": 2.996547804802809,
+    "maxSkewness": 3.0714353528354255,
     "nSkew4": 0,
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 5.1633724732520626e-06,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
-    "minVolRel": 0.058798640165391165
+    "nVolRatio05": 0,
+    "minVolRel": 0.22884317085521438
    },
+   "layers": null,
    "featureEdges": {
     "samples": 3713,
-    "mean": 0.003719461144926035,
+    "mean": 0.001679826032234083,
     "p95": 5.329053465229663e-15,
-    "max": 0.8132360324892223,
-    "over02": 0.007002423915970913
-   },
-   "layers": null
+    "max": 0.6942852060120198,
+    "over02": 0.0032318879612173446
+   }
   },
   {
    "name": "solid_spike",
    "status": "PASS",
    "quality": {
-    "nPoints": 101139,
+    "nPoints": 101147,
     "nCells": 72066,
-    "nFaces": 245405,
+    "nFaces": 245395,
     "nInternalFaces": 212489,
     "upperTriangular": true,
     "maxClosedness": 1.1259751725502304e-16,
     "openCellEdges": 0,
     "duplicateCellEdges": 0,
-    "minVol": 2.868538386568087e-07,
+    "minVol": 3.066558766973982e-07,
     "maxVol": 7.233796296296327e-05,
-    "totalVol": 0.293701861927679,
+    "totalVol": 0.29370081038414714,
     "nNegVol": 0,
-    "maxNonOrth": 29.49656145998834,
-    "avgNonOrth": 4.066207858854591,
+    "maxNonOrth": 29.091019008243652,
+    "avgNonOrth": 4.065773788362332,
     "nNonOrth70": 0,
     "maxSkewness": 2.906693168060164,
     "nSkew4": 0,
     "nBadPyramids": 0,
     "nBadTetDecomp": 36,
     "minFaceArea": 1.3280138581564218e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.491705,
+      0.468788,
+      0.294447
+     ],
+     [
+      0.508295,
+      0.468788,
+      0.294447
+     ],
+     [
+      0.492003,
+      0.458376,
+      0.294447
+     ],
+     [
+      0.507997,
+      0.458376,
+      0.294447
+     ],
+     [
+      0.4923,
+      0.447965,
+      0.294447
+     ]
+    ],
     "nVolRatio01": 0,
-    "minVolRel": 0.2537874814302522
+    "nVolRatio05": 0,
+    "minVolRel": 0.27130688917127876
    },
+   "layers": null,
    "featureEdges": {
     "samples": 4941,
-    "mean": 0.0034998690039524504,
+    "mean": 0.001493256002360699,
     "p95": 5.329053465229663e-15,
-    "max": 0.47696300503575706,
-    "over02": 0.009309856304391824
-   },
-   "layers": null
+    "max": 0.5632647043531435,
+    "over02": 0.0040477636106051405
+   }
   },
   {
    "name": "sliver_cylinder",
@@ -651,17 +882,41 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 4,
     "minFaceArea": 1.0861973933571513e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.070897,
+      -0.068988,
+      0.004973
+     ],
+     [
+      -0.068988,
+      0.070897,
+      0.004973
+     ],
+     [
+      -0.068988,
+      0.070897,
+      0.995027
+     ],
+     [
+      0.070897,
+      -0.068988,
+      0.995027
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.2463014499686188
    },
+   "layers": null,
    "featureEdges": {
     "samples": 1200,
     "mean": 0.009219874764477463,
     "p95": 0.02130161272629714,
     "max": 0.02601348984692859,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "dirty_flipped",
@@ -687,11 +942,14 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 1.000876337178599e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.20281081705425555
    },
-   "featureEdges": null,
-   "layers": null
+   "layers": null,
+   "featureEdges": null
   },
   {
    "name": "dirty_mixed_orient",
@@ -717,11 +975,14 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 1.000876337178599e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.20281081705425555
    },
-   "featureEdges": null,
-   "layers": null
+   "layers": null,
+   "featureEdges": null
   },
   {
    "name": "dirty_duplicates",
@@ -747,11 +1008,14 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 1.000876337178599e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.20281081705425863
    },
-   "featureEdges": null,
-   "layers": null
+   "layers": null,
+   "featureEdges": null
   },
   {
    "name": "dirty_edge_touch",
@@ -777,17 +1041,20 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 0.00010850694444444021,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.9999904000613971
    },
+   "layers": null,
    "featureEdges": {
     "samples": 5783,
     "mean": 1.871803536442634e-19,
     "p95": 0.0,
     "max": 8.326646039421348e-17,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "dirty_open_box",
@@ -813,21 +1080,27 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 5.1230029839363906e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 168,
     "minVolRel": 0.3934428521028478
    },
+   "layers": null,
    "featureEdges": {
     "samples": 4620,
     "mean": 1.6220739037833794e-19,
     "p95": 0.0,
     "max": 8.326646039421348e-17,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "dirty_open_box_strict",
-   "status": "ERROR"
+   "status": "ERROR",
+   "quality": null,
+   "layers": null,
+   "featureEdges": null
   },
   {
    "name": "dirty_overlap",
@@ -853,11 +1126,14 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 1.0090988884389924e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.05980206161134917
    },
-   "featureEdges": null,
-   "layers": null
+   "layers": null,
+   "featureEdges": null
   }
  ]
 }

@@ -1,0 +1,20 @@
+{
+ "_comment": "findings of resolutions.py known at one resolution, with the issue that fixes them; remove an entry when its finding is gone",
+ "star_prism@12": {"findings": ["nonOrth70"], "reason": "#144: faces over checkMesh's limits (non-orthogonality 85 deg)"},
+ "star_prism@27": {"findings": ["nonOrth70", "skewness4"], "reason": "#144: faces over checkMesh's limits"},
+ "star_prism@36": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"},
+ "star_prism@42": {"findings": ["mesh.wallPockets"], "reason": "#144: pockets of small cells at a wall"},
+ "cube_rotated@15": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"},
+ "cube_rotated@27": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"},
+ "cube_rotated@30": {"findings": ["mesh.wallPockets"], "reason": "#144: pockets of small cells at a wall (gone with exactFeatureCut false)"},
+ "cube_rotated@36": {"findings": ["mesh.wallPockets"], "reason": "#144: pockets of small cells at a wall (gone with exactFeatureCut false)"},
+ "cube_rotated@42": {"findings": ["mesh.wallPockets"], "reason": "#144: pockets of small cells at a wall (gone with exactFeatureCut false)"},
+ "cube_rotated@48": {"findings": ["mesh.wallPockets"], "reason": "#144: pockets of small cells at a wall (gone with exactFeatureCut false)"},
+ "thin_channels@17": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"},
+ "thin_channels@27": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"},
+ "thin_walls@17": {"findings": ["boundary.farFromSTL", "leak.throughWall", "mesh.openCells", "openCellEdges"], "reason": "#144: open cells and a leak at the fins"},
+ "thin_walls@39": {"findings": ["leak.throughWall"], "reason": "#144: a leak across the fins (0.004 thick, under the smallest cell), not at 24 cells across"},
+ "thin_walls@42": {"findings": ["leak.throughWall"], "reason": "#144: a leak across the fins (0.004 thick, under the smallest cell), not at 24 cells across"},
+ "stepped_shaft@33": {"findings": ["nonOrth70"], "reason": "#144: faces over checkMesh's limits"},
+ "stepped_shaft@42": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"}
+}

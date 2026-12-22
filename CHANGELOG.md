@@ -2,6 +2,20 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## v2.10.0 (2026-12-22)
+
+CI と開発用の道具の変更です。cutmesh の動作とメッシュは変わりません。v2.9.1 の見直しで見つかった不具合の多くは、CI の条件が 1 つに固定されていたために見逃していたものでした（[#145](https://github.com/mmer547/cutmesh/issues/145)）。
+
+**解像度を変えて確かめる（[#145](https://github.com/mmer547/cutmesh/issues/145)）。** `benchmark/resolutions.py` は、合成形状のスイート（26 ケース）を 12〜48 分割の 12 通りの解像度で作り、所見（警告のコード、checkMesh の上限を超える面（非直交 > 70°・歪度 > 4）、壊れたメッシュ、STL との体積の違い、失敗）を調べます。許すのは、スイートのケースの `allow`（形の性質で出るもの。2 つの離れた球の `fluid.separateRegions` など）と、`benchmark/resolutions_known.json` の既知の問題（それを直す issue つき）だけで、ほかの所見があれば終了コード 1 です。既知の所見が出なくなったら、一覧から消すよう表示します。CI（`.github/workflows/resolutions.yml`）が、プルリクエストと main への push ごとに 3 組に分けて実行します。今の版で既知の問題は 17 件（5 ケース）で、どれも [#144](https://github.com/mmer547/cutmesh/issues/144) で直します。#144 に挙げていなかった、`thin_walls` の 39・42 分割の壁越しのリークも見つかりました。
+
+**依存と Python の版（[#145](https://github.com/mmer547/cutmesh/issues/145)）。** 試験の CI に 2 つのジョブを加えました。最新の Python と全パッケージの最新版のジョブ（新しい版が cutmesh を壊したら分かる。manifold3d 4.0.0 で外部流れが落ちたのは、これまで気づけませんでした）と、`pyproject.toml` がうたう一番古い Python 3.9 とその最新版のジョブです。これまでの版を固定したジョブ（Linux・Windows、Python 3.11）はそのままです。手元で、Python 3.14・NumPy 2.5.5・SciPy 1.18.1・manifold3d 4.0.0 と、Python 3.9.25・NumPy 2.0.2・SciPy 1.13.1・manifold3d 4.0.0 で全試験が通ることを確かめました。
+
+**時間とメモリの比較（[#133](https://github.com/mmer547/cutmesh/issues/133)）。** `benchmark/same_mesh.py` は、メッシュの比較のあとに、各ケースの `cutmesh_report.json` から時間・セル数・ピークメモリ・段階ごとの時間を集め、base と head の表にします（`OUT/timings.md`、CI ではジョブの Summary）。全体が 1.25 倍かつ 2 秒以上、段階が 1.5 倍かつ 1 秒以上遅いケースや、ピークメモリが 1.2 倍かつ 0.1 GB 以上多いケースは、順序を逆にして（head を先に）もう一度作り、それでも当たれば警告にします。時間は共有のランナーでぶれるので、終了コードはこれまでどおりメッシュの比較だけで決めます。メッシュを作る回数は、印の付いたケースのほかは増えません。
+
+**GitHub Actions の版。** Node.js 20 の廃止に向けて、`actions/checkout` を v7、`actions/setup-python` を v7、`actions/upload-artifact` を v7、`actions/download-artifact` を v8、`softprops/action-gh-release` を v3 に上げました（どれも Node.js 24）。
+
+**基準値の作り直し（[#145](https://github.com/mmer547/cutmesh/issues/145)）。** 2026 年 11 月のままだった `benchmark/baselines/` の `synthetic`・`showcase`・`wheel_gaps`・`large`・`scale` と、品質ゲートの基準 `baselines/gate/` を、v2.9.1 のメッシャー（`d7204b4`）で作り直しました（16 コア Ryzen AI MAX+ 395、Windows）。gate の基準にも `nVolRatio05` が入りました。`local`（手元のファイルがない）と `drivaer_settings`（Linux で作った基準）はそのままです。
+
 ## v2.9.1 (2026-12-21)
 
 不具合の修正です。これまで警告なしで作れていたメッシュは変わりません。

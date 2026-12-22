@@ -23,16 +23,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: head
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -67,11 +67,12 @@ jobs:
             echo '```'
             tail -n 25 same_mesh_out.txt 2>/dev/null || true
             echo '```'
+            cat same_mesh_out/timings.md 2>/dev/null || true
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: same-mesh-logs
           path: same_mesh_out/**/*.log
