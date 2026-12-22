@@ -2,6 +2,20 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.11.0 (2026-12-22)
+
+**A warning for faces over checkMesh's limits ([#144](https://github.com/mmer547/cutmesh/issues/144)).** Faces over OpenFOAM checkMesh's limits (non-orthogonality 70, skewness 4) gave the status `ok` and no warning unless `meshQuality` was written.
+
+- The rotor-stator example with the 0.5 mm gap (`examples/stirred_tank/meshDict_stator.json`) has a largest non-orthogonality of 72.5°, with 20 faces over 70°.
+- Some synthetic shapes meshed at other resolutions reach a skewness of 5.2 (`benchmark/resolutions.py`).
+
+`mesh` and `check` now give the warning `quality.checkMeshLimits` when faces are over a limit that `meshQuality` does not set, with the values and places of the 3 worst. A limit `meshQuality` sets stays its criterion (`quality.criteria`), as before.
+
+- The JSON result has `checks.checkMeshLimits`: per limit the faces over it, `over`, the values and places of the 3 worst, `worst`, and the limits `meshQuality` does not set, `checked`.
+- It is a warning, so the exit code does not change (0); the status becomes `warn`. A case that should not stop for these faces can put the limits it accepts in `meshQuality`; one that should stop uses `meshQuality` with `"onViolation": "error"`, as before.
+- Of the public examples, only `meshDict_stator.json` above gets the warning.
+- Meshes do not change (`same_mesh.py`: the 16 meshes are the same byte for byte).
+
 ## v2.10.1 (2026-12-22)
 
 **Open cells at the tip of a solid wall thinner than the cells ([#144](https://github.com/mmer547/cutmesh/issues/144)).** The synthetic `thin_walls` (fins 0.004 thick) meshed at 17 cells across (the fins about a quarter of a cell) gave 2 open cells at the tips of the fins (`mesh.openCells`, 6 edges without a partner each), 4 leak lines across the walls, and boundary faces 8 smallest cells away from the STL.

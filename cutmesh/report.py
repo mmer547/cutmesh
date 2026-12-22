@@ -92,6 +92,10 @@ WARNING_CODES = [
      "A dictionary written by hand names a zone this mesh does not have: update or remove it."),
     ("quality.criteria", r"meshQuality: the mesh breaks the criteria",
      "Faces break meshQuality: refine where the log lists the worst faces, or relax the criteria."),
+    ("quality.checkMeshLimits", r"faces over checkMesh's limits",
+     "Faces over OpenFOAM's checkMesh limits (non-orthogonality 70, skewness 4; checks.checkMeshLimits gives the"
+     " worst and where): refine there (refinementRegions), or, if the solver settings allow them (non-orthogonal"
+     " correctors), put the limits you accept in meshQuality."),
     ("regions.regionPropertiesStale", r"constant/regionProperties \(not written by cutmesh\) is in the case",
      "Update or remove the hand-written constant/regionProperties."),
     ("regions.regionPropertiesMissing", r"does not name the regions",
@@ -382,6 +386,10 @@ _RATIO = {"type": ["object", "null"], "description": "at each layer face, the th
                              "thickness": {"type": "array", "items": {"type": "number"}},
                              "volumeRatio": {"type": ["number", "null"]}}}}}}
 
+_LIMIT_FACES = {"type": "object", "properties": {
+    "limit": {"type": "number"}, "over": {"type": "integer"},
+    "worst": {"type": "array", "items": {"type": "array"}}}}
+
 REPORT_SCHEMA = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "cutmesh report",
@@ -457,7 +465,14 @@ REPORT_SCHEMA = {
                 "items": {"type": "array", "items": {"type": "object", "properties": {
                     "cell": {"type": "integer"}, "closedness": {"type": "number"},
                     "openEdges": {"type": "integer"},
-                    "at": {"type": "array", "items": {"type": "number"}}}}}}}}},
+                    "at": {"type": "array", "items": {"type": "number"}}}}}}},
+            "checkMeshLimits": {"type": "object", "description": "the faces over OpenFOAM checkMesh's limits"
+                                " (since v2.11.0): per limit (maxNonOrtho 70, maxSkewness 4) the limit, the faces"
+                                " over it and up to 3 worst [value, owner cell centre]; checked: the limits"
+                                " meshQuality does not set, which give the warning quality.checkMeshLimits",
+                                "properties": {
+                "checked": {"type": "array", "items": {"type": "string"}},
+                "maxNonOrtho": _LIMIT_FACES, "maxSkewness": _LIMIT_FACES}}}},
         "layers": {"type": "object", "description": "the boundary layers (addLayers; since v2.2.0)", "properties": {
             "yPlus": {"type": "array", "description": "per group of patches with addLayers.yPlus: the patches,"
                       " the target y+, velocity, length and nu given, Re, Cf (turbulent flat plate), uTau, the"

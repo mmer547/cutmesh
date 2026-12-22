@@ -2,6 +2,20 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## v2.11.0 (2026-12-22)
+
+**checkMesh の上限を超える面の警告（[#144](https://github.com/mmer547/cutmesh/issues/144)）。** OpenFOAM の checkMesh の上限（非直交 70°、歪度 4）を超える面があっても、`meshQuality` を書かなければ、これまでは警告なしの `ok` でした。
+
+- 隙間 0.5 mm のローター・ステーターの例（`examples/stirred_tank/meshDict_stator.json`）は、最大非直交が 72.5° で、70° を超える面が 20 あります。
+- 合成形状を解像度を変えて作ると、歪度が最大 5.2 になるものもあります（`benchmark/resolutions.py`）。
+
+`mesh` と `check` は、`meshQuality` が決めていない上限を超える面があれば、警告 `quality.checkMeshLimits` を出します。悪い 3 面の値と位置も示します。`meshQuality` が決めた上限は、これまでどおりその基準（`quality.criteria`）として扱います。
+
+- JSON の結果に `checks.checkMeshLimits` を加えました。上限ごとの超える面の数 `over`、悪い 3 面の値と位置 `worst`、`meshQuality` が決めていない上限 `checked` です。
+- 警告なので、終了コードは変わりません（0）。状態は `warn` になります。上限を超えても止めたくないケースは、許す上限を `meshQuality` に書いてください。止めたいケースは、これまでどおり `meshQuality` の `"onViolation": "error"` を使います。
+- 公開の例で新しく警告が出るのは、上の `meshDict_stator.json` だけです。
+- メッシュは変わりません（`same_mesh.py` で 16 のメッシュがバイト単位で同じ）。
+
 ## v2.10.1 (2026-12-22)
 
 **セルより薄い固体の壁の先端の閉じないセル（[#144](https://github.com/mmer547/cutmesh/issues/144)）。** 合成形状 `thin_walls`（厚さ 0.004 のひれ）を 17 分割（ひれはセルの約 1/4）で作ると、ひれの先端で閉じないセルが 2 個（`mesh.openCells`、対にならない辺が 6 本ずつ）、壁越しのリーク 4 本、STL から最小セル 8 個分離れた境界面が出ていました。

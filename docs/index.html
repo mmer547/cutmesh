@@ -40,16 +40,18 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-22">2026-12-22</time><span class="ver">v2.11.0</span>
+    <p><strong>checkMesh の上限を超える面の警告。</strong><code>meshQuality</code> を書かなくても、OpenFOAM の checkMesh の上限（非直交 70°、歪度 4）を超える面があれば、警告 <code>quality.checkMeshLimits</code> と、JSON の結果の <code>checks.checkMeshLimits</code>（超える面の数と悪い面の位置）で示します（<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>）。これまでは警告なしの <code>ok</code> でした。終了コードとメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-22">2026-12-22</time><span class="ver">v2.10.1</span>
     <p><strong>薄い壁の先端の閉じないセルの修正。</strong>セルより薄い固体の壁の先端で、切断の点が壁の反対側の面に移され、閉じないセル（<code>mesh.openCells</code>）とリークができていました（<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>）。切断の点の最近点が元の辺の外に出るときは、辺が STL と交わる点に置きます。合成形状と例のメッシュのうち、変わるのはこの不具合が出ていたものだけです。</p></li>
   <li><time datetime="2026-12-22">2026-12-22</time><span class="ver">v2.10.0</span>
     <p><strong>CI で見逃さないように。</strong>合成形状を 12〜48 分割の 12 通りの解像度で作り、既知の問題（<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>）にない警告・checkMesh の上限を超える面・壊れたメッシュがあれば失敗にする確認 <code>benchmark/resolutions.py</code> を、CI に加えました（<a href="https://github.com/mmer547/cutmesh/issues/145">#145</a>）。試験は、全パッケージの最新版と Python 3.9 でも流します。<code>same_mesh.py</code> は base と head の時間・ピークメモリ・段階ごとの時間の表を出し、大きく悪くなったケースを測り直して警告します（<a href="https://github.com/mmer547/cutmesh/issues/133">#133</a>）。GitHub Actions の版を上げ、ベンチマークの基準値を作り直しました。cutmesh の動作とメッシュは変わりません。</p></li>
-  <li><time datetime="2026-12-21">2026-12-21</time><span class="ver">v2.9.1</span>
-    <p><strong>不具合の修正。</strong>manifold3d 4.0 で、閉じていない物体の <code>externalFlow</code> が落ちていました（<a href="https://github.com/mmer547/cutmesh/issues/141">#141</a>）。物体の面がメッシュから消えたときは、警告 <code>fluid.bothSides</code>・<code>boundary.solidLost</code> を出します（<a href="https://github.com/mmer547/cutmesh/issues/142">#142</a>）。形状より大きいセルは、直し方を示すエラーと警告になりました（<a href="https://github.com/mmer547/cutmesh/issues/143">#143</a>）。<code>autoGapRefinement</code> の既定の最大レベルは、<code>surfaceRefinement</code> のコメントと存在しない名前を数えません（<a href="https://github.com/mmer547/cutmesh/issues/134">#134</a>）。</p></li>
 </ul>
 <details class="news-more">
 <summary>それ以前の更新情報</summary>
 <ul class="news">
+  <li><time datetime="2026-12-21">2026-12-21</time><span class="ver">v2.9.1</span>
+    <p><strong>不具合の修正。</strong>manifold3d 4.0 で、閉じていない物体の <code>externalFlow</code> が落ちていました（<a href="https://github.com/mmer547/cutmesh/issues/141">#141</a>）。物体の面がメッシュから消えたときは、警告 <code>fluid.bothSides</code>・<code>boundary.solidLost</code> を出します（<a href="https://github.com/mmer547/cutmesh/issues/142">#142</a>）。形状より大きいセルは、直し方を示すエラーと警告になりました（<a href="https://github.com/mmer547/cutmesh/issues/143">#143</a>）。<code>autoGapRefinement</code> の既定の最大レベルは、<code>surfaceRefinement</code> のコメントと存在しない名前を数えません（<a href="https://github.com/mmer547/cutmesh/issues/134">#134</a>）。</p></li>
   <li><time datetime="2026-12-21">2026-12-21</time><span class="ver">v2.9.0</span>
     <p><strong><code>autoGapRefinement</code> の高速化。</strong>壁の点取り（三角形の二分割と重心）を NumPy から Rust に移し、三角形ごとに並列にしました（<a href="https://github.com/mmer547/cutmesh/issues/130">#130</a>）。メッシュは変わりません。ローター・ステーターの例で autoGapRefinement が 4.1 秒から 1.4 秒（隙間 1 mm、約 60 万セル）、7.2 秒から 2.4 秒（隙間 0.5 mm、約 200 万セル）になり、全体では 1 割ほど速くなります。隙間 0.5 mm の例も、メッシュが変わらないことの CI と checkMesh の CI の対象に加えました。</p></li>
   <li><time datetime="2026-12-19">2026-12-19</time><span class="ver">v2.8.0</span>
