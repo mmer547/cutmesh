@@ -2,6 +2,21 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.10.1 (2026-12-22)
+
+**Open cells at the tip of a solid wall thinner than the cells ([#144](https://github.com/mmer547/cutmesh/issues/144)).** The synthetic `thin_walls` (fins 0.004 thick) meshed at 17 cells across (the fins about a quarter of a cell) gave 2 open cells at the tips of the fins (`mesh.openCells`, 6 edges without a partner each), 4 leak lines across the walls, and boundary faces 8 smallest cells away from the STL.
+
+- At a tip, a face of a coarse cell beside finer cells crosses the fin between a solid vertex just outside its near side and a fluid vertex beyond its far side.
+- The crossing interpolated from the level set lay inside the fin, and its closest point on the STL was on the near side, not the far one: off its edge.
+- The face of the finer cells crossing the same line on the near side got another point at the same place, so the edges of the two cells had no partner, and the fin was gone in the coarse cell.
+
+A point made by the cut whose closest point lies off its edge (by more than 1 % of the edge) now goes where its edge meets the STL (the crossing nearest the interpolated point). If the edge does not meet it, the point stays where it was interpolated.
+
+- At 17 cells across, `thin_walls` has no open cells and no far boundary faces any more, and 2 leak lines instead of 4.
+- The 2 left are not at the tips but where the fins meet the top of the box (a solid vertex on the boundary face is snapped onto one side of the fin). They stay in #144 as another cause, together with the leaks at 39 and 42 cells across, at the tips on the floor (a feature point of the cut is put on the far edge of the fin).
+- Of the 312 synthetic runs at 12 resolutions and the 16 meshes of the examples and the showcase, only `thin_walls` at 17 cells across changes; the others are the same byte for byte.
+- The rotor-stator examples (16 cores, shortest of 3 runs): 1 mm gap 7.44 → 7.32 seconds, 0.5 mm gap 23.17 → 23.20 seconds; peak memory unchanged at 0.95 GB and 3.05 GB.
+
 ## v2.10.0 (2026-12-22)
 
 Changes to the CI and the development tools. What cutmesh does and its meshes do not change. Most of the bugs found in the review for v2.9.1 had been missed because the CI ran under one fixed set of conditions ([#145](https://github.com/mmer547/cutmesh/issues/145)).
