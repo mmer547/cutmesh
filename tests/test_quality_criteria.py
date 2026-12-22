@@ -15,7 +15,11 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from cutmesh.mesher import DEFAULTS, MeshQualityError, layer_spec, quality_limit, run  # noqa: E402
+import numpy as np                                                                     # noqa: E402
+
+from cutmesh import report                                                             # noqa: E402
+from cutmesh.mesher import (DEFAULTS, MeshQualityError, checkmesh_limits_check, layer_spec,  # noqa: E402
+                            quality_limit, run)
 from cutmesh.layers import add_layers                                                  # noqa: E402
 import test_concave_layers as tcl                                                      # noqa: E402
 
@@ -100,6 +104,47 @@ class RelaxedLayers(unittest.TestCase):
         self.assertEqual(len(per), 2)
         self.assertTrue(all(n > 0 for n in per))
         self.assertEqual(R["layer_relaxed"], sum(per))
+
+
+class CheckMeshLimits(unittest.TestCase):
+    """#144: faces over checkMesh's limits are warned of without meshQuality (they gave the status
+    ok before: the 0.5 mm rotor-stator example has 72.5 degrees)"""
+    def q(self):
+        # 3 internal faces (non-orthogonality 10, 75, 72) and 1 boundary face (skewness 5)
+        return {"_nonorth": np.array([10.0, 75.0, 72.0]), "_skew": np.array([0.5, 1.0, 3.9]),
+                "_skew_b": np.array([5.0]), "_C": np.arange(12.0).reshape(4, 3)}
+
+    def test_warned_without_meshquality(self):
+        msgs = []
+        rep = checkmesh_limits_check(self.q(), [0, 1, 2, 3], None, msgs.append)
+        self.assertEqual(rep["checked"], ["maxNonOrtho", "maxSkewness"])
+        self.assertEqual(rep["maxNonOrtho"]["over"], 2)
+        self.assertEqual(rep["maxNonOrtho"]["worst"], [[75.0, [3.0, 4.0, 5.0]], [72.0, [6.0, 7.0, 8.0]]])
+        self.assertEqual(rep["maxSkewness"]["over"], 1)
+        self.assertEqual(rep["maxSkewness"]["worst"], [[5.0, [9.0, 10.0, 11.0]]])
+        self.assertEqual(len(msgs), 1)
+        self.assertEqual(report.classify(msgs[0])[0], "quality.checkMeshLimits")
+        self.assertIn("2 over non-orthogonality 70", msgs[0])
+        self.assertIn("1 over skewness 4", msgs[0])
+
+    def test_meshquality_sets_the_limit(self):
+        # a limit meshQuality sets is its criterion (quality.criteria): counted, not warned of
+        msgs = []
+        rep = checkmesh_limits_check(self.q(), [0, 1, 2, 3], {"maxNonOrtho": 80}, msgs.append)
+        self.assertEqual(rep["checked"], ["maxSkewness"])
+        self.assertEqual(rep["maxNonOrtho"]["over"], 2)
+        self.assertNotIn("non-orthogonality", msgs[0])
+        msgs = []
+        checkmesh_limits_check(self.q(), [0, 1, 2, 3], {"maxNonOrtho": 80, "maxSkewness": 6}, msgs.append)
+        self.assertEqual(msgs, [])
+
+    def test_within_the_limits(self):
+        q = self.q()
+        q["_nonorth"][:] = 10.0; q["_skew_b"][:] = 1.0
+        msgs = []
+        rep = checkmesh_limits_check(q, [0, 1, 2, 3], None, msgs.append)
+        self.assertEqual((rep["maxNonOrtho"]["over"], rep["maxSkewness"]["over"]), (0, 0))
+        self.assertEqual(msgs, [])
 
 
 class SymmetryPlanes(unittest.TestCase):

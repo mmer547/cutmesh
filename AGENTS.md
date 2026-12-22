@@ -77,6 +77,9 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
      and per group `cells`, `joinedTo`, `volumeRatio`, `at`); solvers can give extreme pressures there.
    - `checks.openCells`: cells whose faces do not close them (`count`; `geometric`, closedness over 1e-6,
      which checkMesh fails on; `topological`, edges without a partner; per cell `cell`, `closedness`, `at`).
+   - `checks.checkMeshLimits`: the faces over checkMesh's limits (`maxNonOrtho` 70, `maxSkewness` 4): per
+     limit `over` and the 3 `worst` with where they are. A limit `meshQuality` does not set gives the warning
+     `quality.checkMeshLimits`.
    - With `addLayers`, `layers`: per patch (`layers.patches`) the wall points with layers of full thickness,
      reduced ones and none (`coverage`), and the thickness of the cell outside the layers over the outermost
      layer (`thicknessRatio`: `median`, `p95`, `max` and where it is, `maxAt`, the faces over 10, 100 and 1000,
@@ -162,6 +165,7 @@ between versions, even when the log text does.
 | `zone.notRevolution` | Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them). |
 | `zone.foreignDictionary` | A dictionary written by hand names a zone this mesh does not have: update or remove it. |
 | `quality.criteria` | Faces break meshQuality: refine where the log lists the worst faces, or relax the criteria. |
+| `quality.checkMeshLimits` | Faces over OpenFOAM's checkMesh limits (non-orthogonality 70, skewness 4; checks.checkMeshLimits gives the worst and where): refine there (refinementRegions), or, if the solver settings allow them (non-orthogonal correctors), put the limits you accept in meshQuality. |
 | `regions.regionPropertiesStale` | Update or remove the hand-written constant/regionProperties. |
 | `regions.regionPropertiesMissing` | Add the regions the message lists to the hand-written constant/regionProperties. |
 | `decompose.staleProcessors` | Remove the processor directories left from an earlier mesh or run. |

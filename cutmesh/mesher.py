@@ -4704,6 +4704,35 @@ def wall_pocket_check(points, faces, owner, neighbour, patches, geom=None, log=p
     return rep
 
 
+CHECKMESH_LIMITS = {"maxNonOrtho": 70.0, "maxSkewness": 4.0}    # what OpenFOAM's checkMesh fails on
+
+
+def checkmesh_limits_check(q, owner, mq=None, log=print, worst=3):
+    """the faces over OpenFOAM checkMesh's limits (CHECKMESH_LIMITS), for the report's
+    checks.checkMeshLimits (#144): per limit {limit, over, worst: [[value, at]]} (at: the owner
+    cell centre), and checked: the limits meshQuality does not set.  Those are warned of
+    (quality.checkMeshLimits); a limit meshQuality sets is its criterion (quality.criteria)."""
+    nI = len(q["_nonorth"])
+    own = np.asarray(owner)
+    C = q["_C"]
+    vals = {"maxNonOrtho": (q["_nonorth"], own[:nI]),
+            "maxSkewness": (np.concatenate([q["_skew"], q["_skew_b"]]), own)}
+    rep, msg = {"checked": [k for k in CHECKMESH_LIMITS if k not in (mq or {})]}, []
+    for key, lim in CHECKMESH_LIMITS.items():
+        v, oc = vals[key]
+        over = np.flatnonzero(v > lim)
+        top = over[np.argsort(-v[over])][:worst]
+        rep[key] = {"limit": lim, "over": int(len(over)),
+                    "worst": [[float(v[i]), [round(float(x), 6) for x in C[oc[i]]]] for i in top]}
+        if len(over) and key in rep["checked"]:
+            msg.append(f"{len(over)} over {'non-orthogonality' if key == 'maxNonOrtho' else 'skewness'} {lim:g}"
+                       " (worst " + ", ".join(f"{x:.3g} at ({c[0]:.4g} {c[1]:.4g} {c[2]:.4g})"
+                                              for x, c in rep[key]["worst"]) + ")")
+    if msg:
+        log("WARNING: faces over checkMesh's limits, which meshQuality does not set: " + "; ".join(msg))
+    return rep
+
+
 def open_cell_check(q, log=print):
     """the cells whose faces do not close them (quality.check's nOpenCells, #118), for the
     report's checks.openCells: {count, geometric (closedness above quality.CLOSED_TOL, what
@@ -4956,6 +4985,8 @@ def _run(config_path, case_dir, log, check, ctx, layers_only=False):
         T("quality check")
         quality.symmetry_planes(R["patches"], R["quality"]["_Cf"], R["quality"]["_Sf"], log)
         R["checks"]["openCells"] = open_cell_check(R["quality"], log)
+        R["checks"]["checkMeshLimits"] = checkmesh_limits_check(R["quality"], R["owner"], cfg.get("meshQuality"),
+                                                                log if check else (lambda s: None))
     R.pop("geometry", None)              # (memory)
     # the layers before the quality criteria, which may stop the run (the report keeps them)
     if R.get("layer_stats"):

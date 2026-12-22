@@ -42,6 +42,8 @@ def findings(r, vol_tol=0.01):
         out.add(r["status"])
     for w in r.get("warnings", []):
         code, _ = classify(w)
+        if code == "quality.checkMeshLimits":      # the same faces as nonOrth70 / skewness4 below
+            continue
         out.add(code if code != "other" else "other: " + w.replace("WARNING: ", "")[:60])
     q = r.get("quality") or {}
     for key, name in (("nNonOrth70", "nonOrth70"), ("nSkew4", "skewness4"), ("nNegVol", "negVol"),
