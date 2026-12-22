@@ -1,0 +1,66 @@
+# Do the meshes stay good at other resolutions?  Meshes the synthetic shapes at 12 to 48 cells
+# across (benchmark/resolutions.py) and fails on a warning, a quality flag (checkMesh's limits)
+# or a broken mesh that is neither made by the shape (the suite's "allow") nor known
+# (benchmark/resolutions_known.json, with the issue that fixes it).  The resolutions run in
+# three groups of about the same time.
+name: resolutions
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: resolutions-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  resolutions:
+    strategy:
+      fail-fast: false
+      matrix:
+        cells: ["12 15 17 20 24 27", "30 33 36 39", "42 48"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Install the Python packages
+        run: python -m pip install numpy==2.4.6 scipy==1.17.1 matplotlib==3.11.2
+
+      - name: Build the Rust extension
+        run: python tools/build_rust.py
+
+      - name: Make the synthetic shapes
+        run: python benchmark/make_synthetic.py
+
+      - name: Mesh at ${{ matrix.cells }} cells across
+        run: python benchmark/resolutions.py --cells-across ${{ matrix.cells }} -j 2 --out resolutions_out
+
+      - name: Summary
+        if: always()
+        run: cat resolutions_out/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: resolutions-logs-${{ strategy.job-index }}
+          path: |
+            resolutions_out/summary.md
+            resolutions_out/**/log.txt
+            resolutions_out/**/results.json
+          if-no-files-found: ignore

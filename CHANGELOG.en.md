@@ -2,6 +2,20 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.10.0 (2026-12-22)
+
+Changes to the CI and the development tools. What cutmesh does and its meshes do not change. Most of the bugs found in the review for v2.9.1 had been missed because the CI ran under one fixed set of conditions ([#145](https://github.com/mmer547/cutmesh/issues/145)).
+
+**Checks at other resolutions ([#145](https://github.com/mmer547/cutmesh/issues/145)).** `benchmark/resolutions.py` meshes the synthetic suite (26 cases) at 12 resolutions from 12 to 48 cells across, and looks at the findings: the warning codes, faces over checkMesh's limits (non-orthogonality over 70°, skewness over 4), broken meshes, a volume off the STL's, and failed runs. Allowed are only the case's `allow` in the suite (what the shape gives, such as `fluid.separateRegions` for two disjoint spheres) and the known problems of `benchmark/resolutions_known.json` (each with the issue that fixes it); any other finding gives exit code 1. A known finding that no longer shows is listed for removal. The CI (`.github/workflows/resolutions.yml`) runs it in three groups for each pull request and push to main. With this version, 17 problems (in 5 cases) are known, all to be fixed in [#144](https://github.com/mmer547/cutmesh/issues/144). One that #144 did not list was found too: a leak across the walls of `thin_walls` at 39 and 42 cells across.
+
+**Package and Python versions ([#145](https://github.com/mmer547/cutmesh/issues/145)).** The tests CI has two more jobs: the latest Python with the latest version of every package (a new release that breaks cutmesh shows there; manifold3d 4.0.0 breaking external flows went unnoticed), and Python 3.9, the oldest that `pyproject.toml` allows, with the latest versions for it. The jobs with pinned versions (Linux and Windows, Python 3.11) stay. All tests pass on the development machine with Python 3.14, NumPy 2.5.5, SciPy 1.18.1 and manifold3d 4.0.0, and with Python 3.9.25, NumPy 2.0.2, SciPy 1.13.1 and manifold3d 4.0.0.
+
+**Time and memory compared ([#133](https://github.com/mmer547/cutmesh/issues/133)).** After comparing the meshes, `benchmark/same_mesh.py` collects the time, cells, peak memory and time per stage of each case from its `cutmesh_report.json`, and tables base against head (`OUT/timings.md`, and the job summary in the CI). A case where head is slower by 1.25 times and 2 seconds in all, or by 1.5 times and 1 second in a stage, or uses 1.2 times and 0.1 GB more peak memory, is meshed again in the other order (head first), and is flagged with a warning only if it shows again. Times vary on a shared runner, so the exit code is still decided by the mesh comparison alone. Cases are meshed no more often than before, except the flagged ones.
+
+**GitHub Actions versions.** Ahead of the end of Node.js 20: `actions/checkout` v7, `actions/setup-python` v7, `actions/upload-artifact` v7, `actions/download-artifact` v8 and `softprops/action-gh-release` v3 (all on Node.js 24).
+
+**Baselines remade ([#145](https://github.com/mmer547/cutmesh/issues/145)).** `synthetic`, `showcase`, `wheel_gaps`, `large` and `scale` in `benchmark/baselines/`, from November 2026, and the quality gate baselines `baselines/gate/`, are remade with the mesher of v2.9.1 (`d7204b4`, 16-core Ryzen AI MAX+ 395, Windows). The gate baselines now have `nVolRatio05` too. `local` (its files are not on this machine) and `drivaer_settings` (made on Linux) stay.
+
 ## v2.9.1 (2026-12-21)
 
 Bug fixes. Meshes made without a warning so far do not change.

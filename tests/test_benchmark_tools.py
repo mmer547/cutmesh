@@ -275,5 +275,104 @@ class CheckMeshVerdict(unittest.TestCase):
         self.assertEqual(co.judge("", 139)[0], "error")
 
 
+def perf(seconds, peak, cells=1000, **timings):
+    return {"seconds": seconds, "cells": cells, "peakGB": peak,
+            "timings": timings or {"octree": seconds / 2, "domain cut": seconds / 2}}
+
+
+class SameMeshTimes(unittest.TestCase):
+    """same_mesh.py: the time and memory table of base and head (#133)"""
+    def test_report(self):
+        import same_mesh as sm
+        with tempfile.TemporaryDirectory() as t:
+            with open(os.path.join(t, "cutmesh_report.json"), "w", encoding="utf-8") as f:
+                f.write('{"seconds": 15.9, "mesh": {"cells": 596154}, "memory": {"peakGB": 1.2},'
+                        ' "timings": {"octree (278256 leaves)": 3.0, "auto gap refinement": 2.82}}')
+            p = sm.perf(t)
+            self.assertEqual(p, {"seconds": 15.9, "cells": 596154, "peakGB": 1.2,
+                                 "timings": {"octree": 3.0, "auto gap refinement": 2.82}})
+            self.assertIsNone(sm.perf(os.path.join(t, "missing")))     # a failed run
+
+    def test_faster_is_shown_not_flagged(self):
+        import same_mesh as sm
+        b = perf(15.9, 1.2, cells=596154, **{"auto gap refinement": 2.82, "octree": 5.0})
+        h = perf(14.5, 1.2, cells=596154, **{"auto gap refinement": 1.40, "octree": 5.0})
+        self.assertEqual(sm.perf_flags(b, h), [])
+        md = sm.perf_table([("tank_stator_1mm", b, h, [], "")])
+        self.assertIn("| tank_stator_1mm | 596154 / 596154 | 15.9 / 14.5 | 0.91 |", md)
+        self.assertIn("| tank_stator_1mm | auto gap refinement | 2.82 | 1.40 | 0.50 |", md)
+
+    def test_slower_only(self):
+        import same_mesh as sm
+        self.assertEqual(sm.perf_flags(perf(60, 1.0, octree=15), perf(90, 1.0, octree=26)),
+                         ["slower", "stage octree"])
+        self.assertEqual(sm.perf_flags(perf(1.0, 1.0), perf(2.0, 1.0)), [])      # under 2 s more
+
+    def test_memory_only(self):
+        import same_mesh as sm
+        self.assertEqual(sm.perf_flags(perf(10, 1.0), perf(10, 1.5)), ["memory"])
+        self.assertEqual(sm.perf_flags(perf(10, 0.1), perf(10, 0.15)), [])      # under 0.1 GB more
+
+    def test_zero_and_missing(self):
+        import same_mesh as sm
+        b, h = perf(0.0, None, octree=0.0), perf(5.0, 1.0, octree=5.0, **{"new stage": 3.0})
+        self.assertEqual(sm.perf_flags(b, h), [])
+        md = sm.perf_table([("x", b, h, [], "")])
+        self.assertIn("| x | 1000 / 1000 | 0.0 / 5.0 | - | - / 1.00 | - |", md)
+        self.assertIn("| x | new stage | - | 3.00 | - |", md)
+
+    def test_failed_and_cells(self):
+        import same_mesh as sm
+        self.assertEqual(sm.perf_flags(None, perf(5, 1)), [])
+        md = sm.perf_table([("a", None, perf(5, 1), [], ""), ("b", None, None, [], ""),
+                            ("c", perf(5, 1, cells=10), perf(5, 1, cells=12), [], "")])
+        self.assertIn("| a | | | | | | failed in base |", md)
+        self.assertIn("| b | | | | | | failed in both |", md)
+        self.assertIn("10 / 12 (differ)", md)
+
+    def test_measured_again(self):
+        import same_mesh as sm
+        p = sm.faster_of(perf(90, 1.5, octree=26), perf(62, 1.1, octree=16))
+        self.assertEqual((p["seconds"], p["peakGB"], p["timings"]["octree"]), (62, 1.1, 16))
+        self.assertEqual(sm.faster_of(None, perf(5, 1))["seconds"], 5)
+
+
+class Resolutions(unittest.TestCase):
+    """resolutions.py: findings allowed by the suite or known, the others regressions"""
+    def test_findings(self):
+        import resolutions as rs
+        r = {"name": "x", "status": "WARN", "volErr": 0.05,
+             "warnings": ["WARNING: the fluid has 2 separate regions (volumes 1, 1)", "WARNING: something new"],
+             "quality": {"nSkew4": 3, "nNonOrth70": 0, "openCellEdges": 6, "upperTriangular": True}}
+        self.assertEqual(rs.findings(r), ["fluid.separateRegions", "openCellEdges", "other: something new",
+                                          "skewness4", "volume"])
+        self.assertEqual(rs.findings({"name": "x", "status": "CRASH"}), ["CRASH"])
+
+    def test_judge(self):
+        import resolutions as rs
+        cases = {"spheres": {"allow": ["fluid.separateRegions"]}, "cube": {}}
+        warn = ["WARNING: the fluid has 2 separate regions (volumes 1, 1)"]
+        results = {12: [{"name": "spheres", "warnings": warn}, {"name": "cube", "quality": {"nSkew4": 1}}],
+                   24: [{"name": "spheres", "warnings": warn}, {"name": "cube", "quality": {}}]}
+        known = {"cube@12": {"findings": ["skewness4"], "reason": "#144"},
+                 "cube@24": {"findings": ["skewness4"], "reason": "#144"}, "gone@24": {"findings": []}}
+        rows = {(r[0], r[1]): r for r in rs.judge(cases, results, known)}
+        self.assertEqual(rows["spheres", 12][3], [])
+        self.assertEqual(rows["cube", 12][3:5], ([], []))
+        self.assertEqual(rows["cube", 24][3:5], ([], ["skewness4"]))           # fixed: not a failure
+        self.assertEqual(rs.stale_known(known, results), ["gone@24"])
+        del known["cube@12"]
+        self.assertEqual(rs.judge(cases, results, known)[1][3], ["skewness4"])  # a regression
+
+    def test_known_list(self):
+        import resolutions as rs
+        known = rs.load_known(os.path.join(os.path.dirname(HERE), "benchmark", "resolutions_known.json"))
+        self.assertTrue(known)
+        for key, v in known.items():
+            name, _, n = key.rpartition("@")
+            self.assertTrue(name and n.isdigit(), key)
+            self.assertTrue(v["findings"] and v["reason"], key)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,15 +1,15 @@
 {
  "suite": "large",
- "mesherRevision": "588953b9081bacbebbd15d66d4885a147fbb6bb0",
+ "mesherRevision": "d7204b4",
  "platform": "Windows AMD64 AMD64 Family 26 Model 112 Stepping 0, AuthenticAMD | Python 3.11.9 | NumPy 2.4.6",
  "results": [
   {
    "name": "tank_rotor_1m",
    "status": "PASS",
    "quality": {
-    "nPoints": 1061781,
+    "nPoints": 1061784,
     "nCells": 931536,
-    "nFaces": 2940048,
+    "nFaces": 2940051,
     "nInternalFaces": 2831906,
     "upperTriangular": true,
     "maxClosedness": 1.3976231708084495e-16,
@@ -17,27 +17,56 @@
     "duplicateCellEdges": 0,
     "minVol": 7.356027903555538e-11,
     "maxVol": 1.4887700000000303e-07,
-    "totalVol": 0.02107771778563535,
+    "totalVol": 0.021077717915073173,
     "nNegVol": 0,
     "maxNonOrth": 63.12590759819042,
-    "avgNonOrth": 2.5055613549292146,
+    "avgNonOrth": 2.505570372583342,
     "nNonOrth70": 0,
     "maxSkewness": 3.326793604041379,
     "nSkew4": 0,
     "nBadPyramids": 0,
-    "nBadTetDecomp": 142,
+    "nBadTetDecomp": 148,
     "minFaceArea": 7.78427718788699e-10,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.003926,
+      0.007074,
+      0.120363
+     ],
+     [
+      0.007074,
+      0.003926,
+      0.120363
+     ],
+     [
+      0.00707,
+      -0.003936,
+      0.120363
+     ],
+     [
+      -0.003936,
+      0.00707,
+      0.120363
+     ],
+     [
+      0.003924,
+      -0.007078,
+      0.120363
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 1916,
     "minVolRel": 0.25297972733333124
    },
+   "layers": null,
    "featureEdges": {
     "samples": 21232,
-    "mean": 0.06291314141031172,
+    "mean": 0.06261860243257955,
     "p95": 0.4630538867924722,
     "max": 0.9202191065178371,
-    "over02": 0.13404295403165034
-   },
-   "layers": null
+    "over02": 0.13333647324792766
+   }
   },
   {
    "name": "tank_stl_rotor",
@@ -63,63 +92,121 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 217,
     "minFaceArea": 1.1985792751799333e-09,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      -0.0065,
+      -0.00514,
+      0.120083
+     ],
+     [
+      -0.00514,
+      -0.0065,
+      0.120083
+     ],
+     [
+      -0.005958,
+      -0.005681,
+      0.120082
+     ],
+     [
+      -0.005681,
+      -0.005958,
+      0.120082
+     ],
+     [
+      0.102617,
+      -0.10919,
+      0.000855
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 551,
     "minVolRel": 0.21899224202424544
    },
+   "layers": null,
    "featureEdges": {
     "samples": 17360,
     "mean": 0.029055695801958555,
     "p95": 0.3517663467041243,
     "max": 0.6244602471385414,
     "over02": 0.06497695852534562
-   },
-   "layers": null
+   }
   },
   {
    "name": "tank_layers",
    "status": "PASS",
    "quality": {
-    "nPoints": 518873,
-    "nCells": 459965,
-    "nFaces": 1442560,
-    "nInternalFaces": 1394531,
+    "nPoints": 518849,
+    "nCells": 459968,
+    "nFaces": 1442549,
+    "nInternalFaces": 1394519,
     "upperTriangular": true,
     "maxClosedness": 2.2651693172690753e-16,
     "openCellEdges": 0,
     "duplicateCellEdges": 0,
     "minVol": 9.514034356285087e-12,
     "maxVol": 5.120000000000024e-07,
-    "totalVol": 0.02107676681077897,
+    "totalVol": 0.02107676738838269,
     "nNegVol": 0,
     "maxNonOrth": 63.54299396610521,
-    "avgNonOrth": 4.089395457393848,
+    "avgNonOrth": 4.088808567250167,
     "nNonOrth70": 0,
-    "maxSkewness": 3.378415502223137,
+    "maxSkewness": 3.378415593618794,
     "nSkew4": 0,
     "nBadPyramids": 0,
-    "nBadTetDecomp": 112,
+    "nBadTetDecomp": 110,
     "minFaceArea": 7.639283162836414e-09,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.015198,
+      -0.003545,
+      0.079455
+     ],
+     [
+      -0.003545,
+      0.015198,
+      0.079455
+     ],
+     [
+      0.127774,
+      -0.073814,
+      0.002183
+     ],
+     [
+      -0.073814,
+      0.127774,
+      0.002183
+     ],
+     [
+      -0.073814,
+      0.127774,
+      0.297817
+     ]
+    ],
     "nVolRatio01": 3,
+    "nVolRatio05": 484,
     "minVolRel": 0.009514034356285086
-   },
-   "featureEdges": {
-    "samples": 14368,
-    "mean": 0.008043212283985243,
-    "p95": 0.028379692317872834,
-    "max": 0.533760409983584,
-    "over02": 0.006751113585746102
    },
    "layers": {
     "full": 97.5,
     "reduced": 2.1,
     "none": 0.4
+   },
+   "featureEdges": {
+    "samples": 14368,
+    "mean": 0.008327670138484672,
+    "p95": 0.03056644676900494,
+    "max": 0.533760409983584,
+    "over02": 0.006403118040089087
    }
   },
   {
    "name": "tank_cylindrical",
    "status": "PASS",
    "quality": {
-    "nPoints": 747797,
+    "nPoints": 747793,
     "nCells": 644195,
     "nFaces": 2037006,
     "nInternalFaces": 1966326,
@@ -129,27 +216,56 @@
     "duplicateCellEdges": 0,
     "minVol": 1.3420905321437188e-10,
     "maxVol": 3.5403430231035657e-07,
-    "totalVol": 0.02107659200579162,
+    "totalVol": 0.021076592158684182,
     "nNegVol": 0,
     "maxNonOrth": 61.129261638602216,
-    "avgNonOrth": 3.425330445031404,
+    "avgNonOrth": 3.4253289152814235,
     "nNonOrth70": 0,
     "maxSkewness": 3.7724572518000916,
     "nSkew4": 0,
     "nBadPyramids": 0,
     "nBadTetDecomp": 112,
     "minFaceArea": 1.329449921251276e-08,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.003883,
+      -0.014605,
+      0.119358
+     ],
+     [
+      0.003883,
+      0.014605,
+      0.119358
+     ],
+     [
+      0.014605,
+      0.003883,
+      0.119358
+     ],
+     [
+      -0.003883,
+      0.014605,
+      0.119358
+     ],
+     [
+      -0.003883,
+      -0.014605,
+      0.119358
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.25021405642515576
    },
+   "layers": null,
    "featureEdges": {
     "samples": 17360,
-    "mean": 0.005369126245327371,
-    "p95": 0.025893870214693658,
+    "mean": 0.005556417385740411,
+    "p95": 0.026366628729517384,
     "max": 0.3443802962332416,
     "over02": 0.005529953917050691
-   },
-   "layers": null
+   }
   },
   {
    "name": "tank_tilted",
@@ -157,7 +273,7 @@
    "quality": {
     "nPoints": 384665,
     "nCells": 320421,
-    "nFaces": 1047610,
+    "nFaces": 1047609,
     "nInternalFaces": 1001304,
     "upperTriangular": true,
     "maxClosedness": 1.6404112177343926e-16,
@@ -165,33 +281,62 @@
     "duplicateCellEdges": 0,
     "minVol": 6.0251734620278086e-12,
     "maxVol": 5.526846921651434e-07,
-    "totalVol": 0.021075803820601584,
+    "totalVol": 0.02107580382063537,
     "nNegVol": 0,
     "maxNonOrth": 64.71634798008266,
-    "avgNonOrth": 6.17000250930446,
+    "avgNonOrth": 6.17000254437486,
     "nNonOrth70": 0,
     "maxSkewness": 15.442724885107019,
-    "nSkew4": 12,
+    "nSkew4": 11,
     "nBadPyramids": 0,
-    "nBadTetDecomp": 313,
-    "minFaceArea": 7.047689084992448e-23,
+    "nBadTetDecomp": 312,
+    "minFaceArea": 1.0200377105603415e-09,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.023356,
+      -0.019842,
+      0.098536
+     ],
+     [
+      0.029929,
+      -0.037143,
+      0.066076
+     ],
+     [
+      0.029557,
+      -0.01808,
+      0.099778
+     ],
+     [
+      -0.008792,
+      -0.04036,
+      0.077977
+     ],
+     [
+      0.074143,
+      -0.019317,
+      0.101513
+     ]
+    ],
     "nVolRatio01": 2,
+    "nVolRatio05": 484,
     "minVolRel": 0.006025173462027808
    },
+   "layers": null,
    "featureEdges": {
     "samples": 14380,
     "mean": 0.07349342954763596,
     "p95": 0.44065481191335115,
     "max": 1.36298367765802,
     "over02": 0.14283727399165508
-   },
-   "layers": null
+   }
   },
   {
    "name": "tank_stator_1mm",
    "status": "PASS",
    "quality": {
-    "nPoints": 738339,
+    "nPoints": 738337,
     "nCells": 596148,
     "nFaces": 1969117,
     "nInternalFaces": 1839158,
@@ -201,35 +346,64 @@
     "duplicateCellEdges": 0,
     "minVol": 7.067010066204416e-12,
     "maxVol": 1.9531250000000115e-06,
-    "totalVol": 0.02097783283053766,
+    "totalVol": 0.020977833528078103,
     "nNegVol": 0,
     "maxNonOrth": 64.28384883971913,
-    "avgNonOrth": 6.713534147462297,
+    "avgNonOrth": 6.713534685574183,
     "nNonOrth70": 0,
     "maxSkewness": 3.5465317807369074,
     "nSkew4": 0,
     "nBadPyramids": 0,
     "nBadTetDecomp": 306,
     "minFaceArea": 1.8287958848547213e-10,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.034671,
+      0.03747,
+      0.122787
+     ],
+     [
+      0.03747,
+      0.034671,
+      0.122787
+     ],
+     [
+      0.03747,
+      0.034671,
+      0.077213
+     ],
+     [
+      0.034671,
+      0.03747,
+      0.077213
+     ],
+     [
+      0.010433,
+      0.049967,
+      0.122773
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 759,
     "minVolRel": 0.11856475435488577
    },
+   "layers": null,
    "featureEdges": {
     "samples": 51864,
-    "mean": 0.17875689738189704,
+    "mean": 0.17931622883496798,
     "p95": 1.323911784544788,
     "max": 2.654453171199993,
-    "over02": 0.17164121548665742
-   },
-   "layers": null
+    "over02": 0.17310658645688726
+   }
   },
   {
    "name": "tank_stator_gap",
    "status": "WARN",
    "quality": {
-    "nPoints": 743882,
+    "nPoints": 743879,
     "nCells": 599334,
-    "nFaces": 1980643,
+    "nFaces": 1980640,
     "nInternalFaces": 1849059,
     "upperTriangular": true,
     "maxClosedness": 1.609947968928357e-16,
@@ -237,33 +411,62 @@
     "duplicateCellEdges": 0,
     "minVol": 7.067010066204416e-12,
     "maxVol": 1.9531250000000115e-06,
-    "totalVol": 0.020977853936412834,
+    "totalVol": 0.020977854334217796,
     "nNegVol": 0,
     "maxNonOrth": 64.28384883971913,
-    "avgNonOrth": 6.72105410219341,
+    "avgNonOrth": 6.7210540255883915,
     "nNonOrth70": 0,
     "maxSkewness": 4.4635863797489685,
     "nSkew4": 1,
     "nBadPyramids": 0,
     "nBadTetDecomp": 294,
     "minFaceArea": 1.8287958848547213e-10,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.034671,
+      0.03747,
+      0.122787
+     ],
+     [
+      0.03747,
+      0.034671,
+      0.122787
+     ],
+     [
+      0.03747,
+      0.034671,
+      0.077213
+     ],
+     [
+      0.034671,
+      0.03747,
+      0.077213
+     ],
+     [
+      -0.007835,
+      0.001822,
+      0.120206
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 855,
     "minVolRel": 0.11856475435488577
    },
+   "layers": null,
    "featureEdges": {
     "samples": 51864,
-    "mean": 0.17767234266995005,
+    "mean": 0.17800939060781273,
     "p95": 1.3220806652156538,
     "max": 2.654453171199993,
-    "over02": 0.1693081906524757
-   },
-   "layers": null
+    "over02": 0.17011800092549745
+   }
   },
   {
    "name": "tank_stator_0p5mm",
    "status": "WARN",
    "quality": {
-    "nPoints": 2416680,
+    "nPoints": 2416678,
     "nCells": 1969805,
     "nFaces": 6498609,
     "nInternalFaces": 6082462,
@@ -273,27 +476,56 @@
     "duplicateCellEdges": 0,
     "minVol": 2.7041196039838037e-13,
     "maxVol": 1.9531250000000115e-06,
-    "totalVol": 0.020978687321324137,
+    "totalVol": 0.02097868801886458,
     "nNegVol": 0,
     "maxNonOrth": 72.48796780402579,
-    "avgNonOrth": 6.920497192991407,
+    "avgNonOrth": 6.920497355700649,
     "nNonOrth70": 20,
     "maxSkewness": 3.982760706567104,
     "nSkew4": 0,
     "nBadPyramids": 0,
     "nBadTetDecomp": 373,
     "minFaceArea": 8.932784949206709e-11,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.034981,
+      0.036545,
+      0.077075
+     ],
+     [
+      0.036545,
+      0.034981,
+      0.077075
+     ],
+     [
+      0.034981,
+      0.036545,
+      0.122925
+     ],
+     [
+      0.036545,
+      0.034981,
+      0.122925
+     ],
+     [
+      0.035108,
+      0.036402,
+      0.122932
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 2761,
     "minVolRel": 0.03629380021159741
    },
+   "layers": null,
    "featureEdges": {
     "samples": 100328,
-    "mean": 0.30319860840014895,
+    "mean": 0.30428003001483495,
     "p95": 2.5250499987740396,
     "max": 5.390443678669036,
-    "over02": 0.1769496052946336
-   },
-   "layers": null
+    "over02": 0.17768718602982217
+   }
   }
  ]
 }

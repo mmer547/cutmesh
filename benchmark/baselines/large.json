@@ -1,20 +1,25 @@
 {
  "suite": "large",
- "date": "2026-11-19 04:01:28",
- "python": "3.13.18",
+ "date": "2026-12-22 11:08:02",
+ "python": "3.11.9",
+ "platform": "Windows AMD64 AMD64 Family 26 Model 112 Stepping 0, AuthenticAMD | Python 3.11.9 | NumPy 2.4.6",
  "args": {
   "worker": null,
   "jobs": 1,
   "only": null,
-  "timeout": 900,
+  "timeout": 3600.0,
   "vol_tol": 0.01,
   "set": [],
   "cells_across": null,
   "keep": false,
-  "no_images": false,
+  "no_images": true,
   "strict": false,
-  "save_baseline": false
+  "save_baseline": true,
+  "same_mesh": false,
+  "gate": false,
+  "no_metrics": false
  },
+ "cutmesh": "2.10.0",
  "results": [
   {
    "name": "tank_rotor_1m",
@@ -57,58 +62,365 @@
     ]
    },
    "quality": {
-    "nPoints": 1061788,
-    "nCells": 931432,
-    "nFaces": 2939739,
-    "nInternalFaces": 2831629,
+    "nPoints": 1061784,
+    "nCells": 931536,
+    "nFaces": 2940051,
+    "nInternalFaces": 2831906,
     "upperTriangular": true,
     "maxClosedness": 1.3976231708084495e-16,
     "openCellEdges": 0,
     "duplicateCellEdges": 0,
     "minVol": 7.356027903555538e-11,
-    "nVolRatio01": 0,
-    "minVolRel": 0.25297972733333124,
     "maxVol": 1.4887700000000303e-07,
-    "totalVol": 0.021077697494614234,
+    "totalVol": 0.021077717915073173,
     "nNegVol": 0,
-    "maxNonOrth": 63.12590759818972,
-    "avgNonOrth": 2.5053052887838927,
+    "maxNonOrth": 63.12590759819042,
+    "avgNonOrth": 2.505570372583342,
     "nNonOrth70": 0,
-    "maxSkewness": 4.303042286143808,
-    "nSkew4": 7,
+    "maxSkewness": 3.326793604041379,
+    "nSkew4": 0,
     "nBadPyramids": 0,
-    "nBadTetDecomp": 364,
-    "minFaceArea": 7.78427718788699e-10
+    "nBadTetDecomp": 148,
+    "minFaceArea": 7.78427718788699e-10,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.003926,
+      0.007074,
+      0.120363
+     ],
+     [
+      0.007074,
+      0.003926,
+      0.120363
+     ],
+     [
+      0.00707,
+      -0.003936,
+      0.120363
+     ],
+     [
+      -0.003936,
+      0.00707,
+      0.120363
+     ],
+     [
+      0.003924,
+      -0.007078,
+      0.120363
+     ]
+    ],
+    "nVolRatio01": 0,
+    "nVolRatio05": 1916,
+    "minVolRel": 0.25297972733333124
    },
    "steps": {
-    "geometry / search structures": 15.332,
-    "octree (1171477 leaves)": 17.276,
-    "polyhedral cells (1315571 points)": 12.982,
-    "level sets and vertex snapping": 15.285,
-    "domain cut": 16.527,
-    "zone cut 'rotor'": 1.23,
-    "assembly and small-cell merging": 10.087,
-    "patches, zones, renumbering": 1.308,
-    "leak check": 2.177,
-    "write polyMesh": 0.454,
-    "quality check": 10.62
+    "geometry / search structures": 0.091,
+    "octree (1171771 leaves)": 1.332,
+    "polyhedral cells (1315917 points)": 0.394,
+    "level sets and vertex snapping": 0.905,
+    "domain cut": 1.07,
+    "zone cut 'rotor'": 0.315,
+    "assembly and small-cell merging": 0.574,
+    "patches, zones, renumbering": 1.621,
+    "leak check": 0.239,
+    "wall pockets": 0.023,
+    "write polyMesh": 0.226,
+    "quality check": 0.173
    },
-   "images": [
-    "overview.png",
-    "cut.png"
+   "parts": [
+    [
+     "geometry / search structures",
+     "read and check the input",
+     0.012
+    ],
+    [
+     "geometry / search structures",
+     "base mesh layout",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "search structures",
+     0.071
+    ],
+    [
+     "geometry / search structures",
+     "surface sources",
+     0.001
+    ],
+    [
+     "geometry / search structures",
+     "auto gap refinement",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "gap refinement",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "feature edges and zone sources",
+     0.007
+    ],
+    [
+     "octree",
+     "root grid",
+     0.002
+    ],
+    [
+     "octree",
+     "refine: surface sources",
+     0.038
+    ],
+    [
+     "octree",
+     "refine: volume sources",
+     0.002
+    ],
+    [
+     "octree",
+     "refine: inside the domain",
+     0.012
+    ],
+    [
+     "octree",
+     "refine: split",
+     0.03
+    ],
+    [
+     "octree",
+     "balance",
+     0.105
+    ],
+    [
+     "octree",
+     "near the STL",
+     0.075
+    ],
+    [
+     "octree",
+     "thin gaps",
+     0.217
+    ],
+    [
+     "octree",
+     "thin walls",
+     0.363
+    ],
+    [
+     "octree",
+     "splits",
+     0.229
+    ],
+    [
+     "octree",
+     "thin cut cells: fluid fraction",
+     0.214
+    ],
+    [
+     "octree",
+     "thin cut cells: finer neighbours",
+     0.039
+    ],
+    [
+     "octree",
+     "other",
+     0.007
+    ],
+    [
+     "polyhedral cells",
+     "build cells",
+     0.351
+    ],
+    [
+     "polyhedral cells",
+     "other",
+     0.043
+    ],
+    [
+     "level sets and vertex snapping",
+     "level set of the STL",
+     0.105
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping",
+     0.363
+    ],
+    [
+     "level sets and vertex snapping",
+     "cell checks",
+     0.115
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping again (broken cells)",
+     0.286
+    ],
+    [
+     "level sets and vertex snapping",
+     "other",
+     0.037
+    ],
+    [
+     "domain cut",
+     "classify and set up",
+     0.265
+    ],
+    [
+     "domain cut",
+     "surface contact",
+     0.015
+    ],
+    [
+     "domain cut",
+     "contact splits",
+     0.023
+    ],
+    [
+     "domain cut",
+     "exact feature cut: cells",
+     0.183
+    ],
+    [
+     "domain cut",
+     "cut kernel",
+     0.325
+    ],
+    [
+     "domain cut",
+     "exact feature cut: clipping",
+     0.237
+    ],
+    [
+     "domain cut",
+     "other",
+     0.022
+    ],
+    [
+     "zone cut 'rotor'",
+     "classify",
+     0.227
+    ],
+    [
+     "zone cut 'rotor'",
+     "cut kernel",
+     0.085
+    ],
+    [
+     "zone cut 'rotor'",
+     "new points onto the surfaces",
+     0.002
+    ],
+    [
+     "assembly and small-cell merging",
+     "distorted uncut cells",
+     0.033
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging: set up",
+     0.102
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging",
+     0.16
+    ],
+    [
+     "assembly and small-cell merging",
+     "wall slivers",
+     0.073
+    ],
+    [
+     "assembly and small-cell merging",
+     "numbering and face occurrences",
+     0.069
+    ],
+    [
+     "assembly and small-cell merging",
+     "pair faces",
+     0.136
+    ],
+    [
+     "patches, zones, renumbering",
+     "isolated fluid regions",
+     0.114
+    ],
+    [
+     "patches, zones, renumbering",
+     "volume check",
+     0.006
+    ],
+    [
+     "patches, zones, renumbering",
+     "patches (nearest STL triangle)",
+     0.011
+    ],
+    [
+     "patches, zones, renumbering",
+     "face lists and coplanar wall faces",
+     1.412
+    ],
+    [
+     "patches, zones, renumbering",
+     "zones",
+     0.013
+    ],
+    [
+     "patches, zones, renumbering",
+     "other",
+     0.065
+    ],
+    [
+     "leak check",
+     "face and cell geometry",
+     0.089
+    ],
+    [
+     "leak check",
+     "distance of the cell centres to the STL",
+     0.043
+    ],
+    [
+     "leak check",
+     "lines across cells filling a wall",
+     0.107
+    ]
    ],
-   "renderTime": 5.05,
-   "time": 104.656,
-   "peakMemMB": 5407.70703125,
+   "meshHash": {
+    "files": {
+     "boundary": "62100b673c32fd6446781718fb21ba90523b753a744472ca066bebb0be7db700",
+     "cellZones": "077634bc0e0a90e90f0b2d7cc82a7341262b9e9fa7c8f02d243aa0a6250a3bff",
+     "faceZones": "7e69f910c1a979f99e495e3138a080e1ad2d2f848dd1e3615e1c8bc240660da8",
+     "faces": "54eb6039ee68a41d179112ef272af22e073d8b638c6412a49461da10bb554a75",
+     "neighbour": "1bfb8cb04dbc4bca379695dfcef0cb102979735a6f7eaeee332ea18415f962e4",
+     "owner": "ea4a60ffd5dad81f7ab04731d5ffb2ae4ae771cb03b8246bfdbccea1b2b5de8d",
+     "points": "2cf66db9a49ac98e78fcc1001ff77d9495d7a901747016fd698e27a235182c01"
+    },
+    "digest": "8360af4bbe4538000f6e16a19f0b502fecf7207a607a7657f90c5de95170fe2c"
+   },
+   "hmin": 0.0006625,
+   "layers": null,
+   "featureEdges": {
+    "samples": 21232,
+    "mean": 0.06261860243257955,
+    "p95": 0.4630538867924722,
+    "max": 0.9202191065178371,
+    "over02": 0.13333647324792766
+   },
+   "metricsTime": 0.15,
+   "time": 7.415,
+   "peakMemMB": 1115.89453125,
    "warnings": [],
    "repairs": [],
    "boundaryDistCells": 0.35,
    "baseCellSize": 0.0053,
-   "volErr": -4.5687467813970706e-05,
-   "status": "WARN",
-   "notes": [
-    "7 faces skewness > 4"
-   ],
+   "volErr": -4.471869378230853e-05,
+   "status": "PASS",
+   "notes": [],
    "verdict": "ok"
   },
   {
@@ -152,54 +464,358 @@
     ]
    },
    "quality": {
-    "nPoints": 638794,
-    "nCells": 554060,
-    "nFaces": 1753467,
-    "nInternalFaces": 1680879,
+    "nPoints": 638800,
+    "nCells": 554088,
+    "nFaces": 1753583,
+    "nInternalFaces": 1680967,
     "upperTriangular": true,
     "maxClosedness": 1.3187322289809607e-16,
     "openCellEdges": 0,
     "duplicateCellEdges": 0,
     "minVol": 1.1746239153497735e-10,
-    "nVolRatio01": 0,
-    "minVolRel": 0.21899224202424544,
     "maxVol": 2.746250000000025e-07,
-    "totalVol": 0.021076732813454912,
+    "totalVol": 0.02107673136046058,
     "nNegVol": 0,
     "maxNonOrth": 64.93787314857548,
-    "avgNonOrth": 2.767348628881935,
+    "avgNonOrth": 2.767617279577694,
     "nNonOrth70": 0,
     "maxSkewness": 3.3219574376802714,
     "nSkew4": 0,
     "nBadPyramids": 0,
-    "nBadTetDecomp": 265,
-    "minFaceArea": 1.1985792751799333e-09
+    "nBadTetDecomp": 217,
+    "minFaceArea": 1.1985792751799333e-09,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      -0.0065,
+      -0.00514,
+      0.120083
+     ],
+     [
+      -0.00514,
+      -0.0065,
+      0.120083
+     ],
+     [
+      -0.005958,
+      -0.005681,
+      0.120082
+     ],
+     [
+      -0.005681,
+      -0.005958,
+      0.120082
+     ],
+     [
+      0.102617,
+      -0.10919,
+      0.000855
+     ]
+    ],
+    "nVolRatio01": 0,
+    "nVolRatio05": 551,
+    "minVolRel": 0.21899224202424544
    },
    "steps": {
-    "geometry / search structures": 11.06,
-    "octree (707406 leaves)": 11.187,
-    "polyhedral cells (804721 points)": 7.641,
-    "level sets and vertex snapping": 9.882,
-    "domain cut": 9.407,
-    "zone cut 'rotor'": 0.633,
-    "assembly and small-cell merging": 4.995,
-    "patches, zones, renumbering": 0.752,
-    "leak check": 1.18,
-    "write polyMesh": 0.208,
-    "quality check": 5.897
+    "geometry / search structures": 0.085,
+    "octree (707462 leaves)": 0.837,
+    "polyhedral cells (804801 points)": 0.241,
+    "level sets and vertex snapping": 0.585,
+    "domain cut": 0.639,
+    "zone cut 'rotor'": 0.156,
+    "assembly and small-cell merging": 0.325,
+    "patches, zones, renumbering": 1.168,
+    "leak check": 0.171,
+    "wall pockets": 0.013,
+    "write polyMesh": 0.109,
+    "quality check": 0.108
    },
-   "images": [
-    "overview.png",
-    "cut.png"
+   "parts": [
+    [
+     "geometry / search structures",
+     "read and check the input",
+     0.018
+    ],
+    [
+     "geometry / search structures",
+     "base mesh layout",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "search structures",
+     0.057
+    ],
+    [
+     "geometry / search structures",
+     "surface sources",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "auto gap refinement",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "gap refinement",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "feature edges and zone sources",
+     0.01
+    ],
+    [
+     "octree",
+     "root grid",
+     0.001
+    ],
+    [
+     "octree",
+     "refine: surface sources",
+     0.024
+    ],
+    [
+     "octree",
+     "refine: volume sources",
+     0.006
+    ],
+    [
+     "octree",
+     "refine: inside the domain",
+     0.007
+    ],
+    [
+     "octree",
+     "refine: split",
+     0.021
+    ],
+    [
+     "octree",
+     "balance",
+     0.06
+    ],
+    [
+     "octree",
+     "near the STL",
+     0.045
+    ],
+    [
+     "octree",
+     "thin gaps",
+     0.146
+    ],
+    [
+     "octree",
+     "thin walls",
+     0.232
+    ],
+    [
+     "octree",
+     "splits",
+     0.143
+    ],
+    [
+     "octree",
+     "thin cut cells: fluid fraction",
+     0.126
+    ],
+    [
+     "octree",
+     "thin cut cells: finer neighbours",
+     0.024
+    ],
+    [
+     "polyhedral cells",
+     "build cells",
+     0.215
+    ],
+    [
+     "polyhedral cells",
+     "other",
+     0.026
+    ],
+    [
+     "level sets and vertex snapping",
+     "level set of the STL",
+     0.063
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping",
+     0.262
+    ],
+    [
+     "level sets and vertex snapping",
+     "cell checks",
+     0.064
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping again (broken cells)",
+     0.178
+    ],
+    [
+     "level sets and vertex snapping",
+     "other",
+     0.018
+    ],
+    [
+     "domain cut",
+     "classify and set up",
+     0.155
+    ],
+    [
+     "domain cut",
+     "surface contact",
+     0.012
+    ],
+    [
+     "domain cut",
+     "contact splits",
+     0.015
+    ],
+    [
+     "domain cut",
+     "exact feature cut: cells",
+     0.124
+    ],
+    [
+     "domain cut",
+     "cut kernel",
+     0.233
+    ],
+    [
+     "domain cut",
+     "exact feature cut: clipping",
+     0.087
+    ],
+    [
+     "domain cut",
+     "other",
+     0.013
+    ],
+    [
+     "zone cut 'rotor'",
+     "classify",
+     0.123
+    ],
+    [
+     "zone cut 'rotor'",
+     "cut kernel",
+     0.029
+    ],
+    [
+     "zone cut 'rotor'",
+     "new points onto the surfaces",
+     0.003
+    ],
+    [
+     "assembly and small-cell merging",
+     "distorted uncut cells",
+     0.022
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging: set up",
+     0.062
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging",
+     0.087
+    ],
+    [
+     "assembly and small-cell merging",
+     "wall slivers",
+     0.032
+    ],
+    [
+     "assembly and small-cell merging",
+     "numbering and face occurrences",
+     0.041
+    ],
+    [
+     "assembly and small-cell merging",
+     "pair faces",
+     0.082
+    ],
+    [
+     "patches, zones, renumbering",
+     "isolated fluid regions",
+     0.079
+    ],
+    [
+     "patches, zones, renumbering",
+     "volume check",
+     0.006
+    ],
+    [
+     "patches, zones, renumbering",
+     "patches (nearest STL triangle)",
+     0.008
+    ],
+    [
+     "patches, zones, renumbering",
+     "face lists and coplanar wall faces",
+     1.019
+    ],
+    [
+     "patches, zones, renumbering",
+     "zones",
+     0.01
+    ],
+    [
+     "patches, zones, renumbering",
+     "other",
+     0.047
+    ],
+    [
+     "leak check",
+     "face and cell geometry",
+     0.058
+    ],
+    [
+     "leak check",
+     "distance of the cell centres to the STL",
+     0.026
+    ],
+    [
+     "leak check",
+     "lines across cells filling a wall",
+     0.088
+    ]
    ],
-   "renderTime": 3.23,
-   "time": 63.397,
-   "peakMemMB": 3544.3203125,
+   "meshHash": {
+    "files": {
+     "boundary": "0d8b8493d80be28fe7a08f60bc6d690a8fa9a06efcf6d26be8c7279e7f868780",
+     "cellZones": "b4ae8cb8adae2179558717daf8c5c8de71d2cea03c0dfd97fca059d2e6567ce6",
+     "faceZones": "a4f11cd6c9b59a72834b89c66413944523fb017f19c761dd3b8b751c5a961326",
+     "faces": "25dc2cf91d9ae1801e9e056cd313172bde2b241cc6fe8c9e04bf0278a9687780",
+     "neighbour": "656bf46958a3aab80f1f60736c55d1277cbf5cd3f835f26d8db7288597cff14a",
+     "owner": "866ec9760182022936831c0284d26872657bb77ce67eddbeb786e10c96236e91",
+     "points": "4dc227afb0634ec558d6451eb6c05c74afe6dad938c3d3ea55bb029c9260395f"
+    },
+    "digest": "ffcb4fece68313733ca22a84f566ecbf961fec667a3cb8907119317f00fc2927"
+   },
+   "hmin": 0.0008125,
+   "layers": null,
+   "featureEdges": {
+    "samples": 17360,
+    "mean": 0.029055695801958555,
+    "p95": 0.3517663467041243,
+    "max": 0.6244602471385414,
+    "over02": 0.06497695852534562
+   },
+   "metricsTime": 0.12,
+   "time": 4.832,
+   "peakMemMB": 862.55859375,
    "warnings": [],
    "repairs": [],
-   "boundaryDistCells": 0.32,
+   "boundaryDistCells": 0.33,
    "baseCellSize": 0.0065,
-   "volErr": -9.145323922854498e-05,
+   "volErr": -9.152217123342687e-05,
    "status": "PASS",
    "notes": [],
    "verdict": "ok"
@@ -245,55 +861,363 @@
     ]
    },
    "quality": {
-    "nPoints": 515273,
-    "nCells": 454538,
-    "nFaces": 1428237,
-    "nInternalFaces": 1380237,
+    "nPoints": 518849,
+    "nCells": 459968,
+    "nFaces": 1442549,
+    "nInternalFaces": 1394519,
     "upperTriangular": true,
     "maxClosedness": 2.2651693172690753e-16,
     "openCellEdges": 0,
     "duplicateCellEdges": 0,
     "minVol": 9.514034356285087e-12,
-    "nVolRatio01": 3,
-    "minVolRel": 0.009514034356285086,
     "maxVol": 5.120000000000024e-07,
-    "totalVol": 0.02107676681077897,
+    "totalVol": 0.02107676738838269,
     "nNegVol": 0,
-    "maxNonOrth": 63.542995711811066,
-    "avgNonOrth": 4.217363067852304,
+    "maxNonOrth": 63.54299396610521,
+    "avgNonOrth": 4.088808567250167,
     "nNonOrth70": 0,
-    "maxSkewness": 3.3784166572341965,
+    "maxSkewness": 3.378415593618794,
     "nSkew4": 0,
     "nBadPyramids": 0,
-    "nBadTetDecomp": 128,
-    "minFaceArea": 7.639283162836414e-09
+    "nBadTetDecomp": 110,
+    "minFaceArea": 7.639283162836414e-09,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.015198,
+      -0.003545,
+      0.079455
+     ],
+     [
+      -0.003545,
+      0.015198,
+      0.079455
+     ],
+     [
+      0.127774,
+      -0.073814,
+      0.002183
+     ],
+     [
+      -0.073814,
+      0.127774,
+      0.002183
+     ],
+     [
+      -0.073814,
+      0.127774,
+      0.297817
+     ]
+    ],
+    "nVolRatio01": 3,
+    "nVolRatio05": 484,
+    "minVolRel": 0.009514034356285086
    },
    "steps": {
-    "geometry / search structures": 8.131,
-    "octree (412285 leaves)": 6.492,
-    "polyhedral cells (482839 points)": 4.227,
-    "level sets and vertex snapping": 5.398,
-    "domain cut": 4.436,
-    "zone cut 'rotor'": 0.355,
-    "assembly and small-cell merging": 2.696,
-    "patches, zones, renumbering": 0.452,
-    "leak check": 0.664,
-    "boundary layers": 6.949,
-    "write polyMesh": 0.084,
-    "quality check": 4.566
+    "geometry / search structures": 0.072,
+    "octree (422449 leaves)": 0.552,
+    "polyhedral cells (489269 points)": 0.145,
+    "level sets and vertex snapping": 0.365,
+    "domain cut": 0.421,
+    "zone cut 'rotor'": 0.095,
+    "assembly and small-cell merging": 0.196,
+    "patches, zones, renumbering": 0.579,
+    "leak check": 0.097,
+    "wall pockets": 0.007,
+    "boundary layers": 2.483,
+    "write polyMesh": 0.086,
+    "quality check": 0.139
    },
-   "images": [
-    "overview.png",
-    "cut.png"
+   "parts": [
+    [
+     "geometry / search structures",
+     "read and check the input",
+     0.013
+    ],
+    [
+     "geometry / search structures",
+     "base mesh layout",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "search structures",
+     0.05
+    ],
+    [
+     "geometry / search structures",
+     "surface sources",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "auto gap refinement",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "gap refinement",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "feature edges and zone sources",
+     0.009
+    ],
+    [
+     "octree",
+     "root grid",
+     0.001
+    ],
+    [
+     "octree",
+     "refine: surface sources",
+     0.017
+    ],
+    [
+     "octree",
+     "refine: volume sources",
+     0.001
+    ],
+    [
+     "octree",
+     "refine: inside the domain",
+     0.005
+    ],
+    [
+     "octree",
+     "refine: split",
+     0.011
+    ],
+    [
+     "octree",
+     "balance",
+     0.036
+    ],
+    [
+     "octree",
+     "near the STL",
+     0.031
+    ],
+    [
+     "octree",
+     "thin gaps",
+     0.089
+    ],
+    [
+     "octree",
+     "thin walls",
+     0.176
+    ],
+    [
+     "octree",
+     "splits",
+     0.091
+    ],
+    [
+     "octree",
+     "thin cut cells: fluid fraction",
+     0.079
+    ],
+    [
+     "octree",
+     "thin cut cells: finer neighbours",
+     0.015
+    ],
+    [
+     "polyhedral cells",
+     "build cells",
+     0.13
+    ],
+    [
+     "polyhedral cells",
+     "other",
+     0.015
+    ],
+    [
+     "level sets and vertex snapping",
+     "level set of the STL",
+     0.042
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping",
+     0.158
+    ],
+    [
+     "level sets and vertex snapping",
+     "cell checks",
+     0.038
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping again (broken cells)",
+     0.117
+    ],
+    [
+     "level sets and vertex snapping",
+     "other",
+     0.01
+    ],
+    [
+     "domain cut",
+     "classify and set up",
+     0.152
+    ],
+    [
+     "domain cut",
+     "surface contact",
+     0.009
+    ],
+    [
+     "domain cut",
+     "contact splits",
+     0.01
+    ],
+    [
+     "domain cut",
+     "exact feature cut: cells",
+     0.078
+    ],
+    [
+     "domain cut",
+     "cut kernel",
+     0.076
+    ],
+    [
+     "domain cut",
+     "exact feature cut: clipping",
+     0.09
+    ],
+    [
+     "domain cut",
+     "other",
+     0.007
+    ],
+    [
+     "zone cut 'rotor'",
+     "classify",
+     0.074
+    ],
+    [
+     "zone cut 'rotor'",
+     "cut kernel",
+     0.02
+    ],
+    [
+     "zone cut 'rotor'",
+     "new points onto the surfaces",
+     0.001
+    ],
+    [
+     "assembly and small-cell merging",
+     "distorted uncut cells",
+     0.013
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging: set up",
+     0.036
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging",
+     0.054
+    ],
+    [
+     "assembly and small-cell merging",
+     "wall slivers",
+     0.022
+    ],
+    [
+     "assembly and small-cell merging",
+     "numbering and face occurrences",
+     0.027
+    ],
+    [
+     "assembly and small-cell merging",
+     "pair faces",
+     0.044
+    ],
+    [
+     "patches, zones, renumbering",
+     "isolated fluid regions",
+     0.049
+    ],
+    [
+     "patches, zones, renumbering",
+     "volume check",
+     0.003
+    ],
+    [
+     "patches, zones, renumbering",
+     "patches (nearest STL triangle)",
+     0.008
+    ],
+    [
+     "patches, zones, renumbering",
+     "face lists and coplanar wall faces",
+     0.494
+    ],
+    [
+     "patches, zones, renumbering",
+     "zones",
+     0.005
+    ],
+    [
+     "patches, zones, renumbering",
+     "other",
+     0.021
+    ],
+    [
+     "leak check",
+     "face and cell geometry",
+     0.035
+    ],
+    [
+     "leak check",
+     "distance of the cell centres to the STL",
+     0.017
+    ],
+    [
+     "leak check",
+     "lines across cells filling a wall",
+     0.044
+    ]
    ],
-   "renderTime": 2.97,
-   "time": 45.015,
-   "peakMemMB": 2901.03125,
+   "meshHash": {
+    "files": {
+     "boundary": "c297d57b71df088ba65704fa5db43157029344a076350029d318c0f66380242b",
+     "cellZones": "1ce9fd628ae8d154219ac12829efb1196a65455953caa841295b63bc1a42f4e0",
+     "faceZones": "636b189456a4195def656d11710ccb91947505abcb2ca002cb5c1085b34771a5",
+     "faces": "f1d8a8902d410ba3eeab9b00bbc0650ea68fad9c51efb28b9ba97be264048ace",
+     "neighbour": "c2a08163ef4a7914453a52521d8d0369a1ad7f6ada6d50460466e005773f35d3",
+     "owner": "2667b67a804e6bd5d33129833a1c7a457d8b3577f0e36b326bd8afa15ee96005",
+     "points": "998010333b5ea97395434fb7ad05dd32910a887e6e2348da8d365fe597df3fe5"
+    },
+    "digest": "c86bc6bd3b9cce8e090ffe7b2fb061bb75c4070d9cad9c5048279abe4dee4d52"
+   },
+   "hmin": 0.001,
+   "layers": {
+    "full": 97.5,
+    "reduced": 2.1,
+    "none": 0.4
+   },
+   "featureEdges": {
+    "samples": 14368,
+    "mean": 0.008327670138484672,
+    "p95": 0.03056644676900494,
+    "max": 0.533760409983584,
+    "over02": 0.006403118040089087
+   },
+   "metricsTime": 0.09,
+   "time": 5.673,
+   "peakMemMB": 945.0703125,
    "warnings": [],
    "repairs": [],
    "boundaryDistCells": 0.35,
    "baseCellSize": 0.008,
-   "volErr": -8.984036045867061e-05,
+   "volErr": -8.981295816146151e-05,
    "status": "PASS",
    "notes": [],
    "verdict": "ok"
@@ -339,54 +1263,308 @@
     ]
    },
    "quality": {
-    "nPoints": 747741,
-    "nCells": 644141,
-    "nFaces": 2036840,
-    "nInternalFaces": 1966160,
+    "nPoints": 747793,
+    "nCells": 644195,
+    "nFaces": 2037006,
+    "nInternalFaces": 1966326,
     "upperTriangular": true,
     "maxClosedness": 1.3023510060110239e-16,
     "openCellEdges": 0,
     "duplicateCellEdges": 0,
     "minVol": 1.3420905321437188e-10,
-    "nVolRatio01": 0,
-    "minVolRel": 0.25021405642515576,
     "maxVol": 3.5403430231035657e-07,
-    "totalVol": 0.02107659200648817,
+    "totalVol": 0.021076592158684182,
     "nNegVol": 0,
-    "maxNonOrth": 61.129261638602706,
-    "avgNonOrth": 3.425236345537617,
+    "maxNonOrth": 61.129261638602216,
+    "avgNonOrth": 3.4253289152814235,
     "nNonOrth70": 0,
     "maxSkewness": 3.7724572518000916,
     "nSkew4": 0,
     "nBadPyramids": 0,
     "nBadTetDecomp": 112,
-    "minFaceArea": 1.329449921251276e-08
+    "minFaceArea": 1.329449921251276e-08,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.003883,
+      -0.014605,
+      0.119358
+     ],
+     [
+      0.003883,
+      0.014605,
+      0.119358
+     ],
+     [
+      0.014605,
+      0.003883,
+      0.119358
+     ],
+     [
+      -0.003883,
+      0.014605,
+      0.119358
+     ],
+     [
+      -0.003883,
+      -0.014605,
+      0.119358
+     ]
+    ],
+    "nVolRatio01": 0,
+    "nVolRatio05": 0,
+    "minVolRel": 0.25021405642515576
    },
    "steps": {
-    "geometry / search structures": 9.208,
-    "octree (767473 leaves)": 49.75,
-    "polyhedral cells (874013 points)": 19.477,
-    "level sets and vertex snapping": 10.212,
-    "domain cut": 6.36,
-    "zone cut 'rotor'": 0.54,
-    "assembly and small-cell merging": 3.346,
-    "patches, zones, renumbering": 0.521,
-    "leak check": 1.414,
-    "write polyMesh": 0.198,
-    "quality check": 7.042
+    "geometry / search structures": 0.241,
+    "octree (767529 leaves)": 3.6,
+    "polyhedral cells (874069 points)": 9.675,
+    "level sets and vertex snapping": 0.577,
+    "domain cut": 0.644,
+    "zone cut 'rotor'": 0.149,
+    "assembly and small-cell merging": 0.301,
+    "patches, zones, renumbering": 1.181,
+    "leak check": 0.189,
+    "wall pockets": 0.018,
+    "write polyMesh": 0.193,
+    "quality check": 0.154
    },
-   "images": [
-    "overview.png",
-    "cut.png"
+   "parts": [
+    [
+     "geometry / search structures",
+     "read and check the input",
+     0.012
+    ],
+    [
+     "geometry / search structures",
+     "base mesh layout",
+     0.151
+    ],
+    [
+     "geometry / search structures",
+     "search structures",
+     0.066
+    ],
+    [
+     "geometry / search structures",
+     "surface sources",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "auto gap refinement",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "gap refinement",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "feature edges and zone sources",
+     0.012
+    ],
+    [
+     "octree",
+     "refine (blocks)",
+     2.725
+    ],
+    [
+     "octree",
+     "balance (block interfaces)",
+     0.874
+    ],
+    [
+     "polyhedral cells",
+     "build cells",
+     9.568
+    ],
+    [
+     "polyhedral cells",
+     "other",
+     0.107
+    ],
+    [
+     "level sets and vertex snapping",
+     "level set of the STL",
+     0.076
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping",
+     0.25
+    ],
+    [
+     "level sets and vertex snapping",
+     "cell checks",
+     0.068
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping again (broken cells)",
+     0.163
+    ],
+    [
+     "level sets and vertex snapping",
+     "other",
+     0.021
+    ],
+    [
+     "domain cut",
+     "classify and set up",
+     0.182
+    ],
+    [
+     "domain cut",
+     "surface contact",
+     0.009
+    ],
+    [
+     "domain cut",
+     "contact splits",
+     0.013
+    ],
+    [
+     "domain cut",
+     "exact feature cut: cells",
+     0.127
+    ],
+    [
+     "domain cut",
+     "cut kernel",
+     0.189
+    ],
+    [
+     "domain cut",
+     "exact feature cut: clipping",
+     0.114
+    ],
+    [
+     "domain cut",
+     "other",
+     0.011
+    ],
+    [
+     "zone cut 'rotor'",
+     "classify",
+     0.129
+    ],
+    [
+     "zone cut 'rotor'",
+     "cut kernel",
+     0.018
+    ],
+    [
+     "zone cut 'rotor'",
+     "new points onto the surfaces",
+     0.001
+    ],
+    [
+     "assembly and small-cell merging",
+     "distorted uncut cells",
+     0.025
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging: set up",
+     0.065
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging",
+     0.042
+    ],
+    [
+     "assembly and small-cell merging",
+     "wall slivers",
+     0.048
+    ],
+    [
+     "assembly and small-cell merging",
+     "numbering and face occurrences",
+     0.04
+    ],
+    [
+     "assembly and small-cell merging",
+     "pair faces",
+     0.082
+    ],
+    [
+     "patches, zones, renumbering",
+     "isolated fluid regions",
+     0.076
+    ],
+    [
+     "patches, zones, renumbering",
+     "volume check",
+     0.004
+    ],
+    [
+     "patches, zones, renumbering",
+     "patches (nearest STL triangle)",
+     0.009
+    ],
+    [
+     "patches, zones, renumbering",
+     "face lists and coplanar wall faces",
+     1.036
+    ],
+    [
+     "patches, zones, renumbering",
+     "zones",
+     0.01
+    ],
+    [
+     "patches, zones, renumbering",
+     "other",
+     0.046
+    ],
+    [
+     "leak check",
+     "face and cell geometry",
+     0.068
+    ],
+    [
+     "leak check",
+     "distance of the cell centres to the STL",
+     0.035
+    ],
+    [
+     "leak check",
+     "lines across cells filling a wall",
+     0.087
+    ]
    ],
-   "renderTime": 3.42,
-   "time": 108.555,
-   "peakMemMB": 3822.234375,
+   "meshHash": {
+    "files": {
+     "boundary": "d865f199bae9add6d26ef6bdc9f22477a5ce48cc392557a6d08855ca6c3db03c",
+     "cellZones": "e5166536fabe5ac4030630e40be339a0c6e074ed9fbf885957cbf302bc1711da",
+     "faceZones": "6462c2990067f7dbcb8db1c2b79ddb8b627a8f748aea4a3732b8f7d230ca774e",
+     "faces": "a74123b52fdfdb80a068515c12603b473f0c65b1d862319673e3b43be25a462e",
+     "neighbour": "be4f1c368947a15dcf007776336801a8e449901dc3bfeb3ce0ceb4a63a5c067b",
+     "owner": "827b224e09dd7d9018ee707e388494b80e1332b5df75800e07a22333fa964a55",
+     "points": "d5381accc827b45428e2c9a29256a4cee077da6764bfb4c67918ccf0abbbe250"
+    },
+    "digest": "1662f2fa79d0d0470d74a43a5e34ec4f61cef74a6eb6105dd39fdf7554214a90"
+   },
+   "hmin": 0.0008125,
+   "layers": null,
+   "featureEdges": {
+    "samples": 17360,
+    "mean": 0.005556417385740411,
+    "p95": 0.026366628729517384,
+    "max": 0.3443802962332416,
+    "over02": 0.005529953917050691
+   },
+   "metricsTime": 0.13,
+   "time": 17.387,
+   "peakMemMB": 2770.01171875,
    "warnings": [],
    "repairs": [],
    "boundaryDistCells": 0.16,
    "baseCellSize": 0.0065,
-   "volErr": -9.813331107533241e-05,
+   "volErr": -9.81260906918191e-05,
    "status": "PASS",
    "notes": [],
    "verdict": "ok"
@@ -432,52 +1610,361 @@
     ]
    },
    "quality": {
-    "nPoints": 384622,
-    "nCells": 320393,
-    "nFaces": 1047512,
-    "nInternalFaces": 1001214,
+    "nPoints": 384665,
+    "nCells": 320421,
+    "nFaces": 1047609,
+    "nInternalFaces": 1001304,
     "upperTriangular": true,
     "maxClosedness": 1.6404112177343926e-16,
     "openCellEdges": 0,
     "duplicateCellEdges": 0,
     "minVol": 6.0251734620278086e-12,
-    "nVolRatio01": 2,
-    "minVolRel": 0.006025173462027808,
     "maxVol": 5.526846921651434e-07,
-    "totalVol": 0.021075803310779895,
+    "totalVol": 0.02107580382063537,
     "nNegVol": 0,
     "maxNonOrth": 64.71634798008266,
-    "avgNonOrth": 6.1699723592090265,
+    "avgNonOrth": 6.17000254437486,
     "nNonOrth70": 0,
     "maxSkewness": 15.442724885107019,
-    "nSkew4": 12,
+    "nSkew4": 11,
     "nBadPyramids": 0,
-    "nBadTetDecomp": 310,
-    "minFaceArea": 7.047689084992448e-23
+    "nBadTetDecomp": 312,
+    "minFaceArea": 1.0200377105603415e-09,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.023356,
+      -0.019842,
+      0.098536
+     ],
+     [
+      0.029929,
+      -0.037143,
+      0.066076
+     ],
+     [
+      0.029557,
+      -0.01808,
+      0.099778
+     ],
+     [
+      -0.008792,
+      -0.04036,
+      0.077977
+     ],
+     [
+      0.074143,
+      -0.019317,
+      0.101513
+     ]
+    ],
+    "nVolRatio01": 2,
+    "nVolRatio05": 484,
+    "minVolRel": 0.006025173462027808
    },
    "steps": {
-    "geometry / search structures": 9.394,
-    "octree (488726 leaves)": 11.995,
-    "polyhedral cells (575721 points)": 5.773,
-    "level sets and vertex snapping": 11.238,
-    "domain cut": 12.983,
-    "zone cut 'rotor'": 0.707,
-    "assembly and small-cell merging": 8.042,
-    "patches, zones, renumbering": 2.978,
-    "leak check": 1.361,
-    "write polyMesh": 0.32,
-    "quality check": 3.335
+    "geometry / search structures": 0.066,
+    "octree (488817 leaves)": 0.761,
+    "polyhedral cells (575830 points)": 0.159,
+    "level sets and vertex snapping": 0.62,
+    "domain cut": 1.119,
+    "zone cut 'rotor'": 0.176,
+    "assembly and small-cell merging": 0.388,
+    "patches, zones, renumbering": 1.046,
+    "leak check": 0.215,
+    "wall pockets": 0.015,
+    "write polyMesh": 0.076,
+    "quality check": 0.07
    },
-   "time": 68.44,
-   "peakMemMB": 2713.5234375,
+   "parts": [
+    [
+     "geometry / search structures",
+     "read and check the input",
+     0.013
+    ],
+    [
+     "geometry / search structures",
+     "base mesh layout",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "search structures",
+     0.047
+    ],
+    [
+     "geometry / search structures",
+     "surface sources",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "auto gap refinement",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "gap refinement",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "feature edges and zone sources",
+     0.007
+    ],
+    [
+     "octree",
+     "root grid",
+     0.002
+    ],
+    [
+     "octree",
+     "refine: surface sources",
+     0.025
+    ],
+    [
+     "octree",
+     "refine: volume sources",
+     0.003
+    ],
+    [
+     "octree",
+     "refine: inside the domain",
+     0.007
+    ],
+    [
+     "octree",
+     "refine: split",
+     0.012
+    ],
+    [
+     "octree",
+     "balance",
+     0.039
+    ],
+    [
+     "octree",
+     "near the STL",
+     0.053
+    ],
+    [
+     "octree",
+     "thin gaps",
+     0.134
+    ],
+    [
+     "octree",
+     "thin walls",
+     0.25
+    ],
+    [
+     "octree",
+     "splits",
+     0.093
+    ],
+    [
+     "octree",
+     "thin cut cells: fluid fraction",
+     0.127
+    ],
+    [
+     "octree",
+     "thin cut cells: finer neighbours",
+     0.016
+    ],
+    [
+     "polyhedral cells",
+     "build cells",
+     0.141
+    ],
+    [
+     "polyhedral cells",
+     "other",
+     0.019
+    ],
+    [
+     "level sets and vertex snapping",
+     "level set of the STL",
+     0.091
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping",
+     0.221
+    ],
+    [
+     "level sets and vertex snapping",
+     "cell checks",
+     0.067
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping again (broken cells)",
+     0.229
+    ],
+    [
+     "level sets and vertex snapping",
+     "other",
+     0.013
+    ],
+    [
+     "domain cut",
+     "classify and set up",
+     0.424
+    ],
+    [
+     "domain cut",
+     "surface contact",
+     0.013
+    ],
+    [
+     "domain cut",
+     "contact splits",
+     0.049
+    ],
+    [
+     "domain cut",
+     "exact feature cut: cells",
+     0.2
+    ],
+    [
+     "domain cut",
+     "cut kernel",
+     0.24
+    ],
+    [
+     "domain cut",
+     "exact feature cut: clipping",
+     0.144
+    ],
+    [
+     "domain cut",
+     "other",
+     0.049
+    ],
+    [
+     "zone cut 'rotor'",
+     "classify",
+     0.131
+    ],
+    [
+     "zone cut 'rotor'",
+     "cut kernel",
+     0.044
+    ],
+    [
+     "zone cut 'rotor'",
+     "new points onto the surfaces",
+     0.001
+    ],
+    [
+     "assembly and small-cell merging",
+     "distorted uncut cells",
+     0.018
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging: set up",
+     0.05
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging",
+     0.104
+    ],
+    [
+     "assembly and small-cell merging",
+     "wall slivers",
+     0.135
+    ],
+    [
+     "assembly and small-cell merging",
+     "numbering and face occurrences",
+     0.031
+    ],
+    [
+     "assembly and small-cell merging",
+     "pair faces",
+     0.052
+    ],
+    [
+     "patches, zones, renumbering",
+     "isolated fluid regions",
+     0.164
+    ],
+    [
+     "patches, zones, renumbering",
+     "volume check",
+     0.004
+    ],
+    [
+     "patches, zones, renumbering",
+     "patches (nearest STL triangle)",
+     0.01
+    ],
+    [
+     "patches, zones, renumbering",
+     "face lists and coplanar wall faces",
+     0.84
+    ],
+    [
+     "patches, zones, renumbering",
+     "zones",
+     0.004
+    ],
+    [
+     "patches, zones, renumbering",
+     "other",
+     0.024
+    ],
+    [
+     "leak check",
+     "face and cell geometry",
+     0.035
+    ],
+    [
+     "leak check",
+     "distance of the cell centres to the STL",
+     0.033
+    ],
+    [
+     "leak check",
+     "lines across cells filling a wall",
+     0.147
+    ]
+   ],
+   "meshHash": {
+    "files": {
+     "boundary": "b8c843d0ea70a9dcc512eb666507b48b857a79743dad3d6914d24812286364a6",
+     "cellZones": "141f91a2e480ce2beecb32ba2768125db2c840fad79d32c8db67aa68e9e2d5ee",
+     "faceZones": "0d2b694597589ef0caf100e39a58da956c10a94ddfa26e020dd0a5a6cc3d9fe0",
+     "faces": "3dfb864ebbdd6f555c31dd08c7798bd3bf7fd7b61b7d3760c112eb56d662608a",
+     "neighbour": "9c80a3797819b72f0a9889d271c51f9642537dc7a82f96e90d1b8f0c957f3653",
+     "owner": "e0cae363ef6b55b39d8c40448b9f82e2be21ba12266fb439b5b5526f6916147a",
+     "points": "8ec421e0dba84da0b1b3ab25bc610f97cce2e32784d6a0aff70942c1e2935d15"
+    },
+    "digest": "38bba428e1f9d8aa615aa2f111ba9b0e93ef0b010c6d68e75fcbd1f0332f9d92"
+   },
+   "hmin": 0.001,
+   "layers": null,
+   "featureEdges": {
+    "samples": 14380,
+    "mean": 0.07349342954763596,
+    "p95": 0.44065481191335115,
+    "max": 1.36298367765802,
+    "over02": 0.14283727399165508
+   },
+   "metricsTime": 0.08,
+   "time": 5.095,
+   "peakMemMB": 798.359375,
    "warnings": [],
    "repairs": [],
    "boundaryDistCells": 0.68,
    "baseCellSize": 0.008,
-   "volErr": -0.00013555027372980089,
+   "volErr": -0.0001355260855004925,
    "status": "WARN",
    "notes": [
-    "12 faces skewness > 4"
+    "11 faces skewness > 4"
    ],
    "verdict": "ok"
   },
@@ -524,41 +2011,340 @@
     ]
    },
    "quality": {
-    "nPoints": 738383,
-    "nCells": 596156,
-    "nFaces": 1969158,
-    "nInternalFaces": 1839194,
+    "nPoints": 738337,
+    "nCells": 596148,
+    "nFaces": 1969117,
+    "nInternalFaces": 1839158,
     "upperTriangular": true,
     "maxClosedness": 1.609947968928357e-16,
     "openCellEdges": 0,
     "duplicateCellEdges": 0,
     "minVol": 7.067010066204416e-12,
-    "nVolRatio01": 0,
-    "minVolRel": 0.11856475435488577,
     "maxVol": 1.9531250000000115e-06,
-    "totalVol": 0.02097783411928717,
+    "totalVol": 0.020977833528078103,
     "nNegVol": 0,
     "maxNonOrth": 64.28384883971913,
-    "avgNonOrth": 6.714679429198846,
+    "avgNonOrth": 6.713534685574183,
     "nNonOrth70": 0,
-    "maxSkewness": 4.96956763898356,
-    "nSkew4": 8,
+    "maxSkewness": 3.5465317807369074,
+    "nSkew4": 0,
     "nBadPyramids": 0,
-    "nBadTetDecomp": 356,
-    "minFaceArea": 1.8287958848547213e-10
+    "nBadTetDecomp": 306,
+    "minFaceArea": 1.8287958848547213e-10,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.034671,
+      0.03747,
+      0.122787
+     ],
+     [
+      0.03747,
+      0.034671,
+      0.122787
+     ],
+     [
+      0.03747,
+      0.034671,
+      0.077213
+     ],
+     [
+      0.034671,
+      0.03747,
+      0.077213
+     ],
+     [
+      0.010433,
+      0.049967,
+      0.122773
+     ]
+    ],
+    "nVolRatio01": 0,
+    "nVolRatio05": 759,
+    "minVolRel": 0.11856475435488577
    },
    "steps": {
-    "geometry / search structures": 22.359,
-    "octree (764357 leaves)": 29.064,
-    "polyhedral cells (936995 points)": 10.109,
-    "level sets and vertex snapping": 15.0,
-    "domain cut": 16.219,
-    "zone cut 'rotor'": 2.297,
-    "assembly and small-cell merging": 17.937,
-    "patches, zones, renumbering": 1.205,
-    "leak check": 2.395,
-    "write polyMesh": 0.578,
-    "quality check": 6.433
+    "geometry / search structures": 0.714,
+    "octree (764413 leaves)": 1.499,
+    "polyhedral cells (937063 points)": 0.288,
+    "level sets and vertex snapping": 0.875,
+    "domain cut": 0.983,
+    "zone cut 'rotor'": 0.554,
+    "assembly and small-cell merging": 0.737,
+    "patches, zones, renumbering": 1.081,
+    "leak check": 0.297,
+    "wall pockets": 0.014,
+    "write polyMesh": 0.132,
+    "quality check": 0.123
+   },
+   "parts": [
+    [
+     "geometry / search structures",
+     "read and check the input",
+     0.031
+    ],
+    [
+     "geometry / search structures",
+     "base mesh layout",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "search structures",
+     0.168
+    ],
+    [
+     "geometry / search structures",
+     "surface sources",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "auto gap refinement",
+     0.324
+    ],
+    [
+     "geometry / search structures",
+     "gap refinement",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "feature edges and zone sources",
+     0.191
+    ],
+    [
+     "octree",
+     "root grid",
+     0.003
+    ],
+    [
+     "octree",
+     "refine: surface sources",
+     0.164
+    ],
+    [
+     "octree",
+     "refine: volume sources",
+     0.002
+    ],
+    [
+     "octree",
+     "refine: inside the domain",
+     0.015
+    ],
+    [
+     "octree",
+     "refine: split",
+     0.021
+    ],
+    [
+     "octree",
+     "balance",
+     0.08
+    ],
+    [
+     "octree",
+     "near the STL",
+     0.064
+    ],
+    [
+     "octree",
+     "thin gaps",
+     0.333
+    ],
+    [
+     "octree",
+     "thin walls",
+     0.482
+    ],
+    [
+     "octree",
+     "splits",
+     0.159
+    ],
+    [
+     "octree",
+     "thin cut cells: fluid fraction",
+     0.152
+    ],
+    [
+     "octree",
+     "thin cut cells: finer neighbours",
+     0.023
+    ],
+    [
+     "polyhedral cells",
+     "build cells",
+     0.26
+    ],
+    [
+     "polyhedral cells",
+     "other",
+     0.028
+    ],
+    [
+     "level sets and vertex snapping",
+     "level set of the STL",
+     0.134
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping",
+     0.446
+    ],
+    [
+     "level sets and vertex snapping",
+     "cell checks",
+     0.089
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping again (broken cells)",
+     0.187
+    ],
+    [
+     "level sets and vertex snapping",
+     "other",
+     0.019
+    ],
+    [
+     "domain cut",
+     "classify and set up",
+     0.257
+    ],
+    [
+     "domain cut",
+     "surface contact",
+     0.022
+    ],
+    [
+     "domain cut",
+     "contact splits",
+     0.025
+    ],
+    [
+     "domain cut",
+     "exact feature cut: cells",
+     0.13
+    ],
+    [
+     "domain cut",
+     "cut kernel",
+     0.494
+    ],
+    [
+     "domain cut",
+     "exact feature cut: clipping",
+     0.034
+    ],
+    [
+     "domain cut",
+     "other",
+     0.022
+    ],
+    [
+     "zone cut 'rotor'",
+     "classify",
+     0.302
+    ],
+    [
+     "zone cut 'rotor'",
+     "cut kernel",
+     0.249
+    ],
+    [
+     "zone cut 'rotor'",
+     "new points onto the surfaces",
+     0.002
+    ],
+    [
+     "assembly and small-cell merging",
+     "distorted uncut cells",
+     0.036
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging: set up",
+     0.088
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging",
+     0.336
+    ],
+    [
+     "assembly and small-cell merging",
+     "wall slivers",
+     0.14
+    ],
+    [
+     "assembly and small-cell merging",
+     "numbering and face occurrences",
+     0.052
+    ],
+    [
+     "assembly and small-cell merging",
+     "pair faces",
+     0.086
+    ],
+    [
+     "patches, zones, renumbering",
+     "isolated fluid regions",
+     0.073
+    ],
+    [
+     "patches, zones, renumbering",
+     "volume check",
+     0.006
+    ],
+    [
+     "patches, zones, renumbering",
+     "patches (nearest STL triangle)",
+     0.016
+    ],
+    [
+     "patches, zones, renumbering",
+     "face lists and coplanar wall faces",
+     0.934
+    ],
+    [
+     "patches, zones, renumbering",
+     "zones",
+     0.01
+    ],
+    [
+     "patches, zones, renumbering",
+     "other",
+     0.043
+    ],
+    [
+     "leak check",
+     "face and cell geometry",
+     0.077
+    ],
+    [
+     "leak check",
+     "distance of the cell centres to the STL",
+     0.04
+    ],
+    [
+     "leak check",
+     "lines across cells filling a wall",
+     0.179
+    ]
+   ],
+   "meshHash": {
+    "files": {
+     "boundary": "e00837eaba4aa613a750c086d75b606320242bff8645f2db446498950c998610",
+     "cellZones": "3465b3e683ce3933a801d82e74277e3c684006ca979cc6c2d784e3d537f44cf2",
+     "faceZones": "e3471ad469077e9f01605f03efb97eeb54470c9178718f8fb2e3051b79fd4c87",
+     "faces": "6720f13348d6c8e31315f4c4078ba4e9cd0ec3bdc48fdddd082c9a36323c58f7",
+     "neighbour": "b5e54306ffd049af815fdf57577a20cbf07172d796e7bae6a128c81a780667da",
+     "owner": "3a94cceff6a47b40715eaa0c3722ba490ed44d1fc0c1b284195aa70d669dbcfd",
+     "points": "94509921884f3f6bee649dc06a31f6bbf4e0c4147d5737d3b42393b47b6b90ad"
+    },
+    "digest": "46f9da062cb781b43615563a2d6ae79129ff66ccb747636fb4c983c864d1f799"
    },
    "probes": [
     {
@@ -622,21 +2408,487 @@
      "zoneCells": 0
     }
    ],
-   "images": [
-    "overview.png",
-    "cut.png"
-   ],
-   "renderTime": 3.82,
-   "time": 127.217,
-   "peakMemMB": 4869.125,
+   "hmin": 0.000390625,
+   "layers": null,
+   "featureEdges": {
+    "samples": 51864,
+    "mean": 0.17931622883496798,
+    "p95": 1.323911784544788,
+    "max": 2.654453171199993,
+    "over02": 0.17310658645688726
+   },
+   "metricsTime": 0.3,
+   "time": 8.219,
+   "peakMemMB": 978.98046875,
    "warnings": [],
    "repairs": [],
    "boundaryDistCells": 1.44,
    "baseCellSize": 0.0125,
-   "volErr": -0.0003350338569233502,
+   "volErr": -0.00033506203004118884,
+   "status": "PASS",
+   "notes": [],
+   "verdict": "ok"
+  },
+  {
+   "name": "tank_stator_gap",
+   "stl": "examples/stirred_tank/tank_stator_1mm.stl",
+   "expect": "valid",
+   "input": {
+    "triangles": 3840,
+    "vertices": 1922,
+    "edges": 5760,
+    "euler": 2,
+    "openEdges": 0,
+    "nonManifoldEdges": 0,
+    "inconsistentEdges": 0,
+    "degenerateTris": 0,
+    "duplicateTris": 0,
+    "components": 2,
+    "signedVolume": 0.02098486475946455,
+    "bbox": [
+     [
+      -0.1497307268,
+      -0.1497307268,
+      0.0
+     ],
+     [
+      0.1497307268,
+      0.1497307268,
+      0.3
+     ]
+    ],
+    "diag": 0.5189935687312993,
+    "closed": true,
+    "oriented": true,
+    "clean": true,
+    "solids": [
+     "tankWall",
+     "bottom",
+     "top",
+     "impeller",
+     "shaft",
+     "statorInner",
+     "stator"
+    ]
+   },
+   "quality": {
+    "nPoints": 743879,
+    "nCells": 599334,
+    "nFaces": 1980640,
+    "nInternalFaces": 1849059,
+    "upperTriangular": true,
+    "maxClosedness": 1.609947968928357e-16,
+    "openCellEdges": 0,
+    "duplicateCellEdges": 0,
+    "minVol": 7.067010066204416e-12,
+    "maxVol": 1.9531250000000115e-06,
+    "totalVol": 0.020977854334217796,
+    "nNegVol": 0,
+    "maxNonOrth": 64.28384883971913,
+    "avgNonOrth": 6.7210540255883915,
+    "nNonOrth70": 0,
+    "maxSkewness": 4.4635863797489685,
+    "nSkew4": 1,
+    "nBadPyramids": 0,
+    "nBadTetDecomp": 294,
+    "minFaceArea": 1.8287958848547213e-10,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.034671,
+      0.03747,
+      0.122787
+     ],
+     [
+      0.03747,
+      0.034671,
+      0.122787
+     ],
+     [
+      0.03747,
+      0.034671,
+      0.077213
+     ],
+     [
+      0.034671,
+      0.03747,
+      0.077213
+     ],
+     [
+      -0.007835,
+      0.001822,
+      0.120206
+     ]
+    ],
+    "nVolRatio01": 0,
+    "nVolRatio05": 855,
+    "minVolRel": 0.11856475435488577
+   },
+   "steps": {
+    "geometry / search structures": 1.895,
+    "octree (772624 leaves)": 1.435,
+    "polyhedral cells (948984 points)": 0.288,
+    "level sets and vertex snapping": 0.834,
+    "domain cut": 0.952,
+    "zone cut 'rotor'": 0.501,
+    "assembly and small-cell merging": 0.74,
+    "patches, zones, renumbering": 1.097,
+    "leak check": 0.294,
+    "wall pockets": 0.015,
+    "write polyMesh": 0.16,
+    "quality check": 0.121
+   },
+   "parts": [
+    [
+     "geometry / search structures",
+     "read and check the input",
+     0.03
+    ],
+    [
+     "geometry / search structures",
+     "base mesh layout",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "search structures",
+     0.172
+    ],
+    [
+     "geometry / search structures",
+     "surface sources",
+     0.001
+    ],
+    [
+     "geometry / search structures",
+     "auto gap refinement",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "gap refinement",
+     1.519
+    ],
+    [
+     "geometry / search structures",
+     "feature edges and zone sources",
+     0.172
+    ],
+    [
+     "octree",
+     "root grid",
+     0.003
+    ],
+    [
+     "octree",
+     "refine: surface sources",
+     0.135
+    ],
+    [
+     "octree",
+     "refine: volume sources",
+     0.001
+    ],
+    [
+     "octree",
+     "refine: inside the domain",
+     0.016
+    ],
+    [
+     "octree",
+     "refine: split",
+     0.019
+    ],
+    [
+     "octree",
+     "balance",
+     0.08
+    ],
+    [
+     "octree",
+     "near the STL",
+     0.066
+    ],
+    [
+     "octree",
+     "thin gaps",
+     0.311
+    ],
+    [
+     "octree",
+     "thin walls",
+     0.463
+    ],
+    [
+     "octree",
+     "splits",
+     0.156
+    ],
+    [
+     "octree",
+     "thin cut cells: fluid fraction",
+     0.157
+    ],
+    [
+     "octree",
+     "thin cut cells: finer neighbours",
+     0.025
+    ],
+    [
+     "polyhedral cells",
+     "build cells",
+     0.256
+    ],
+    [
+     "polyhedral cells",
+     "other",
+     0.033
+    ],
+    [
+     "level sets and vertex snapping",
+     "level set of the STL",
+     0.129
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping",
+     0.428
+    ],
+    [
+     "level sets and vertex snapping",
+     "cell checks",
+     0.08
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping again (broken cells)",
+     0.179
+    ],
+    [
+     "level sets and vertex snapping",
+     "other",
+     0.019
+    ],
+    [
+     "domain cut",
+     "classify and set up",
+     0.26
+    ],
+    [
+     "domain cut",
+     "surface contact",
+     0.023
+    ],
+    [
+     "domain cut",
+     "contact splits",
+     0.023
+    ],
+    [
+     "domain cut",
+     "exact feature cut: cells",
+     0.137
+    ],
+    [
+     "domain cut",
+     "cut kernel",
+     0.45
+    ],
+    [
+     "domain cut",
+     "exact feature cut: clipping",
+     0.041
+    ],
+    [
+     "domain cut",
+     "other",
+     0.02
+    ],
+    [
+     "zone cut 'rotor'",
+     "classify",
+     0.271
+    ],
+    [
+     "zone cut 'rotor'",
+     "cut kernel",
+     0.228
+    ],
+    [
+     "zone cut 'rotor'",
+     "new points onto the surfaces",
+     0.003
+    ],
+    [
+     "assembly and small-cell merging",
+     "distorted uncut cells",
+     0.037
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging: set up",
+     0.088
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging",
+     0.326
+    ],
+    [
+     "assembly and small-cell merging",
+     "wall slivers",
+     0.146
+    ],
+    [
+     "assembly and small-cell merging",
+     "numbering and face occurrences",
+     0.054
+    ],
+    [
+     "assembly and small-cell merging",
+     "pair faces",
+     0.089
+    ],
+    [
+     "patches, zones, renumbering",
+     "isolated fluid regions",
+     0.072
+    ],
+    [
+     "patches, zones, renumbering",
+     "volume check",
+     0.007
+    ],
+    [
+     "patches, zones, renumbering",
+     "patches (nearest STL triangle)",
+     0.016
+    ],
+    [
+     "patches, zones, renumbering",
+     "face lists and coplanar wall faces",
+     0.95
+    ],
+    [
+     "patches, zones, renumbering",
+     "zones",
+     0.009
+    ],
+    [
+     "patches, zones, renumbering",
+     "other",
+     0.043
+    ],
+    [
+     "leak check",
+     "face and cell geometry",
+     0.071
+    ],
+    [
+     "leak check",
+     "distance of the cell centres to the STL",
+     0.041
+    ],
+    [
+     "leak check",
+     "lines across cells filling a wall",
+     0.183
+    ]
+   ],
+   "meshHash": {
+    "files": {
+     "boundary": "54952fd14d109d397718f712bb182ae76febf4d787bc117d644f0d78bb01fe07",
+     "cellZones": "20da9a053a7cf68835efe48d3269860364aece7dc4bebdd76f1772b196c609dc",
+     "faceZones": "9b880d38acb49468c46022c2da02e4294a880a78d99b4fb575e77ade4f0c9886",
+     "faces": "0570e19e4e9a1332fb80bbf9f57d4a05aa215a486a1edf158c92df517fa2c42c",
+     "neighbour": "4d781fe50eced4f5a5f130cc761b1600def093843b2957486c00cd43ea22884d",
+     "owner": "d92307a925bcbce244d73c452aba5991583300f380ff1adc5f512bbcb1a8551d",
+     "points": "98098bbf3108874326f1c6f68ba2a3cbe7daf6722d102e1095242d463ceadcdd"
+    },
+    "digest": "be8f1a8cccc09122d5fddb196b4e2d16757d5bb25bbec95bc9065a80a206a42b"
+   },
+   "probes": [
+    {
+     "name": "in_0deg_z0.083",
+     "cells": 2,
+     "zoneCells": 2
+    },
+    {
+     "name": "out_0deg_z0.083",
+     "cells": 1,
+     "zoneCells": 0
+    },
+    {
+     "name": "in_0deg_z0.1",
+     "cells": 3,
+     "zoneCells": 3
+    },
+    {
+     "name": "out_0deg_z0.1",
+     "cells": 1,
+     "zoneCells": 0
+    },
+    {
+     "name": "in_0deg_z0.117",
+     "cells": 2,
+     "zoneCells": 2
+    },
+    {
+     "name": "out_0deg_z0.117",
+     "cells": 1,
+     "zoneCells": 0
+    },
+    {
+     "name": "in_90deg_z0.1",
+     "cells": 3,
+     "zoneCells": 3
+    },
+    {
+     "name": "out_90deg_z0.1",
+     "cells": 1,
+     "zoneCells": 0
+    },
+    {
+     "name": "in_180deg_z0.1",
+     "cells": 3,
+     "zoneCells": 3
+    },
+    {
+     "name": "out_180deg_z0.1",
+     "cells": 2,
+     "zoneCells": 0
+    },
+    {
+     "name": "in_270deg_z0.1",
+     "cells": 3,
+     "zoneCells": 3
+    },
+    {
+     "name": "out_270deg_z0.1",
+     "cells": 2,
+     "zoneCells": 0
+    }
+   ],
+   "hmin": 0.000390625,
+   "layers": null,
+   "featureEdges": {
+    "samples": 51864,
+    "mean": 0.17800939060781273,
+    "p95": 1.3220806652156538,
+    "max": 2.654453171199993,
+    "over02": 0.17011800092549745
+   },
+   "metricsTime": 0.27,
+   "time": 9.261,
+   "peakMemMB": 1185.2734375,
+   "warnings": [],
+   "repairs": [],
+   "boundaryDistCells": 1.44,
+   "baseCellSize": 0.0125,
+   "volErr": -0.00033407054689693627,
    "status": "WARN",
    "notes": [
-    "8 faces skewness > 4"
+    "1 faces skewness > 4"
    ],
    "verdict": "ok"
   },
@@ -682,17 +2934,431 @@
      "stator"
     ]
    },
-   "error": "MemoryError: Unable to allocate 393. MiB for an array with shape (51567166,) and data type int64",
-   "time": 412.013,
-   "peakMemMB": 12397.3828125,
+   "quality": {
+    "nPoints": 2416678,
+    "nCells": 1969805,
+    "nFaces": 6498609,
+    "nInternalFaces": 6082462,
+    "upperTriangular": true,
+    "maxClosedness": 1.7935913154601757e-16,
+    "openCellEdges": 0,
+    "duplicateCellEdges": 0,
+    "minVol": 2.7041196039838037e-13,
+    "maxVol": 1.9531250000000115e-06,
+    "totalVol": 0.02097868801886458,
+    "nNegVol": 0,
+    "maxNonOrth": 72.48796780402579,
+    "avgNonOrth": 6.920497355700649,
+    "nNonOrth70": 20,
+    "maxSkewness": 3.982760706567104,
+    "nSkew4": 0,
+    "nBadPyramids": 0,
+    "nBadTetDecomp": 373,
+    "minFaceArea": 8.932784949206709e-11,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.034981,
+      0.036545,
+      0.077075
+     ],
+     [
+      0.036545,
+      0.034981,
+      0.077075
+     ],
+     [
+      0.034981,
+      0.036545,
+      0.122925
+     ],
+     [
+      0.036545,
+      0.034981,
+      0.122925
+     ],
+     [
+      0.035108,
+      0.036402,
+      0.122932
+     ]
+    ],
+    "nVolRatio01": 0,
+    "nVolRatio05": 2761,
+    "minVolRel": 0.03629380021159741
+   },
+   "steps": {
+    "geometry / search structures": 1.806,
+    "octree (2532627 leaves)": 4.305,
+    "polyhedral cells (3107862 points)": 0.939,
+    "level sets and vertex snapping": 2.711,
+    "domain cut": 2.834,
+    "zone cut 'rotor'": 1.88,
+    "assembly and small-cell merging": 2.611,
+    "patches, zones, renumbering": 3.604,
+    "leak check": 0.853,
+    "wall pockets": 0.047,
+    "write polyMesh": 0.491,
+    "quality check": 0.389
+   },
+   "parts": [
+    [
+     "geometry / search structures",
+     "read and check the input",
+     0.03
+    ],
+    [
+     "geometry / search structures",
+     "base mesh layout",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "search structures",
+     0.586
+    ],
+    [
+     "geometry / search structures",
+     "surface sources",
+     0.001
+    ],
+    [
+     "geometry / search structures",
+     "auto gap refinement",
+     0.665
+    ],
+    [
+     "geometry / search structures",
+     "gap refinement",
+     0.0
+    ],
+    [
+     "geometry / search structures",
+     "feature edges and zone sources",
+     0.52
+    ],
+    [
+     "octree",
+     "root grid",
+     0.002
+    ],
+    [
+     "octree",
+     "refine: surface sources",
+     0.463
+    ],
+    [
+     "octree",
+     "refine: volume sources",
+     0.001
+    ],
+    [
+     "octree",
+     "refine: inside the domain",
+     0.04
+    ],
+    [
+     "octree",
+     "refine: split",
+     0.051
+    ],
+    [
+     "octree",
+     "balance",
+     0.293
+    ],
+    [
+     "octree",
+     "near the STL",
+     0.174
+    ],
+    [
+     "octree",
+     "thin gaps",
+     1.003
+    ],
+    [
+     "octree",
+     "thin walls",
+     1.476
+    ],
+    [
+     "octree",
+     "splits",
+     0.456
+    ],
+    [
+     "octree",
+     "thin cut cells: fluid fraction",
+     0.265
+    ],
+    [
+     "octree",
+     "thin cut cells: finer neighbours",
+     0.077
+    ],
+    [
+     "octree",
+     "other",
+     0.005
+    ],
+    [
+     "polyhedral cells",
+     "build cells",
+     0.843
+    ],
+    [
+     "polyhedral cells",
+     "other",
+     0.097
+    ],
+    [
+     "level sets and vertex snapping",
+     "level set of the STL",
+     0.426
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping",
+     1.345
+    ],
+    [
+     "level sets and vertex snapping",
+     "cell checks",
+     0.249
+    ],
+    [
+     "level sets and vertex snapping",
+     "snapping again (broken cells)",
+     0.623
+    ],
+    [
+     "level sets and vertex snapping",
+     "other",
+     0.068
+    ],
+    [
+     "domain cut",
+     "classify and set up",
+     0.715
+    ],
+    [
+     "domain cut",
+     "surface contact",
+     0.061
+    ],
+    [
+     "domain cut",
+     "contact splits",
+     0.072
+    ],
+    [
+     "domain cut",
+     "exact feature cut: cells",
+     0.372
+    ],
+    [
+     "domain cut",
+     "cut kernel",
+     1.528
+    ],
+    [
+     "domain cut",
+     "exact feature cut: clipping",
+     0.025
+    ],
+    [
+     "domain cut",
+     "other",
+     0.06
+    ],
+    [
+     "zone cut 'rotor'",
+     "classify",
+     0.991
+    ],
+    [
+     "zone cut 'rotor'",
+     "cut kernel",
+     0.881
+    ],
+    [
+     "zone cut 'rotor'",
+     "new points onto the surfaces",
+     0.007
+    ],
+    [
+     "assembly and small-cell merging",
+     "distorted uncut cells",
+     0.117
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging: set up",
+     0.313
+    ],
+    [
+     "assembly and small-cell merging",
+     "merging",
+     1.131
+    ],
+    [
+     "assembly and small-cell merging",
+     "wall slivers",
+     0.599
+    ],
+    [
+     "assembly and small-cell merging",
+     "numbering and face occurrences",
+     0.157
+    ],
+    [
+     "assembly and small-cell merging",
+     "pair faces",
+     0.294
+    ],
+    [
+     "patches, zones, renumbering",
+     "isolated fluid regions",
+     0.224
+    ],
+    [
+     "patches, zones, renumbering",
+     "volume check",
+     0.02
+    ],
+    [
+     "patches, zones, renumbering",
+     "patches (nearest STL triangle)",
+     0.058
+    ],
+    [
+     "patches, zones, renumbering",
+     "face lists and coplanar wall faces",
+     3.129
+    ],
+    [
+     "patches, zones, renumbering",
+     "zones",
+     0.033
+    ],
+    [
+     "patches, zones, renumbering",
+     "other",
+     0.142
+    ],
+    [
+     "leak check",
+     "face and cell geometry",
+     0.184
+    ],
+    [
+     "leak check",
+     "distance of the cell centres to the STL",
+     0.112
+    ],
+    [
+     "leak check",
+     "lines across cells filling a wall",
+     0.558
+    ]
+   ],
+   "meshHash": {
+    "files": {
+     "boundary": "2b992c5af94a3f17c90230ad3f0fcd3c4f17446bb79af049aeff8f3b6773c356",
+     "cellZones": "98b985c4e1d841240f837a7cd0ea9c82b640cb8ad8cf26f4adec2cbc892afa96",
+     "faceZones": "d4a8abcd2879edae32c43929d33a3b4fba7bbafd170c4e9df1b8e99ed2143ea6",
+     "faces": "90a906bd52ff8e565dd88ebd76e0750ffe08142e3795f2a35d245c0bb015c13b",
+     "neighbour": "dec4851645625a3d883cf6e1c2130e7ec8e42bbc23991d0e06cdcbc87a883024",
+     "owner": "d1622ace528033246901d6b8195b48de4bcd9954e03220abf44696479246577c",
+     "points": "a09bf67b29acb887d4e4c51fec83f085e1c993f21faed1b75791589b4b4e7b38"
+    },
+    "digest": "20b433503aa97a0b893c9e2bb251cb8a4d8d1fdde16214a9434ee10c3ffaacb2"
+   },
+   "probes": [
+    {
+     "name": "in_0deg_z0.083",
+     "cells": 3,
+     "zoneCells": 3
+    },
+    {
+     "name": "out_0deg_z0.083",
+     "cells": 2,
+     "zoneCells": 0
+    },
+    {
+     "name": "in_0deg_z0.1",
+     "cells": 4,
+     "zoneCells": 4
+    },
+    {
+     "name": "out_0deg_z0.1",
+     "cells": 2,
+     "zoneCells": 0
+    },
+    {
+     "name": "in_0deg_z0.117",
+     "cells": 3,
+     "zoneCells": 3
+    },
+    {
+     "name": "out_0deg_z0.117",
+     "cells": 2,
+     "zoneCells": 0
+    },
+    {
+     "name": "in_90deg_z0.1",
+     "cells": 4,
+     "zoneCells": 4
+    },
+    {
+     "name": "out_90deg_z0.1",
+     "cells": 2,
+     "zoneCells": 0
+    },
+    {
+     "name": "in_180deg_z0.1",
+     "cells": 3,
+     "zoneCells": 3
+    },
+    {
+     "name": "out_180deg_z0.1",
+     "cells": 3,
+     "zoneCells": 0
+    },
+    {
+     "name": "in_270deg_z0.1",
+     "cells": 3,
+     "zoneCells": 3
+    },
+    {
+     "name": "out_270deg_z0.1",
+     "cells": 3,
+     "zoneCells": 0
+    }
+   ],
+   "hmin": 0.000195313,
+   "layers": null,
+   "featureEdges": {
+    "samples": 100328,
+    "mean": 0.30428003001483495,
+    "p95": 2.5250499987740396,
+    "max": 5.390443678669036,
+    "over02": 0.17768718602982217
+   },
+   "metricsTime": 0.96,
+   "time": 24.876,
+   "peakMemMB": 3121.90234375,
    "warnings": [],
    "repairs": [],
+   "boundaryDistCells": 2.87,
    "baseCellSize": 0.0125,
-   "status": "ERROR",
+   "volErr": -0.00033564596222579457,
+   "status": "WARN",
    "notes": [
-    "MemoryError: Unable to allocate 393. MiB for an array with shape (51567166,) and data type int64"
+    "20 faces non-orth > 70"
    ],
-   "verdict": "UNEXPECTED"
+   "verdict": "ok"
   }
  ]
 }

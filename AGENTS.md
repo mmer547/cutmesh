@@ -175,6 +175,8 @@ Tests: `python -m unittest discover -s tests` (build the Rust extension first wi
 `python tools/build_rust.py`). Meshes must not change unless a change means to change them:
 `python benchmark/same_mesh.py BASE_TREE HEAD_TREE` compares two checkouts, and
 `python benchmark/same_threads.py` compares the meshes made with 1, 2 and 4 threads. See `docs/guide.md`.
+`python benchmark/resolutions.py` meshes the synthetic shapes at 12 to 48 cells across and fails on a finding
+that is not known (`benchmark/resolutions_known.json`): remove the entries a change fixes.
 Check every change on the rotor-stator examples too (`examples/stirred_tank/meshDict_stator_1mm.json` and
 `meshDict_stator.json`, gaps of 1 mm and 0.5 mm): both are in `same_mesh.py`, `same_threads.py` and
 `check_openfoam.py`; report their time, peak memory and quality with the change.

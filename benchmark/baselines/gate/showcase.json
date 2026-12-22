@@ -1,6 +1,6 @@
 {
  "suite": "showcase",
- "mesherRevision": "588953b9081bacbebbd15d66d4885a147fbb6bb0",
+ "mesherRevision": "d7204b4",
  "platform": "Windows AMD64 AMD64 Family 26 Model 112 Stepping 0, AuthenticAMD | Python 3.11.9 | NumPy 2.4.6",
  "results": [
   {
@@ -27,17 +27,20 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 9.336767319711378e-06,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.08595603800736974
    },
+   "layers": null,
    "featureEdges": {
     "samples": 672,
     "mean": 0.009237229914305823,
     "p95": 0.025538034009269413,
     "max": 0.02765768524164019,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "helical_coil",
@@ -63,17 +66,46 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 14,
     "minFaceArea": 6.418266640419365e-08,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      -0.274756,
+      -0.004744,
+      0.407265
+     ],
+     [
+      0.346431,
+      0.002935,
+      -0.017999
+     ],
+     [
+      0.346064,
+      0.002996,
+      -0.018738
+     ],
+     [
+      0.285507,
+      -0.002486,
+      0.04697
+     ],
+     [
+      -0.267483,
+      -0.003328,
+      0.412364
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 1,
     "minVolRel": 0.0618527440679808
    },
+   "layers": null,
    "featureEdges": {
     "samples": 512,
     "mean": 0.021471628558252832,
     "p95": 0.05867584586914266,
     "max": 0.40380357458764626,
     "over02": 0.01953125
-   },
-   "layers": null
+   }
   },
   {
    "name": "venturi",
@@ -99,17 +131,46 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 27,
     "minFaceArea": 1.542111752951201e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.148296,
+      -0.132681,
+      1.593612
+     ],
+     [
+      0.132681,
+      0.148296,
+      1.593612
+     ],
+     [
+      -0.148296,
+      0.132681,
+      1.593612
+     ],
+     [
+      -0.132681,
+      -0.148296,
+      1.593612
+     ],
+     [
+      0.154496,
+      0.125031,
+      0.005865
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.07329094285221979
    },
+   "layers": null,
    "featureEdges": {
     "samples": 1024,
     "mean": 0.007141257366578968,
     "p95": 0.023615172771071155,
     "max": 0.02396519871827296,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "orifice_pipe",
@@ -135,17 +196,20 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 2.567805808981097e-05,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.0954813485560181
    },
+   "layers": null,
    "featureEdges": {
     "samples": 2048,
     "mean": 0.013904940010053764,
     "p95": 0.030988548083195223,
     "max": 0.038054705505760636,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "backward_step",
@@ -171,17 +235,20 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 0.0001562499999996474,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.999999999998882
    },
+   "layers": null,
    "featureEdges": {
     "samples": 3154,
     "mean": 2.0005607233683525e-16,
     "p95": 2.220446049250313e-15,
     "max": 4.965068306494546e-15,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "t_junction",
@@ -207,53 +274,85 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 0,
     "minFaceArea": 0.00015624999999977145,
+    "nOpenCells": 0,
+    "badTetDecompAt": [],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.999999999999271
    },
+   "layers": null,
    "featureEdges": {
     "samples": 2842,
     "mean": 2.116720981566258e-16,
     "p95": 2.220446049250313e-15,
     "max": 8.881784197001252e-15,
     "over02": 0.0
-   },
-   "layers": null
+   }
   },
   {
    "name": "pin_fins",
    "status": "PASS",
    "quality": {
-    "nPoints": 93350,
-    "nCells": 63287,
-    "nFaces": 220362,
-    "nInternalFaces": 191311,
+    "nPoints": 93194,
+    "nCells": 63365,
+    "nFaces": 220518,
+    "nInternalFaces": 191389,
     "upperTriangular": true,
     "maxClosedness": 1.3473730202400714e-16,
     "openCellEdges": 0,
     "duplicateCellEdges": 0,
     "minVol": 6.120265958592524e-08,
     "maxVol": 1.5625000000000207e-05,
-    "totalVol": 0.09532166849143817,
+    "totalVol": 0.09532506750882243,
     "nNegVol": 0,
     "maxNonOrth": 39.153555939459345,
-    "avgNonOrth": 5.816995735540039,
+    "avgNonOrth": 5.839101399639973,
     "nNonOrth70": 0,
-    "maxSkewness": 1.5895346749192805,
+    "maxSkewness": 1.5719568828230777,
     "nSkew4": 0,
     "nBadPyramids": 0,
-    "nBadTetDecomp": 130,
+    "nBadTetDecomp": 208,
     "minFaceArea": 7.351379662632011e-06,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      0.628368,
+      0.066809,
+      0.146927
+     ],
+     [
+      0.628368,
+      0.066809,
+      0.003073
+     ],
+     [
+      0.928368,
+      0.066809,
+      0.146927
+     ],
+     [
+      0.971632,
+      0.066809,
+      0.146927
+     ],
+     [
+      0.671632,
+      0.066809,
+      0.003073
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.2506860936639497
    },
+   "layers": null,
    "featureEdges": {
     "samples": 11084,
-    "mean": 0.020122468444040545,
-    "p95": 0.0440934203613343,
-    "max": 0.43022418991753086,
-    "over02": 0.035185853482497295
-   },
-   "layers": null
+    "mean": 0.013207650581217333,
+    "p95": 0.06401949154419707,
+    "max": 0.06932108170368174,
+    "over02": 0.0
+   }
   },
   {
    "name": "body_in_tunnel",
@@ -279,17 +378,46 @@
     "nBadPyramids": 0,
     "nBadTetDecomp": 18,
     "minFaceArea": 2.583681965942677e-08,
+    "nOpenCells": 0,
+    "badTetDecompAt": [
+     [
+      1.007581,
+      0.097495,
+      0.196465
+     ],
+     [
+      1.007581,
+      -0.097495,
+      0.196465
+     ],
+     [
+      1.082588,
+      -0.097494,
+      0.161488
+     ],
+     [
+      1.082588,
+      0.097494,
+      0.161488
+     ],
+     [
+      1.017677,
+      0.097484,
+      0.191757
+     ]
+    ],
     "nVolRatio01": 0,
+    "nVolRatio05": 0,
     "minVolRel": 0.22846512866999322
    },
+   "layers": null,
    "featureEdges": {
     "samples": 12898,
     "mean": 0.00016426592823437703,
     "p95": 5.551115123125783e-15,
     "max": 0.046606615821917725,
     "over02": 0.0
-   },
-   "layers": null
+   }
   }
  ]
 }

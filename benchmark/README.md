@@ -13,6 +13,7 @@ python benchmark/run_bench.py benchmark/suites/scale.json -j 1 --only tilted_1m 
 python benchmark/mesh_hash.py CASE_A CASE_B                     # 2 つのメッシュがバイト単位で同じか
 python benchmark/same_mesh.py BASE_TREE HEAD_TREE               # 2 つのチェックアウトのコードで同じメッシュになるか
 python benchmark/same_threads.py --threads 1 2 4                # スレッド数によらず同じメッシュになるか
+python benchmark/resolutions.py -j 4                            # 解像度を 12〜48 分割で変えても、壊れたメッシュや新しい警告が出ないか
 python benchmark/stl_check.py some.stl                          # 入力 STL の診断だけ
 ```
 
@@ -32,7 +33,8 @@ PASS したケースの polyMesh は削除します（`--keep` で残す）。�
 | `mesh_hash.py` | 書き出した polyMesh の各ファイルの SHA-256。2 つのケースが同じメッシュかを比べる（`--save` / `--check` で保存した値とも比べられる）。`run_bench.py` が毎回記録する。値はマシンごとに違う（CPU・NumPy・OS で丸めが変わる）ので、同じマシンで作ったものどうしを比べる |
 | `check_openfoam.py` | 攪拌槽の例と `showcase` のメッシュを作り、OpenFOAM の `checkMesh` をかける（既定は Docker の `opencfd/openfoam-default:2512`、`--native` で手元の OpenFOAM）。`Mesh OK.` にならないケースが `checkmesh_known.json` にないと終了コード 1。CI（`.github/workflows/checkmesh.yml`）が毎回実行する |
 | `check_snappy.py` | OpenFOAM のチュートリアルにある snappyHexMesh のケース（flange・simpleCarSolarPanel・sloshingCylinder・DTCHull・motorBike）を、実行時に Docker のイメージから取り出して（リポジトリには入れない）`cutmesh mesh -case DIR --snappy` でメッシュし、`checkMesh` が `Mesh OK.` か、パッチ名がどれも `0.orig/U` の `boundaryField` にあるか（名前・正規表現・グループ・`setConstraintTypes`）を確かめる。DTCHull は対称面に船体がセルより細く接するので、警告 `boundary.symmetryPlaneNotPlanar` が出ること（checkMesh は通らない）を確かめる。motorBike は面が閉じていない外部流れ（`externalFlow` の `fill`）で、バイクの板がセルより薄いので警告 `leak.throughWall` が出ることを確かめる。CI（`.github/workflows/checkmesh.yml`）が毎回実行する |
-| `same_mesh.py` | 2 つのチェックアウト（例: main とプルリクエスト）のコードで、攪拌槽の例（ローター・ステーターの隙間 1 mm と 0.5 mm を含む。`TANK_CASES`）と `showcase` を同じマシンで作って比べる。CI（`.github/workflows/same-mesh.yml`）がプルリクエストごとに実行する。メッシュを意図して変えるプルリクエストはラベル `mesh-change` を付けると、違いを報告したうえで通る |
+| `same_mesh.py` | 2 つのチェックアウト（例: main とプルリクエスト）のコードで、攪拌槽の例（ローター・ステーターの隙間 1 mm と 0.5 mm を含む。`TANK_CASES`）と `showcase` を同じマシンで作って比べる。CI（`.github/workflows/same-mesh.yml`）がプルリクエストごとに実行する。メッシュを意図して変えるプルリクエストはラベル `mesh-change` を付けると、違いを報告したうえで通る。各メッシュの `cutmesh_report.json` から時間・セル数・ピークメモリ・段階ごとの時間を集めて base と head の表（`OUT/timings.md`、CI ではジョブの Summary）にし、大きく遅くなった・メモリが増えたケースは順序を逆にして測り直し、それでも出れば警告にする（終了コードには使わない。[下](#時間とメモリの比較same_meshpy)） |
+| `resolutions.py` | スイート（既定は `synthetic`）を複数の解像度（既定は 12〜48 分割の 12 通り）で回し、ケースの `allow`（形の性質で出る警告）と `resolutions_known.json`（既知の問題と、それを直す issue）にない所見（警告のコード、非直交 > 70°・歪度 > 4 の面、壊れたメッシュ、体積の違い、失敗）があれば終了コード 1。既知の所見が出なくなったら、一覧から消すよう表示する。CI（`.github/workflows/resolutions.yml`）がプルリクエストと main への push ごとに 3 組に分けて実行する |
 | `same_threads.py` | 1 つのチェックアウトのコードで、攪拌槽の例と `showcase` を Rust のスレッド数（`RAYON_NUM_THREADS`）を変えて作り、バイト単位で比べる。Rust の計算は仕事をスレッドに分けても決まった順に合わせるので、スレッド数でメッシュが変わってはいけない。CI（`.github/workflows/same-threads.yml`）がプルリクエストと main への push ごとに 1・2・4 スレッドで実行する |
 | `stirred_tank_bench.py` | 翼端に狭い隙間がある攪拌槽を粗・中・細の格子で作り、隙間を横切るセルを数え、MRF の層流計算（`examples/stirred_tank/mrf`）で軸トルクの格子依存性を測る（[下](#攪拌槽の翼端隙間と軸トルクstirred_tank_benchpy)） |
 | `stl_check.py` | 入力 STL の診断: 開いた辺、非多様体の辺、向きの不一致、潰れた三角形、重複した三角形、部品の数、オイラー標数、符号付き体積 |
@@ -43,6 +45,21 @@ PASS したケースの polyMesh は削除します（`--keep` で残す）。�
 | `baselines/*.json` | 比較の基準にする過去の結果（`--save-baseline` で更新） |
 
 `data/` と `results/` は git の管理外です（第三者のデータにはそれぞれのライセンスがあるため）。
+
+## 時間とメモリの比較（`same_mesh.py`）
+
+`same_mesh.py` は、メッシュの比較のあとに、各ケースの `cutmesh_report.json`（`seconds`・`mesh.cells`・`memory.peakGB`・`timings`）を base と head で並べます。
+段階名の件数（`octree (147272 leaves)` の括弧）は除いて比べます。次のどれかに当たるケースは、head を先にしてもう一度両方を作り、
+両側の速い方の値で判定し直します。それでも当たれば表の flags と CI の警告（`::warning::`）に出します。
+
+| 印 | 条件（head が base の） |
+|---|---|
+| `slower` | 全体の時間が 1.25 倍を超え、かつ 2 秒以上長い |
+| `memory` | ピークメモリが 1.2 倍を超え、かつ 0.1 GB 以上多い |
+| `stage NAME` | その段階の時間が 1.5 倍を超え、かつ 1 秒以上長い |
+
+同じランナーで base と head を続けて作るので比べられますが、共有のランナーでは時間がぶれるため、終了コードには使いません。
+セル数が違うケースは `(differ)` と書きます。片方で失敗したケースは `failed in base` などと書きます。
 
 ## 判定
 
@@ -120,16 +137,16 @@ run_bench.py SUITE --baseline OLD/results.json --gate        # 品質ゲート�
 体積の指標（`nVolRatio01`・`nVolRatio05`・`minVolRel`）は、判定状態（PASS / WARN など）には使いません。
 結果と `summary.md` に記録し、`--gate` で基準と比べるときだけ使います。
 内部面の数は面ごとに1回数え、境界面と、体積比がちょうど 0.01（`nVolRatio05` では 0.05）の面は数えません。
-`nVolRatio05` は後から加えた指標なので、それより前に作った基準（`baselines/gate/` の各ファイルと
-`wheel_gaps.json`）にはありません。その基準では比べず、ほかの項目だけで判定します。
+`nVolRatio05` は後から加えた指標なので、それより前に作った基準（`baselines/gate/local.json`）にはありません。
+その基準では比べず、ほかの項目だけで判定します。
 
 基準ファイルの使い分け:
 
 | ファイル | 中身 | 使う場面 |
 |---|---|---|
-| `baselines/gate/*.json` | `588953b` のメッシャーで測った品質ゲート用の基準（16 コア Ryzen AI MAX+ 395、Windows） | 同じマシンでの `--gate` |
-| `baselines/wheel_gaps.json`・`baselines/drivaer_settings.json` | それぞれのスイートの品質ゲート用の基準（前者は上と同じ Windows、後者は Linux） | そのスイートの `--gate` |
-| `baselines/` 直下のそのほか | 以前の版で作った格子の記録 | 判定状態・セル数・時間の推移を見る `--baseline` |
+| `baselines/gate/*.json` | v2.9.1（`d7204b4`）のメッシャーで測った品質ゲート用の基準（16 コア Ryzen AI MAX+ 395、Windows。2026-12-22 に作り直した。`local.json` だけは `588953b` のまま） | 同じマシンでの `--gate` |
+| `baselines/wheel_gaps.json`・`baselines/drivaer_settings.json` | それぞれのスイートの品質ゲート用の基準（前者は上と同じ Windows・v2.9.1、後者は Linux・`588953b`） | そのスイートの `--gate` |
+| `baselines/` 直下のそのほか | 格子の記録（`synthetic`・`showcase`・`large`・`scale` は上と同じマシンで v2.9.1 のメッシャー、`local` は 2026-11 のまま） | 判定状態・セル数・時間の推移を見る `--baseline` |
 
 メッシュの細部はマシンごとに違うので、`--gate` の基準は、変更前のコードを同じマシンで回した `results.json` にするのが確実です。
 基準を作ったマシンと違うマシンでは、上の基準は目安になります。

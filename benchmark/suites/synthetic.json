@@ -101,7 +101,10 @@
    "name": "two_spheres",
    "stl": "../data/synthetic/two_spheres.stl",
    "expect": "valid",
-   "note": "two disjoint fluid bodies (expect a separate-regions warning)"
+   "note": "two disjoint fluid bodies (expect a separate-regions warning)",
+   "allow": [
+    "fluid.separateRegions"
+   ]
   },
   {
    "name": "thin_channels",
@@ -143,7 +146,10 @@
    "name": "dirty_mixed_orient",
    "stl": "../data/synthetic/dirty_mixed_orient.stl",
    "expect": "valid",
-   "note": "half the triangles flipped: should still mesh"
+   "note": "half the triangles flipped: should still mesh",
+   "allow": [
+    "stl.inconsistentOrientation"
+   ]
   },
   {
    "name": "dirty_duplicates",
@@ -155,13 +161,22 @@
    "name": "dirty_edge_touch",
    "stl": "../data/synthetic/dirty_edge_touch.stl",
    "expect": "valid",
-   "note": "two boxes sharing one edge (non-manifold edge)"
+   "note": "two boxes sharing one edge (non-manifold edge)",
+   "allow": [
+    "fluid.separateRegions",
+    "stl.nonManifoldEdges"
+   ]
   },
   {
    "name": "dirty_open_box",
    "stl": "../data/synthetic/dirty_open_box.stl",
    "expect": "reject",
-   "note": "one face missing: must not give a silent mesh"
+   "note": "one face missing: must not give a silent mesh",
+   "allow": [
+    "boundary.farFromSTL",
+    "leak.throughWall",
+    "stl.openEdges"
+   ]
   },
   {
    "name": "dirty_open_box_strict",
@@ -170,13 +185,23 @@
    "note": "same open box with strictInput: must stop with an error",
    "meshDict": {
     "strictInput": true
-   }
+   },
+   "allow": [
+    "ERROR",
+    "stl.nonManifoldEdges",
+    "stl.openEdges"
+   ]
   },
   {
    "name": "dirty_overlap",
    "stl": "../data/synthetic/dirty_overlap.stl",
    "expect": "reject",
-   "note": "two overlapping closed spheres (self-intersecting union)"
+   "note": "two overlapping closed spheres (self-intersecting union)",
+   "allow": [
+    "fluid.separateRegions",
+    "volume",
+    "volume.mismatch"
+   ]
   }
  ]
 }
