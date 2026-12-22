@@ -90,7 +90,8 @@ class Pockets(unittest.TestCase):
 
 
 class Removed(unittest.TestCase):
-    def test_rotated_cube(self):
+    @staticmethod
+    def rotated_cube(**md):
         # the synthetic cube_rotated at 36 cells across: a small cell beside a sliver the mesher
         # removes, then joined to one cell only (and its mirror image), 0.002 of that cell
         T = make_synthetic.rotate(make_synthetic.rotate(make_synthetic.box([-.5, -.5, -.5], [.5, .5, .5]),
@@ -99,13 +100,25 @@ class Removed(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             make_synthetic.write_binary(os.path.join(d, "c.stl"), T)
             with open(os.path.join(d, "m.json"), "w") as f:
-                json.dump({"domain": "c.stl", "baseCellSize": span / 36, "surfaceRefinement": {"default": 2}}, f)
+                json.dump(dict({"domain": "c.stl", "baseCellSize": span / 36, "surfaceRefinement": {"default": 2}},
+                               **md), f)
             msgs = []
             R = run(os.path.join(d, "m.json"), os.path.join(d, "case"), log=msgs.append)
+        return R, msgs
+
+    def test_rotated_cube(self):
+        R, msgs = self.rotated_cube()
         ch = R["report"]["checks"]
         self.assertEqual(ch["wallPockets"]["count"], 0)
         self.assertLess(abs(ch["volume"]["difference"]), 1e-4)
         self.assertTrue(any("in 2 pockets below 0.01" in m for m in msgs), [m for m in msgs if "slivers" in m])
+
+    def test_not_on_other_patches(self):
+        # on a patch of type patch (an inlet, say) the cells have another way out: kept, with
+        # their faces on that patch
+        R, msgs = self.rotated_cube(patchTypes={"walls": "patch"})
+        self.assertFalse(any("pockets below" in m for m in msgs), [m for m in msgs if "slivers" in m])
+        self.assertEqual(R["report"]["mesh"]["cells"], self.rotated_cube()[0]["report"]["mesh"]["cells"] + 2)
 
 
 if __name__ == "__main__":

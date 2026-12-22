@@ -4144,6 +4144,7 @@ def _stage_distorted(S):
 def _stage_merge(S):
     """small cut cells merged into their neighbours, and wall slivers"""
     P, T, bulk_alive, bulk_zone, cfg, dom = S.use("P", "T", "bulk_alive", "bulk_zone", "cfg", "dom")
+    dom_types = S.use("dom_types")
     f_cell, f_key, fptr, fverts, log, pieces = S.use("f_cell", "f_key", "fptr", "fverts", "log", "pieces")
     M_nkeys, clipped_leaf, cptr, csize, cvol = S.take("M_nkeys", "clipped_leaf", "cptr", "csize", "cvol")
     leaf_faces = S.take("leaf_faces")
@@ -4358,10 +4359,12 @@ def _stage_merge(S):
     # kept valid.  Solvers can give extreme pressures in it (mesh.wallPockets, #111, #144):
     # removed like the slivers, if the faces it shares stay close to the STL (no dent in the wall)
     pk_faces = {}                        # root -> [(face, neighbour)] of its live neighbours
+    pk_bnd = {}                          # root -> its boundary faces
     for r, keep_, V_ in pk_cand:
         if not removed[r]:
-            pk_faces[r] = [(p, b) for (_, p), b in zip(keep_, (face_neighbour(fid, {r}) for fid, _ in keep_))
-                           if b >= 0 and not (b < nP and removed[b])]
+            nb_ = [face_neighbour(fid, {r}) for fid, _ in keep_]
+            pk_faces[r] = [(p, b) for (_, p), b in zip(keep_, nb_) if b >= 0 and not (b < nP and removed[b])]
+            pk_bnd[r] = [p for (_, p), b in zip(keep_, nb_) if b < 0]
     pk_vol = {r: V_ for r, _, V_ in pk_cand}
     pockets, seen = [], set()
     for r0 in pk_faces:
@@ -4380,6 +4383,16 @@ def _stage_merge(S):
         if sum(pk_vol[r] for r in group) < quality.POCKET_RATIO * (gvol[n_] if n_ < nP else cvol[n_ - nP]):
             ex = sorted({v for r in group for p, b in pk_faces[r] if b == n_ for v in p})
             pockets.append((sorted(group), ex, min(csize[pieces[r][1]] for r in group)))
+    if pockets:
+        # on walls only: a face on an inlet, an outlet or any other patch is another way out
+        # (quality.wall_pockets), and removing the cells would take that face away
+        ptypes = cfg["patchTypes"]
+        wall_r = np.array([ptypes.get(nm, dom_types.get(nm, "wall")) == "wall" for nm in dom.names])
+        bf = [(k, f) for k, (g, _, _) in enumerate(pockets) for r in g for f in pk_bnd[r]]
+        if bf:
+            _, _, tid_ = dom.closest(np.array([P[f].mean(0) for _, f in bf]))
+            off_wall = {k for (k, _), w in zip(bf, wall_r[dom.region[tid_]]) if not w}
+            pockets = [x for k, x in enumerate(pockets) if k not in off_wall]
     if pockets:
         ev = np.array(sorted({v for _, ex, _ in pockets for v in ex}), np.int64)
         _, dv, _ = dom.closest(P[ev])
