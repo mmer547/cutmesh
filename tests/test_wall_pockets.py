@@ -1,10 +1,15 @@
 """Pockets of small cells at a wall joined to the fluid through one cell only (#111):
 quality.wall_pockets on hand-made cell graphs, the warning and its code, and the report.
+Since v2.11.1 the mesher removes those it can (#144): small cells no merge kept valid,
+together below quality.POCKET_RATIO of the one cell they join, with the faces they share
+close to the STL.
 
 python -m unittest discover -s tests
 """
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 import numpy as np
@@ -12,7 +17,10 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from cutmesh import quality, report                    # noqa: E402
-from cutmesh.mesher import wall_pocket_check            # noqa: E402
+from cutmesh.mesher import run, wall_pocket_check       # noqa: E402
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "benchmark"))
+import make_synthetic                                   # noqa: E402
 
 
 def graph(internal, boundary, V):
@@ -79,6 +87,25 @@ class Pockets(unittest.TestCase):
         rep = wall_pocket_check(None, None, own, nei, patches, {"C": C, "V": V}, msgs.append)
         self.assertEqual(rep, {"count": 0, "ratio": quality.POCKET_RATIO, "items": []})
         self.assertFalse(any("WARNING" in m for m in msgs))
+
+
+class Removed(unittest.TestCase):
+    def test_rotated_cube(self):
+        # the synthetic cube_rotated at 36 cells across: a small cell beside a sliver the mesher
+        # removes, then joined to one cell only (and its mirror image), 0.002 of that cell
+        T = make_synthetic.rotate(make_synthetic.rotate(make_synthetic.box([-.5, -.5, -.5], [.5, .5, .5]),
+                                                        [0, 0, 1], 30), [1, 1, 0], 20)
+        span = float((T.reshape(-1, 3).max(0) - T.reshape(-1, 3).min(0)).max())
+        with tempfile.TemporaryDirectory() as d:
+            make_synthetic.write_binary(os.path.join(d, "c.stl"), T)
+            with open(os.path.join(d, "m.json"), "w") as f:
+                json.dump({"domain": "c.stl", "baseCellSize": span / 36, "surfaceRefinement": {"default": 2}}, f)
+            msgs = []
+            R = run(os.path.join(d, "m.json"), os.path.join(d, "case"), log=msgs.append)
+        ch = R["report"]["checks"]
+        self.assertEqual(ch["wallPockets"]["count"], 0)
+        self.assertLess(abs(ch["volume"]["difference"]), 1e-4)
+        self.assertTrue(any("in 2 pockets below 0.01" in m for m in msgs), [m for m in msgs if "slivers" in m])
 
 
 if __name__ == "__main__":

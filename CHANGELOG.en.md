@@ -2,6 +2,20 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.11.1 (2026-12-22)
+
+**Pockets of small cells at a wall removed ([#144](https://github.com/mmer547/cutmesh/issues/144)).** Pockets of small cells at a wall (the warning `mesh.wallPockets`, since v2.4.1) can give extreme pressures in solvers ([#111](https://github.com/mmer547/cutmesh/issues/111)). The synthetic shapes meshed at other resolutions had them in `cube_rotated` at 30, 36, 42 and 48 cells across and in `star_prism` at 42.
+
+- In `cube_rotated` at 36, for example, a small cell (0.2 % of its neighbour) had two neighbours: a large cell and another small cell. That other one was removed as a wall sliver, which left the small cell joined to the large cell only.
+- It could not be merged either, since the merged cell would not be valid.
+
+After the wall slivers are removed, the small cells left unmerged are looked at in groups. A group that shares faces with only one cell outside it, and is below 1/100 of that cell's volume in all (the ratio of the warning), is removed like the slivers: those faces become walls of that cell. This is done only where the points of the faces it shares are within 0.4 cells of the STL (no dent in the wall). The log line `removed N invalid wall slivers` gives how many of them went in pockets.
+
+- The 5 synthetic meshes lose their pockets and are all PASS. They have 1 to 4 cells fewer, and their volume stays within about 10⁻⁶ of the STL's.
+- In `scale`'s `tilted_8m` (about 8.3 million cells), 3 pockets (4 cells) are gone too.
+- Only the meshes with pockets change. The other synthetic runs of the 312 at 12 resolutions, and the 16 meshes of the examples and the showcase, are the same byte for byte.
+- The rotor-stator examples do not change in mesh or time (16 cores: 6.7 seconds for the 1 mm gap, 21 seconds for the 0.5 mm gap).
+
 ## v2.11.0 (2026-12-22)
 
 **A warning for faces over checkMesh's limits ([#144](https://github.com/mmer547/cutmesh/issues/144)).** Faces over OpenFOAM checkMesh's limits (non-orthogonality 70, skewness 4) gave the status `ok` and no warning unless `meshQuality` was written.
