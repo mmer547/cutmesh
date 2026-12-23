@@ -2,6 +2,21 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.11.5 (2026-12-23)
+
+**Gaps in the resolution CI's checks ([#148](https://github.com/mmer547/cutmesh/issues/148)).** `benchmark/resolutions.py` (v2.10.0) exited with 0 in two more cases:
+
+- when a case of the suite had no result, or was skipped;
+- when a negative case that must stop (`dirty_open_box_strict`, which strictInput stops with an error) succeeded.
+
+It looked only at the findings in the results, not at what the suite asks. It now counts these as regressions (exit code 1):
+
+- a case without exactly one result at each resolution (missing or duplicated), or skipped;
+- a result whose status is not one of the case's `statuses` (the statuses it may end with: ERROR only for `dirty_open_box_strict`);
+- a case to reject (`expect: "reject"`) that passes.
+
+This changes a development tool of the CI only; what cutmesh does and its meshes do not change.
+
 ## v2.11.4 (2026-12-23)
 
 **Leaks where a solid wall thinner than the cells meets another wall ([#144](https://github.com/mmer547/cutmesh/issues/144)).** The synthetic `thin_walls` (fins 0.004 thick) kept 2 leak lines across the walls where a fin meets another wall:

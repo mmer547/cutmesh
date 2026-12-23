@@ -40,16 +40,18 @@
 
 <h2 id="news">News</h2>
 <ul class="news">
+  <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.5</span>
+    <p><strong>Gaps in the resolution CI's checks fixed.</strong> <code>benchmark/resolutions.py</code> let a missing or skipped case of the suite pass, and a negative case that must stop succeed (<a href="https://github.com/mmer547/cutmesh/issues/148">#148</a>). Those are regressions now. What cutmesh does and its meshes do not change.</p></li>
   <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.4</span>
     <p><strong>Leaks at the corners of thin walls fixed.</strong> Where a solid wall thinner than the cells meets another wall (the box's side, the floor), a vertex in the wall went onto one side and the fluid joined across the wall (<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>). The thin-wall rule now also looks at each face, the width at a vertex in a plane is measured again, and the strip rule of feature edges reaches further where the solid is thin. Only meshes with such corners change.</p></li>
   <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.3</span>
     <p><strong>Merging of cut cells with large non-orthogonality.</strong> A cut cell with a face over checkMesh's non-orthogonality limit of 70° is now merged with a neighbour too, where the merged cell is valid (<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>). In the rotor-stator example with the 0.5 mm gap, the largest non-orthogonality goes from 72.5° to 67.9°, and the warning is gone. Only meshes that had such cells change.</p></li>
-  <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.2</span>
-    <p><strong>Skewed wall faces in the corners of faceted walls.</strong> A small wall triangle left in the corner of a cell cut by a faceted curved wall, skewed over checkMesh's limit of 4, now joins the next wall face of its cell (<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>). In the tilted stirred tank, the faces skewed over 4 go from 11 to 3, and the largest skewness from 15.4 to 6.85. The meshes of the examples and the showcase do not change.</p></li>
 </ul>
 <details class="news-more">
 <summary>Earlier news</summary>
 <ul class="news">
+  <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.2</span>
+    <p><strong>Skewed wall faces in the corners of faceted walls.</strong> A small wall triangle left in the corner of a cell cut by a faceted curved wall, skewed over checkMesh's limit of 4, now joins the next wall face of its cell (<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>). In the tilted stirred tank, the faces skewed over 4 go from 11 to 3, and the largest skewness from 15.4 to 6.85. The meshes of the examples and the showcase do not change.</p></li>
   <li><time datetime="2026-12-22">2026-12-22</time><span class="ver">v2.11.1</span>
     <p><strong>Pockets of small cells at a wall removed.</strong> Small cells at a wall left unmerged, joined to the fluid through one cell only and below 1/100 of it (the warning <code>mesh.wallPockets</code>; solvers can give extreme pressures there), are removed where that dents no wall (<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>). Of the synthetic shapes and the large cases, only the meshes that had pockets change.</p></li>
   <li><time datetime="2026-12-22">2026-12-22</time><span class="ver">v2.11.0</span>

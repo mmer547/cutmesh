@@ -364,6 +364,37 @@ class Resolutions(unittest.TestCase):
         del known["cube@12"]
         self.assertEqual(rs.judge(cases, results, known)[1][3], ["skewness4"])  # a regression
 
+    def test_cases_checked(self):
+        # #148: every case of the suite at every resolution, its status as the suite asks
+        import resolutions as rs
+        cases = {"a": {}, "strict": {"statuses": ["ERROR"], "allow": ["ERROR"]}, "bad": {"expect": "reject"}}
+        ok = {12: [{"name": "a"}, {"name": "strict", "status": "ERROR"}, {"name": "bad", "status": "WARN"}]}
+        self.assertEqual([r[3] for r in rs.judge(cases, ok, {})], [[], [], []])
+
+        def unexpected(rows):
+            return {r[0]: r[3] for r in rows if r[3]}
+        self.assertEqual(unexpected(rs.judge(cases, {12: [{"name": "strict", "status": "ERROR"},
+                                                          {"name": "bad", "status": "WARN"}]}, {})),
+                         {"a": ["missing"]})
+        self.assertEqual(unexpected(rs.judge(cases, {12: [{"name": "a", "status": "SKIP"},
+                                                          {"name": "strict", "status": "ERROR"},
+                                                          {"name": "bad", "status": "WARN"}]}, {})),
+                         {"a": ["SKIP"]})
+        self.assertEqual(unexpected(rs.judge(cases, {12: [{"name": "a"}, {"name": "strict", "status": "PASS"},
+                                                          {"name": "bad", "status": "PASS"}]}, {})),
+                         {"strict": ["status PASS"], "bad": ["PASS of a case to reject"]})
+        self.assertEqual(unexpected(rs.judge(cases, {12: ok[12] + [{"name": "a"}]}, {})), {"a": ["duplicated"]})
+        self.assertEqual(unexpected(rs.judge(cases, {12: []}, {})),
+                         {"a": ["missing"], "strict": ["missing"], "bad": ["missing"]})
+
+    def test_suite_asks(self):
+        import resolutions as rs
+        from run_bench import load_suite
+        _, cs = load_suite(os.path.join(os.path.dirname(HERE), "benchmark", "suites", "synthetic.json"))
+        strict = [c for c in cs if c["name"] == "dirty_open_box_strict"][0]
+        self.assertEqual(rs.case_findings(strict, {"name": strict["name"], "status": "PASS"}),
+                         ["status PASS", "PASS of a case to reject"])
+
     def test_known_list(self):
         import resolutions as rs
         known = rs.load_known(os.path.join(os.path.dirname(HERE), "benchmark", "resolutions_known.json"))
