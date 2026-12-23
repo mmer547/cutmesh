@@ -2,6 +2,21 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.11.3 (2026-12-23)
+
+**Cut cells more non-orthogonal than checkMesh's limit become merge candidates ([#144](https://github.com/mmer547/cutmesh/issues/144)).** The rotor-stator example with the 0.5 mm gap (`examples/stirred_tank/meshDict_stator.json`) had a largest non-orthogonality of 72.5°, with 20 faces over 70° (the warning `quality.checkMeshLimits` since v2.11.0).
+
+- All of them were between cut cells in the gap that were not small: 0.6 to 1.1 times a grid cell.
+- The merging of small cells looks only at cells below `mergeRatio` (0.25) of a grid cell and at non-convex ones, so these were left as they were.
+
+Before the merging, the cut cells with a face over checkMesh's limit of 70° are found and become merge candidates too. As before, a merge is taken only where the merged cell is valid and all its faces are within `mergeMaxNonOrtho` (65° by default). The candidates are found in Rust (`_core.nonorth_pieces`), and the log line `merged N cut cells (...)` gives how many there are.
+
+- The 0.5 mm gap example: largest non-orthogonality 72.5° → 67.9°, faces over 70° 20 → 0, no warning. The largest skewness stays at 3.98, and there are 20 cells fewer.
+- Synthetic shapes: `star_prism` at 27 cells across has no faces over 70° any more (3 before; largest 71.3° → 69.9°).
+- The meshes that change are those that had such cells before the merging:
+  - 27 of the 312 synthetic runs at 12 resolutions. In all of them the largest non-orthogonality is the same or lower, and the faces skewed over 4 and the verdicts do not change.
+  - 2 of the 16 meshes of the examples and the showcase: the 0.5 mm gap example, and `helical_coil` (3 more cells merged, the same quality).
+
 ## v2.11.2 (2026-12-23)
 
 **Skewed wall faces in the corners of faceted walls ([#144](https://github.com/mmer547/cutmesh/issues/144)).** A cell cut by a faceted curved wall (a cylinder made of facets, for example) can get a small wall triangle on the next facet in its corner.

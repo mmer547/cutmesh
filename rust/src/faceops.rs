@@ -405,6 +405,110 @@ pub fn piece_geometry<'py>(
     Ok((vol.into_pyarray(py), bad.into_pyarray(py)))
 }
 
+/// the centre of piece i as piece_geometry has it (faces pf[i]..pf[i+1])
+fn piece_centre(p: &[crate::V3], pf: &[i64], vp: &[i64], pv: &[i64], i: usize) -> crate::V3 {
+    use crate::octree::einsum3;
+    let cs: Vec<(crate::V3, crate::V3)> = (pf[i] as usize..pf[i + 1] as usize)
+        .map(|f| {
+            let idx: Vec<usize> = pv[vp[f] as usize..vp[f + 1] as usize].iter().map(|&v| v as usize).collect();
+            crate::face_cs(p, &idx)
+        })
+        .collect();
+    let cnt = cs.len().max(1) as f64;
+    let mut est = [0.0f64; 3];
+    for (c, _) in &cs {
+        for k in 0..3 {
+            est[k] += c[k];
+        }
+    }
+    for e in est.iter_mut() {
+        *e /= cnt;
+    }
+    let mut vol = 0.0f64;
+    let mut w = [0.0f64; 3];
+    for (c, s) in &cs {
+        let pvf = einsum3(*s, crate::sub(*c, est));
+        vol += pvf;
+        for k in 0..3 {
+            w[k] += pvf * (0.75 * c[k] + 0.25 * est[k]);
+        }
+    }
+    if vol > 0.0 {
+        [w[0] / vol, w[1] / vol, w[2] / vol]
+    } else {
+        est
+    }
+}
+
+/// nonorth_pieces(points, pfptr, pvptr, pverts, other, leaf, lvptr, lfverts, cos_lim) -> per
+/// piece whether a face of it is more non-orthogonal than the limit: the cosine of the angle
+/// between its area vector and the line from the piece's centre (piece_geometry's) to the
+/// centre of the cell on the other side is below cos_lim (#144).  That cell is the piece
+/// other[f] (>= 0), else the uncut leaf leaf[f] (>= 0; its centre the mean of its face
+/// vertices, leaf_mean's, over lvptr / lfverts), else none (a wall face)
+#[pyfunction]
+#[allow(clippy::too_many_arguments)]
+pub fn nonorth_pieces<'py>(
+    py: Python<'py>,
+    points: numpy::PyReadonlyArray2<'py, f64>,
+    pfptr: PyReadonlyArray1<'py, i64>,
+    pvptr: PyReadonlyArray1<'py, i64>,
+    pverts: PyReadonlyArray1<'py, i64>,
+    other: PyReadonlyArray1<'py, i64>,
+    leaf: PyReadonlyArray1<'py, i64>,
+    lvptr: PyReadonlyArray1<'py, i64>,
+    lfverts: PyReadonlyArray1<'py, i64>,
+    cos_lim: f64,
+) -> PyResult<Bound<'py, PyArray1<bool>>> {
+    use crate::octree::einsum3;
+    let p = crate::points(&points)?;
+    let (pf, vp, pv) = (pfptr.as_slice()?, pvptr.as_slice()?, pverts.as_slice()?);
+    let (ot, lf, lvp, lfv) = (other.as_slice()?, leaf.as_slice()?, lvptr.as_slice()?, lfverts.as_slice()?);
+    let n = pf.len().saturating_sub(1);
+    let nf = *pf.last().unwrap_or(&0) as usize;
+    if nf + 1 > vp.len() || *vp.last().unwrap_or(&0) as usize > pv.len() || ot.len() != nf || lf.len() != nf
+        || pv.par_iter().any(|&v| v < 0 || v as usize >= p.len())
+        || ot.par_iter().any(|&o| o >= n as i64)
+        || lf.par_iter().any(|&c| c >= 0 && c as usize + 1 >= lvp.len())
+        || *lvp.last().unwrap_or(&0) as usize > lfv.len()
+        || lfv.par_iter().any(|&v| v < 0 || v as usize >= p.len())
+    {
+        return Err(pyo3::exceptions::PyValueError::new_err("inconsistent piece arrays"));
+    }
+    let bad: Vec<bool> = py.detach(|| {
+        let cc: Vec<crate::V3> = (0..n).into_par_iter().map(|i| piece_centre(&p, pf, vp, pv, i)).collect();
+        (0..n)
+            .into_par_iter()
+            .map(|i| {
+                (pf[i] as usize..pf[i + 1] as usize).any(|f| {
+                    let c = if ot[f] >= 0 {
+                        cc[ot[f] as usize]
+                    } else if lf[f] >= 0 {
+                        let occ = &lfv[lvp[lf[f] as usize] as usize..lvp[lf[f] as usize + 1] as usize];
+                        let mut s = [0.0f64; 3];
+                        for &v in occ {
+                            for k in 0..3 {
+                                s[k] += p[v as usize][k];
+                            }
+                        }
+                        let m = occ.len() as f64;
+                        [s[0] / m, s[1] / m, s[2] / m]
+                    } else {
+                        return false;
+                    };
+                    let idx: Vec<usize> = pv[vp[f] as usize..vp[f + 1] as usize].iter().map(|&v| v as usize).collect();
+                    let (_, s) = crate::face_cs(&p, &idx);
+                    let d = crate::sub(c, cc[i]);
+                    let dn = ((d[0] * d[0] + d[1] * d[1]) + d[2] * d[2]).sqrt();
+                    let sn = ((s[0] * s[0] + s[1] * s[1]) + s[2] * s[2]).sqrt();
+                    einsum3(d, s) < cos_lim * dn * sn
+                })
+            })
+            .collect()
+    });
+    Ok(bad.into_pyarray(py))
+}
+
 /// take_ranges(src, lo, hi, tail=None) -> concatenate([src[lo[i]:hi[i]] for i] + [tail]):
 /// the ranges of src one after the other (written in parallel), then tail, without the
 /// index arrays of np.repeat / np.arange

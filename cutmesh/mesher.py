@@ -1883,6 +1883,35 @@ class _FaceOcc:
         return self.c[a:b].tolist() if b > a else default
 
 
+def _nonorth_pieces(P, pieces, py_key, py_cell, kb1, kb2, M_nkeys, cptr, fptr, fverts, limit):
+    """the pieces with a face more non-orthogonal than limit (degrees: the angle between the
+    face's area vector and the line from the piece's centre to the centre of the cell on the
+    other side, a piece or an uncut leaf), for the merge to look at as well (#144).  The
+    piece centres as piece_geometry has them; a leaf's the mean of its face vertices
+    (leaf_mean, near enough to find the faces).  In Rust (faceops.rs)"""
+    nP = len(pieces)
+    if not nP:
+        return np.zeros(0, np.int64)
+    # the cell on the other side of each piece face: the other piece holding its id, else
+    # the uncut leaf holding it (an octree face key)
+    o = _argsort_stable(py_key)
+    k_ = py_key[o]
+    other = np.full(len(py_key), -1, np.int64)
+    pair = np.flatnonzero(k_[1:] == k_[:-1])
+    other[o[pair]] = py_cell[o[pair + 1]]
+    other[o[pair + 1]] = py_cell[o[pair]]
+    del o, k_, pair
+    leaf = np.full(len(py_key), -1, np.int64)
+    ok = np.flatnonzero((other < 0) & (py_key < M_nkeys))
+    kk = py_key[ok]
+    leaf[ok] = np.where(kb1[kk] >= 0, kb1[kk], kb2[kk])
+    i64 = lambda a: np.ascontiguousarray(a, np.int64)            # noqa: E731
+    bad = _core.nonorth_pieces(np.ascontiguousarray(P, float), i64(pieces.fptr), i64(pieces.vptr),
+                               i64(pieces.verts), other, leaf, i64(fptr[cptr]), i64(fverts),
+                               float(np.cos(np.radians(limit))))
+    return np.flatnonzero(bad)
+
+
 def _argsort_stable(a):
     """np.argsort(a, kind="stable") of an int64 array, sorted on all cores in Rust when
     it is large (a stable sort has one answer)"""
@@ -4313,6 +4342,13 @@ def _stage_merge(S):
     # bulk cells on either side of an original octree face key
     kb1, kb2 = _core.first_two(np.ascontiguousarray(f_key[bsel], np.int64),
                                np.ascontiguousarray(f_cell[bsel], np.int64), int(M_nkeys))
+    # pieces with a face over checkMesh's non-orthogonality: merged as well where a merge keeps
+    # the union valid and its faces within the merge's limit (#144)
+    no_p = _nonorth_pieces(P, pieces, py_key, py_cell, kb1, kb2, M_nkeys, cptr, fptr, fverts,
+                           CHECKMESH_LIMITS["maxNonOrtho"])
+    no_p = no_p[(ratio[no_p] >= beta) & ~np.asarray(bad_piece, bool)[no_p]]
+    small = np.concatenate([small, no_p])
+    T.mark("merging: non-orthogonal pieces")
 
     def face_neighbour(fid, me_set):
         """node on the other side of face fid (or -1 for boundary)"""
@@ -4362,8 +4398,9 @@ def _stage_merge(S):
     bulk_members.update(bmem_)
     gvol[:] = gvol_
     log(f"merged {merged} cut cells ({nsmall} small < {beta:g} of hex volume,"
-        f" {len(small) - nsmall} non-convex); {rejected} left as they are"
-        f" (no merge partner keeps the cell valid)")
+        f" {len(small) - nsmall - len(no_p)} non-convex"
+        + (f", {len(no_p)} with a face over {CHECKMESH_LIMITS['maxNonOrtho']:g} deg non-orthogonal" if len(no_p) else "")
+        + f"); {rejected} left as they are (no merge partner keeps the cell valid)")
     T.mark("merging")
     # the root of every piece (find for all: parents followed until they stay)
     par_a = np.asarray(parent, np.int64)

@@ -40,16 +40,18 @@
 
 <h2 id="news">News</h2>
 <ul class="news">
+  <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.3</span>
+    <p><strong>Merging of cut cells with large non-orthogonality.</strong> A cut cell with a face over checkMesh's non-orthogonality limit of 70° is now merged with a neighbour too, where the merged cell is valid (<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>). In the rotor-stator example with the 0.5 mm gap, the largest non-orthogonality goes from 72.5° to 67.9°, and the warning is gone. Only meshes that had such cells change.</p></li>
   <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.2</span>
     <p><strong>Skewed wall faces in the corners of faceted walls.</strong> A small wall triangle left in the corner of a cell cut by a faceted curved wall, skewed over checkMesh's limit of 4, now joins the next wall face of its cell (<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>). In the tilted stirred tank, the faces skewed over 4 go from 11 to 3, and the largest skewness from 15.4 to 6.85. The meshes of the examples and the showcase do not change.</p></li>
   <li><time datetime="2026-12-22">2026-12-22</time><span class="ver">v2.11.1</span>
     <p><strong>Pockets of small cells at a wall removed.</strong> Small cells at a wall left unmerged, joined to the fluid through one cell only and below 1/100 of it (the warning <code>mesh.wallPockets</code>; solvers can give extreme pressures there), are removed where that dents no wall (<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>). Of the synthetic shapes and the large cases, only the meshes that had pockets change.</p></li>
-  <li><time datetime="2026-12-22">2026-12-22</time><span class="ver">v2.11.0</span>
-    <p><strong>A warning for faces over checkMesh's limits.</strong> Without <code>meshQuality</code> too, faces over OpenFOAM checkMesh's limits (non-orthogonality 70, skewness 4) are now shown by the warning <code>quality.checkMeshLimits</code> and the JSON result's <code>checks.checkMeshLimits</code> (the faces over them and where the worst are) (<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>). They gave <code>ok</code> without a warning before. Exit codes and meshes do not change.</p></li>
 </ul>
 <details class="news-more">
 <summary>Earlier news</summary>
 <ul class="news">
+  <li><time datetime="2026-12-22">2026-12-22</time><span class="ver">v2.11.0</span>
+    <p><strong>A warning for faces over checkMesh's limits.</strong> Without <code>meshQuality</code> too, faces over OpenFOAM checkMesh's limits (non-orthogonality 70, skewness 4) are now shown by the warning <code>quality.checkMeshLimits</code> and the JSON result's <code>checks.checkMeshLimits</code> (the faces over them and where the worst are) (<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>). They gave <code>ok</code> without a warning before. Exit codes and meshes do not change.</p></li>
   <li><time datetime="2026-12-22">2026-12-22</time><span class="ver">v2.10.1</span>
     <p><strong>Open cells at the tip of a thin wall fixed.</strong> At the tip of a solid wall thinner than the cells, a point of the cut was moved onto the far side of the wall, which gave open cells (<code>mesh.openCells</code>) and a leak (<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>). A point of the cut whose closest point lies off its edge now goes where the edge meets the STL. Of the synthetic and example meshes, only those with the bug change.</p></li>
   <li><time datetime="2026-12-22">2026-12-22</time><span class="ver">v2.10.0</span>
