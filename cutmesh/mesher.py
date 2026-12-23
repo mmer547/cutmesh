@@ -1022,6 +1022,100 @@ def merge_coplanar_wall_faces(P, nn, vv, owner, nI, patches, max_angle=5.0):
     return nn2, vv2, ow2, new_p, joined
 
 
+def join_skewed_wall_faces(P, nn, vv, owner, neighbour, patches, nC, limit=4.0, max_angle=30.0):
+    """Join a wall face skewed over limit (checkMesh's skewness, from its cell's centre) to a
+    wall face of the same cell and patch it shares an edge with, when the joined face is
+    skewed less than limit (#144).  Such a face is a sliver of a faceted wall in the corner of
+    a cut cell: a small triangle on the next facet, folded from the cell's main wall face by
+    more than merge_coplanar_wall_faces joins (5 degrees; a faceted cylinder's facets fold
+    by about 12).  Up to max_angle between them, as _join_cell_faces checks it; the joined face
+    then lies within the small face's size of a plane.  Other faces stay as they are.  Only the
+    cells with two wall faces or more are looked at (their geometry alone).
+    Returns (nn, vv, owner, patches, n_joined)."""
+    nn = np.asarray(nn, np.int64); vv = np.asarray(vv, np.int64); owner = np.asarray(owner, np.int64)
+    neighbour = np.asarray(neighbour, np.int64)
+    nI, nF = len(neighbour), len(nn)
+    ob = owner[nI:]
+    inS = np.bincount(ob, minlength=nC) >= 2
+    if not inS.any():
+        return nn, vv, owner, patches, 0
+    ptr = np.concatenate([[0], np.cumsum(nn)])
+    # the faces of those cells: internal first (cell_geometry's order), then the wall faces
+    fi = np.flatnonzero(inS[owner[:nI]] | inS[neighbour])
+    fb = nI + np.flatnonzero(inS[ob])
+    F = np.concatenate([fi, fb])
+    Cf, Sf = quality.face_geometry(P, quality.FlatFaces((nn[F], vv[_cat_ranges(ptr[F], ptr[F + 1])])))
+    cells = np.flatnonzero(inS)
+    lid = np.full(nC, len(cells), np.int64)          # the other cells: one cell left out
+    lid[cells] = np.arange(len(cells))
+    Cc, _ = quality.cell_geometry(len(cells) + 1, lid[owner[F]], lid[neighbour[fi]], Cf, Sf)
+    k = len(fi) + np.arange(len(fb))
+    bound = _wall_skewness(P, [], Cf[k], Sf[k], Cc[lid[owner[fb]]], limit=np.inf)   # >= the skewness
+    sel = np.flatnonzero(bound > limit)
+    if not len(sel):
+        return nn, vv, owner, patches, 0
+
+    def poly(f):
+        return vv[ptr[f]:ptr[f + 1]].tolist()
+    cand, k = fb[sel], k[sel]
+    sk = _wall_skewness(P, [(None, poly(f)) for f in cand], Cf[k], Sf[k], Cc[lid[owner[cand]]])
+    cand = cand[sk > limit]
+    starts = np.array([p["startFace"] for p in patches])
+    cmin, cpart = np.cos(np.radians(max_angle)), np.cos(np.radians(0.5 * max_angle))
+    flat_tol = 0.25 * np.sin(np.radians(max_angle))
+    new_poly, gone = {}, set()      # face -> joined polygon; faces joined into another
+    for f in cand.tolist():
+        if f in gone or f in new_poly:
+            continue
+        r = int(np.searchsorted(starts, f, side="right")) - 1
+        s0, s1 = patches[r]["startFace"], patches[r]["startFace"] + patches[r]["nFaces"]
+        o = owner[f]
+        c = Cc[lid[o]][None]
+        # the faces of one cell in a patch are next to each other (sorted by owner)
+        lo = s0 + int(np.searchsorted(owner[s0:s1], o, side="left"))
+        hi = s0 + int(np.searchsorted(owner[s0:s1], o, side="right"))
+        pf = poly(f)
+        ef = {(pf[i], pf[(i + 1) % len(pf)]) for i in range(len(pf))}
+        best = None
+        for g in range(lo, hi):
+            if g == f or g in gone:
+                continue
+            pg = new_poly.get(g) or poly(g)      # a face joined before can take one more
+            if not any((pg[(i + 1) % len(pg)], pg[i]) in ef for i in range(len(pg))):
+                continue
+            joined, nj = _join_cell_faces(P, [pf, pg], cmin, cpart, flat_tol)
+            if nj != 1:
+                continue
+            q = joined[0]
+            cq, sq = quality.face_geometry(P, quality.FlatFaces((np.array([len(q)]), np.array(q, np.int64))))
+            s_ = _wall_skewness(P, [(None, q)], cq, sq, c)[0]
+            if s_ < limit and (best is None or s_ < best[0]):
+                best = (s_, g, q)
+        if best is not None:
+            new_poly[best[1]] = best[2]          # the other face keeps its place, f goes
+            gone.add(f)
+    if not new_poly:
+        return nn, vv, owner, patches, 0
+    keep = np.ones(nF, bool)
+    keep[list(gone)] = False
+    # the vertex lists: the runs of unchanged faces as they are, the joined polygons between
+    mod = sorted(new_poly)
+    parts, prev = [], 0
+    for f in mod:
+        parts.append(vv[_cat_ranges(ptr[prev:f][keep[prev:f]], ptr[prev + 1:f + 1][keep[prev:f]])])
+        parts.append(np.array(new_poly[f], np.int64))
+        prev = f + 1
+    parts.append(vv[_cat_ranges(ptr[prev:nF][keep[prev:]], ptr[prev + 1:nF + 1][keep[prev:]])])
+    nn2 = nn.copy()
+    nn2[mod] = [len(new_poly[f]) for f in mod]
+    new_p, start = [], nI
+    for p in patches:
+        nf = int(keep[p["startFace"]:p["startFace"] + p["nFaces"]].sum())
+        new_p.append(dict(p, startFace=start, nFaces=nf))
+        start += nf
+    return nn2[keep], np.concatenate(parts), owner[keep], new_p, len(gone)
+
+
 def _merge_coplanar_wall_faces_py(P, nn, vv, owner, nI, patches, max_angle=5.0):
     """Join the boundary faces of one cell that lie in one plane, belong to one patch and
     share edges into a single face.  Cut cells can carry a flat wall split into several
@@ -4616,6 +4710,9 @@ def _stage_assemble(S):
     if cfg["mergeWallFaces"]:
         nn_, vv, owner, patches, nj = merge_coplanar_wall_faces(P, nn_, vv, owner, len(neighbour), patches)
         log(f"wall faces: {nj} coplanar pieces joined to their neighbour in the same cell")
+        nn_, vv, owner, patches, nsk = join_skewed_wall_faces(P, nn_, vv, owner, neighbour, patches, nC)
+        if nsk:
+            log(f"wall faces: {nsk} faces skewed over 4 joined to a wall face of their cell")
     T.mark("face lists and coplanar wall faces")
 
     # ------------------------------------------------------------ zones

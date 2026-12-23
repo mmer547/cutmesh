@@ -2,6 +2,26 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.11.2 (2026-12-23)
+
+**Skewed wall faces in the corners of faceted walls ([#144](https://github.com/mmer547/cutmesh/issues/144)).** A cell cut by a faceted curved wall (a cylinder made of facets, for example) can get a small wall triangle on the next facet in its corner.
+
+- Seen from the cell's centre, that face is far off, and its skewness was over checkMesh's limit of 4: 15.4 on the shaft of `tank_tilted` (`benchmark/suites/large.json`).
+- It is folded by about 12° from the cell's large wall face, so the joining of coplanar wall faces (`mergeWallFaces`, up to 5°) left it apart.
+
+A wall face skewed over 4, and only such a face, is now joined to a wall face of the same cell and patch it shares an edge with. The join is taken only when the joined face is skewed less than 4 and the two faces fold by 30° at most (each within 15° of the joined face). The log line `wall faces: N faces skewed over 4 joined to a wall face of their cell` gives how many.
+
+| Case | Faces skewed over 4 | Largest skewness |
+|---|---|---|
+| `tank_tilted` (320,000 cells) | 11 → 3 | 15.4 → 6.85 |
+| `tilted_1m` (980,000 cells) | 10 → 4 | 12.7 → 8.12 |
+| `tilted_8m` (8.3 million cells) | 16 → 11 | 5.9 → 5.9 |
+
+- Most of the faces left are internal faces. Those need cells merged or vertices moved, which this change does not do (the same goes for what is left in the synthetic shapes).
+- Only the cells with two wall faces or more are looked at. In `tilted_8m` the stage takes 1.4 seconds (about a tenth) longer; its peak memory goes from 5.59 to 5.64 GB, and the peak of the process does not change.
+- The 16 meshes of the examples and the showcase, and the 312 synthetic runs at 12 resolutions, are the same byte for byte.
+- The rotor-stator examples do not change in mesh or time (16 cores: 6.7 seconds for the 1 mm gap, 21 seconds for the 0.5 mm gap).
+
 ## v2.11.1 (2026-12-22)
 
 **Pockets of small cells at a wall removed ([#144](https://github.com/mmer547/cutmesh/issues/144)).** Pockets of small cells at a wall (the warning `mesh.wallPockets`, since v2.4.1) can give extreme pressures in solvers ([#111](https://github.com/mmer547/cutmesh/issues/111)). The synthetic shapes meshed at other resolutions had them in `cube_rotated` at 30, 36, 42 and 48 cells across and in `star_prism` at 42.
