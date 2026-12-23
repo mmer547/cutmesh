@@ -4144,6 +4144,7 @@ def _stage_distorted(S):
 def _stage_merge(S):
     """small cut cells merged into their neighbours, and wall slivers"""
     P, T, bulk_alive, bulk_zone, cfg, dom = S.use("P", "T", "bulk_alive", "bulk_zone", "cfg", "dom")
+    dom_types = S.use("dom_types")
     f_cell, f_key, fptr, fverts, log, pieces = S.use("f_cell", "f_key", "fptr", "fverts", "log", "pieces")
     M_nkeys, clipped_leaf, cptr, csize, cvol = S.take("M_nkeys", "clipped_leaf", "cptr", "csize", "cvol")
     leaf_faces = S.take("leaf_faces")
@@ -4294,6 +4295,7 @@ def _stage_merge(S):
     removed = np.zeros(nP, bool)
     tet_cand = []
     skewed = set()
+    pk_cand = []                         # (root, faces, volume) of small valid cells
     roots = np.nonzero(proot == np.arange(nP))[0]
     # the large convex cells are fine, unless small pieces were merged into them (a
     # union of thin slabs along a wall, below a hex in volume, can have its wall faces
@@ -4310,6 +4312,8 @@ def _stage_merge(S):
             removed[r] = True
             continue
         if r in skew_only or (V_ > 0 and _tets_ok(P, keep_, cf_, cc_, 1e-3 * V_)):
+            if r not in skew_only:
+                pk_cand.append((r, keep_, V_))    # a pocket? (below, once the slivers are known)
             sk_cells.append((r, keep_, cf_, sf_, cc_))        # the skewness below
             continue
         nb_ = [face_neighbour(fid, {r}) for fid, _ in keep_]
@@ -4350,11 +4354,61 @@ def _stage_merge(S):
             # nothing, so it goes as well (max() of the empty set used to crash here)
             if max((dmap[v] for v in ex), default=0.0) < 0.4 * hc:
                 removed[r] = True
+    # A pocket: small cells, together below quality.POCKET_RATIO of the one cell they share
+    # faces with, their other faces walls (or faces of slivers removed above), that no merge
+    # kept valid.  Solvers can give extreme pressures in it (mesh.wallPockets, #111, #144):
+    # removed like the slivers, if the faces it shares stay close to the STL (no dent in the wall)
+    pk_faces = {}                        # root -> [(face, neighbour)] of its live neighbours
+    pk_bnd = {}                          # root -> its boundary faces
+    for r, keep_, V_ in pk_cand:
+        if not removed[r]:
+            nb_ = [face_neighbour(fid, {r}) for fid, _ in keep_]
+            pk_faces[r] = [(p, b) for (_, p), b in zip(keep_, nb_) if b >= 0 and not (b < nP and removed[b])]
+            pk_bnd[r] = [p for (_, p), b in zip(keep_, nb_) if b < 0]
+    pk_vol = {r: V_ for r, _, V_ in pk_cand}
+    pockets, seen = [], set()
+    for r0 in pk_faces:
+        if r0 in seen:
+            continue
+        group, todo = {r0}, [r0]             # the candidates joined to r0 by faces
+        while todo:
+            for _, b in pk_faces[todo.pop()]:
+                if b in pk_faces and b not in group:
+                    group.add(b); todo.append(b)
+        seen |= group
+        out = {b for r in group for _, b in pk_faces[r] if b not in group}
+        if len(out) != 1:
+            continue
+        n_ = out.pop()
+        if sum(pk_vol[r] for r in group) < quality.POCKET_RATIO * (gvol[n_] if n_ < nP else cvol[n_ - nP]):
+            ex = sorted({v for r in group for p, b in pk_faces[r] if b == n_ for v in p})
+            pockets.append((sorted(group), ex, min(csize[pieces[r][1]] for r in group)))
+    if pockets:
+        # on walls only: a face on an inlet, an outlet or any other patch is another way out
+        # (quality.wall_pockets), and removing the cells would take that face away
+        ptypes = cfg["patchTypes"]
+        wall_r = np.array([ptypes.get(nm, dom_types.get(nm, "wall")) == "wall" for nm in dom.names])
+        bf = [(k, f) for k, (g, _, _) in enumerate(pockets) for r in g for f in pk_bnd[r]]
+        if bf:
+            _, _, tid_ = dom.closest(np.array([P[f].mean(0) for _, f in bf]))
+            off_wall = {k for (k, _), w in zip(bf, wall_r[dom.region[tid_]]) if not w}
+            pockets = [x for k, x in enumerate(pockets) if k not in off_wall]
+    if pockets:
+        ev = np.array(sorted({v for _, ex, _ in pockets for v in ex}), np.int64)
+        _, dv, _ = dom.closest(P[ev])
+        dmap = dict(zip(ev.tolist(), dv.tolist()))
+        pockets = [g for g, ex, hc in pockets if max(dmap[v] for v in ex) < 0.4 * hc]
+        for g in pockets:
+            removed[g] = True
     if removed.any():
         nsk = sum(1 for r in skewed if removed[r])
+        npk = sum(len(g) for g in pockets)
         log(f"removed {int(removed.sum())} invalid wall slivers"
             f" ({float(np.sum(np.maximum(gvol[removed], 0))) * 1e9:.3g} mm^3"
-            + (f"; {nsk} of them with a wall face skewed over 4" if nsk else "") + ")")
+            + (f"; {nsk} of them with a wall face skewed over 4" if nsk else "")
+            + (f"; {npk} of them in {len(pockets)} pockets below {quality.POCKET_RATIO:g} of the one cell they join"
+               if npk else "")
+            + ")")
     if len(skewed) > sum(1 for r in skewed if removed[r]):
         log(f"wall slivers: {len(skewed) - sum(1 for r in skewed if removed[r])} cells with a wall face skewed"
             " over 4 kept (removing them would dent the wall)")
