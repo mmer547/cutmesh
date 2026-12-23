@@ -18,8 +18,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np                                                                     # noqa: E402
 
 from cutmesh import report                                                             # noqa: E402
-from cutmesh.mesher import (DEFAULTS, MeshQualityError, checkmesh_limits_check, layer_spec,  # noqa: E402
-                            quality_limit, run)
+from cutmesh import quality                                                            # noqa: E402
+from cutmesh.mesher import (DEFAULTS, MeshQualityError, checkmesh_limits_check, join_skewed_wall_faces,  # noqa: E402
+                            layer_spec, quality_limit, run)
 from cutmesh.layers import add_layers                                                  # noqa: E402
 import test_concave_layers as tcl                                                      # noqa: E402
 
@@ -145,6 +146,40 @@ class CheckMeshLimits(unittest.TestCase):
         rep = checkmesh_limits_check(q, [0, 1, 2, 3], None, msgs.append)
         self.assertEqual((rep["maxNonOrtho"]["over"], rep["maxSkewness"]["over"]), (0, 0))
         self.assertEqual(msgs, [])
+
+
+class SkewedWallFaces(unittest.TestCase):
+    """#144: a small wall triangle on the next facet of a faceted wall, in the corner of a flat
+    cell (folded by about 12 degrees, skewness about 9 from the cell's centre), joins the cell's main wall face"""
+    def cell(self, drop=0.015):
+        P = np.array([[0, 0, 0], [1, 0, 0], [1, 1, -drop], [0, 1, 0], [0, 0, .2], [1, 0, .2], [1, 1, .2],
+                      [0, 1, .2], [.9, 1, 0], [1, .9, 0]], float)
+        # outward (each edge the reverse of its partner's): the main wall face, the triangle
+        # folded down at the corner (1, 1), the top and the four sides
+        out = [[0, 3, 8, 9, 1], [2, 9, 8], [4, 5, 6, 7], [0, 1, 5, 4], [1, 9, 2, 6, 5], [3, 7, 6, 2, 8],
+               [0, 4, 7, 3]]
+        nn = np.array([len(f) for f in out])
+        return P, nn, np.concatenate(out), np.zeros(len(out), np.int64),             [{"name": "walls", "type": "wall", "startFace": 0, "nFaces": len(out)}]
+
+    def test_joined(self):
+        P, nn, vv, own, patches = self.cell()
+        q0 = quality.check(P, quality.FlatFaces((nn, vv)), own, np.zeros(0, np.int64), log=lambda s: None)
+        self.assertGreater(q0["maxSkewness"], 4)
+        self.assertEqual(q0["nOpenCells"], 0)
+        nn2, vv2, own2, p2, nj = join_skewed_wall_faces(P, nn, vv, own, np.zeros(0, np.int64), patches, 1)
+        self.assertEqual(nj, 1)
+        self.assertEqual(len(nn2), 6)
+        self.assertEqual(p2[0]["nFaces"], 6)
+        q = quality.check(P, quality.FlatFaces((nn2, vv2)), own2, np.zeros(0, np.int64), log=lambda s: None)
+        self.assertLess(q["maxSkewness"], 4)
+        self.assertLess(q["maxClosedness"], 1e-12)
+        self.assertEqual(q["nOpenCells"], 0)
+
+    def test_fold_too_large(self):
+        # folded by about 55 degrees: not one face; left as it is
+        P, nn, vv, own, patches = self.cell(drop=0.1)
+        nn2, _, _, _, nj = join_skewed_wall_faces(P, nn, vv, own, np.zeros(0, np.int64), patches, 1)
+        self.assertEqual((nj, len(nn2)), (0, 7))
 
 
 class SymmetryPlanes(unittest.TestCase):
