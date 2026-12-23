@@ -190,6 +190,9 @@
     "ERROR",
     "stl.nonManifoldEdges",
     "stl.openEdges"
+   ],
+   "statuses": [
+    "ERROR"
    ]
   },
   {

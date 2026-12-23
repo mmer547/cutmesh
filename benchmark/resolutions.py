@@ -12,6 +12,9 @@ volume off the STL's (run_bench --vol-tol) or a failed run (ERROR, CRASH, TIMEOU
   e.g. fluid.separateRegions for two disjoint spheres);
 - the entries of --known (default benchmark/resolutions_known.json), {"CASE@N": {"findings":
   [...], "reason": ...}}: problems known at that resolution, with the issue that fixes them.
+The suite's cases are findings themselves (#148): each must have one result at each
+resolution, not skipped; a case's "statuses" lists the statuses it may end with (a strict
+input that must stop: ERROR); a case to reject (expect "reject") must not pass.
 Any other finding is a regression: exit code 1.  A known finding that no longer shows is
 listed as fixed (remove it from the known list); it does not fail the run, since a finding at
 one resolution can come and go with the machine's rounding.
@@ -65,16 +68,40 @@ def load_known(path):
         return {k: v for k, v in json.load(f).items() if not k.startswith("_")}
 
 
+def case_findings(case, r):
+    """what the suite asks of the case and its result does not give (#148): the run is missing
+    or skipped, its status is not one of the case's "statuses", or a case to reject (expect
+    "reject") passed"""
+    if r is None:
+        return ["missing"]
+    st = r.get("status")
+    if st == "SKIP":
+        return ["SKIP"]
+    out = []
+    if case.get("statuses") and st not in case["statuses"]:
+        out.append(f"status {st}")
+    if case.get("expect") == "reject" and st == "PASS":
+        out.append("PASS of a case to reject")
+    return out
+
+
 def judge(cases, results, known):
     """rows (case, n, findings, unexpected, fixed, reason) of one sweep.
-    cases: {name: suite case}; results: {n: [run_bench result]}."""
+    cases: {name: suite case}; results: {n: [run_bench result]}.  Every case of the suite
+    has one result at each resolution (a missing, duplicated or skipped one is a finding)."""
     rows = []
     for n, rs in sorted(results.items()):
+        by = {}
         for r in rs:
-            if r.get("status") == "SKIP":
-                continue
-            name = r["name"]
-            got = findings(r)
+            by.setdefault(r["name"], []).append(r)
+        for name in list(cases) + sorted(set(by) - set(cases)):
+            got_r = by.get(name, [])
+            r = got_r[0] if got_r else None
+            got = case_findings(cases.get(name, {}), r)
+            if len(got_r) > 1:
+                got.append("duplicated")
+            if r is not None and r.get("status") != "SKIP":
+                got = sorted(set(got) | set(findings(r)))
             k = known.get(f"{name}@{n}", {})
             allowed = set(cases.get(name, {}).get("allow", [])) | set(k.get("findings", []))
             unexpected = [x for x in got if x not in allowed]
