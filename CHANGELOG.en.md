@@ -2,6 +2,25 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.11.4 (2026-12-23)
+
+**Leaks where a solid wall thinner than the cells meets another wall ([#144](https://github.com/mmer547/cutmesh/issues/144)).** The synthetic `thin_walls` (fins 0.004 thick) kept 2 leak lines across the walls where a fin meets another wall:
+
+- at 17 cells across, where the fins meet the top of the box;
+- at 39 and 42, where their tips meet the floor.
+
+In both, a solid vertex in the fin (0.0005 off one side) went onto that side, and the fin was gone in the cell on the other side. There were three causes:
+
+- **Per face.** The thin-wall rule (a solid vertex a cell would lose goes onto the middle of the wall) looked at each cell. The cell at the top keeps a solid vertex on another face, so the rule did not act. It now acts too when a face of a cell with vertices on both sides would lose its last solid vertex.
+- **The width in a plane.** That vertex lies in the plane of the box's top. The samples of the wall's width all lay in that plane, where inside and outside cannot be told apart, so the width came out infinite. A solid vertex without a width is now measured again a hair off its place (a thousandth of a cell).
+- **Strips between feature edges.** At the floor, the vertex went onto the fin's edge (a feature edge) before the snap onto the surface. The rule that leaves a vertex on a narrow strip between two feature edges (#101) reached the far edge only within the snap's reach. Where the solid is thinner than the cell, the reach is now a cell.
+
+Results and scope:
+
+- `thin_walls` at 17, 39 and 42 cells across has no leaks and passes.
+- Only 9 meshes change, all of `thin_walls` (of the 12 resolutions); their quality is about the same.
+- The 16 meshes of the examples and the showcase, and the other synthetic shapes, are the same byte for byte.
+
 ## v2.11.3 (2026-12-23)
 
 **Cut cells more non-orthogonal than checkMesh's limit become merge candidates ([#144](https://github.com/mmer547/cutmesh/issues/144)).** The rotor-stator example with the 0.5 mm gap (`examples/stirred_tank/meshDict_stator.json`) had a largest non-orthogonality of 72.5°, with 20 faces over 70° (the warning `quality.checkMeshLimits` since v2.11.0).

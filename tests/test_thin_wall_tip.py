@@ -35,18 +35,40 @@ def thin_walls():
     return make_synthetic.extrude(sl, 0, .3)
 
 
+def mesh(cells_across):
+    with tempfile.TemporaryDirectory() as d:
+        make_synthetic.write_binary(os.path.join(d, "thin_walls.stl"), thin_walls())
+        with open(os.path.join(d, "meshDict.json"), "w") as f:
+            json.dump({"domain": "thin_walls.stl", "baseCellSize": 1 / cells_across,
+                       "surfaceRefinement": {"default": 2}}, f)
+        return mesher.run(os.path.join(d, "meshDict.json"), os.path.join(d, "case"), log=lambda s: None)
+
+
 class FinTip(unittest.TestCase):
     def test_no_open_cells_at_the_tips(self):
-        with tempfile.TemporaryDirectory() as d:
-            make_synthetic.write_binary(os.path.join(d, "thin_walls.stl"), thin_walls())
-            with open(os.path.join(d, "meshDict.json"), "w") as f:
-                json.dump({"domain": "thin_walls.stl", "baseCellSize": 1 / 17, "surfaceRefinement": {"default": 2}}, f)
-            R = mesher.run(os.path.join(d, "meshDict.json"), os.path.join(d, "case"), log=lambda s: None)
+        R = mesh(17)
         ch = R["report"]["checks"]
         self.assertEqual(ch["openCells"]["count"], 0)
         self.assertLess(ch["boundaryDistance"]["smallestCells"], 1.0)
         at = np.array(ch["leak"]["at"]).reshape(-1, 3)
-        self.assertFalse((at[:, 1] < 0.5).any(), at)          # none at the tips (y = 0.1)
+        self.assertEqual(len(at), 0, at)
+
+
+class FinCorners(unittest.TestCase):
+    """#144, v2.11.4: where a fin meets another wall, a solid vertex in it (0.0005 off one side)
+    went onto that side and the fin was gone in the cell on the other side.
+    - The top of the box at 17 cells across: the vertex's cell kept a solid vertex on another
+      face, so the thin-wall rule (onto the middle of the wall) did not see it; the rule looks
+      at each face too now.  The vertex lies in the plane of the top, where the samples of
+      the wall's width could not tell inside from outside (no width): they are taken again a
+      hair off the plane.
+    - The floor at the tips at 39 and 42: the vertex went onto the fin's edge first; the strip
+      rule of #101 (a vertex between two feature edges stays) reached the far edge only
+      within the snap's reach.  In a solid thinner than the cell it reaches a cell now."""
+    def test_no_leak(self):
+        for n in (17, 39):
+            with self.subTest(cells_across=n):
+                self.assertEqual(mesh(n)["report"]["checks"]["leak"]["lines"], 0)
 
 
 class CrossingsOnEdges(unittest.TestCase):
