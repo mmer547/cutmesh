@@ -182,6 +182,27 @@ class SkewedWallFaces(unittest.TestCase):
         self.assertEqual((nj, len(nn2)), (0, 7))
 
 
+class NonOrthogonalPieces(unittest.TestCase):
+    """#144: cut cells (pieces) with a face over checkMesh's non-orthogonality (70) are merge
+    candidates too, merged where the union stays valid and within mergeMaxNonOrtho: the
+    synthetic star_prism at 27 cells across had 3 such faces (71.3 degrees)"""
+    def test_star_prism(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "benchmark"))
+        import make_synthetic
+        star = [(np.cos(a) * (0.5 if k % 2 == 0 else 0.18), np.sin(a) * (0.5 if k % 2 == 0 else 0.18))
+                for k, a in enumerate(np.linspace(0, 2 * np.pi, 13)[:-1])]
+        T = make_synthetic.extrude(star, 0, .4)
+        span = float((T.reshape(-1, 3).max(0) - T.reshape(-1, 3).min(0)).max())
+        with tempfile.TemporaryDirectory() as d:
+            make_synthetic.write_binary(os.path.join(d, "s.stl"), T)
+            with open(os.path.join(d, "m.json"), "w") as f:
+                json.dump({"domain": "s.stl", "baseCellSize": span / 27, "surfaceRefinement": {"default": 2}}, f)
+            msgs = []
+            R = run(os.path.join(d, "m.json"), os.path.join(d, "case"), log=msgs.append)
+        self.assertEqual(R["report"]["checks"]["checkMeshLimits"]["maxNonOrtho"]["over"], 0)
+        self.assertTrue(any("with a face over 70 deg non-orthogonal" in m for m in msgs))
+
+
 class SymmetryPlanes(unittest.TestCase):
     def test_bent_face(self):
         import numpy as np
