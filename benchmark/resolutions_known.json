@@ -7,9 +7,6 @@
  "cube_rotated@27": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"},
  "thin_channels@17": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"},
  "thin_channels@27": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"},
- "thin_walls@17": {"findings": ["leak.throughWall"], "reason": "#144: where the fins meet the top of the box (a solid vertex on the boundary face snapped onto one side of the fin); the open cells and the leak at the tips are fixed (v2.10.1)"},
- "thin_walls@39": {"findings": ["leak.throughWall"], "reason": "#144: at the tips on the floor: a feature point of the cut on the far edge of the fin (0.004 thick, under the smallest cell)"},
- "thin_walls@42": {"findings": ["leak.throughWall"], "reason": "#144: at the tips on the floor: a feature point of the cut on the far edge of the fin (0.004 thick, under the smallest cell)"},
  "stepped_shaft@33": {"findings": ["nonOrth70"], "reason": "#144: faces over checkMesh's limits"},
  "stepped_shaft@42": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"}
 }

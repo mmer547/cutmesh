@@ -3395,11 +3395,34 @@ def _stage_snap(S):
         return _core.leaf_vertices(np.ascontiguousarray(lost, bool), leaf_vptr_full, fverts,
                                    None if vmask is None else np.ascontiguousarray(vmask, bool))
 
+    def face_lost_verts(a, b, c):
+        """the vertices in a of the octree faces with a vertex in a, none in b and one in c"""
+        fl = np.flatnonzero(np.logical_or.reduceat(a[fverts], fptr[:-1])
+                            & ~np.logical_or.reduceat(b[fverts], fptr[:-1])
+                            & np.logical_or.reduceat(c[fverts], fptr[:-1]))
+        if not len(fl):
+            return np.zeros(0, np.int64)
+        v = np.unique(fverts[_cat_ranges(fptr[fl], fptr[fl + 1])])
+        return v[a[v]]
+
     def side_width(kv, side):
         """the thickness of the fluid (side -1) / solid (side 1) at the vertices kv
         (_side_width); returns (off, nearest wall point, direction, width) for the
-        vertices off the wall"""
-        return _side_width(dom, pts[kv], vh_min[kv], side)
+        vertices off the wall.  For the solid: on a boundary plane (a fin meeting it) the
+        samples lie in the plane, where inside / outside is no answer, so a vertex without a
+        width is measured again a hair off it (each way along the axes), the least width
+        found (#144)"""
+        off, cpk, dirk, width = _side_width(dom, pts[kv], vh_min[kv], side)
+        re_ = np.flatnonzero(np.isinf(width)) if side > 0 else ()
+        for ax in range(6) if len(re_) else ():
+            k_ = kv[off][re_]
+            q = pts[k_].copy()
+            q[:, ax % 3] += (1e-3 if ax < 3 else -1e-3) * vh_min[k_]
+            o2, _, _, w2 = _side_width(dom, q, vh_min[k_], side)
+            w_ = np.full(len(re_), np.inf)
+            w_[o2] = w2
+            width[re_] = np.minimum(width[re_], w_)
+        return off, cpk, dirk, width
 
     near_cache = []       # _nearest_in answers, shared by the snapping attempts
 
@@ -3441,6 +3464,17 @@ def _stage_snap(S):
             # (in the solid or on the surface only: at the mouth of a fluid gap the thin-gap
             # rule below keeps the gap open)
             st = on_strip(feat, pts[sel], cp, d, lim[sel]) & (phi[sel] >= 0)
+            # a strip narrower than the cell, not only than the reach, in a solid wall thinner
+            # than the cell (a fin's end on the floor, 0.6 cells wide: snapped onto one edge,
+            # the fin is gone in the cell beyond, #144)
+            wide = np.flatnonzero(~st & (phi[sel] > 0))
+            if len(wide):
+                wide = wide[on_strip(feat, pts[sel[wide]], cp[wide], d[wide], vh_min[sel[wide]])]
+            if len(wide):
+                o_, _, _, w_ = side_width(sel[wide], 1.0)
+                thin_ = np.zeros(len(wide), bool)
+                thin_[o_] = np.isfinite(w_)
+                st[wide[thin_]] = True
             if feat is dom_feat:
                 strip_v[sel[st]] = True
             sel, cp, d = sel[~st], cp[~st], d[~st]
@@ -3558,9 +3592,15 @@ def _stage_snap(S):
                 keep_p = (stay[par] & (par >= 0)).any(1)
                 stay[h_idx] = on[h_idx] & (np.abs(phi_d[h_idx]) >= tol_v[h_idx]) & keep_p
             lost = leaf_lost(on, stay, -side * phi_d > 0)
-            if not lost.any():
+            # a face too, across a thin wall, can lose its last solid vertex while its cell
+            # keeps one on another face: the wall vanishes in that face (where a fin meets a
+            # boundary face: #144); its other vertices may lie on the surface
+            fv = face_lost_verts(on, stay, ~on) if side > 0 else np.zeros(0, np.int64)
+            if not lost.any() and not len(fv):
                 continue
-            kv = leaf_verts(lost, on)
+            kv = leaf_verts(lost, on) if lost.any() else np.zeros(0, np.int64)
+            if len(fv):
+                kv = np.union1d(kv, fv)
             # thickness of this side; where it is not within 1.5 cells, the snap removes a
             # sliver as intended (vertices on the wall: dropping that side is right)
             off, cpk, dirk, width = side_width(kv, side)
