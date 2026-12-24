@@ -133,28 +133,31 @@ def _cells_bad_py(P, nn, vv, own, nei, nC, max_no=None, max_sk=None, fixed=None)
         if max_sk is not None:
             max_sk = (inv[np.asarray(max_sk[0], np.int64)], max_sk[1])
     ff = quality.FlatFaces((nn, vv))
-    Cf, Sf = quality.face_geometry(P, ff)
-    C, V = quality.cell_geometry(nC, own, nei, Cf, Sf)
     nI = len(nei)
-    bad = V <= 0
-    if fixed is not None:
-        fm, fc = fixed
-        C[fm] = fc[fm]
-        bad[fm] = False
-    po = np.einsum("ij,ij->i", Sf, Cf - C[own]) <= 0
-    pn = np.einsum("ij,ij->i", Sf[:nI], C[nei] - Cf[:nI]) <= 0
-    bad[own[po]] = True
-    bad[nei[pn]] = True
-    if max_no is not None:
-        hi = _nonorth(C, Cf, Sf, own, nei) > max_no
-        bad[own[:nI][hi]] = True
-        bad[nei[hi]] = True
-    if max_sk is not None:
-        fs, lim = max_sk
-        hi = fs[quality.face_skewness(P, ff, Cf, Sf, C, own, nei, fs, lim) > lim]
-        bad[own[hi]] = True
-        bad[nei[hi[hi < nI]]] = True
-    return bad
+    out = np.zeros(nC, bool)
+    for com in (False, True):        # bad in either of OpenFOAM's two lines (#158)
+        Cf, Sf = quality.face_geometry(P, ff, com=com)
+        C, V = quality.cell_geometry(nC, own, nei, Cf, Sf)
+        bad = V <= 0
+        if fixed is not None:
+            fm, fc = fixed
+            C[fm] = fc[fm]
+            bad[fm] = False
+        po = np.einsum("ij,ij->i", Sf, Cf - C[own]) <= 0
+        pn = np.einsum("ij,ij->i", Sf[:nI], C[nei] - Cf[:nI]) <= 0
+        bad[own[po]] = True
+        bad[nei[pn]] = True
+        if max_no is not None:
+            hi = _nonorth(C, Cf, Sf, own, nei) > max_no
+            bad[own[:nI][hi]] = True
+            bad[nei[hi]] = True
+        if max_sk is not None:
+            fs, lim = max_sk
+            hi = fs[quality.face_skewness(P, ff, Cf, Sf, C, own, nei, fs, lim) > lim]
+            bad[own[hi]] = True
+            bad[nei[hi[hi < nI]]] = True
+        out |= bad
+    return out
 
 
 def _plane_groups(normals, tol=0.99):

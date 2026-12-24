@@ -92,6 +92,11 @@ WARNING_CODES = [
      "A dictionary written by hand names a zone this mesh does not have: update or remove it."),
     ("quality.criteria", r"meshQuality: the mesh breaks the criteria",
      "Faces break meshQuality: refine where the log lists the worst faces, or relax the criteria."),
+    ("mesh.facePyramids", r"faces with an inverted face pyramid",
+     "Faces whose pyramid to a cell centre is inverted: checkMesh fails on them and solvers can diverge"
+     " there (checks.checkMeshLimits.facePyramids counts them as openfoam.org and openfoam.com compute"
+     " warped faces). Report them with the STL and the meshDict; from the layers, lower the layer"
+     " thickness or the number of layers."),
     ("quality.checkMeshLimits", r"faces over checkMesh's limits",
      "Faces over OpenFOAM's checkMesh limits (non-orthogonality 70, skewness 4; checks.checkMeshLimits gives the"
      " worst and where): refine there (refinementRegions), or, if the solver settings allow them (non-orthogonal"
@@ -472,7 +477,11 @@ REPORT_SCHEMA = {
                                 " meshQuality does not set, which give the warning quality.checkMeshLimits",
                                 "properties": {
                 "checked": {"type": "array", "items": {"type": "string"}},
-                "maxNonOrtho": _LIMIT_FACES, "maxSkewness": _LIMIT_FACES}}}},
+                "maxNonOrtho": _LIMIT_FACES, "maxSkewness": _LIMIT_FACES,
+                "facePyramids": {"type": "object", "description": "the faces with an inverted face pyramid,"
+                                 " as openfoam.org (org) and openfoam.com (com) compute warped faces' centres"
+                                 " (since v2.12.0)", "properties": {"org": {"type": "integer"},
+                                                                     "com": {"type": "integer"}}}}}}},
         "layers": {"type": "object", "description": "the boundary layers (addLayers; since v2.2.0)", "properties": {
             "yPlus": {"type": "array", "description": "per group of patches with addLayers.yPlus: the patches,"
                       " the target y+, velocity, length and nu given, Re, Cf (turbulent flat plate), uTau, the"

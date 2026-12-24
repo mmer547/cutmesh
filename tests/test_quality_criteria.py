@@ -223,6 +223,32 @@ class SkewedMerges(unittest.TestCase):
         self.assertEqual(lim["maxNonOrtho"]["over"], 0)
 
 
+class FacePyramids(unittest.TestCase):
+    """#158: checkMesh of openfoam.com (v2606) found 21 inverted face pyramids in the DrivAer mesh
+    that cutmesh counted none of: its face centre (triangle areas as weights, a triangle's
+    centroid) differs from openfoam.org's, which cutmesh computed.  Both are checked now; the
+    two cells are those of the first face checkMesh reported"""
+    def setUp(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data",
+                               "inverted_pyramid_com.json")) as f:
+            m = json.load(f)
+        self.P = np.array(m["points"], float)
+        self.nn = np.array([len(x) for x in m["faces"]], np.int64)
+        self.vv = np.concatenate([np.array(x, np.int64) for x in m["faces"]])
+        self.own, self.nei = np.array(m["owner"], np.int64), np.array(m["neighbour"], np.int64)
+
+    def test_counted(self):
+        q = quality.check(self.P, quality.FlatFaces((self.nn, self.vv)), self.own, self.nei, log=lambda s: None)
+        self.assertEqual(q["nBadPyramidsOrg"], 0)
+        self.assertGreater(q["nBadPyramidsCom"], 0)
+        self.assertEqual(q["nBadPyramids"], q["nBadPyramidsCom"])
+
+    def test_cells_bad(self):
+        from cutmesh.layers import _cells_bad, _cells_bad_py
+        for f in (_cells_bad, _cells_bad_py):
+            self.assertTrue(f(self.P, self.nn, self.vv, self.own, self.nei, 2).any(), f.__name__)
+
+
 class SymmetryPlanes(unittest.TestCase):
     def test_bent_face(self):
         import numpy as np

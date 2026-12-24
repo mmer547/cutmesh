@@ -601,6 +601,7 @@ cutmesh meshDict.json ...        # mesh と同じ（1.x からの書き方）。
   <tr><td><code>zone.notRevolution</code></td><td>スライディングの界面が回転面でない</td></tr>
   <tr><td><code>zone.foreignDictionary</code></td><td>手で書いた辞書がこのメッシュにないゾーンを指す</td></tr>
   <tr><td><code>quality.criteria</code></td><td>メッシュが meshQuality の基準を満たさない</td></tr>
+  <tr><td><code>mesh.facePyramids</code></td><td>セルの中心への錐が反転した面がある（checkMesh が失敗とし、ソルバーが発散することがある）。平面でない面の中心の求め方は OpenFOAM の openfoam.org 版と openfoam.com 版（v2606 など）で違うので、両方で数える（<code>checks.checkMeshLimits.facePyramids</code>）。層を付けたなら、層を薄くするか数を減らす。v2.12.0 から</td></tr>
   <tr><td><code>quality.checkMeshLimits</code></td><td>OpenFOAM の checkMesh の上限（非直交 70°、歪度 4）を超える面がある（<code>checks.checkMeshLimits</code> に面の数と悪い 3 面の位置）。<code>meshQuality</code> がその指標を決めていないときに出る。そこを細かくするか（<code>refinementRegions</code>）、ソルバーの設定（非直交の補正）で許せるなら、許す上限を <code>meshQuality</code> に書く。v2.11.0 から</td></tr>
   <tr><td><code>regions.regionPropertiesStale</code></td><td>手で書いた regionProperties がメッシュと合わない</td></tr>
   <tr><td><code>regions.regionPropertiesMissing</code></td><td>手で書いた regionProperties に領域が足りない</td></tr>

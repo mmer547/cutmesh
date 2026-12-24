@@ -9,7 +9,7 @@ use rayon::prelude::*;
 use std::borrow::Cow;
 
 use crate::octree::einsum3;
-use crate::{cell_cv_par, dot, face_cs, points_ref, sub, vec3_array, V3};
+use crate::{cell_cv_par, dot, face_cs, face_cs_com, points_ref, sub, vec3_array, V3};
 
 fn err(msg: &str) -> PyErr {
     pyo3::exceptions::PyValueError::new_err(msg.to_string())
@@ -123,11 +123,14 @@ pub fn cells_bad<'py>(
         (None, None, None) => None,
         _ => return Err(err("known, known_cf and known_sf go together")),
     };
-    let bad = py.detach(|| {
+    // the cells bad with the faces' centres and areas as openfoam.org (com false: face_cs,
+    // with the known faces) or openfoam.com (face_cs_com) have them
+    let eval = |com: bool| -> Vec<bool> {
         let (cf, sf): (Vec<V3>, Vec<V3>) = (0..nf)
             .into_par_iter()
             .map(|i| match &known {
-                Some((m, c, s)) if i < m.len() && m[i] => (c[i], s[i]),
+                Some((m, c, s)) if !com && i < m.len() && m[i] => (c[i], s[i]),
+                _ if com => face_cs_com(&pts, &vv[ptr[i]..ptr[i + 1]]),
                 _ => face_cs(&pts, &vv[ptr[i]..ptr[i + 1]]),
             })
             .unzip();
@@ -204,6 +207,15 @@ pub fn cells_bad<'py>(
             }
         }
         bad
+    };
+    // bad in either of OpenFOAM's two lines (#158: layer cells fine as openfoam.org has warped
+    // faces had inverted pyramids in checkMesh v2606)
+    let bad = py.detach(|| {
+        let mut b = eval(false);
+        for (x, y) in b.iter_mut().zip(eval(true)) {
+            *x |= y;
+        }
+        b
     });
     Ok(bad.into_pyarray(py))
 }
