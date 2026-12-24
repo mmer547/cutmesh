@@ -196,8 +196,8 @@ class SchemaAgreement(TempDir):
                 if p.get("type") == "object" and "properties" in p:
                     continue                         # its keys are checked at their own place
                 for v in self.values(p):
-                    if place == "" and key in ("domain", "case") and isinstance(v, str):
-                        continue                     # file and directory names: tested elsewhere
+                    if place == "" and key in ("domain", "case") and isinstance(v, (str, list)):
+                        continue                     # file and directory names (domain: a list of them too): tested elsewhere
                     d = json.loads(json.dumps(base))
                     get(d)[key] = v
                     s_ok = V.is_valid(d)

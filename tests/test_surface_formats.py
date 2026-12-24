@@ -305,5 +305,75 @@ class SameMesh(unittest.TestCase):
                              [(p["name"], p["nFaces"]) for p in a["patches"]])
 
 
+class DomainFiles(unittest.TestCase):
+    """domain as a list of files, one per boundary (v2.13.0): the same mesh as one STL with
+    the solids; a file with one solid names its patch by the file name, one with several
+    keeps the solid names, and solids of one name make one patch"""
+
+    def solids(self):
+        T = box_tris([0, 0, 0], [2, 1, 1])
+        x = T[:, :, 0]
+        inlet, outlet = np.all(x < 1e-12, axis=1), np.all(x > 2 - 1e-12, axis=1)
+        floor = np.all(np.abs(T[:, :, 2]) < 1e-12, axis=1)
+        return T[inlet], T[outlet], T[floor], T[~(inlet | outlet | floor)]
+
+    def run_mesh(self, d, dom):
+        p = os.path.join(d, "m.json")
+        with open(p, "w") as f:
+            json.dump({"domain": dom, "baseCellSize": 0.1, "surfaceRefinement": {"inlet": 1}}, f)
+        return generate(load_config(p), log=lambda s: None)
+
+    def test_same_mesh(self):
+        inlet, outlet, floor, walls = self.solids()
+        with tempfile.TemporaryDirectory() as d:
+            write_stl_ascii(os.path.join(d, "all.stl"), [("inlet", inlet), ("outlet", outlet),
+                                                          ("walls", np.concatenate([walls, floor]))])
+            # the solid names in the files are not the patch names: the file names are
+            write_stl_ascii(os.path.join(d, "inlet.stl"), [("ascii", inlet)])
+            write_stl_ascii(os.path.join(d, "o.stl"), [("solid0", outlet)])
+            with open(os.path.join(d, "o.stl"), "rb") as f:
+                write(d, "outlet.stl.gz", gzip.compress(f.read()))
+            write_stl_ascii(os.path.join(d, "walls.stl"), [("walls", walls)])
+            # files of one name make one patch: the floor joins the walls
+            os.mkdir(os.path.join(d, "floor"))
+            write_stl_ascii(os.path.join(d, "floor", "walls.stl"), [("floor", floor)])
+            a = self.run_mesh(d, "all.stl")
+            b = self.run_mesh(d, ["inlet.stl", "outlet.stl.gz", "walls.stl", "floor/walls.stl"])
+        self.assertEqual([p["name"] for p in a["patches"]], ["inlet", "outlet", "walls"])
+        np.testing.assert_allclose(b["points"], a["points"], atol=1e-6)
+        np.testing.assert_array_equal(b["owner"], a["owner"])
+        np.testing.assert_array_equal(b["neighbour"], a["neighbour"])
+        self.assertEqual([(p["name"], p["nFaces"]) for p in b["patches"]],
+                         [(p["name"], p["nFaces"]) for p in a["patches"]])
+
+    def test_several_solids(self):
+        from cutmesh.external import read_domain
+        inlet, outlet, floor, walls = self.solids()
+        with tempfile.TemporaryDirectory() as d:
+            write_stl_ascii(os.path.join(d, "ends.stl"), [("inlet", inlet), ("outlet", outlet)])
+            write_stl_ascii(os.path.join(d, "sides.stl"), [("floor", floor), ("walls", walls)])
+            S = read_domain({"_base": d}, ["ends.stl", "sides.stl"])
+        self.assertEqual([n for n, _ in S], ["inlet", "outlet", "floor", "walls"])
+
+    def test_validate(self):
+        from cutmesh.config import ConfigError, validate_config
+        from cutmesh.mesher import DEFAULTS
+        inlet = self.solids()[0]
+
+        def errors(dom):
+            try:
+                validate_config(dict(DEFAULTS, domain=dom, baseCellSize=0.1, _base=d))
+            except ConfigError as e:
+                return str(e)
+            return ""
+        with tempfile.TemporaryDirectory() as d:
+            write_stl_ascii(os.path.join(d, "inlet.stl"), [("inlet", inlet)])
+            for dom, want in [([], "the list of surface files is empty"),
+                              (["inlet.stl", "nope.stl"], "domain[1]: file not found"),
+                              (["inlet.stl", "inlet.stl"], "inlet.stl given more than once"),
+                              (["inlet.stl", 3], "domain[1] must be a file name")]:
+                self.assertIn(want, errors(dom), dom)
+            self.assertEqual(errors(["inlet.stl"]), "")
+
 if __name__ == "__main__":
     unittest.main()

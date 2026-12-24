@@ -696,6 +696,20 @@
     return box;
   }
 
+  // one surface file, or several separated by commas (domain: one file per boundary, a list)
+  function filesInput(path) {
+    var v = getAt(path);
+    return el("input", {
+      type: "text", class: "mdf-text", "aria-label": pathName(path), placeholder: "model.stl",
+      value: Array.isArray(v) ? v.join(", ") : v === undefined || v === null ? "" : String(v),
+      oninput: function () {
+        var names = this.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+        setAt(path, !names.length ? undefined : names.length === 1 ? names[0] : names);
+        changed();
+      }
+    });
+  }
+
   function scalarField(key, p, path, required) {
     var t = types(p), w = p["x-widget"];
     if (w === "vec3") return row(key, p, path, required, vecInput(path, p, 3));
@@ -711,6 +725,7 @@
     if (w === "points") return row(key, p, path, required, rowsInput(path, 3));
     if (w === "pairs") return row(key, p, path, required, rowsInput(path, 2));
     if (w === "json") return row(key, p, path, required, jsonInput(path, p));
+    if (w === "stl" && t.indexOf("array") >= 0) return row(key, p, path, required, filesInput(path));
     if (w === "stl") return row(key, p, path, required, textInput(path, p, { placeholder: "model.stl" }));
     if (p["enum"]) {
       var opts = [[undefined, msg(ui.defaultOption, show(p.default))]];

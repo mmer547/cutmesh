@@ -10,9 +10,16 @@ window.MESHDICT_SCHEMA = {
  ],
  "properties": {
   "domain": {
-   "type": "string",
-   "description": "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch names. The path is relative to meshDict.json. Either domain or externalFlow is required. OBJ (the groups are the solids), legacy VTK and gzipped (.gz) files are read too (since v2.3.0; so are the other keys that name an STL).",
+   "type": [
+    "string",
+    "array"
+   ],
+   "description": "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch names. The path is relative to meshDict.json. Either domain or externalFlow is required. OBJ (the groups are the solids), legacy VTK and gzipped (.gz) files are read too (since v2.3.0; so are the other keys that name an STL). It can also be a list of files, one per boundary (since v2.13.0): together they close the domain; a file with one solid names its patch by the file name (inlet.stl: inlet), one with several by the solid names.",
    "minLength": 1,
+   "items": {
+    "type": "string",
+    "minLength": 1
+   },
    "x-group": "basic",
    "x-widget": "stl",
    "x-doc": "md-basic"

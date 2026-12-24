@@ -973,7 +973,8 @@ def relocate(cfg, case, folder):
         return os.path.relpath(os.path.join(case, p), folder).replace(os.sep, "/")
     cfg = dict(cfg)
     if "domain" in cfg:
-        cfg["domain"] = mv(cfg["domain"])
+        d = cfg["domain"]
+        cfg["domain"] = [mv(p) for p in d] if isinstance(d, list) else mv(d)
     if cfg.get("externalFlow"):
         cfg["externalFlow"] = dict(cfg["externalFlow"], bodies=[mv(b) for b in cfg["externalFlow"]["bodies"]])
     for k in ("refinementRegions", "regions"):

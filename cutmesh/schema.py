@@ -186,16 +186,20 @@ def _top(D):
         G[key] = prop
 
     # ---- basic
-    add("domain", _p("string", (
+    add("domain", _p(["string", "array"], (
         "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス。"
         "domain か externalFlow のどちらかが要る。OBJ（グループが solid）・レガシー VTK・gzip（.gz）も読む（v2.3.0 から。"
-        "ほかの STL を指すキーも同じ）",
+        "ほかの STL を指すキーも同じ）。境界面ごとのファイルのリストでもよい（v2.13.0 から）：合わせて閉曲面になり、"
+        "solid が 1 つのファイルはファイル名（inlet.stl なら inlet）が、複数のファイルは solid 名がパッチ名",
         "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch "
         "names. The path is relative to meshDict.json. Either domain or externalFlow is required. OBJ (the "
         "groups are the solids), legacy VTK and gzipped (.gz) files are read too (since v2.3.0; so are the "
-        "other keys that name an STL).",
+        "other keys that name an STL). It can also be a list of files, one per boundary (since v2.13.0): "
+        "together they close the domain; a file with one solid names its patch by the file name (inlet.stl: "
+        "inlet), one with several by the solid names.",
     ), has_default=False,
-                     group="basic", widget="stl", minLength=1, doc="md-basic"))
+                     group="basic", widget="stl", minLength=1, doc="md-basic",
+                     items={"type": "string", "minLength": 1}))
     add("externalFlow", _p(["object", "null"], (
         "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から。method"
         " boolean には manifold3d が要る）",

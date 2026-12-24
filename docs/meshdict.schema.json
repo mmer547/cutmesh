@@ -9,9 +9,16 @@
  ],
  "properties": {
   "domain": {
-   "type": "string",
-   "description": "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス。domain か externalFlow のどちらかが要る。OBJ（グループが solid）・レガシー VTK・gzip（.gz）も読む（v2.3.0 から。ほかの STL を指すキーも同じ）",
+   "type": [
+    "string",
+    "array"
+   ],
+   "description": "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス。domain か externalFlow のどちらかが要る。OBJ（グループが solid）・レガシー VTK・gzip（.gz）も読む（v2.3.0 から。ほかの STL を指すキーも同じ）。境界面ごとのファイルのリストでもよい（v2.13.0 から）：合わせて閉曲面になり、solid が 1 つのファイルはファイル名（inlet.stl なら inlet）が、複数のファイルは solid 名がパッチ名",
    "minLength": 1,
+   "items": {
+    "type": "string",
+    "minLength": 1
+   },
    "x-group": "basic",
    "x-widget": "stl",
    "x-doc": "md-basic"
