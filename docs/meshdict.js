@@ -696,15 +696,19 @@
     return box;
   }
 
-  // one surface file, or several separated by commas (domain: one file per boundary, a list)
+  // one surface file, or several separated by commas (domain: one file per boundary, a list).
+  // A list stays a list, one file too (["inlet.stl"] names its patch by the file, "inlet.stl"
+  // by the solid in it), until the field is cleared; a comma makes one
   function filesInput(path) {
-    var v = getAt(path);
+    var v = getAt(path), list = Array.isArray(v);
     return el("input", {
       type: "text", class: "mdf-text", "aria-label": pathName(path), placeholder: "model.stl",
-      value: Array.isArray(v) ? v.join(", ") : v === undefined || v === null ? "" : String(v),
+      value: list ? v.join(", ") : v === undefined || v === null ? "" : String(v),
       oninput: function () {
         var names = this.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-        setAt(path, !names.length ? undefined : names.length === 1 ? names[0] : names);
+        if (!names.length) list = false;
+        else if (names.length > 1 || this.value.indexOf(",") >= 0) list = true;
+        setAt(path, !names.length ? undefined : list ? names : names[0]);
         changed();
       }
     });
