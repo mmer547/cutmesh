@@ -267,10 +267,10 @@ impl Merger<'_> {
                 cands.add(nb);
             }
         }
-        let (mut best, mut bscore) = (-1i64, cos_lim);
         let order: Vec<i64> = cands.iter().collect();
+        let (mut best, mut bscore) = (-1i64, cos_lim);
         for &ro in &order {
-            if let Some(sc) = self.merge_score(&fa, pi, ro, hcell, shared, local, seen) {
+            if let Some(sc) = self.merge_score(&fa, pi, ro, hcell, shared, local, seen, 0.0) {
                 if sc > bscore {
                     best = ro;
                     bscore = sc;
@@ -278,6 +278,182 @@ impl Merger<'_> {
             }
         }
         (best, !order.is_empty())
+    }
+
+    /// the faces fl as one node (me: the nodes they come from): a valid cell (positive
+    /// volume, every face seeing its centre, merge_score's test) whose faces towards the
+    /// neighbours are within cos_lim of orthogonal and skew_lim of skewness (#156); the
+    /// neighbours' centres from their faces as they are now
+    fn node_ok(&self, fl: &[FRef], me: &[i64], hcell: f64, cos_lim: f64, skew_lim: f64) -> bool {
+        let (keep, cf, sf, v, cc) = self.poly_geom(fl);
+        if v <= 0.0 || !(0..keep.len()).all(|i| einsum3(sf[i], sub(cf[i], cc)) > 0.02 * norm(sf[i]) * hcell) {
+            return false;
+        }
+        let mut seen = Vec::new();
+        let mut local = FxMap::default();
+        let none = FxMap::default();
+        for (i, &fid) in keep.iter().enumerate() {
+            let h = fl.iter().find(|&&(f, _)| f == fid).map(|&(_, h)| h).unwrap();
+            let p = self.poly(h);
+            // every tet of an edge, the face centre and the cell centre over 1e-3 of the cell
+            // (mesher._tets_ok: else the wall slivers stage removes the cell)
+            let w = sub(cf[i], cc);
+            for k in 0..p.len() {
+                let q = self.pos[p[k] as usize];
+                let a = sub(self.pos[p[(k + 1) % p.len()] as usize], q);
+                let b = sub(cf[i], q);
+                let x = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+                if mm3(x, w) / 6.0 <= 1e-3 * v {
+                    return false;
+                }
+            }
+            let nb = self.face_neighbour(fid, me, &mut seen);
+            if nb < 0 {
+                if boundary_skewness(self.pos, p, cf[i], sf[i], cc) > skew_lim {
+                    return false;
+                }
+                continue;
+            }
+            let c = self.node_centre(nb, &none, &mut local);
+            let d = sub(c, cc);
+            let s = sf[i];
+            if mm3(d, s) / (mm3(d, d).sqrt() * mm3(s, s).sqrt() + 1e-300) <= cos_lim {
+                return false;
+            }
+            if face_skewness(self.pos, p, cf[i], s, d, cc, 0.2) > skew_lim {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// the largest skewness of the faces fl as one node (me: the nodes they come from) towards
+    /// the neighbours (checkMesh's; the wall faces are joined and checked later)
+    fn node_skewness(&self, fl: &[FRef], me: &[i64]) -> f64 {
+        let (keep, cf, sf, v, cc) = self.poly_geom(fl);
+        if v <= 0.0 {
+            return 0.0; // not a cell to repair here (the wall slivers stage looks at it)
+        }
+        let mut seen = Vec::new();
+        let mut local = FxMap::default();
+        let none = FxMap::default();
+        let mut worst = 0.0f64;
+        for (i, &fid) in keep.iter().enumerate() {
+            let h = fl.iter().find(|&&(f, _)| f == fid).map(|&(_, h)| h).unwrap();
+            let nb = self.face_neighbour(fid, me, &mut seen);
+            if nb >= 0 {
+                let c = self.node_centre(nb, &none, &mut local);
+                worst = worst.max(face_skewness(self.pos, self.poly(h), cf[i], sf[i], sub(c, cc), cc, 0.2));
+            }
+        }
+        worst
+    }
+
+    /// the pieces merged into node r (a piece root, or np_ + a leaf)
+    fn members_of(&self, r: i64) -> Vec<i64> {
+        if r < self.np_ { self.members.get(&r) } else { self.bulk_members.get(&(r - self.np_)) }
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    fn set_members(&mut self, r: i64, m: Vec<i64>) {
+        if m.is_empty() {
+            if r < self.np_ {
+                self.members.remove(&r);
+            } else {
+                self.bulk_members.remove(&(r - self.np_));
+            }
+        } else if r < self.np_ {
+            self.members.insert(r, m);
+        } else {
+            self.bulk_members.insert(r - self.np_, m);
+        }
+    }
+
+    /// After the greedy merging: a node with a face skewed over skew_lim (a small piece merged
+    /// into it moved its centre off the face, #156) gives back one of its pieces, the last
+    /// merged first, where it can: the node without it is valid and within the limits, and the
+    /// piece goes to another neighbour within them (merge_score) or, valid on its own, stays
+    /// alone.  Only those nodes change; the merges elsewhere stay as they are (a change of the
+    /// greedy order would leave other pieces without a partner, to go as slivers).
+    /// -> the pieces moved
+    fn repair_skewed(&mut self, hpiece: &[f64], cos_lim: f64, skew_lim: f64, gvol: &mut [f64], pvol: &[f64]) -> usize {
+        let mut nodes: Vec<i64> = self.members.keys().copied().chain(self.bulk_members.keys().map(|&l| l + self.np_)).collect();
+        nodes.sort_unstable();
+        let flagged: Vec<i64> = {
+            let me = &*self;
+            nodes
+                .par_iter()
+                .copied()
+                .filter(|&r| me.node_skewness(&me.node_faces(r), &[r]) > skew_lim)
+                .collect()
+        };
+        let mut moved = 0usize;
+        for r in flagged {
+            let mem = self.members_of(r);
+            if mem.is_empty() {
+                continue;
+            }
+            for &q in &mem {
+                self.parent[q as usize] = r; // flat: each member points at the root
+            }
+            let hr = if r < self.np_ { hpiece[r as usize] } else { hpiece[mem[0] as usize] };
+            for k in (0..mem.len()).rev() {
+                let q = mem[k];
+                let mut rest = mem.clone();
+                rest.remove(k);
+                self.set_members(r, rest);
+                self.parent[q as usize] = q;
+                let mut target = -2i64; // -2: no place; -1: alone
+                if self.node_ok(&self.node_faces(r), &[r], hr, cos_lim, skew_lim) {
+                    // (the node without q is within the limits; q's place below)
+                    let fq = self.node_faces(q);
+                    let mut seen = Vec::new();
+                    let mut local = FxMap::default();
+                    let none = FxMap::default();
+                    let (mut best, mut bscore) = (-1i64, cos_lim);
+                    let mut uniq: FxSet<i64> = FxSet::default();
+                    for &(fid, _) in &fq {
+                        let t = self.face_neighbour(fid, &[q], &mut seen);
+                        if t < 0 || t == r || self.zone_of_node(t) != self.zone_of[q as usize] || !uniq.insert(t) {
+                            continue;
+                        }
+                        if let Some(sc) = self.merge_score(&fq, q, t, hpiece[q as usize], &none, &mut local, &mut seen, skew_lim) {
+                            if sc > bscore {
+                                best = t;
+                                bscore = sc;
+                            }
+                        }
+                    }
+                    if best >= 0 {
+                        target = best;
+                    } else if self.node_ok(&fq, &[q], hpiece[q as usize], cos_lim, skew_lim) {
+                        target = -1;
+                    }
+                }
+                if target == -2 {
+                    self.set_members(r, mem.clone());
+                    self.parent[q as usize] = r;
+                    continue;
+                }
+                if r < self.np_ {
+                    gvol[r as usize] -= pvol[q as usize];
+                }
+                gvol[q as usize] = pvol[q as usize];
+                if target >= 0 {
+                    self.parent[q as usize] = target;
+                    let mut tm = self.members_of(target);
+                    tm.push(q);
+                    self.set_members(target, tm);
+                    if target < self.np_ {
+                        gvol[target as usize] += pvol[q as usize];
+                    }
+                }
+                moved += 1;
+                break;
+            }
+        }
+        moved
     }
 
     fn cs(&self, h: usize) -> (V3, V3) {
@@ -347,6 +523,7 @@ impl Merger<'_> {
         shared: &FxMap<i64, V3>,
         local: &mut FxMap<i64, V3>,
         seen: &mut Vec<i64>,
+        skew_lim: f64,
     ) -> Option<f64> {
         let mut fl = fa.to_vec();
         fl.extend(self.node_faces(r_target));
@@ -364,10 +541,22 @@ impl Merger<'_> {
         let mut any = false;
         for (i, &fid) in keep.iter().enumerate() {
             let nb = self.face_neighbour(fid, &me, seen);
+            if nb < 0 && skew_lim > 0.0 {
+                let h = fl.iter().find(|&&(f, _)| f == fid).map(|&(_, h)| h).unwrap();
+                if boundary_skewness(self.pos, self.poly(h), cf[i], sf[i], cc) > skew_lim {
+                    return None;
+                }
+            }
             if nb >= 0 {
                 let c = self.node_centre(nb, shared, local);
                 let d = sub(c, cc);
                 let s = sf[i];
+                if skew_lim > 0.0 {
+                    let h = fl.iter().find(|&&(f, _)| f == fid).map(|&(_, h)| h).unwrap();
+                    if face_skewness(self.pos, self.poly(h), cf[i], s, d, cc, 0.2) > skew_lim {
+                        return None;
+                    }
+                }
                 let x = mm3(d, s) / (mm3(d, d).sqrt() * mm3(s, s).sqrt() + 1e-300);
                 if !any || x < cmin {
                     cmin = x;
@@ -382,12 +571,40 @@ impl Merger<'_> {
     }
 }
 
-type MergeOut = (Vec<i64>, Vec<(i64, Vec<i64>)>, Vec<(i64, Vec<i64>)>, Vec<f64>, usize, usize);
+/// checkMesh's skewness of a face (vertices poly, centre fc, area vector s) between the centres
+/// cc and cc + d: the face centre off the line between them, over the face's extent that way
+/// (at least fmin of their distance: 0.2 between two cells; for a boundary face d is the
+/// normal from cc to the face's plane and fmin 0.4, boundary_skewness)
+fn face_skewness(pos: &[V3], poly: &[i64], fc: V3, s: V3, d: V3, cc: V3, fmin: f64) -> f64 {
+    let cpf = sub(fc, cc);
+    let t = mm3(s, cpf) / (mm3(s, d) + 1e-300);
+    let sv = [cpf[0] - t * d[0], cpf[1] - t * d[1], cpf[2] - t * d[2]];
+    let svn = mm3(sv, sv).sqrt();
+    let svh = [sv[0] / (svn + 1e-300), sv[1] / (svn + 1e-300), sv[2] / (svn + 1e-300)];
+    let mut fd = fmin * mm3(d, d).sqrt() + 1e-300;
+    for &v in poly {
+        fd = fd.max(mm3(svh, sub(pos[v as usize], fc)).abs());
+    }
+    svn / fd
+}
+
+/// checkMesh's skewness of a boundary face of the cell with centre cc
+fn boundary_skewness(pos: &[V3], poly: &[i64], fc: V3, s: V3, cc: V3) -> f64 {
+    let n = mm3(s, s).sqrt() + 1e-300;
+    let u = [s[0] / n, s[1] / n, s[2] / n];
+    let h = mm3(u, sub(fc, cc));
+    face_skewness(pos, poly, fc, s, [u[0] * h, u[1] * h, u[2] * h], cc, 0.4)
+}
+
+type MergeOut = (Vec<i64>, Vec<(i64, Vec<i64>)>, Vec<(i64, Vec<i64>)>, Vec<f64>, usize, usize, usize);
 
 /// merge_cells(points, pieces [faces], piece zone, bulk zone, cptr, fptr, fverts, f_key,
-///             kb1, kb2, small, nsmall, gvol, hexvol, beta, piece h, cos_lim)
-///   -> (parent, members [(root, pieces)], bulk_members [(leaf, pieces)], gvol, merged, rejected)
+///             kb1, kb2, small, nsmall, gvol, hexvol, beta, piece h, cos_lim, skew_lim=0)
+///   -> (parent, members [(root, pieces)], bulk_members [(leaf, pieces)], gvol, merged, rejected,
+///       moved: the pieces moved after the merging for skew_lim, repair_skewed)
 #[pyfunction]
+#[pyo3(signature = (points, pieces, zone_of, bulk_zone, cptr, fptr, fverts, fkey, kb1, kb2, small, nsmall,
+                    gvol, hexvol, beta, hpiece, cos_lim, skew_lim=0.0))]
 #[allow(clippy::too_many_arguments)]
 pub fn merge_cells(
     points: PyReadonlyArray2<f64>,
@@ -407,6 +624,7 @@ pub fn merge_cells(
     beta: f64,
     hpiece: Vec<f64>,
     cos_lim: f64,
+    skew_lim: f64,
 ) -> PyResult<MergeOut> {
     let pos = crate::points_ref(&points)?;
     let (mut pf, mut pk, mut pvp, mut pv) = (vec![0i64], Vec::new(), vec![0i64], Vec::new());
@@ -421,13 +639,15 @@ pub fn merge_cells(
     merge_core(
         &pos, &pf, &pk, &pvp, &pv, &zone_of, bulk_zone.as_slice()?, cptr.as_slice()?, fptr.as_slice()?,
         fverts.as_slice()?, fkey.as_slice()?, kb1.as_slice()?, kb2.as_slice()?, &small, nsmall, gvol, &hexvol, beta,
-        &hpiece, cos_lim,
+        &hpiece, cos_lim, skew_lim,
     )
 }
 
 /// merge_cells with the pieces as flat arrays: piece i has the faces pfptr[i]..pfptr[i+1],
 /// face f has the id pkey[f] and the vertices pverts[pvptr[f]..pvptr[f+1]]
 #[pyfunction]
+#[pyo3(signature = (points, pfptr, pkey, pvptr, pverts, zone_of, bulk_zone, cptr, fptr, fverts, fkey, kb1, kb2,
+                    small, nsmall, gvol, hexvol, beta, hpiece, cos_lim, skew_lim=0.0))]
 #[allow(clippy::too_many_arguments)]
 pub fn merge_cells_csr(
     points: PyReadonlyArray2<f64>,
@@ -450,13 +670,14 @@ pub fn merge_cells_csr(
     beta: f64,
     hpiece: PyReadonlyArray1<f64>,
     cos_lim: f64,
+    skew_lim: f64,
 ) -> PyResult<MergeOut> {
     let pos = crate::points_ref(&points)?;
     merge_core(
         &pos, pfptr.as_slice()?, pkey.as_slice()?, pvptr.as_slice()?, pverts.as_slice()?, zone_of.as_slice()?,
         bulk_zone.as_slice()?, cptr.as_slice()?, fptr.as_slice()?, fverts.as_slice()?, fkey.as_slice()?,
         kb1.as_slice()?, kb2.as_slice()?, small.as_slice()?, nsmall, gvol.as_slice()?.to_vec(), hexvol.as_slice()?,
-        beta, hpiece.as_slice()?, cos_lim,
+        beta, hpiece.as_slice()?, cos_lim, skew_lim,
     )
 }
 
@@ -482,6 +703,7 @@ fn merge_core(
     beta: f64,
     hpiece: &[f64],
     cos_lim: f64,
+    skew_lim: f64,
 ) -> PyResult<MergeOut> {
     let bad = |c: bool| if c { Err(pyo3::exceptions::PyValueError::new_err("inconsistent merge data")) } else { Ok(()) };
     bad(pf.is_empty() || pf[0] != 0 || pf.windows(2).any(|w| w[1] < w[0]) || *pf.last().unwrap() as usize != pk.len())?;
@@ -552,6 +774,7 @@ fn merge_core(
         bulk_members: FxMap::default(),
     };
     let mut gvol = gvol;
+    let pvol = gvol.clone(); // the pieces' own volumes
     let (mut merged, mut rejected) = (0usize, 0usize);
     // The greedy loop, in batches: the next pieces are evaluated in parallel against the
     // state at the start of the batch, then taken in order.  An evaluation reads the nodes
@@ -626,7 +849,8 @@ fn merge_core(
         }
         q0 = q1;
     }
+    let moved = if skew_lim > 0.0 { m.repair_skewed(hpiece, cos_lim, skew_lim, &mut gvol, &pvol) } else { 0 };
     let members: Vec<(i64, Vec<i64>)> = m.members.drain().collect();
     let bulk_members: Vec<(i64, Vec<i64>)> = m.bulk_members.drain().collect();
-    Ok((m.parent, members, bulk_members, gvol, merged, rejected))
+    Ok((m.parent, members, bulk_members, gvol, merged, rejected, moved))
 }

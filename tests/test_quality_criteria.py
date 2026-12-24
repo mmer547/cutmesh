@@ -203,6 +203,26 @@ class NonOrthogonalPieces(unittest.TestCase):
         self.assertTrue(any("with a face over 70 deg non-orthogonal" in m for m in msgs))
 
 
+class SkewedMerges(unittest.TestCase):
+    """#156: a merge may not make a face of the merged cell more skewed than checkMesh's limit
+    (4): the synthetic cube_rotated at 27 cells across had an internal face of 5.2 between two
+    cut cells, one of them the union of small pieces whose centre moved off the face"""
+    def test_cube_rotated(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "benchmark"))
+        import make_synthetic
+        T = make_synthetic.rotate(make_synthetic.rotate(make_synthetic.box([-.5, -.5, -.5], [.5, .5, .5]),
+                                                        [0, 0, 1], 30), [1, 1, 0], 20)
+        span = float((T.reshape(-1, 3).max(0) - T.reshape(-1, 3).min(0)).max())
+        with tempfile.TemporaryDirectory() as d:
+            make_synthetic.write_binary(os.path.join(d, "c.stl"), T)
+            with open(os.path.join(d, "m.json"), "w") as f:
+                json.dump({"domain": "c.stl", "baseCellSize": span / 27, "surfaceRefinement": {"default": 2}}, f)
+            R = run(os.path.join(d, "m.json"), os.path.join(d, "case"), log=lambda s: None)
+        lim = R["report"]["checks"]["checkMeshLimits"]
+        self.assertEqual(lim["maxSkewness"]["over"], 0)
+        self.assertEqual(lim["maxNonOrtho"]["over"], 0)
+
+
 class SymmetryPlanes(unittest.TestCase):
     def test_bent_face(self):
         import numpy as np

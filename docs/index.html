@@ -40,16 +40,18 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-24">2026-12-24</time><span class="ver">v2.11.6</span>
+    <p><strong>統合でできる、歪度の大きい内部の面。</strong>小さいセルの統合でセルの中心がずれ、内部の面の歪度が checkMesh の上限 4 を超えることがありました（<a href="https://github.com/mmer547/cutmesh/issues/156">#156</a>）。統合のあとで、そうしたセルが統合したピースを 1 つ外し、上限を守れる別の相手に移します。合成形状の 4 ケースが PASS になり、傾けた攪拌槽の歪度 4 を超える面は 3 から 1 になりました。例とショーケースのメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.5</span>
     <p><strong>解像度の CI の判定漏れの修正。</strong><code>benchmark/resolutions.py</code> は、スイートのケースの結果がない・SKIP のときや、止まるべき負例が成功したときも通していました（<a href="https://github.com/mmer547/cutmesh/issues/148">#148</a>）。それらも回帰とします。cutmesh の動作とメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.4</span>
     <p><strong>薄い壁の角のリークの修正。</strong>セルより薄い固体の壁が、ほかの壁（箱の面、床）に付く角で、壁の中の頂点が片側に寄せられ、壁越しに流体がつながっていました（<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>）。薄い壁の処理をセルの面ごとにも行い、平面の上の頂点の厚さを測り直し、特徴線の帯の判定を薄い所で広げました。こうした角のあるメッシュだけが変わります。</p></li>
-  <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.3</span>
-    <p><strong>非直交の大きいカットセルの統合。</strong>checkMesh の上限 70° を超える面を持つカットセルも、統合したセルが妥当なら隣のセルと統合します（<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>）。隙間 0.5 mm のローター・ステーターの例で、最大非直交が 72.5° から 67.9° になり、警告がなくなりました。こうしたセルのあったメッシュだけが変わります。</p></li>
 </ul>
 <details class="news-more">
 <summary>それ以前の更新情報</summary>
 <ul class="news">
+  <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.3</span>
+    <p><strong>非直交の大きいカットセルの統合。</strong>checkMesh の上限 70° を超える面を持つカットセルも、統合したセルが妥当なら隣のセルと統合します（<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>）。隙間 0.5 mm のローター・ステーターの例で、最大非直交が 72.5° から 67.9° になり、警告がなくなりました。こうしたセルのあったメッシュだけが変わります。</p></li>
   <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.2</span>
     <p><strong>多角形の壁の角の、歪度の大きい壁の面。</strong>ファセットの曲面を切ったセルの角に残る小さな壁の三角形で、歪度が checkMesh の上限 4 を超えるものを、同じセルの隣の壁の面とまとめます（<a href="https://github.com/mmer547/cutmesh/issues/144">#144</a>）。傾けた攪拌槽で、歪度 4 を超える面が 11 から 3 に、最大が 15.4 から 6.85 になりました。例とショーケースのメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-22">2026-12-22</time><span class="ver">v2.11.1</span>
