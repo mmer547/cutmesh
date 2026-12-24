@@ -1,12 +1,8 @@
 {
  "_comment": "findings of resolutions.py known at one resolution, with the issue that fixes them; remove an entry when its finding is gone",
  "star_prism@12": {"findings": ["nonOrth70"], "reason": "#144: faces over checkMesh's limits (non-orthogonality 85 deg)"},
- "star_prism@27": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits (the non-orthogonal faces are fixed, v2.11.3)"},
- "star_prism@36": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"},
- "cube_rotated@15": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"},
- "cube_rotated@27": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"},
- "thin_channels@17": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"},
- "thin_channels@27": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"},
- "stepped_shaft@33": {"findings": ["nonOrth70"], "reason": "#144: faces over checkMesh's limits"},
- "stepped_shaft@42": {"findings": ["skewness4"], "reason": "#144: faces over checkMesh's limits"}
+ "star_prism@27": {"findings": ["skewness4"], "reason": "#156: wall faces at the spikes (36 deg)"},
+ "star_prism@36": {"findings": ["skewness4"], "reason": "#156: wall faces at the spikes (36 deg)"},
+ "cube_rotated@15": {"findings": ["skewness4"], "reason": "#156: a wall face on a sharp edge (the internal one is fixed, v2.11.6)"},
+ "stepped_shaft@33": {"findings": ["nonOrth70"], "reason": "#144: faces over checkMesh's limits"}
 }

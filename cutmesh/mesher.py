@@ -4425,13 +4425,15 @@ def _stage_merge(S):
     # the pieces as flat arrays (flattened above): no conversion of the Python lists
     i64 = lambda a: np.ascontiguousarray(a, np.int64)            # noqa: E731
     p_leaf = pieces.leaf
-    par_, mem_, bmem_, gvol_, merged, rejected = _core.merge_cells_csr(
+    par_, mem_, bmem_, gvol_, merged, rejected, moved = _core.merge_cells_csr(
         np.ascontiguousarray(P, float),
         i64(np.concatenate([[0], np.cumsum(np.bincount(py_cell, minlength=nP))])), i64(py_key),
         i64(np.concatenate([[0], np.cumsum(p_n)])), i64(p_verts), i64(zone_of),
         i64(bulk_zone), i64(cptr), i64(fptr), i64(fverts), i64(f_key), kb1, kb2, i64(small), int(nsmall),
         np.ascontiguousarray(gvol, float), np.ascontiguousarray(hexvol, float), beta,
-        np.ascontiguousarray(csize[p_leaf], float), float(cos_lim))
+        np.ascontiguousarray(csize[p_leaf], float), float(cos_lim),
+        # then a node skewed over checkMesh's limit by a piece merged into it gives it back (#156)
+        CHECKMESH_LIMITS["maxSkewness"])
     del p_leaf
     parent[:] = par_
     members.update(mem_)
@@ -4440,7 +4442,8 @@ def _stage_merge(S):
     log(f"merged {merged} cut cells ({nsmall} small < {beta:g} of hex volume,"
         f" {len(small) - nsmall - len(no_p)} non-convex"
         + (f", {len(no_p)} with a face over {CHECKMESH_LIMITS['maxNonOrtho']:g} deg non-orthogonal" if len(no_p) else "")
-        + f"); {rejected} left as they are (no merge partner keeps the cell valid)")
+        + f"); {rejected} left as they are (no merge partner keeps the cell valid)"
+        + (f"; {moved} merged pieces moved off a face they skewed over {CHECKMESH_LIMITS['maxSkewness']:g}" if moved else ""))
     T.mark("merging")
     # the root of every piece (find for all: parents followed until they stay)
     par_a = np.asarray(parent, np.int64)

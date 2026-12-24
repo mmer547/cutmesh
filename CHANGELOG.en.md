@@ -2,6 +2,35 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.11.6 (2026-12-24)
+
+**Internal faces skewed by the merging ([#156](https://github.com/mmer547/cutmesh/issues/156)).** All the internal faces skewed over checkMesh's limit of 4 came from the merging of small cells; no piece had one before the merging.
+
+- A small piece merged into a cell moves its centre, and a face of that cell then looks skewed from the neighbour.
+- Examples: 5.2 in `cube_rotated` at 27 cells across, 4.14 and 4.17 in `thin_channels`, 6.85 in `tank_tilted`.
+
+A skewness test in the merge itself changes the order of the greedy merging. In a turned cube at 12 cells across, for example, another piece was left without a partner, went as a wall sliver, and the edge was dented. So the merging stays as it was, and a pass after it repairs:
+
+- It looks for merged cells with an internal face skewed over 4. Each such cell tries to give back one of the pieces merged into it, the last merged first.
+- That is taken only where the cell without the piece is valid and within the limits (skewness 4, `mergeMaxNonOrtho`), and the piece goes to another partner within them, or stays alone, valid on its own.
+- Valid means that every face sees the centre, the tets pass, and the wall faces' skewness is within the limit. Otherwise the change is undone.
+- The other merges stay as they are. It runs in Rust (`rust/src/merge.rs`), and the log line `merged N cut cells (...)` gives the pieces moved.
+
+Results:
+
+| Case | Faces skewed over 4 |
+|---|---|
+| `cube_rotated` at 27 cells across | 1 → 0 (PASS) |
+| `thin_channels` at 17 and 27 | 1 → 0 (PASS) |
+| `stepped_shaft` at 42 | 2 → 0 (PASS) |
+| `cube_rotated` at 15 | 2 → 1 (the one left is a wall face on a sharp edge) |
+| `tank_tilted` (`benchmark/suites/large.json`) | 3 → 1 (11 before v2.11.2) |
+| `tilted_1m`, `tilted_8m` (`scale.json`) | 4 → 1, 11 → 7 |
+
+- 8 of the 312 synthetic runs at 12 resolutions change, none for the worse.
+- The 16 meshes of the examples and the showcase, the two rotor-stator examples among them, are the same byte for byte.
+- What is left, such as the wall faces at the spikes of `star_prism`, stays in #156.
+
 ## v2.11.5 (2026-12-23)
 
 **Gaps in the resolution CI's checks ([#148](https://github.com/mmer547/cutmesh/issues/148)).** `benchmark/resolutions.py` (v2.10.0) exited with 0 in two more cases:
