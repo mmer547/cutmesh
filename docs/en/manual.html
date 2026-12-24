@@ -602,6 +602,7 @@ cutmesh meshDict.json ...        # the same as mesh (the 1.x form); python -m cu
   <tr><td><code>zone.notRevolution</code></td><td>A sliding interface is not a surface of revolution</td></tr>
   <tr><td><code>zone.foreignDictionary</code></td><td>A hand-written dictionary names a zone this mesh lacks</td></tr>
   <tr><td><code>quality.criteria</code></td><td>The mesh breaks the meshQuality criteria</td></tr>
+  <tr><td><code>mesh.facePyramids</code></td><td>Faces whose pyramid to a cell centre is inverted (checkMesh fails on them, and solvers can diverge there). openfoam.org and openfoam.com (v2606 and the like) compute the centres of warped faces differently, so both are counted (<code>checks.checkMeshLimits.facePyramids</code>). From the layers, lower their thickness or number. Since v2.12.0</td></tr>
   <tr><td><code>quality.checkMeshLimits</code></td><td>Faces over OpenFOAM checkMesh's limits (non-orthogonality 70, skewness 4; <code>checks.checkMeshLimits</code> gives their number and where the 3 worst are). Given when <code>meshQuality</code> does not set that criterion. Refine there (<code>refinementRegions</code>), or, if the solver settings allow them (non-orthogonal correctors), put the limits you accept in <code>meshQuality</code>. Since v2.11.0</td></tr>
   <tr><td><code>regions.regionPropertiesStale</code></td><td>A hand-written regionProperties does not match the mesh</td></tr>
   <tr><td><code>regions.regionPropertiesMissing</code></td><td>A hand-written regionProperties lacks regions</td></tr>

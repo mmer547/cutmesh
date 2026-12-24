@@ -1711,13 +1711,55 @@ pub(crate) fn face_cs(pts: &[V3], f: &[usize]) -> (V3, V3) {
     (ctr, [0.5 * sum_n[0], 0.5 * sum_n[1], 0.5 * sum_n[2]])
 }
 
-/// face_geometry(points[n, 3], sizes[F], verts[sum sizes]) -> (centres[F, 3], area vectors[F, 3])
+/// centre and area vector of one face as OpenFOAM's openfoam.com releases have them
+/// (primitiveMeshTools::makeFaceCentresAndAreas): a triangle's centroid; else the fan around
+/// the vertex average, the triangles weighted by the magnitude of their area.  It differs from
+/// face_cs (openfoam.org's projected, signed weights) on warped faces only.
+pub(crate) fn face_cs_com(pts: &[V3], f: &[usize]) -> (V3, V3) {
+    let m = f.len();
+    if m == 3 {
+        let (a, b, c) = (pts[f[0]], pts[f[1]], pts[f[2]]);
+        let n = cross(sub(b, a), sub(c, a));
+        return ([(a[0] + b[0] + c[0]) / 3.0, (a[1] + b[1] + c[1]) / 3.0, (a[2] + b[2] + c[2]) / 3.0],
+                [0.5 * n[0], 0.5 * n[1], 0.5 * n[2]]);
+    }
+    let mut e = [0.0; 3];
+    for &v in f {
+        for k in 0..3 {
+            e[k] += pts[v][k];
+        }
+    }
+    for k in 0..3 {
+        e[k] /= m as f64;
+    }
+    let (mut sum_n, mut sa, mut sac) = ([0.0; 3], 0.0, [0.0; 3]);
+    for i in 0..m {
+        let a = pts[f[i]];
+        let b = pts[f[(i + 1) % m]];
+        let nv = cross(sub(b, a), sub(e, a));
+        let w = dot(nv, nv).sqrt();
+        for k in 0..3 {
+            sum_n[k] += nv[k];
+            sac[k] += w * (a[k] + b[k] + e[k]);
+        }
+        sa += w;
+    }
+    if sa < 1e-300 {
+        return (e, [0.0; 3]);
+    }
+    ([sac[0] / (3.0 * sa), sac[1] / (3.0 * sa), sac[2] / (3.0 * sa)], [0.5 * sum_n[0], 0.5 * sum_n[1], 0.5 * sum_n[2]])
+}
+
+/// face_geometry(points[n, 3], sizes[F], verts[sum sizes], com=False) -> (centres[F, 3],
+/// area vectors[F, 3]): face_cs, or face_cs_com with com
 #[pyfunction]
+#[pyo3(signature = (points, sizes, verts, com=false))]
 fn face_geometry<'py>(
     py: Python<'py>,
     points: PyReadonlyArray2<'py, f64>,
     sizes: PyReadonlyArray1<'py, i64>,
     verts: PyReadonlyArray1<'py, i64>,
+    com: bool,
 ) -> PyResult<(Bound<'py, PyArray2<f64>>, Bound<'py, PyArray2<f64>>)> {
     let pts = points_ref(&points)?;
     let n = sizes.as_array();
@@ -1734,8 +1776,9 @@ fn face_geometry<'py>(
     if *ptr.last().unwrap() != vv.len() || vv.par_iter().any(|&x| x >= pts.len()) {
         return Err(pyo3::exceptions::PyValueError::new_err("inconsistent face list"));
     }
+    let fcs = if com { face_cs_com } else { face_cs };
     let (c, s): (Vec<V3>, Vec<V3>) =
-        py.detach(|| (0..n.len()).into_par_iter().map(|i| face_cs(&pts, &vv[ptr[i]..ptr[i + 1]])).unzip());
+        py.detach(|| (0..n.len()).into_par_iter().map(|i| fcs(&pts, &vv[ptr[i]..ptr[i + 1]])).unzip());
     Ok((vec3_array(py, c)?, vec3_array(py, s)?))
 }
 

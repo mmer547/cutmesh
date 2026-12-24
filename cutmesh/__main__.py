@@ -243,6 +243,8 @@ def check_case(case, cfg=None, log=print):
                                                         (cfg or {}).get("meshQuality"), log)}
     if checks["openCells"]["geometric"]:
         problems.append(f"{checks['openCells']['geometric']} open cells")
+    if m["quality"]["nBadPyramids"]:
+        problems.append(f"{m['quality']['nBadPyramids']} faces with an inverted face pyramid")
     if cfg is not None:
         if cfg.get("meshQuality"):
             from .mesher import quality_report

@@ -4961,6 +4961,14 @@ def checkmesh_limits_check(q, owner, mq=None, log=print, worst=3):
                                               for x, c in rep[key]["worst"]) + ")")
     if msg:
         log("WARNING: faces over checkMesh's limits, which meshQuality does not set: " + "; ".join(msg))
+    # inverted face pyramids fail checkMesh whatever the limits (as non-positive volumes do);
+    # measured as both OpenFOAM lines compute warped faces (quality.check, #158)
+    nbp = int(q.get("nBadPyramids", 0))
+    rep["facePyramids"] = {"org": int(q.get("nBadPyramidsOrg", nbp)), "com": int(q.get("nBadPyramidsCom", nbp))}
+    if nbp:
+        log(f"WARNING: {nbp} faces with an inverted face pyramid (checkMesh fails on them;"
+            f" {rep['facePyramids']['org']} as openfoam.org computes warped faces,"
+            f" {rep['facePyramids']['com']} as openfoam.com does)")
     return rep
 
 
@@ -5366,7 +5374,7 @@ def quality_report(cfg, R, log=print, worst=3):
            "layerCellsRelaxed": R.get("layer_relaxed")}
     # cells of no positive volume, and those whose faces do not close them (checkMesh's open
     # cells), break any criteria
-    fail = q["nNegVol"] > 0 or n_open > 0
+    fail = q["nNegVol"] > 0 or n_open > 0 or q.get("nBadPyramids", 0) > 0
     if n_open:
         log(f"meshQuality: {n_open} open cells (closedness over {quality.CLOSED_TOL:g})")
     for key, (v, oc) in vals.items():

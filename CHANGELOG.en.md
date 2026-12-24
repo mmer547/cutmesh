@@ -2,6 +2,21 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.12.0 (2026-12-24)
+
+**Face pyramids that the checkMesh of openfoam.com fails ([#158](https://github.com/mmer547/cutmesh/issues/158)).** checkMesh of OpenFOAM v2606 found 21 inverted face pyramids in the DrivAer mesh (3 layers) where cutmesh counted none.
+
+- The two lines of OpenFOAM put the face centre in different places. openfoam.org (which cutmesh used) weights the triangles by their area vectors projected on the normal, with a sign; openfoam.com weights them by the magnitude of their areas, and takes a triangle's centroid.
+- On a face that is not flat the two centres differ, and a pyramid that is right with one can be inverted with the other.
+
+Changes:
+
+- The quality check (`quality`) computes the orientation, pyramids, non-orthogonality and skewness with both centres and takes the worse; `quality.nBadPyramidsOrg` and `nBadPyramidsCom` give each count.
+- The cell test of the layers and the merging (`cells_bad`) checks both centres too, so no cell inverted with either is made.
+- Faces with an inverted pyramid give the warning `mesh.facePyramids` and their count in `checks.checkMeshLimits.facePyramids`; `cutmesh check` then exits 2.
+
+Results: on the DrivAer r3 and r5 meshes, checkMesh v2606 fails 1 check (skewness) instead of 2 (pyramids, skewness). The 312 synthetic runs and the 16 example meshes are unchanged.
+
 ## v2.11.6 (2026-12-24)
 
 **Internal faces skewed by the merging ([#156](https://github.com/mmer547/cutmesh/issues/156)).** All the internal faces skewed over checkMesh's limit of 4 came from the merging of small cells; no piece had one before the merging.

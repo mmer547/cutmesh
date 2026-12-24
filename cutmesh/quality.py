@@ -32,12 +32,14 @@ class FlatFaces:
         return nxt
 
 
-def face_geometry(points, ff):
+def face_geometry(points, ff, com=False):
     """Face centres and area vectors from a fan of triangles around the vertex average.
     The triangles are weighted by their area projected on the face normal (signed, as in
-    current OpenFOAM): for a non-convex face, triangles folding back over the fan have
-    negative weight, so overlapping parts are not counted twice."""
-    return _core.face_geometry(np.ascontiguousarray(points, float), ff.n, ff.v)
+    openfoam.org's releases): for a non-convex face, triangles folding back over the fan have
+    negative weight, so overlapping parts are not counted twice.  com: as openfoam.com's
+    releases (v2606 and the like) have them, the triangles weighted by the magnitude of their
+    area, a triangle by its centroid; the two differ on warped faces only (#158)."""
+    return _core.face_geometry(np.ascontiguousarray(points, float), ff.n, ff.v, com)
 
 
 def cell_geometry(nC, owner, neighbour, Cf, Sf):
@@ -342,6 +344,25 @@ def check(points, faces, owner, neighbour, log=print, geom=None):
     else:
         metrics = _quality_metrics_py(points, ff, owner, neighbour, Cf, Sf, C, magSf)
     max_closed, open_edges, dup, cosang, sk, nPyr, nBadTet = metrics
+    # OpenFOAM's two lines compute warped faces' centres differently (openfoam.org: projected,
+    # signed weights, as above; openfoam.com: magnitudes).  A layer face can be fine in one and
+    # its pyramid inverted in the other (#158: checkMesh v2606 failed 21 faces of DrivAer that
+    # passed here): the faces are measured both ways, the worse counts
+    Cf_c, Sf_c = face_geometry(points, ff, com=True)
+    C_c, V_c = cell_geometry(nC, owner, neighbour, Cf_c, Sf_c)
+    magSf_c = np.linalg.norm(Sf_c, axis=1)
+    if points.dtype == np.float64:
+        m_c = _core.quality_metrics(
+            np.ascontiguousarray(points), ff.ptr, np.ascontiguousarray(ff.v),
+            np.ascontiguousarray(owner, np.int64), np.ascontiguousarray(neighbour, np.int64),
+            Cf_c, Sf_c, C_c, magSf_c)
+    else:
+        m_c = _quality_metrics_py(points, ff, owner, neighbour, Cf_c, Sf_c, C_c, magSf_c)
+    _, _, _, cosang_c, sk_c, nPyr_c, _ = m_c
+    del Cf_c, Sf_c, magSf_c, m_c
+    cosang = np.minimum(cosang, cosang_c)
+    sk = np.maximum(sk, sk_c)
+    nNeg, nNeg_c = int(np.sum(V <= 0)), int(np.sum(V_c <= 0))
     # Keep NumPy's vector acos and reductions for bit-identical reports.
     nonorth = np.degrees(np.arccos(np.clip(cosang, -1, 1)))
     skew, skew_b = sk[:nI], sk[nI:]
@@ -353,13 +374,14 @@ def check(points, faces, owner, neighbour, log=print, geom=None):
         maxClosedness=max_closed,
         openCellEdges=open_edges, duplicateCellEdges=dup,
         minVol=float(V.min()), maxVol=float(V.max()), totalVol=float(V.sum()),
-        nNegVol=int(np.sum(V <= 0)),
+        nNegVol=max(nNeg, nNeg_c),
         maxNonOrth=float(nonorth.max()) if nI else 0.0,
         avgNonOrth=float(nonorth.mean()) if nI else 0.0,
         nNonOrth70=int(np.sum(nonorth > 70)),
         maxSkewness=float(max(skew.max() if nI else 0, skew_b.max() if nB else 0)),
         nSkew4=int(np.sum(skew > 4) + np.sum(skew_b > 4)),
-        nBadPyramids=nPyr,
+        nBadPyramids=max(nPyr, nPyr_c),
+        nBadPyramidsOrg=nPyr, nBadPyramidsCom=nPyr_c,
         nBadTetDecomp=nBadTet,
         minFaceArea=float(magSf.min()),
     )
