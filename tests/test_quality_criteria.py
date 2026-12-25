@@ -77,7 +77,9 @@ class RelaxedLayers(unittest.TestCase):
         # a closed cylinder (cut cells, non-orthogonal faces) and strict criteria the layers
         # cannot meet: halved, then collapsed at most wall points; with relaxed ones the cells
         # they accept are kept (thinner) and counted
-        spec = {"maxNonOrtho": 20, "nIter": 2, "nCollapseIter": 3}
+        # (minVolumeRatio 0: the thinned layers stay even beside the larger cells outside them,
+        # which test_layer_ends checks)
+        spec = {"maxNonOrtho": 20, "nIter": 2, "nCollapseIter": 3, "minVolumeRatio": 0}
         strict_msgs, relaxed_msgs = [], []
         M = tcl.ConcaveCorner().mesh()
         A = add_layers(M, spec, log=strict_msgs.append)

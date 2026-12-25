@@ -40,16 +40,18 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-26">2026-12-26</time><span class="ver">v2.14.0</span>
+    <p>レイヤーの厚さを目標より薄くした所で、外側のずっと大きなセルと接するレイヤーを付けないようにしました（<code>addLayers.minVolumeRatio</code>・<code>minEndThickness</code>）。DrivAer の 3 層のメッシュで、simpleFoam が 1,000 反復まで回ります（<a href="https://github.com/mmer547/cutmesh/issues/158">#158</a>）。</p></li>
   <li><time datetime="2026-12-25">2026-12-25</time><span class="ver">v2.13.0</span>
     <p><code>domain</code> に境界面ごとの STL のリスト（<code>["inlet.stl", "outlet.stl", "walls.stl"]</code>）を書けるようになりました。solid が 1 つのファイルは、ファイル名がパッチ名になります。</p></li>
   <li><time datetime="2026-12-24">2026-12-24</time><span class="ver">v2.12.0</span>
     <p>openfoam.com の checkMesh が使う面の中心でも面のピラミッドを確かめ、反転する面を作らないようにしました。DrivAer で v2606 の checkMesh が数えた 21 面がなくなります（<a href="https://github.com/mmer547/cutmesh/issues/158">#158</a>）。</p></li>
-  <li><time datetime="2026-12-24">2026-12-24</time><span class="ver">v2.11.6</span>
-    <p><strong>統合でできる、歪度の大きい内部の面。</strong>小さいセルの統合でセルの中心がずれ、内部の面の歪度が checkMesh の上限 4 を超えることがありました（<a href="https://github.com/mmer547/cutmesh/issues/156">#156</a>）。統合のあとで、そうしたセルが統合したピースを 1 つ外し、上限を守れる別の相手に移します。合成形状の 4 ケースが PASS になり、傾けた攪拌槽の歪度 4 を超える面は 3 から 1 になりました。例とショーケースのメッシュは変わりません。</p></li>
 </ul>
 <details class="news-more">
 <summary>それ以前の更新情報</summary>
 <ul class="news">
+  <li><time datetime="2026-12-24">2026-12-24</time><span class="ver">v2.11.6</span>
+    <p><strong>統合でできる、歪度の大きい内部の面。</strong>小さいセルの統合でセルの中心がずれ、内部の面の歪度が checkMesh の上限 4 を超えることがありました（<a href="https://github.com/mmer547/cutmesh/issues/156">#156</a>）。統合のあとで、そうしたセルが統合したピースを 1 つ外し、上限を守れる別の相手に移します。合成形状の 4 ケースが PASS になり、傾けた攪拌槽の歪度 4 を超える面は 3 から 1 になりました。例とショーケースのメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.5</span>
     <p><strong>解像度の CI の判定漏れの修正。</strong><code>benchmark/resolutions.py</code> は、スイートのケースの結果がない・SKIP のときや、止まるべき負例が成功したときも通していました（<a href="https://github.com/mmer547/cutmesh/issues/148">#148</a>）。それらも回帰とします。cutmesh の動作とメッシュは変わりません。</p></li>
   <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.4</span>

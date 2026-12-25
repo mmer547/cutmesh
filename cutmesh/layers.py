@@ -58,6 +58,8 @@ DEFAULTS = {
     "nIter": 8,                  # validity iterations halving the thickness at bad cells
     "nCollapseIter": 60,         # then iterations collapsing the layers there
     "maxThicknessSlope": 0.5,    # thickness may change by this much per unit length along the wall
+    "minEndThickness": 0.5,      # a point alone extruded on a layer face, thinner than this x its target, gets none (0 = off)
+    "minVolumeRatio": 0.05,      # outermost layer cell / cell outside it below this, where the layers are thinner than their target: none there (0 = off)
     "maxNonOrtho": 65.0,         # [deg] cells at faces above this (original faces: above their value + 2) are bad
     "maxSkewness": 4.0,          # cells at faces more skewed than this (original faces: their value + 0.2) are bad
     "wallNonOrthMargin": None,   # [deg] wall faces may get this much worse than their value as boundary faces
@@ -915,6 +917,7 @@ def _add_layers(mesh, spec=None, log=print):
                 " laminar (the formula is for a turbulent boundary layer)")
     T = np.where(ok_dir, tfin * gsum * (np.ones(nW) if yp is not None else scale), 0.0)
     T_target = T.copy()
+    T_full = T.copy()                         # the target before the narrow gaps cut it
     gf = s["maxGapFraction"]
     if gf:
         # narrow gaps: the layers from facing walls would meet; limit each side to a
@@ -1078,6 +1081,10 @@ def _add_layers(mesh, spec=None, log=print):
 
     sw = slope * wlen
     we0, we1 = np.ascontiguousarray(we[:, 0], np.int64), np.ascontiguousarray(we[:, 1], np.int64)
+    end_f = float(s["minEndThickness"])
+    min_vr = float(s["minVolumeRatio"])
+    cut_end = np.zeros(nW, bool)               # points whose layers these two rules took
+    cut_vr = np.zeros(nW, bool)
 
     def taper(T):
         """limit T[p] <= T[q] + slope * |pq| along the wall (layers end gradually): T[p] <-
@@ -1086,6 +1093,30 @@ def _add_layers(mesh, spec=None, log=print):
         if not len(we):
             return T
         return _core.taper(np.ascontiguousarray(T, float), we0, we1, sw, 50)
+
+    def trim_ends(T):
+        """the layers end without spikes: a point that is the only extruded point of a layer
+        face makes its layer cells there spikes of one point, and where its thickness was cut
+        below end_f x its target (bad cells around it, a narrow gap) they are thin beside the cell outside
+        them (volume ratios of 1e-3, where solvers diverge); such points get no layers, then
+        the taper again, until neither changes anything (at most 20 times)"""
+        if not end_f:
+            return T
+        for _ in range(20):
+            e = T > 0
+            one = np.bincount(lff, weights=e[lfw], minlength=len(Lf)) == 1
+            vt = one[lff] & e[lfw]
+            thin = np.zeros(nW, bool)
+            thin[lfw[vt]] = True
+            thin &= T < end_f * T_full
+            if not thin.any():
+                break
+            T = T.copy()
+            T[thin] = 0.0
+            cut_end[thin] = True
+            T = taper(T)
+            T[T < tmin] = 0.0
+        return T
 
     def layer_faces(lev_, cbase, meta=True):
         """all faces of the layer cells (the level faces, then the side faces), unordered,
@@ -1145,6 +1176,7 @@ def _add_layers(mesh, spec=None, log=print):
         T[T < tmin] = 0.0
         T = taper(T)
         T[T < tmin] = 0.0
+        T = trim_ends(T)
         ext = T > 0
         # ------------------------------------------------------------ positions
         D = dirn * (T * stretch)[:, None]
@@ -1195,10 +1227,28 @@ def _add_layers(mesh, spec=None, log=print):
             bd = _cells_bad(Pd, n_d, v_d, o_d, ne_d, nCdn, max_no, max_sk, fixed, known_d)
         bad = to_mesh(bd)
         nbad = int(bad.sum())
+        # layers thinner than their target (before the narrow gaps cut it) beside a cell outside them many times their volume
+        # (where the thickness was cut at bad cells, in narrow gaps or at the ends): the jump
+        # in cell size there makes solvers diverge, and the layers go
+        thin_jump = np.zeros(nW, bool)
+        if min_vr and nA:
+            fcd, scd = quality.face_geometry(Pd, quality.FlatFaces((n_d, v_d)))[:2]
+            fv = np.einsum("ij,ij->i", fcd, scd)
+            intl_d = ne_d >= 0
+            Vd = (np.bincount(o_d, fv, nCdn) - np.bincount(ne_d[intl_d], fv[intl_d], nCdn)) / 3.0
+            vo, vl = Vd[buf_o[fpos_d[A]]], Vd[nCd + np.arange(nA) * N]
+            jump = np.minimum(vo, vl) < min_vr * np.maximum(vo, vl)
+            if jump.any():
+                fj = np.zeros(len(Lf), bool); fj[A[jump]] = True
+                thin_jump[lfw[fj[lff]]] = True
+                thin_jump &= (T > 0) & (T < 0.99 * T_full)
+            del fcd, scd, fv, Vd
+        njump = int(thin_jump.sum())
         log(f"  iteration {it}: {ne}/{nW} points extruded, {nA} faces with layers,"
             f" {nbad} invalid cells" + (" (relaxed criteria)" if relax_now else "")
+            + (f", {njump} points with layers too thin beside the cell outside them" if njump else "")
             + f" ({nCdn} cells checked, {time.time() - t_it:.2f}s)")
-        if nbad == 0 or it == n_tot:
+        if (nbad == 0 and njump == 0) or it == n_tot:
             if relax_now:
                 strict = to_mesh(_cells_bad(Pd, n_d, v_d, o_d, ne_d, nCdn, max_no, max_sk, fixed, known_d))
                 n_relaxed = int((strict & ~bad).sum())
@@ -1235,6 +1285,8 @@ def _add_layers(mesh, spec=None, log=print):
             T[hit] *= 0.5
         else:
             T[hit] = 0.0
+        T[thin_jump] = 0.0
+        cut_vr |= thin_jump
     n_it = it + 1
     t_iter = time.time() - t0 - t_setup
 
@@ -1331,6 +1383,16 @@ def _add_layers(mesh, spec=None, log=print):
                  # the cell outside the layers and the outermost layer cell of each layer face
                  _outer=own[fa], _last=nC + np.arange(nA, dtype=np.int64) * N, _patch=lpk[A],
                  _names=[p["name"] for p in patches])
+    ne_cut, nv_cut = int((cut_end & (T <= 0)).sum()), int((cut_vr & (T <= 0)).sum())
+    why = []
+    if nv_cut:
+        why.append(f"{nv_cut} where, thinner than their target, they were beside a cell over {1 / min_vr:g} x"
+                   " their volume (minVolumeRatio)")
+    if ne_cut:
+        why.append(f"{ne_cut} where one alone would have been extruded on a face, below {end_f:g} x its target"
+                   " (minEndThickness)")
+    if why:
+        log("addLayers: no layers at wall points: " + "; ".join(why))
     if rx:
         log(f"addLayers: relaxed criteria (maxNonOrtho {rx_no:g}" + (f", maxSkewness {rx_sk:g}" if rx_sk else "")
             + f") after {n_half} halvings: {n_relaxed} cells kept that the strict criteria (maxNonOrtho"
@@ -1339,7 +1401,7 @@ def _add_layers(mesh, spec=None, log=print):
         log(f"addLayers: WARNING {nbad} invalid cells remain")
     return dict(mesh, points=P, faces=(new_n, new_v), owner=new_own, neighbour=new_nei,
                 patches=out_p, cell_zones=out_cz, face_zones=out_fz, region_zones=out_rz, layer_relaxed=n_relaxed,
-                layer_thickness=dict(points=W, T=T, X=P0[W]), _layer_stats=stats,
+                layer_thickness=dict(points=W, T=T, T_target=T_target, hw=hw, X=P0[W]), _layer_stats=stats,
                 _yplus_pass=dict(yp, patches=list(names)) if yp is not None else None)
 
 

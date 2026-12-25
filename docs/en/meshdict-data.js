@@ -1721,6 +1721,20 @@ window.MESHDICT_SCHEMA = {
      "default": 0.5,
      "minimum": 0
     },
+    "minEndThickness": {
+     "type": "number",
+     "description": "Omit layers at a point that is the only extruded point of a layer face, where its thickness was cut below this fraction of its target (it would make thin spike cells beside the large cell outside the layers). Set to 0 to disable. Since v2.14.0.",
+     "default": 0.5,
+     "minimum": 0,
+     "maximum": 1
+    },
+    "minVolumeRatio": {
+     "type": "number",
+     "description": "Omit the layers that were made thinner than their target where the outermost layer cell has less than this fraction of the volume of the cell outside it (thin layers cut in narrow gaps or at bad cells beside a much larger cell). Layers at their target thickness stay. Set to 0 to disable. Since v2.14.0.",
+     "default": 0.05,
+     "minimum": 0,
+     "maximum": 1
+    },
     "minNormalCos": {
      "type": "number",
      "description": "Omit layers where the cosine between vertex and face normals is below this threshold, at sharp convex edges.",
@@ -2332,6 +2346,8 @@ window.MESHDICT_EXAMPLES = {
    "maxSkewness": 4.0,
    "maxGapFraction": 0.3,
    "maxThicknessSlope": 0.5,
+   "minEndThickness": 0.5,
+   "minVolumeRatio": 0.05,
    "minNormalCos": 0.25,
    "wallNonOrthMargin": null,
    "cornerStretch": true,
@@ -2838,6 +2854,8 @@ window.MESHDICT_EXAMPLES = {
    "maxSkewness": 4.0,
    "maxGapFraction": 0.3,
    "maxThicknessSlope": 0.5,
+   "minEndThickness": 0.5,
+   "minVolumeRatio": 0.05,
    "minNormalCos": 0.25,
    "wallNonOrthMargin": null,
    "cornerStretch": true,

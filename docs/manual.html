@@ -385,6 +385,8 @@ cutmesh mesh meshDict.json --layers-only     # 層だけを作り直す</code></
   <tr><td><code>relaxed</code></td><td>緩和基準 <code>{"maxNonOrtho": 75, "maxSkewness": 6}</code>。厚さの半減を <code>nIter</code> の半分まで繰り返しても不正なセルが残るとき、以降はこの基準で判定する（層を止める前に薄い層を残す）。緩和基準でだけ残ったセルの数をログに出す。省くと <code>meshQuality.relaxed</code>。v1.4.0 から</td><td>なし</td></tr>
   <tr><td><code>maxGapFraction</code></td><td>総厚を、向かい合う壁までの距離のこの割合以下に抑える（0 で無効）</td><td>0.3</td></tr>
   <tr><td><code>maxThicknessSlope</code></td><td>壁に沿った総厚の変化の上限（層の端を徐々に細らせる）</td><td>0.5</td></tr>
+  <tr><td><code>minEndThickness</code></td><td>層の面で押し出す点がその 1 点だけになり、厚さが目標のこの割合未満まで削られた点には層を付けない（尖った薄い層のセルが外側の大きなセルと接するのを避ける。0 で無効）。v2.14.0 から</td><td>0.5</td></tr>
+  <tr><td><code>minVolumeRatio</code></td><td>一番外の層のセルと、その外側のセルの体積比がこれ未満になる所では、目標より薄くした層を付けない（狭い隙間や不正なセルのまわりで削った薄い層が、ずっと大きなセルと接するのを避ける。目標どおりの厚さの層は残す。0 で無効）。v2.14.0 から</td><td>0.05</td></tr>
 </table></div>
 <p>このほか <code>minNormalCos</code>, <code>wallNonOrthMargin</code>, <code>cornerStretch</code>, <code>mergeWallPoints</code>,
 <code>concaveSlide</code>, <code>nRings</code>, <code>nSmooth</code>, <code>nIter</code>, <code>nCollapseIter</code> があります（<a href="https://github.com/mmer547/cutmesh/blob/main/docs/guide.md#境界層cutmeshlayerspy">詳細ガイドの「境界層」</a>）。

@@ -223,6 +223,8 @@
     "maxSkewness": 4.0,
     "maxGapFraction": 0.3,
     "maxThicknessSlope": 0.5,
+    "minEndThickness": 0.5,
+    "minVolumeRatio": 0.05,
     "minNormalCos": 0.25,
     "wallNonOrthMargin": null,
     "cornerStretch": true,

@@ -1721,6 +1721,20 @@ window.MESHDICT_SCHEMA = {
      "default": 0.5,
      "minimum": 0
     },
+    "minEndThickness": {
+     "type": "number",
+     "description": "層の面で押し出す点がその 1 点だけになり、厚さが目標のこの割合未満まで削られた点には層を付けない（尖った薄い層のセルが外側の大きなセルと接するのを避ける。0 で無効。v2.14.0 から）",
+     "default": 0.5,
+     "minimum": 0,
+     "maximum": 1
+    },
+    "minVolumeRatio": {
+     "type": "number",
+     "description": "一番外の層のセルと、その外側のセルの体積比がこれ未満になる所では、目標より薄くした層を付けない（狭い隙間や不正なセルのまわりで削った薄い層が、ずっと大きなセルと接するのを避ける。目標どおりの厚さの層は残す。0 で無効。v2.14.0 から）",
+     "default": 0.05,
+     "minimum": 0,
+     "maximum": 1
+    },
     "minNormalCos": {
      "type": "number",
      "description": "節点法線と面法線の cos がこれ未満（鋭い凸エッジ）の所は層を付けない",
@@ -2332,6 +2346,8 @@ window.MESHDICT_EXAMPLES = {
    "maxSkewness": 4.0,
    "maxGapFraction": 0.3,
    "maxThicknessSlope": 0.5,
+   "minEndThickness": 0.5,
+   "minVolumeRatio": 0.05,
    "minNormalCos": 0.25,
    "wallNonOrthMargin": null,
    "cornerStretch": true,
@@ -2838,6 +2854,8 @@ window.MESHDICT_EXAMPLES = {
    "maxSkewness": 4.0,
    "maxGapFraction": 0.3,
    "maxThicknessSlope": 0.5,
+   "minEndThickness": 0.5,
+   "minVolumeRatio": 0.05,
    "minNormalCos": 0.25,
    "wallNonOrthMargin": null,
    "cornerStretch": true,
