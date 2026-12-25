@@ -10,9 +10,16 @@ window.MESHDICT_SCHEMA = {
  ],
  "properties": {
   "domain": {
-   "type": "string",
-   "description": "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch names. The path is relative to meshDict.json. Either domain or externalFlow is required. OBJ (the groups are the solids), legacy VTK and gzipped (.gz) files are read too (since v2.3.0; so are the other keys that name an STL).",
+   "type": [
+    "string",
+    "array"
+   ],
+   "description": "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch names. The path is relative to meshDict.json. Either domain or externalFlow is required. OBJ (the groups are the solids), legacy VTK and gzipped (.gz) files are read too (since v2.3.0; so are the other keys that name an STL). It can also be a list of files, one per boundary (since v2.13.0): together they close the domain; a file with one solid names its patch by the file name (inlet.stl: inlet), one with several by the solid names.",
    "minLength": 1,
+   "items": {
+    "type": "string",
+    "minLength": 1
+   },
    "x-group": "basic",
    "x-widget": "stl",
    "x-doc": "md-basic"
@@ -1845,7 +1852,7 @@ window.MESHDICT_SCHEMA = {
 window.MESHDICT_EXAMPLES = {
  "all_options/meshDict.en.json": {
   "//": "Every key of a cutmesh meshDict (examples/all_options). The values are the defaults, except a few such as domain and baseCellSize set for this example's duct. Change the STL and the cell size and it is ready to use. Features that are off by default (null or []) have a complete example with every sub-key under \"//key (example)\": copy its value into the key to turn the feature on. Keys starting with // are comments and can be removed. See the meshDict reference in the manual. Mesh with python -m cutmesh meshDict.en.json; check without meshing with cutmesh validate meshDict.en.json.",
-  "//domain": "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch names. The path is relative to meshDict.json. Either domain or externalFlow is required. OBJ (the groups are the solids), legacy VTK and gzipped (.gz) files are read too (since v2.3.0; so are the other keys that name an STL).",
+  "//domain": "Watertight STL of the fluid domain. It can contain multiple solids, whose names become patch names. The path is relative to meshDict.json. Either domain or externalFlow is required. OBJ (the groups are the solids), legacy VTK and gzipped (.gz) files are read too (since v2.3.0; so are the other keys that name an STL). It can also be a list of files, one per boundary (since v2.13.0): together they close the domain; a file with one solid names its patch by the file name (inlet.stl: inlet), one with several by the solid names.",
   "domain": "model.stl",
   "//externalFlow": "External-flow domain: the outer box with the bodies taken out, given instead of domain (since v1.2.0; method boolean needs manifold3d). (to use it, copy the value of \"//externalFlow (example)\" here)",
   "externalFlow": null,
@@ -2351,7 +2358,7 @@ window.MESHDICT_EXAMPLES = {
  },
  "all_options/meshDict.json": {
   "//": "cutmesh の meshDict の全項目（examples/all_options）。値は既定値（domain・baseCellSize などこの例のダクトに合わせた数項目を除く）。STL とセル寸法を書き換えればそのまま使えます。既定で使わない機能（null や []）は「//キー (例)」に全部の項目を書いた例があり、その値をキーに写すと有効になります。// で始まるキーはコメントで、消してもかまいません。詳しくはマニュアルの meshDict リファレンス。python -m cutmesh meshDict.json でメッシュを作り、cutmesh validate meshDict.json で作らずに検査できます。",
-  "//domain": "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス。domain か externalFlow のどちらかが要る。OBJ（グループが solid）・レガシー VTK・gzip（.gz）も読む（v2.3.0 から。ほかの STL を指すキーも同じ）",
+  "//domain": "流体領域の STL（閉曲面、複数 solid 可。solid 名がパッチ名）。meshDict.json のあるフォルダーからの相対パス。domain か externalFlow のどちらかが要る。OBJ（グループが solid）・レガシー VTK・gzip（.gz）も読む（v2.3.0 から。ほかの STL を指すキーも同じ）。境界面ごとのファイルのリストでもよい（v2.13.0 から）：合わせて閉曲面になり、solid が 1 つのファイルはファイル名（inlet.stl なら inlet）が、複数のファイルは solid 名がパッチ名",
   "domain": "model.stl",
   "//externalFlow": "外部流れの領域：外側の箱 box から物体 bodies を取り除いた領域（domain の代わりに与える。v1.2.0 から。method boolean には manifold3d が要る）（使うときは「//externalFlow (例)」の値をここに写す）",
   "externalFlow": null,

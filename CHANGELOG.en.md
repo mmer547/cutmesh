@@ -2,6 +2,24 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.13.0 (2026-12-25)
+
+**Internal flow meshes from one STL per boundary.** `domain` can be a list of files, one per boundary. STLs split as OpenFOAM's `constant/triSurface` often holds them (`inlet.stl`, `outlet.stl`, `walls.stl`) are used as they are, without merging them into one file.
+
+```json
+"domain": ["inlet.stl", "outlet.stl", "walls.stl"]
+```
+
+- Together the files must close the domain, with the vertices on the seams between files at the same coordinates. They are taken as one STL with several solids would be.
+- A file with one solid names its patch by the file name without its extensions and `.gz` (`inlet.stl`: `inlet`); the solid name in the file is not used. Solids are counted by name, so repeated blocks `solid ascii` are one solid.
+- A file with several solids names the patches by the solid names.
+- Patches of one name make one patch. To rename them, use `patchNames` as before.
+- `cutmesh validate` gives an error for an empty list, a missing file (with its place, as `domain[1]`) and a file given twice.
+- OBJ, VTK and gzipped files can be mixed in. `--layers-only` stops when any file of the list changed.
+- The meshDict schema and the meshDict editor of the documentation site take the list too. In the editor, the file names are separated by commas. Selecting the STLs of the boundaries together in Load STL gives the patch names (a file with one solid: its file name) and the size of the whole, and puts the list in `domain`.
+
+A `domain` that names one STL works as before.
+
 ## v2.12.0 (2026-12-24)
 
 **Face pyramids that the checkMesh of openfoam.com fails ([#158](https://github.com/mmer547/cutmesh/issues/158)).** checkMesh of OpenFOAM v2606 found 21 inverted face pyramids in the DrivAer mesh (3 layers) where cutmesh counted none.

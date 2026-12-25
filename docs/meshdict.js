@@ -165,7 +165,7 @@
   }
 
   var state = {};            // the meshDict being edited (only keys the user set)
-  var stl = null;            // {file, format, solids, ntri, lo, hi}
+  var stl = null;            // {file, format, solids (by domain as it is), ntri, lo, hi, parts}
   var showAdvanced = false, withDefaults = false;
 
   // ---------------------------------------------------------------- small helpers
@@ -696,6 +696,24 @@
     return box;
   }
 
+  // one surface file, or several separated by commas (domain: one file per boundary, a list).
+  // A list stays a list, one file too (["inlet.stl"] names its patch by the file, "inlet.stl"
+  // by the solid in it), until the field is cleared; a comma makes one
+  function filesInput(path) {
+    var v = getAt(path), list = Array.isArray(v);
+    return el("input", {
+      type: "text", class: "mdf-text", "aria-label": pathName(path), placeholder: "model.stl",
+      value: list ? v.join(", ") : v === undefined || v === null ? "" : String(v),
+      oninput: function () {
+        var names = this.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+        if (!names.length) list = false;
+        else if (names.length > 1 || this.value.indexOf(",") >= 0) list = true;
+        setAt(path, !names.length ? undefined : list ? names : names[0]);
+        changed();
+      }
+    });
+  }
+
   function scalarField(key, p, path, required) {
     var t = types(p), w = p["x-widget"];
     if (w === "vec3") return row(key, p, path, required, vecInput(path, p, 3));
@@ -711,6 +729,7 @@
     if (w === "points") return row(key, p, path, required, rowsInput(path, 3));
     if (w === "pairs") return row(key, p, path, required, rowsInput(path, 2));
     if (w === "json") return row(key, p, path, required, jsonInput(path, p));
+    if (w === "stl" && t.indexOf("array") >= 0) return row(key, p, path, required, filesInput(path));
     if (w === "stl") return row(key, p, path, required, textInput(path, p, { placeholder: "model.stl" }));
     if (p["enum"]) {
       var opts = [[undefined, msg(ui.defaultOption, show(p.default))]];
@@ -1180,7 +1199,7 @@
       el("dt", { text: ui.file }), el("dd", {}, el("code", { text: stl.file }), msg(ui.stlSummary, stl.format, stl.ntri.toLocaleString())),
       el("dt", { text: ui.solids }), el("dd", {}, stl.solids.map(function (s, i) {
         return el("span", {}, i ? ", " : "", el("code", { text: s }));
-      }), stl.format === ui.binary ? el("span", { class: "mdf-muted", text: ui.binarySolids }) : null),
+      }), stl.format === ui.binary && !stl.several ? el("span", { class: "mdf-muted", text: ui.binarySolids }) : null),
       el("dt", { text: ui.bounds }), el("dd", { text: "[" + stl.lo.map(fmtNum).join(", ") + ui.boundsSeparator + stl.hi.map(fmtNum).join(", ") + "]" }),
       el("dt", { text: ui.dimensions }), el("dd", { text: size.map(fmtNum).join(" × ") }));
     if (h) {
@@ -1205,20 +1224,45 @@
     box.appendChild(sugg);
   }
 
-  function loadSTL(file) {
-    var r = new FileReader();
-    r.onload = function () {
-      try {
-        stl = parseSTL(r.result, file.name);
-      } catch (e) {
-        alert(file.name + ": " + e.message); return;
-      }
-      if (!state.domain) state.domain = file.name;
-      rerender();
-    };
-    r.readAsArrayBuffer(file);
+  // the name of a surface file without its extensions (inlet.stl.gz: inlet), as external.file_stem
+  function fileStem(name) {
+    return name.replace(/\.gz$/i, "").replace(/\.[^.]*$/, "");
   }
 
+  // one STL, or several, one per boundary (domain as a list, v2.13.0).  The patch names follow
+  // domain as it is when they are read, as external.read_domain: with a list, a file with one
+  // solid names its patch by the file name; with one file name, the solids name them
+  function loadSTLs(files) {
+    files = Array.prototype.slice.call(files);
+    if (!files.length) return;
+    Promise.all(files.map(function (f) { return f.arrayBuffer(); })).then(function (bufs) {
+      var parts = [];
+      for (var i = 0; i < files.length; i++) {
+        try { parts.push(parseSTL(bufs[i], files[i].name)); }
+        catch (e) { alert(files[i].name + ": " + e.message); return; }
+      }
+      var lo = parts[0].lo.slice(), hi = parts[0].hi.slice(), ntri = 0;
+      parts.forEach(function (q) {
+        for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], q.lo[k]); hi[k] = Math.max(hi[k], q.hi[k]); }
+        ntri += q.ntri;
+      });
+      var formats = parts.map(function (q) { return q.format; });
+      stl = { file: parts.map(function (q) { return q.file; }).join(", "), ntri: ntri, lo: lo, hi: hi, parts: parts,
+              format: formats.filter(function (f, k) { return formats.indexOf(f) === k; }).join(" / "),
+              several: parts.length > 1 };
+      Object.defineProperty(stl, "solids", { get: function () {
+        var list = Array.isArray(state.domain), solids = [];
+        parts.forEach(function (q) {
+          (list && q.solids.length === 1 ? [fileStem(q.file)] : q.solids).forEach(function (n) {
+            if (solids.indexOf(n) < 0) solids.push(n);
+          });
+        });
+        return solids;
+      } });
+      if (!state.domain) state.domain = parts.length === 1 ? files[0].name : files.map(function (f) { return f.name; });
+      rerender();
+    });
+  }
   function loadJSON(text, what) {
     var cfg;
     try { cfg = JSON.parse(text.replace(/^﻿/, "")); }
@@ -1247,7 +1291,7 @@
       rerender();
     });
     document.getElementById("mdf-stl").addEventListener("change", function (e) {
-      if (e.target.files[0]) loadSTL(e.target.files[0]);
+      loadSTLs(e.target.files);
       e.target.value = "";
     });
     document.getElementById("mdf-open").addEventListener("change", function (e) {
@@ -1282,10 +1326,12 @@
     document.addEventListener("dragover", function (e) { e.preventDefault(); });
     document.addEventListener("drop", function (e) {
       e.preventDefault();
+      var stls = [];
       Array.prototype.forEach.call(e.dataTransfer.files, function (f) {
-        if (/\.stl$/i.test(f.name)) loadSTL(f);
+        if (/\.stl$/i.test(f.name)) stls.push(f);
         else f.text().then(function (t) { loadJSON(t, f.name); });
       });
+      loadSTLs(stls);
     });
     render();
     update();

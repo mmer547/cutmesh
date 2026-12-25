@@ -50,6 +50,8 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
    run `cutmesh schema --lang en`.
 2. **Edit the meshDict.**
    - Set `domain` (or `externalFlow`) to the STL path, relative to the meshDict.
+     With one STL per boundary (inlet.stl, outlet.stl, walls.stl), give `domain` the list of them: a file
+     with one solid names its patch by the file name, one with several by the solid names.
    - The STL solid names are the patch names. Use them in `patchTypes` (default `wall`),
      `surfaceRefinement` and the other per-patch keys. `patchNames` renames solids and merges solids
      given one name into one patch; the other keys then use the new names.

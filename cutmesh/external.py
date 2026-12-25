@@ -5,7 +5,7 @@
                      "names": {"xmin": "inlet", "xmax": "outlet", "zmin": "ground", ...},
                      "seed": [x, y, z], "method": "auto"}
 
-(instead of "domain", which stays an STL path).
+(instead of "domain", an STL path, or a list of them: one per patch).
 
 The fluid is the box minus the union of the bodies, so bodies may touch or cut the box
 faces (a car on the ground, a building sunk into it) and each other.  method "boolean":
@@ -232,10 +232,39 @@ def domain_solids(cfg, log=None):
     if is_external(cfg):
         solids, types = external_solids(cfg, log)
     else:
-        solids, types = read_surface(_rel(cfg, cfg["domain"])), {}
+        solids, types = read_domain(cfg, cfg["domain"]), {}
     if cfg.get("patchNames"):
         solids, types = rename_solids(solids, types, cfg["patchNames"], log)
     return solids, types
+
+
+def file_stem(p):
+    """the name of a surface file without its folder and extensions (inlet.stl.gz: inlet)"""
+    b = os.path.basename(p)
+    if b.lower().endswith(".gz"):
+        b = b[:-3]
+    return os.path.splitext(b)[0]
+
+
+def read_domain(cfg, dom):
+    """[(solid name, triangles)] of domain: one surface file, or a list of them (v2.13.0), one
+    per patch as OpenFOAM's constant/triSurface holds them.  A file of the list with one solid
+    gives the patch its file name (inlet.stl: inlet); one with several keeps their names.
+    Solids are counted by name (blocks "solid ascii" repeated are one solid), and solids of one
+    name make one patch, where the first of them was."""
+    if isinstance(dom, str):
+        return read_surface(_rel(cfg, dom))
+    solids = []
+    for p in dom:
+        s = _merged(read_surface(_rel(cfg, p)))
+        solids += [(file_stem(p), s[0][1])] if len(s) == 1 else s
+    return _merged(solids)
+
+
+def _merged(solids):
+    """the solids of one name joined, where the first of them was"""
+    order = list(dict.fromkeys(n for n, _ in solids))
+    return [(n, np.concatenate([t for m, t in solids if m == n])) for n in order]
 
 
 def rename_solids(solids, types, names, log=None):

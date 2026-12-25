@@ -24,6 +24,8 @@ are filled from it).
    `convert.notConverted` warnings name.
 2. **Edit.**
    - `domain` (or `externalFlow`) is the STL path, relative to the meshDict.
+     One STL per boundary (inlet.stl, outlet.stl, walls.stl): `domain` is the list of them; a file with
+     one solid names its patch by the file name, one with several by the solid names.
    - Use the STL's solid names in `patchTypes` and `surfaceRefinement`. If you do not know the names,
      `cutmesh validate` lists them in `input.domain.solids`. `patchNames` renames solids (and merges
      solids given one name); the other keys then use the new names.

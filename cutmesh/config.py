@@ -356,7 +356,18 @@ def validate_config(cfg, log=None, layer_keys=None):
     if "domain" in cfg and ext is not None:
         c.err("give domain or externalFlow, not both")
     if "domain" in cfg:
-        c.file(cfg, cfg["domain"], "domain")
+        d = cfg["domain"]
+        if isinstance(d, list):
+            # one surface file per patch (v2.13.0)
+            if not d:
+                c.err("domain: the list of surface files is empty")
+            for i, p in enumerate(d):
+                c.file(cfg, p, f"domain[{i}]")
+            dup = sorted({p for p in d if isinstance(p, str) and d.count(p) > 1})
+            if dup:
+                c.err(f"domain: {', '.join(dup)} given more than once")
+        else:
+            c.file(cfg, d, "domain")
     if ext is not None and c.by_schema(ext, _schema()["properties"]["externalFlow"], "externalFlow"):
         b = ext.get("box")
         if isinstance(b, dict):
