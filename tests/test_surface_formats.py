@@ -352,8 +352,11 @@ class DomainFiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             write_stl_ascii(os.path.join(d, "ends.stl"), [("inlet", inlet), ("outlet", outlet)])
             write_stl_ascii(os.path.join(d, "sides.stl"), [("floor", floor), ("walls", walls)])
-            S = read_domain({"_base": d}, ["ends.stl", "sides.stl"])
-        self.assertEqual([n for n, _ in S], ["inlet", "outlet", "floor", "walls"])
+            # blocks of one name are one solid: the file name names the patch
+            write_stl_ascii(os.path.join(d, "top.stl"), [("ascii", walls[:2]), ("ascii", walls[2:4])])
+            S = read_domain({"_base": d}, ["ends.stl", "sides.stl", "top.stl"])
+        self.assertEqual([n for n, _ in S], ["inlet", "outlet", "floor", "walls", "top"])
+        self.assertEqual(len(S[-1][1]), 4)
 
     def test_validate(self):
         from cutmesh.config import ConfigError, validate_config

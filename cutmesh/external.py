@@ -250,13 +250,19 @@ def read_domain(cfg, dom):
     """[(solid name, triangles)] of domain: one surface file, or a list of them (v2.13.0), one
     per patch as OpenFOAM's constant/triSurface holds them.  A file of the list with one solid
     gives the patch its file name (inlet.stl: inlet); one with several keeps their names.
-    Solids of one name make one patch, where the first of them was."""
+    Solids are counted by name (blocks "solid ascii" repeated are one solid), and solids of one
+    name make one patch, where the first of them was."""
     if isinstance(dom, str):
         return read_surface(_rel(cfg, dom))
     solids = []
     for p in dom:
-        s = read_surface(_rel(cfg, p))
-        solids += [(file_stem(p), np.concatenate([t for _, t in s]))] if len(s) == 1 else s
+        s = _merged(read_surface(_rel(cfg, p)))
+        solids += [(file_stem(p), s[0][1])] if len(s) == 1 else s
+    return _merged(solids)
+
+
+def _merged(solids):
+    """the solids of one name joined, where the first of them was"""
     order = list(dict.fromkeys(n for n, _ in solids))
     return [(n, np.concatenate([t for m, t in solids if m == n])) for n in order]
 

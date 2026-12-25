@@ -11,7 +11,7 @@ Changes in each version of cutmesh, the same as the News on the documentation si
 ```
 
 - Together the files must close the domain, with the vertices on the seams between files at the same coordinates. They are taken as one STL with several solids would be.
-- A file with one solid names its patch by the file name without its extensions and `.gz` (`inlet.stl`: `inlet`); the solid name in the file is not used.
+- A file with one solid names its patch by the file name without its extensions and `.gz` (`inlet.stl`: `inlet`); the solid name in the file is not used. Solids are counted by name, so repeated blocks `solid ascii` are one solid.
 - A file with several solids names the patches by the solid names.
 - Patches of one name make one patch. To rename them, use `patchNames` as before.
 - `cutmesh validate` gives an error for an empty list, a missing file (with its place, as `domain[1]`) and a file given twice.
