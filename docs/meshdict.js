@@ -165,7 +165,7 @@
   }
 
   var state = {};            // the meshDict being edited (only keys the user set)
-  var stl = null;            // {file, format, solids, ntri, lo, hi}
+  var stl = null;            // {file, format, solids (by domain as it is), ntri, lo, hi, parts}
   var showAdvanced = false, withDefaults = false;
 
   // ---------------------------------------------------------------- small helpers
@@ -1229,8 +1229,9 @@
     return name.replace(/\.gz$/i, "").replace(/\.[^.]*$/, "");
   }
 
-  // one STL, or several, one per boundary (domain as a list, v2.13.0): with several, a file
-  // with one solid names its patch by the file name, as external.read_domain
+  // one STL, or several, one per boundary (domain as a list, v2.13.0).  The patch names follow
+  // domain as it is when they are read, as external.read_domain: with a list, a file with one
+  // solid names its patch by the file name; with one file name, the solids name them
   function loadSTLs(files) {
     files = Array.prototype.slice.call(files);
     if (!files.length) return;
@@ -1240,25 +1241,28 @@
         try { parts.push(parseSTL(bufs[i], files[i].name)); }
         catch (e) { alert(files[i].name + ": " + e.message); return; }
       }
-      if (parts.length === 1) stl = parts[0];
-      else {
-        var solids = [], lo = parts[0].lo.slice(), hi = parts[0].hi.slice(), ntri = 0;
+      var lo = parts[0].lo.slice(), hi = parts[0].hi.slice(), ntri = 0;
+      parts.forEach(function (q) {
+        for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], q.lo[k]); hi[k] = Math.max(hi[k], q.hi[k]); }
+        ntri += q.ntri;
+      });
+      var formats = parts.map(function (q) { return q.format; });
+      stl = { file: parts.map(function (q) { return q.file; }).join(", "), ntri: ntri, lo: lo, hi: hi, parts: parts,
+              format: formats.filter(function (f, k) { return formats.indexOf(f) === k; }).join(" / "),
+              several: parts.length > 1 };
+      Object.defineProperty(stl, "solids", { get: function () {
+        var list = Array.isArray(state.domain), solids = [];
         parts.forEach(function (q) {
-          (q.solids.length === 1 ? [fileStem(q.file)] : q.solids).forEach(function (n) {
+          (list && q.solids.length === 1 ? [fileStem(q.file)] : q.solids).forEach(function (n) {
             if (solids.indexOf(n) < 0) solids.push(n);
           });
-          for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], q.lo[k]); hi[k] = Math.max(hi[k], q.hi[k]); }
-          ntri += q.ntri;
         });
-        var formats = parts.map(function (q) { return q.format; });
-        stl = { file: parts.map(function (q) { return q.file; }).join(", "), solids: solids, ntri: ntri, lo: lo, hi: hi,
-                format: formats.filter(function (f, k) { return formats.indexOf(f) === k; }).join(" / "), several: true };
-      }
+        return solids;
+      } });
       if (!state.domain) state.domain = parts.length === 1 ? files[0].name : files.map(function (f) { return f.name; });
       rerender();
     });
   }
-
   function loadJSON(text, what) {
     var cfg;
     try { cfg = JSON.parse(text.replace(/^﻿/, "")); }
