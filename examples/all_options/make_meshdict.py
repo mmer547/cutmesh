@@ -83,7 +83,7 @@ EXAMPLES = {
         "patchLayers": {"walls": {"nLayers": 3, "expansionRatio": 1.2}},
         "relativeSizes": True, "minThickness": 0.05, "maxNonOrtho": 65.0,
         "relaxed": {"maxNonOrtho": 75, "maxSkewness": 6}, "maxSkewness": 4.0, "maxGapFraction": 0.3,
-        "maxThicknessSlope": 0.5, "minNormalCos": 0.25, "wallNonOrthMargin": None, "cornerStretch": True,
+        "maxThicknessSlope": 0.5, "minEndThickness": 0.5, "minVolumeRatio": 0.05, "minNormalCos": 0.25, "wallNonOrthMargin": None, "cornerStretch": True,
         "mergeWallPoints": 0.1, "concaveSlide": 0.5, "nRings": 6, "nSmooth": 60, "nIter": 8,
         "nCollapseIter": 60,
     },

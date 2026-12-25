@@ -131,7 +131,9 @@ class LayersInGap(unittest.TestCase):
         L = add_layers(R, {"nLayers": 3, "maxSkewness": None}, log=lambda s: None)
         q = quality.check(L["points"], L["faces"], L["owner"], L["neighbour"], log=lambda s: None)
         self.assertGreater(q["maxSkewness"], 3.0)
-        L = add_layers(R, {"nLayers": 3, "maxSkewness": 2.7}, log=lambda s: None)
+        # (minVolumeRatio 0: the thinned layers stay even beside the larger cells outside them,
+        # which test_layer_ends checks)
+        L = add_layers(R, {"nLayers": 3, "maxSkewness": 2.7, "minVolumeRatio": 0}, log=lambda s: None)
         q = quality.check(L["points"], L["faces"], L["owner"], L["neighbour"], log=lambda s: None)
         self.assertLessEqual(q["maxSkewness"], 2.7)
         self.assertGreater((L["layer_thickness"]["T"] > 0).mean(), 0.9)

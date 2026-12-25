@@ -2,6 +2,36 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.14.0 (2026-12-26)
+
+**Cells that jump in size at the ends of the layers ([#158](https://github.com/mmer547/cutmesh/issues/158)).** Where the layers were made thinner than their target, the outermost layer cell met a much larger cell outside the layers. The layers are thinned where their thickness is halved at bad cells, and in narrow gaps. The DrivAer mesh (3 layers) had 102 faces where the volume ratio to the cell outside was below 0.01. simpleFoam diverged from such places right after the velocity limit was lifted (above a rear wheel, and at a tyre's contact with the ground).
+
+- 87 of the 102 faces were where one point alone of a layer face was extruded; the layer cells there are thin spikes.
+- At all of them the layers were thinner than their target.
+
+Changes:
+
+- `addLayers.minVolumeRatio` (default 0.05): where the outermost layer cell has less than this fraction of the volume of the cell outside it, layers made thinner than their target are left out.
+  - The target is the thickness before narrow gaps limit it.
+  - Layers at their target thickness stay, so layers made thin on purpose (by `yPlus` and the like) do not change.
+  - The check runs within the validity iterations of the layers.
+- `addLayers.minEndThickness` (default 0.5): a point that would be the only extruded point of a layer face gets no layers where its thickness was cut below this fraction of its target.
+- Both set to 0 give the layers as before.
+- The log line `addLayers: no layers at wall points: ...` gives the wall points left without layers.
+
+Results (DrivAer Fastback, 3 layers; `fillThinGaps`, `fillThinWalls` and `thinCutCells` 0):
+
+| | v2.13.0 | v2.14.0 |
+|---|---:|---:|
+| Faces with a volume ratio to the cell outside below 0.01 | 102 | 0 |
+| Faces with a volume ratio below 0.05 | 1,423 | 0 |
+| Largest non-orthogonality | 70.6° | 67.0° |
+| Wall faces with layers | 92,609 | 89,403 |
+| simpleFoam (the course settings) | diverged at iteration 270 | ran to 1,000 iterations |
+
+- On the v2.14.0 mesh, the mean over iterations 501 to 1,000 was Cd 0.2712 and Cl 0.0242.
+- Of the examples only `tank_layers` changed: the wall points with full layers went from 97.5% to 97.1%. The other 15 meshes and the 312 synthetic runs are unchanged.
+
 ## v2.13.0 (2026-12-25)
 
 **Internal flow meshes from one STL per boundary.** `domain` can be a list of files, one per boundary. STLs split as OpenFOAM's `constant/triSurface` often holds them (`inlet.stl`, `outlet.stl`, `walls.stl`) are used as they are, without merging them into one file.

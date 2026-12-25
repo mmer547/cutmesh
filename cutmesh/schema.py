@@ -933,6 +933,24 @@ def _layers(LD):
             "Maximum change in total thickness along the wall, so layers taper gradually at their ends",
         ),
           minimum=0),
+        p("minEndThickness", "number", (
+            "層の面で押し出す点がその 1 点だけになり、厚さが目標のこの割合未満まで削られた点には層を付けない"
+            "（尖った薄い層のセルが外側の大きなセルと接するのを避ける。0 で無効。v2.14.0 から）",
+            "Omit layers at a point that is the only extruded point of a layer face, where its thickness was "
+            "cut below this fraction of its target (it would make thin spike cells beside the large cell "
+            "outside the layers). Set to 0 to disable. Since v2.14.0.",
+        ),
+          minimum=0, maximum=1),
+        p("minVolumeRatio", "number", (
+            "一番外の層のセルと、その外側のセルの体積比がこれ未満になる所では、目標より薄くした層を付けない"
+            "（狭い隙間や不正なセルのまわりで削った薄い層が、ずっと大きなセルと接するのを避ける。目標どおりの厚さの層は"
+            "残す。0 で無効。v2.14.0 から）",
+            "Omit the layers that were made thinner than their target where the outermost layer cell has "
+            "less than this fraction of the volume of the cell outside it (thin layers cut in narrow gaps or "
+            "at bad cells beside a much larger cell). Layers at their target thickness stay. Set to 0 to "
+            "disable. Since v2.14.0.",
+        ),
+          minimum=0, maximum=1),
         p("minNormalCos", "number", (
             "節点法線と面法線の cos がこれ未満（鋭い凸エッジ）の所は層を付けない",
             "Omit layers where the cosine between vertex and face normals is below this threshold, at "

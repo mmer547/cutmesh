@@ -40,16 +40,18 @@
 
 <h2 id="news">News</h2>
 <ul class="news">
+  <li><time datetime="2026-12-26">2026-12-26</time><span class="ver">v2.14.0</span>
+    <p>Layers made thinner than their target are left out where they would meet a much larger cell outside them (<code>addLayers.minVolumeRatio</code>, <code>minEndThickness</code>): simpleFoam runs to 1,000 iterations on the DrivAer mesh with 3 layers (<a href="https://github.com/mmer547/cutmesh/issues/158">#158</a>).</p></li>
   <li><time datetime="2026-12-25">2026-12-25</time><span class="ver">v2.13.0</span>
     <p><code>domain</code> can be a list of STLs, one per boundary (<code>["inlet.stl", "outlet.stl", "walls.stl"]</code>): a file with one solid names its patch by the file name.</p></li>
   <li><time datetime="2026-12-24">2026-12-24</time><span class="ver">v2.12.0</span>
     <p>Face pyramids are checked with the face centre of openfoam.com&#39;s checkMesh too, and no face inverted with it is made: the 21 faces checkMesh v2606 counted in DrivAer are gone (<a href="https://github.com/mmer547/cutmesh/issues/158">#158</a>).</p></li>
-  <li><time datetime="2026-12-24">2026-12-24</time><span class="ver">v2.11.6</span>
-    <p><strong>Internal faces skewed by the merging.</strong> A small cell merged into another moved its centre, and an internal face could then be skewed over checkMesh's limit of 4 (<a href="https://github.com/mmer547/cutmesh/issues/156">#156</a>). After the merging, such a cell gives back one of its merged pieces, which goes to another partner within the limit. 4 synthetic cases now pass, and the tilted stirred tank's faces skewed over 4 go from 3 to 1. The meshes of the examples and the showcase do not change.</p></li>
 </ul>
 <details class="news-more">
 <summary>Earlier news</summary>
 <ul class="news">
+  <li><time datetime="2026-12-24">2026-12-24</time><span class="ver">v2.11.6</span>
+    <p><strong>Internal faces skewed by the merging.</strong> A small cell merged into another moved its centre, and an internal face could then be skewed over checkMesh's limit of 4 (<a href="https://github.com/mmer547/cutmesh/issues/156">#156</a>). After the merging, such a cell gives back one of its merged pieces, which goes to another partner within the limit. 4 synthetic cases now pass, and the tilted stirred tank's faces skewed over 4 go from 3 to 1. The meshes of the examples and the showcase do not change.</p></li>
   <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.5</span>
     <p><strong>Gaps in the resolution CI's checks fixed.</strong> <code>benchmark/resolutions.py</code> let a missing or skipped case of the suite pass, and a negative case that must stop succeed (<a href="https://github.com/mmer547/cutmesh/issues/148">#148</a>). Those are regressions now. What cutmesh does and its meshes do not change.</p></li>
   <li><time datetime="2026-12-23">2026-12-23</time><span class="ver">v2.11.4</span>
