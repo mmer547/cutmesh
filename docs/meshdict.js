@@ -1199,7 +1199,7 @@
       el("dt", { text: ui.file }), el("dd", {}, el("code", { text: stl.file }), msg(ui.stlSummary, stl.format, stl.ntri.toLocaleString())),
       el("dt", { text: ui.solids }), el("dd", {}, stl.solids.map(function (s, i) {
         return el("span", {}, i ? ", " : "", el("code", { text: s }));
-      }), stl.format === ui.binary ? el("span", { class: "mdf-muted", text: ui.binarySolids }) : null),
+      }), stl.format === ui.binary && !stl.several ? el("span", { class: "mdf-muted", text: ui.binarySolids }) : null),
       el("dt", { text: ui.bounds }), el("dd", { text: "[" + stl.lo.map(fmtNum).join(", ") + ui.boundsSeparator + stl.hi.map(fmtNum).join(", ") + "]" }),
       el("dt", { text: ui.dimensions }), el("dd", { text: size.map(fmtNum).join(" × ") }));
     if (h) {
@@ -1224,18 +1224,39 @@
     box.appendChild(sugg);
   }
 
-  function loadSTL(file) {
-    var r = new FileReader();
-    r.onload = function () {
-      try {
-        stl = parseSTL(r.result, file.name);
-      } catch (e) {
-        alert(file.name + ": " + e.message); return;
+  // the name of a surface file without its extensions (inlet.stl.gz: inlet), as external.file_stem
+  function fileStem(name) {
+    return name.replace(/\.gz$/i, "").replace(/\.[^.]*$/, "");
+  }
+
+  // one STL, or several, one per boundary (domain as a list, v2.13.0): with several, a file
+  // with one solid names its patch by the file name, as external.read_domain
+  function loadSTLs(files) {
+    files = Array.prototype.slice.call(files);
+    if (!files.length) return;
+    Promise.all(files.map(function (f) { return f.arrayBuffer(); })).then(function (bufs) {
+      var parts = [];
+      for (var i = 0; i < files.length; i++) {
+        try { parts.push(parseSTL(bufs[i], files[i].name)); }
+        catch (e) { alert(files[i].name + ": " + e.message); return; }
       }
-      if (!state.domain) state.domain = file.name;
+      if (parts.length === 1) stl = parts[0];
+      else {
+        var solids = [], lo = parts[0].lo.slice(), hi = parts[0].hi.slice(), ntri = 0;
+        parts.forEach(function (q) {
+          (q.solids.length === 1 ? [fileStem(q.file)] : q.solids).forEach(function (n) {
+            if (solids.indexOf(n) < 0) solids.push(n);
+          });
+          for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], q.lo[k]); hi[k] = Math.max(hi[k], q.hi[k]); }
+          ntri += q.ntri;
+        });
+        var formats = parts.map(function (q) { return q.format; });
+        stl = { file: parts.map(function (q) { return q.file; }).join(", "), solids: solids, ntri: ntri, lo: lo, hi: hi,
+                format: formats.filter(function (f, k) { return formats.indexOf(f) === k; }).join(" / "), several: true };
+      }
+      if (!state.domain) state.domain = parts.length === 1 ? files[0].name : files.map(function (f) { return f.name; });
       rerender();
-    };
-    r.readAsArrayBuffer(file);
+    });
   }
 
   function loadJSON(text, what) {
@@ -1266,7 +1287,7 @@
       rerender();
     });
     document.getElementById("mdf-stl").addEventListener("change", function (e) {
-      if (e.target.files[0]) loadSTL(e.target.files[0]);
+      loadSTLs(e.target.files);
       e.target.value = "";
     });
     document.getElementById("mdf-open").addEventListener("change", function (e) {
@@ -1301,10 +1322,12 @@
     document.addEventListener("dragover", function (e) { e.preventDefault(); });
     document.addEventListener("drop", function (e) {
       e.preventDefault();
+      var stls = [];
       Array.prototype.forEach.call(e.dataTransfer.files, function (f) {
-        if (/\.stl$/i.test(f.name)) loadSTL(f);
+        if (/\.stl$/i.test(f.name)) stls.push(f);
         else f.text().then(function (t) { loadJSON(t, f.name); });
       });
+      loadSTLs(stls);
     });
     render();
     update();

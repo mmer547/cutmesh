@@ -23,13 +23,13 @@
 <main class="page">
 <h1>meshDict builder</h1>
 <p class="mdf-lead">Fill in the form to generate <code>meshDict.json</code> in the output panel. On narrow screens it appears below the form.
-Load an STL to get its solid names (patch names) and dimensions, which the form uses for name suggestions and cell count estimates.
+Load an STL to get its solid names (patch names) and dimensions (select the STLs of the boundaries together when there is one per boundary: the file names are the patch names), which the form uses for name suggestions and cell count estimates.
 The output omits default values unless you choose to include them. Files are processed locally in your browser.</p>
 
 <noscript><div class="warn"><p>This page requires JavaScript.</p></div></noscript>
 
 <div class="mdf-toolbar" role="toolbar" aria-label="Files">
-  <label class="btn primary mdf-filebtn">Load STL<input type="file" id="mdf-stl" accept=".stl,.STL" hidden></label>
+  <label class="btn primary mdf-filebtn">Load STL<input type="file" id="mdf-stl" accept=".stl,.STL" multiple hidden></label>
   <label class="btn mdf-filebtn">Open meshDict<input type="file" id="mdf-open" accept=".json,application/json" hidden></label>
   <label class="mdf-select">Start from an example
     <select id="mdf-example"><option value="">Choose…</option></select>

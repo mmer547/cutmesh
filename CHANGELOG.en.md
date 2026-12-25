@@ -16,7 +16,7 @@ Changes in each version of cutmesh, the same as the News on the documentation si
 - Patches of one name make one patch. To rename them, use `patchNames` as before.
 - `cutmesh validate` gives an error for an empty list, a missing file (with its place, as `domain[1]`) and a file given twice.
 - OBJ, VTK and gzipped files can be mixed in. `--layers-only` stops when any file of the list changed.
-- The meshDict schema and the meshDict editor of the documentation site take the list too. In the editor, the file names are separated by commas.
+- The meshDict schema and the meshDict editor of the documentation site take the list too. In the editor, the file names are separated by commas. Selecting the STLs of the boundaries together in Load STL gives the patch names (a file with one solid: its file name) and the size of the whole, and puts the list in `domain`.
 
 A `domain` that names one STL works as before.
 

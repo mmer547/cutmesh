@@ -24,7 +24,7 @@
 
 | キー | 意味 | 既定値 |
 |---|---|---|
-| `domain` | 流体領域のSTL（閉曲面。穴があれば `insidePoint` を与える。複数solid可。solid名がパッチ名。OBJ・VTK・gzip も読む。v2.3.0 から） | `domain` か `externalFlow` が必須 |
+| `domain` | 流体領域のSTL（閉曲面。穴があれば `insidePoint` を与える。複数solid可。solid名がパッチ名。OBJ・VTK・gzip も読む。v2.3.0 から）。境界面ごとのファイルのリストでもよい（`["inlet.stl", "outlet.stl", "walls.stl"]`。solid が 1 つのファイルはファイル名がパッチ名。v2.13.0 から） | `domain` か `externalFlow` が必須 |
 | `externalFlow` | 外部流れの領域 `{"box": {"min", "max"}, "bodies": [STL], "names": {"xmin": "inlet", ...}, "seed": [x, y, z]}`：箱から物体を除いた領域をブール演算（manifold3d）で作る（`"method": "fill"` では物体の三角形をそのまま使い `seed` から塗る。穴のある物体も可。既定の `auto` は閉じた物体と manifold3d があればブール演算。v2.4.0 から）。箱の面は `xmin`〜`zmax`（`names` で改名、型は patch）、物体の solid は壁。`seed` を含む流体の領域だけを残す。v1.2.0 から | なし |
 | `insidePoint` | `domain` の STL が閉じていない（穴や面の間の隙間がある）ときの流体の中の点 [m]。この点から STL を越えずに流体を塗って内外を決める。各 solid の `surfaceRefinement` のレベルのセルの約 1.5 倍より小さい穴は閉じたものとして扱い、大きい穴からは塗りが外へ出て、エラー `insidePoint.leak`（終了コード 1、穴の近くの点 `at` と経路のファイル `CASE/cutmesh_hole_path.vtk`）で止まる。その穴を STL で閉じるか、その solid のレベルを下げる。閉じた STL では、なしのときと同じメッシュ。`externalFlow` とは併用しない。詳しくはマニュアル。v2.4.0 から | なし（STL は閉じているものとして光線の交差の偶奇で内外を決める） |
 | `baseCellSize` | レベル0セルの辺長 [m] | 必須 |

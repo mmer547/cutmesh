@@ -22,14 +22,14 @@
 
 <main class="page">
 <h1>meshDict 作成</h1>
-<p class="mdf-lead">フォームに入力すると、出力欄（右。狭い画面では下）に <code>meshDict.json</code> ができます。STL を読ませると solid 名（パッチ名）と大きさがわかり、
+<p class="mdf-lead">フォームに入力すると、出力欄（右。狭い画面では下）に <code>meshDict.json</code> ができます。STL を読ませると solid 名（パッチ名）と大きさがわかり（境界面ごとの STL は複数まとめて選ぶ。ファイル名がパッチ名）、
 名前の入力候補とセル数の目安に使います。既定値のままの項目は書き出しません。
 このページはブラウザーの中だけで動き、STL も meshDict もどこにも送りません。</p>
 
 <noscript><div class="warn"><p>このページは JavaScript を使います。</p></div></noscript>
 
 <div class="mdf-toolbar" role="toolbar" aria-label="ファイル">
-  <label class="btn primary mdf-filebtn">STL を読む<input type="file" id="mdf-stl" accept=".stl,.STL" hidden></label>
+  <label class="btn primary mdf-filebtn">STL を読む<input type="file" id="mdf-stl" accept=".stl,.STL" multiple hidden></label>
   <label class="btn mdf-filebtn">meshDict を開く<input type="file" id="mdf-open" accept=".json,application/json" hidden></label>
   <label class="mdf-select">例題から始める
     <select id="mdf-example"><option value="">選ぶ…</option></select>
