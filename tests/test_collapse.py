@@ -71,6 +71,19 @@ class Collapse(unittest.TestCase):
         self.assertEqual(r[5:], (0, 0))
         np.testing.assert_array_equal(r[1], vv)
 
+    def test_last_face_of_a_patch(self):
+        # the small triangle is the only face of an inlet in the wall: it stays, though each of
+        # its vertices lies on the same two patches
+        P, nn, vv, own = self.cell()
+        o = np.r_[1, 0, 2:len(nn)]                           # the triangle first
+        faces = np.split(vv, np.cumsum(nn)[:-1])
+        nn, vv = nn[o], np.concatenate([faces[i] for i in o])
+        patches = [dict(name="inlet", type="patch", startFace=0, nFaces=1),
+                   dict(name="walls", type="wall", startFace=1, nFaces=len(nn) - 1)]
+        r = collapse_skewed_faces(P, nn, vv, own, NONE, patches, 1)
+        self.assertEqual([p["nFaces"] for p in r[4]], [1, len(nn) - 1])
+        np.testing.assert_array_equal(r[1], vv)
+
     def test_long_edges_stay(self):
         # no short edge: nothing to collapse, the faces come back as they were
         P, nn, vv, own = self.cell(drop=0.0, corner=0.9)

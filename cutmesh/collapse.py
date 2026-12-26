@@ -56,6 +56,7 @@ class _Local:
             for v in p:
                 self.at.setdefault(v, set()).add(f)
         self.changed = set()
+        self.left = np.bincount(bpatch)                       # the faces of each patch (all of the mesh)
 
     def cells_at(self, v):
         return {c for f in self.at[v] for c in (self.own[f], self.nei[f]) if c >= 0}
@@ -154,6 +155,11 @@ class _Local:
                 e.add(k)
         return n >= 4 and all((b, a) in e for a, b in e) and len(vs) - len(e) // 2 + n == 2
 
+    def empties_patch(self, new):
+        """the new polygons would take the last face of a patch (a small inlet)"""
+        gone = [self.patch[f] for f, p in new.items() if p is None and self.patch[f] >= 0]
+        return any(gone.count(r) >= self.left[r] for r in set(gone))
+
     def apply(self, new):
         for f, p in new.items():
             for x in self.poly[f]:
@@ -162,6 +168,8 @@ class _Local:
                 for c in (self.own[f], self.nei[f]):
                     if c in self.faces_of:
                         self.faces_of[c].remove(f)
+                if self.patch[f] >= 0:
+                    self.left[self.patch[f]] -= 1
             else:
                 for x in p:
                     self.at[x].add(f)
@@ -202,7 +210,7 @@ def _try(L, u, v, size, sides, limit, max_nonorth):
     if not all(c in L.faces_of for c in cells):
         return None
     new = L.collapsed(u, v)
-    if new is None or not all(L.closed(c, new) for c in cells):
+    if new is None or L.empties_patch(new) or not all(L.closed(c, new) for c in cells):
         return None
     s0, s1 = L.state(cells), L.state(cells, new)
     if s0 is None or s1 is None or s1["bad"] or s1["tets"] > s0["tets"]:
@@ -231,7 +239,8 @@ def collapse_skewed_faces(P, nn, vv, owner, neighbour, patches, nC, cell_zone=No
     """Collapse a short edge of each face skewed over limit (checkMesh's skewness) at the
     wall, where the cells around it stay valid.  An edge goes only when
     - it is shorter than MAX_LENGTH of the size of the face's cell;
-    - the vertex that moves stays on every patch and zone interface it lies on;
+    - the vertex that moves stays on every patch and zone interface it lies on, and no patch
+      loses its last face;
     - every cell around stays closed, keeps MIN_VOLUME of its volume and sees all its faces,
       and the fluid changes by MAX_DENT of the cell at most;
     - fewer faces are skewed over limit and none more than the worst before, or as many and
