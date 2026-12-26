@@ -1145,8 +1145,8 @@
   },
   "fillThinGaps": {
    "type": "integer",
-   "description": "Number of splits for cells with fluid inside but no corners in the fluid. Set to 0 to disable (Cartesian only).",
-   "default": 2,
+   "description": "Number of splits for cells with fluid inside but no corners in the fluid. Set to 0 to disable (Cartesian only). The default is 0 since v2.15.0 (no small cells in narrow gaps such as the wedge where a tyre meets the ground).",
+   "default": 0,
    "minimum": 0,
    "x-group": "thin",
    "x-advanced": true,

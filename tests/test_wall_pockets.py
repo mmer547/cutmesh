@@ -93,14 +93,16 @@ class Removed(unittest.TestCase):
     @staticmethod
     def rotated_cube(**md):
         # the synthetic cube_rotated at 36 cells across: a small cell beside a sliver the mesher
-        # removes, then joined to one cell only (and its mirror image), 0.002 of that cell
+        # removes, then joined to one cell only (and its mirror image), 0.002 of that cell (made
+        # by the splits of fillThinGaps 2, off by default since v2.15.0)
         T = make_synthetic.rotate(make_synthetic.rotate(make_synthetic.box([-.5, -.5, -.5], [.5, .5, .5]),
                                                         [0, 0, 1], 30), [1, 1, 0], 20)
         span = float((T.reshape(-1, 3).max(0) - T.reshape(-1, 3).min(0)).max())
         with tempfile.TemporaryDirectory() as d:
             make_synthetic.write_binary(os.path.join(d, "c.stl"), T)
             with open(os.path.join(d, "m.json"), "w") as f:
-                json.dump(dict({"domain": "c.stl", "baseCellSize": span / 36, "surfaceRefinement": {"default": 2}},
+                json.dump(dict({"domain": "c.stl", "baseCellSize": span / 36, "surfaceRefinement": {"default": 2},
+                                "fillThinGaps": 2},
                                **md), f)
             msgs = []
             R = run(os.path.join(d, "m.json"), os.path.join(d, "case"), log=msgs.append)

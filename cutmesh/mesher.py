@@ -34,7 +34,7 @@ DEFAULTS = {
     "concaveSnapMax": 0.75,     # concave (re-entrant) feature edges: up to this fraction, where valid
     "mergeRatio": 0.25,         # merge cut cells smaller than this fraction of their hex
     "hangingSnap": "free",      # hanging nodes that cannot slide onto a surface: "free" projection or "constrained" (treated as on-surface)
-    "fillThinGaps": 2,          # passes splitting cells with fluid inside but no fluid corner (Cartesian base; 0 = off)
+    "fillThinGaps": 0,          # passes splitting cells with fluid inside but no fluid corner (Cartesian base; 0 = off, the default since v2.15.0)
     "checkLeaks": True,         # check the final mesh for fluid joined through a solid wall
     "strictInput": False,       # stop on open / non-manifold STL edges instead of warning
     "insidePoint": None,        # a point in the fluid of an STL not closed: the sides by a flood fill from it (v2.4.0)
