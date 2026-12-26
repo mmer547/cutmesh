@@ -43,7 +43,8 @@ The documentation site includes a manual and mesh images from the examples. [Eng
 
 **Wheel (recommended).** Download the wheel for your OS from the
 [GitHub releases](https://github.com/mmer547/cutmesh/releases) (`cutmesh-<version>-cp39-abi3-<platform>.whl`, for Linux,
-Windows, or macOS and any Python 3.9 or later) and install it. The Rust extension is built in. cutmesh is not on PyPI.
+Windows, or macOS and any Python 3.9 or later) and install it. The Rust extension is built in. cutmesh is not on PyPI. The macOS
+arm64 (Apple Silicon) wheel comes with major versions (vX.0.0) only; for the others, install from the sdist (needs Rust).
 
 ```bash
 pip install cutmesh-1.0.2-cp39-abi3-win_amd64.whl     # the file name of the wheel you downloaded

@@ -1,7 +1,9 @@
 # Wheels with the Rust extension built in (maturin, abi3: one wheel per platform for every
 # Python from 3.9), and the sdist.  Each wheel is installed and meshes an example on its own
 # platform.  A tag v* (e.g. v0.9.0) attaches them to a GitHub release of that tag; cutmesh is
-# not published on PyPI.
+# not published on PyPI.  The macOS arm64 wheel is built for major versions only (tags vN.0.0):
+# GitHub's macOS arm64 runners are often short, and its job was cancelled unacquired again and
+# again, holding up the release.
 name: wheels
 
 on:
@@ -22,16 +24,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  platforms:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.m.outputs.include }}
+    steps:
+      - id: m
+        shell: bash
+        run: |
+          inc='{"os": "ubuntu-latest", "target": "x86_64", "test": true},
+               {"os": "ubuntu-latest", "target": "aarch64", "test": false},
+               {"os": "windows-latest", "target": "x64", "test": true},
+               {"os": "macos-latest", "target": "x86_64", "test": false}'
+          if [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.0\.0$ ]]; then
+            inc="$inc, {\"os\": \"macos-latest\", \"target\": \"aarch64\", \"test\": true}"
+          fi
+          echo "include=[$(echo $inc)]" >> "$GITHUB_OUTPUT"
+
   wheel:
+    needs: platforms
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-latest, target: x86_64, test: true }
-          - { os: ubuntu-latest, target: aarch64, test: false }
-          - { os: windows-latest, target: x64, test: true }
-          - { os: macos-latest, target: aarch64, test: true }
-          - { os: macos-latest, target: x86_64, test: false }
+        include: ${{ fromJSON(needs.platforms.outputs.include) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:

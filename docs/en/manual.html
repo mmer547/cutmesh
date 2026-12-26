@@ -75,7 +75,7 @@ An STL with holes meshes too, given a point in the fluid (<code>insidePoint</cod
 
 <h2 id="install">Installation</h2>
 <p>Mesh generation requires Python 3.9 or later, NumPy, and SciPy. Use Matplotlib to plot cross-sections. OpenFOAM is optional.</p>
-<p><strong>Wheel (recommended).</strong> Download the wheel for your OS from the <a href="https://github.com/mmer547/cutmesh/releases">GitHub releases</a> (<code>cutmesh-&lt;version&gt;-cp39-abi3-&lt;platform&gt;.whl</code>, for Linux, Windows, or macOS and any Python 3.9 or later) and install it. The Rust extension is built in. cutmesh is not on PyPI.</p>
+<p><strong>Wheel (recommended).</strong> Download the wheel for your OS from the <a href="https://github.com/mmer547/cutmesh/releases">GitHub releases</a> (<code>cutmesh-&lt;version&gt;-cp39-abi3-&lt;platform&gt;.whl</code>, for Linux, Windows, or macOS and any Python 3.9 or later) and install it. The Rust extension is built in. cutmesh is not on PyPI. The macOS arm64 (Apple Silicon) wheel comes with major versions (vX.0.0) only; for the others, install from the sdist (needs Rust).</p>
 <pre><code>pip install cutmesh-0.9.0-cp39-abi3-win_amd64.whl     # the file name of the wheel you downloaded
 cutmesh --version</code></pre>
 <p><strong>From source.</strong> With a Rust toolchain (cargo), <code>pip install .</code> builds the Rust extension with <code>maturin</code>.</p>
