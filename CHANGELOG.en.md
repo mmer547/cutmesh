@@ -2,6 +2,27 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.17.0 (2026-12-26)
+
+**Flat walls stay flat ([#158](https://github.com/mmer547/cutmesh/issues/158)).** Where a gap narrower than the cells closes, such as between a tyre and the ground, one face could have some of its vertices on the ground and the others on the tyre. Such faces stayed in the ground patch, tilted by 10 to 23°. With a moving ground (a fixed velocity along it), the fluid went in and out through them, and the velocity in a cell deep in the gap became far too large.
+
+- Faces of a flat wall with vertices on another wall are divided. With three or more vertices in a row in the plane, that part stays and the rest goes to the patch of the other wall. With two or fewer, the whole face goes to the other wall.
+- Only flat patches of type `wall` are concerned. The faces of inlets and outlets do not change.
+- The line `patches: ... faces of flat walls reaching onto another wall` of the log gives the number.
+
+Results (DrivAer Fastback, 3 layers; ground with `fixedValue` 16 m/s, simpleFoam, the course settings):
+
+| | v2.16.0 | v2.17.0 |
+|---|---:|---:|
+| Tilted ground faces (over 0.5°) | 23 | 0 |
+| To 2,000 iterations | completed | completed |
+| Median of the largest velocity, iterations 1,001 to 2,000 | 163 m/s | 50 m/s |
+| Its largest value there | 406 m/s | 139 m/s |
+| Mean Cd there | 0.272 | 0.274 |
+
+- The large velocities left are on the sides of the wheels, in wedge-shaped cells where the layers end. A later version will deal with them.
+- The 312 synthetic runs have no unexpected findings. The 16 example meshes are the same as with v2.16.0.
+
 ## v2.16.0 (2026-12-26)
 
 **Skewed wall faces mended ([#156](https://github.com/mmer547/cutmesh/issues/156), [#158](https://github.com/mmer547/cutmesh/issues/158)).** Most faces skewed over checkMesh's limit of 4 were small triangles with a short edge, made where the wall passes close to a vertex of a cell. They are folded far from the next wall face or meet it at one point only, so they could not be joined to it (v2.11.2).

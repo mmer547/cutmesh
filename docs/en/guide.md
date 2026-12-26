@@ -483,7 +483,8 @@ cutmesh stops with an error before meshing.
    is moved elsewhere. An edge goes only where the cells around it stay valid, the fluid changes by at most 2% of the
    cell, and no vertex leaves a patch or a zone interface. Boundary faces go to the patch of the closest STL surface.
    A face that closes a gap narrower than the cells (around a tyre on the ground, for example) and stands across a flat
-   patch (over 60° from it) goes to the other wall beside it instead.
+   patch (over 60° from it) goes to the other wall beside it instead. Where some vertices of a face of a flat wall lie
+   on another wall, only the part in the plane stays, and the rest goes to the patch of the other wall.
 
 ## Validation results (examples/stirred_tank, 2026-11-19, 4 cores, with Rust)
 

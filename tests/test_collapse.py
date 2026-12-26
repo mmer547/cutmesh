@@ -1,6 +1,7 @@
 """Short edges at faces skewed over checkMesh's limit collapsed (cutmesh/collapse.py, #156), walls
 too thin for fillThinWalls not split for, the iterations of the layers ended where they
-cannot mend a cell, and faces across a flat patch given to the wall beside it (v2.16.0).
+cannot mend a cell, and faces across a flat patch given to the wall beside it (v2.16.0);
+faces of a flat wall reaching onto another wall split at the plane (v2.17.0).
 
 python -m unittest discover -s tests
 """
@@ -19,6 +20,7 @@ from cutmesh.collapse import collapse_skewed_faces            # noqa: E402
 from cutmesh.geometry import Surface, read_stl, write_stl_ascii      # noqa: E402
 from cutmesh.layers import add_layers                         # noqa: E402
 from cutmesh.mesher import _thin_wall_cells, faces_across_flat_patches, generate, load_config   # noqa: E402
+from cutmesh.mesher import split_faces_off_flat_walls         # noqa: E402
 
 NONE = np.zeros(0, np.int64)
 
@@ -157,6 +159,30 @@ class FlatPatches(unittest.TestCase):
         self.assertEqual((f.tolist(), r.tolist()), ([0], [ib]))
         wall[ib] = False                                     # not a wall: nowhere to go
         self.assertEqual(len(faces_across_flat_patches(dom, C, S, reg, dist, wall)[0]), 0)
+
+
+    def test_faces_on_two_walls(self):
+        # faces of the ground with vertices on the body over it: the part in the plane stays
+        g = box((0, 0, 0), (1, 1, 1))
+        with tempfile.TemporaryDirectory() as d:
+            write_stl_ascii(os.path.join(d, "g.stl"), [
+                ("ground", g[:2]), ("body", box((.4, .4, .02), (.6, .6, .3), inward=True)), ("far", g[2:])])
+            dom = Surface(read_stl(os.path.join(d, "g.stl")))
+        ig, ib = dom.names.index("ground"), dom.names.index("body")
+        P = np.array([[.38, .45, 0], [.38, .5, 0], [.42, .5, 0], [.42, .45, .02],       # one vertex up
+                      [.38, .55, 0], [.42, .55, .02], [.42, .5, .02],                   # two up
+                      [.1, .1, 0], [.1, .2, 0], [.2, .2, 0], [.2, .1, .02]], float)     # up, but on no wall
+        faces = [[0, 1, 2, 3], [1, 4, 5, 6], [7, 8, 9, 10], [7, 8, 9]]
+        nn, vv = np.array([len(f) for f in faces]), np.concatenate(faces)
+        S = quality.face_geometry(P, quality.FlatFaces((nn, vv)))[1]
+        reg = np.full(4, ig)
+        wall = np.array([n != "far" for n in dom.names])
+        mv, mr, sp, parts, sr = split_faces_off_flat_walls(P, dom, nn, vv, S, reg, wall)
+        self.assertEqual((mv.tolist(), mr.tolist()), ([1], [ib]))
+        self.assertEqual((sp.tolist(), sr.tolist()), ([0], [ib]))
+        self.assertEqual(parts, [([0, 1, 2], [2, 3, 0])])
+        wall[ig] = False                                     # an inlet is left as it is
+        self.assertEqual([len(q) for q in split_faces_off_flat_walls(P, dom, nn, vv, S, reg, wall)], [0] * 5)
 
 
 class LayerIterations(unittest.TestCase):

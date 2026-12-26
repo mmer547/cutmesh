@@ -40,16 +40,18 @@
 
 <h2 id="news">News</h2>
 <ul class="news">
+  <li><time datetime="2026-12-26">2026-12-26</time><span class="ver">v2.17.0</span>
+    <p>The faces of a flat wall, such as the ground at the gap under a tyre, no longer tilt: the fluid does not go through a moving ground, and the extreme velocity at the contact of the DrivAer tyre is gone (<a href="https://github.com/mmer547/cutmesh/issues/158">#158</a>).</p></li>
   <li><time datetime="2026-12-26">2026-12-26</time><span class="ver">v2.16.0</span>
     <p>Small wall faces skewed over 4 are mended by collapsing a short edge, cells are not split for walls too thin to be kept, and the leak check finds thin walls it used to miss (<a href="https://github.com/mmer547/cutmesh/issues/156">#156</a>).</p></li>
   <li><time datetime="2026-12-26">2026-12-26</time><span class="ver">v2.15.0</span>
     <p>The default of <code>fillThinGaps</code> is 0: no small cells in narrow gaps such as where a tyre meets the ground. To keep such a gap, refine it with <code>gapRefinement</code> and the like, or set it to 2 (<a href="https://github.com/mmer547/cutmesh/issues/158">#158</a>).</p></li>
-  <li><time datetime="2026-12-26">2026-12-26</time><span class="ver">v2.14.0</span>
-    <p>Layers made thinner than their target are left out where they would meet a much larger cell outside them (<code>addLayers.minVolumeRatio</code>, <code>minEndThickness</code>): simpleFoam runs to 1,000 iterations on the DrivAer mesh with 3 layers (<a href="https://github.com/mmer547/cutmesh/issues/158">#158</a>).</p></li>
 </ul>
 <details class="news-more">
 <summary>Earlier news</summary>
 <ul class="news">
+  <li><time datetime="2026-12-26">2026-12-26</time><span class="ver">v2.14.0</span>
+    <p>Layers made thinner than their target are left out where they would meet a much larger cell outside them (<code>addLayers.minVolumeRatio</code>, <code>minEndThickness</code>): simpleFoam runs to 1,000 iterations on the DrivAer mesh with 3 layers (<a href="https://github.com/mmer547/cutmesh/issues/158">#158</a>).</p></li>
   <li><time datetime="2026-12-25">2026-12-25</time><span class="ver">v2.13.0</span>
     <p><code>domain</code> can be a list of STLs, one per boundary (<code>["inlet.stl", "outlet.stl", "walls.stl"]</code>): a file with one solid names its patch by the file name.</p></li>
   <li><time datetime="2026-12-24">2026-12-24</time><span class="ver">v2.12.0</span>
