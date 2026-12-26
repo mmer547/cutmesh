@@ -43,7 +43,7 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `mergeMaxNonOrtho` | Maximum post-merge non-orthogonality angle [deg]. Skip the merge if no neighbor meets this limit. | 65 |
 | `mergeWallFaces` | Join nearly coplanar, edge-sharing wall-face fragments of a cell into one face. See step 6 of [Algorithm](#algorithm). | true |
 | `hangingSnap` | Treatment of hanging vertices that cannot reach the surface along an edge or face. `"free"` projects them directly to the surface. `"constrained"` leaves them in place and treats them as φ=0. | `"free"` |
-| `fillThinGaps` | Number of extra splits, each one level beyond the maximum, for cells that contain fluid but have no corners in fluid. This captures thin gaps between grid planes. Set to 0 to disable. Cartesian base only. | 2 |
+| `fillThinGaps` | Number of extra splits, each one level beyond the maximum, for cells that contain fluid but have no corners in fluid. This captures thin gaps between grid planes. Set to 0 to disable (the default since v2.15.0). Cartesian base only. | 0 |
 | `fillThinWalls` | Number of extra splits, each one level beyond the maximum, when both sides of a thin wall cross the cell but no corner is in the solid. This guards against a missing wall joining the fluid on both sides. As a rule of thumb, n splits keep walls thicker than the smallest cell / 2ⁿ (half the smallest cell for one split); thinner walls may vanish, and when the splits run out with a leak left, the `checkLeaks` warning says to raise this value. Set to 0 to disable. Cartesian base only. | 3 |
 | `thinCutCells` | Number of splits for wall cut cells with fluid fraction below `thinCutFraction` and an adjacent finer cell. Moves the level transition away from the wall to avoid high non-orthogonality when cell centers lie close to the wall. Set to 0 to disable. Cartesian base only. | 2 |
 | `thinCutFraction` | Fluid volume fraction threshold for `thinCutCells`, estimated by interpolating signed distances at octree cell corners | 0.35 |
@@ -579,7 +579,7 @@ orientation is inconsistent.
 - Geometry thinner than a cell, such as thin blades or baffles, needs refinement to around its thickness.
 - To preserve sub-cell gaps, `fillThinGaps` refines gaps between grid planes. If a grid plane crosses a gap and snapping
   a vertex to the wall would leave the cell with no fluid corners, the vertex is moved to the gap center. Vertices
-  too close to a wall to reach the center are snapped as usual. `fillThinGaps` is available for Cartesian grids.
+  too close to a wall to reach the center are snapped as usual. `fillThinGaps` is available for Cartesian grids, and off by default since v2.15.0 (2 gives the former splitting).
 - To preserve sub-cell walls, `fillThinWalls` refines cells with no corner in the solid. If snapping solid-side
   vertices to both faces would leave a cell with no solid corners, move the vertex to the middle of the wall thickness.
   Cells with solid corners are split too where a wall separates two of their fluid corners: a thin wall meeting another

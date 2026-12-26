@@ -206,7 +206,7 @@ python run.py                         # Also plot cross-sections → slice_z.png
 <h3 id="md-thin">Thin geometry</h3>
 <div class="table-wrap"><table>
   <tr><th>Key</th><th>Description</th><th>Default</th></tr>
-  <tr><td><code>fillThinGaps</code></td><td>Number of splits for cells with fluid inside but no corners in the fluid, as in thin gaps between grid planes. Set to 0 to disable (Cartesian only).</td><td>2</td></tr>
+  <tr><td><code>fillThinGaps</code></td><td>Number of splits for cells with fluid inside but no corners in the fluid, as in thin gaps between grid planes. Set to 0 to disable (Cartesian only). The default is 0 since v2.15.0 (no small cells in narrow gaps such as the wedge where a tyre meets the ground; to keep a gap open, refine it with <code>gapRefinement</code> or <code>autoGapRefinement</code>).</td><td>0</td></tr>
   <tr><td><code>fillThinWalls</code></td><td>Number of splits for cells with a thin solid wall inside but no corners in the solid. Keeps the wall from disappearing and connecting the fluid on both sides; n splits keep walls thicker than about the smallest cell / 2<sup>n</sup> (Cartesian only). If the leak check still reports a leak without <code>leak.fillThinWallsExhausted</code>, refine that solid to cells about as thick as the wall.</td><td>3</td></tr>
   <tr><td><code>thinCutCells</code></td><td>Number of splits for cut cells with little remaining fluid and an adjacent finer cell (Cartesian only)</td><td>2</td></tr>
   <tr><td><code>thinCutFraction</code></td><td>Fluid fraction threshold for <code>thinCutCells</code></td><td>0.35</td></tr>

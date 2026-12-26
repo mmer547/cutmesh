@@ -2,6 +2,32 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.15.0 (2026-12-26)
+
+**No small cells in narrow gaps ([#158](https://github.com/mmer547/cutmesh/issues/158)).** The default of `fillThinGaps` is 0 instead of 2. `fillThinGaps` splits cells with fluid inside but no corner in the fluid, to keep gaps thinner than the cells. In DrivAer, those splits made small cells deep in the wedge where a tyre meets the ground (the smallest cell at the front contact: 56 mm³). Without them such cells are dropped, and the gap closes there.
+
+DrivAer Fastback (no layers; `fillThinWalls` and `thinCutCells` at their defaults):
+
+| | `fillThinGaps` 2 | `fillThinGaps` 0 |
+|---|---:|---:|
+| Faces with a volume ratio to the neighbour below 0.01 | 34 | 8 |
+| Faces skewed over 4 | 18 | 8 |
+| Largest skewness | 10.1 | 44.3 |
+| Wall pockets | 1 | 0 |
+| Smallest cell at the front contact | 56 mm³ | 600 mm³ |
+| Leak lines, fluid volume | 25, the same | 25, the same |
+
+- The largest skewness, 44.3, is a thin triangular wall face of 0.48 mm² inside a rear wheel. It meets the next wall face at one point only, so it cannot be joined to it ([#156](https://github.com/mmer547/cutmesh/issues/156)).
+- With the layers of v2.14.0 (3 layers) on this mesh, simpleFoam (the course settings) ran to 400 iterations without diverging.
+
+Elsewhere:
+
+- The 312 synthetic runs have no unexpected findings, and 4 of the 5 known findings are gone (`star_prism` at 12, 27 and 36 cells across, `cube_rotated` at 15). They are taken out of `benchmark/resolutions_known.json`.
+- 13 of the 16 example meshes changed.
+  - The tank examples (the rotor-stator ones with gaps of 0.5 mm and 1 mm too) each have about 77 cells fewer. The fluid volume difference, fluid regions, warnings, checkMesh limits and leaks are the same.
+  - The 8 showcase meshes keep their cell counts, and their volume errors move by about 1e-6.
+- To keep a gap thinner than the cells, refine it with `gapRefinement` or `autoGapRefinement`, or set `fillThinGaps` to 2 (the former behaviour).
+
 ## v2.14.0 (2026-12-26)
 
 **Cells that jump in size at the ends of the layers ([#158](https://github.com/mmer547/cutmesh/issues/158)).** Where the layers were made thinner than their target, the outermost layer cell met a much larger cell outside the layers. The layers are thinned where their thickness is halved at bad cells, and in narrow gaps. The DrivAer mesh (3 layers) had 102 faces where the volume ratio to the cell outside was below 0.01. simpleFoam diverged from such places right after the velocity limit was lifted (above a rear wheel, and at a tyre's contact with the ground).

@@ -120,11 +120,13 @@ class ThinGaps(unittest.TestCase):
         G = np.zeros((60, 60, 90), bool)
         G[:, :, 0:30] = True
         G[24:30, 24:30, 50:56] = True                         # 0.6h cube, 0.15 % of the volume
+        # (fillThinGaps 2: the cube has no fluid corner and is dropped without the splits; off
+        # by default since v2.15.0)
         for frac, ncomp in ((1e-2, 1), (0, 2)):
             with tempfile.TemporaryDirectory() as d:
                 voxel_stl(os.path.join(d, "s.stl"), G, v)
                 _write_json(os.path.join(d, "m.json"), {"domain": "s.stl", "baseCellSize": h, "featureLevel": 0,
-                           "surfaceRefinement": {"default": 0}, "minRegionVolume": frac})
+                           "surfaceRefinement": {"default": 0}, "minRegionVolume": frac, "fillThinGaps": 2})
                 R = generate(load_config(os.path.join(d, "m.json")), log=lambda s: None)
             own, nei = R["owner"], R["neighbour"]
             nC = int(max(own.max(), nei.max())) + 1

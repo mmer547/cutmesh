@@ -206,7 +206,7 @@ python run.py                         # 断面図も欲しい場合 → slice_z.
 <h3 id="md-thin">薄い形状</h3>
 <div class="table-wrap"><table>
   <tr><th>キー</th><th>意味</th><th>既定値</th></tr>
-  <tr><td><code>fillThinGaps</code></td><td>中に流体があるのに角の頂点がどれも流体にないセル（格子の面の間を通る薄い隙間）を分割する回数。0 で無効（直交格子のみ）</td><td>2</td></tr>
+  <tr><td><code>fillThinGaps</code></td><td>中に流体があるのに角の頂点がどれも流体にないセル（格子の面の間を通る薄い隙間）を分割する回数。0 で無効（直交格子のみ）。v2.15.0 から既定は 0（接地部のくさびのような狭い隙間に小さなセルを作らない。隙間を残すには <code>gapRefinement</code> か <code>autoGapRefinement</code> で細かくする）</td><td>0</td></tr>
   <tr><td><code>fillThinWalls</code></td><td>中に固体の薄い壁があるのに角の頂点がどれも固体にないセルを分割する回数。壁が消えて両側の流体がつながるのを防ぐ。n 回で守れるのは、最小セルの 1/2<sup>n</sup> より厚い壁が目安（直交格子のみ）。それでもリーク検査が <code>leak.fillThinWallsExhausted</code> なしでつながりを報告したら、その固体の表面を壁の厚さ程度のセルまで細分化する</td><td>3</td></tr>
   <tr><td><code>thinCutCells</code></td><td>壁で切られて流体が少ししか残らず、隣に細かいセルがあるセルを分割する回数（直交格子のみ）</td><td>2</td></tr>
   <tr><td><code>thinCutFraction</code></td><td><code>thinCutCells</code> の対象にする流体の割合</td><td>0.35</td></tr>

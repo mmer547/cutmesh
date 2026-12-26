@@ -650,9 +650,11 @@ def _top(D):
     # ---- thin shapes
     for key, desc in (
             ("fillThinGaps", (
-                "中に流体があるのに角の頂点がどれも流体にないセルを分割する回数。0 で無効（直交格子のみ）",
+                "中に流体があるのに角の頂点がどれも流体にないセルを分割する回数。0 で無効（直交格子のみ）。"
+                "v2.15.0 から既定は 0（接地部のくさびのような狭い隙間に小さなセルを作らない）",
                 "Number of splits for cells with fluid inside but no corners in the fluid. Set to 0 to "
-                "disable (Cartesian only).",
+                "disable (Cartesian only). The default is 0 since v2.15.0 (no small cells in narrow gaps "
+                "such as the wedge where a tyre meets the ground).",
             )),
             ("fillThinWalls", (
                 "中に固体の薄い壁があるのに角の頂点がどれも固体にないセルを分割する回数（直交格子のみ）",

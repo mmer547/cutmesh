@@ -1145,8 +1145,8 @@
   },
   "fillThinGaps": {
    "type": "integer",
-   "description": "中に流体があるのに角の頂点がどれも流体にないセルを分割する回数。0 で無効（直交格子のみ）",
-   "default": 2,
+   "description": "中に流体があるのに角の頂点がどれも流体にないセルを分割する回数。0 で無効（直交格子のみ）。v2.15.0 から既定は 0（接地部のくさびのような狭い隙間に小さなセルを作らない）",
+   "default": 0,
    "minimum": 0,
    "x-group": "thin",
    "x-advanced": true,
