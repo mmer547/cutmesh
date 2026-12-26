@@ -4663,6 +4663,73 @@ def _stage_number(S):
     S.put(locals(), "b_occ", "b_own", "cell_zone", "i_nei", "i_occ", "i_own", "nC", "o_n", "o_ptr", "o_verts")
 
 
+def flat_solids(dom):
+    """the solids of the STL whose triangles all lie in one plane: solid -> (point, normal)"""
+    T = dom.tris
+    N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    A = np.linalg.norm(N, axis=1)
+    out = {}
+    for r in range(len(dom.names)):
+        k = np.flatnonzero((dom.region == r) & (A > 0))
+        if not len(k):
+            continue
+        j = k[np.argmax(A[k])]
+        m, x = N[j] / A[j], T[j, 0]
+        if np.all(np.abs((T[k].reshape(-1, 3) - x) @ m) <= 1e-6 * dom.L):
+            out[r] = (x, m)
+    return out
+
+
+def split_faces_off_flat_walls(P, dom, bnn, bverts, S, reg, wall, off=0.1):
+    """The boundary faces of a flat wall that reach out of its plane onto another wall: where a
+    gap narrower than the cells closes (a tyre on the ground), one face can have some vertices
+    on each of the two.  Tilted, it lets the fluid through where the flat wall moves along itself
+    (a moving ground).  The part between its vertices in the plane (three or more in a row)
+    stays, the rest goes to the other wall; with fewer there, all of it goes.  A vertex is out
+    of the plane if farther than off x the face's size.
+    S: area vectors; reg: solids; wall: per solid.  Returns (whole faces to move, their new
+    solids, faces to split, [part in the plane, the rest] of each, the solids of the rests)."""
+    a = np.linalg.norm(S, axis=1)
+    ptr = np.concatenate([[0], np.cumsum(bnn)])
+    mv, mv_r, sp, parts, sp_r = [], [], [], [], []
+    others = {}
+    for r, (x, m) in flat_solids(dom).items():
+        f = np.flatnonzero(reg == r)
+        if not wall[r] or not len(f):
+            continue
+        h = np.abs((P[bverts] - x) @ m)
+        f = f[np.maximum.reduceat(h, ptr[:-1])[f] > off * np.sqrt(a[f])]
+        for k in f.tolist():
+            v = bverts[ptr[k]:ptr[k + 1]].tolist()
+            tol = off * np.sqrt(a[k])
+            up = [bool(z > tol) for z in h[ptr[k]:ptr[k + 1]]]
+            q = np.ascontiguousarray(P[[i for i, u in zip(v, up) if u]])
+            best = None
+            for s in np.flatnonzero(wall).tolist():        # the other wall the vertices off the plane lie on
+                if s == r or not (dom.region == s).any():
+                    continue
+                if s not in others:
+                    others[s] = _core.TriMesh(np.ascontiguousarray(dom.tris[dom.region == s]))
+                d = float(np.max(np.asarray(others[s].closest(q)[1])))
+                if d <= tol and (best is None or d < best[0]):
+                    best = (d, s)
+            if best is None:
+                continue
+            n = len(v)
+            first = [i for i in range(n) if not up[i] and up[i - 1]]
+            if n - sum(up) >= 3 and len(first) == 1:
+                i = first[0]
+                run = [v[(i + j) % n] for j in range(n - sum(up))]
+                rest = [v[(i + len(run) - 1 + j) % n] for j in range(sum(up) + 2)]
+                g = quality.face_geometry(P, quality.FlatFaces([run, rest]))[1]
+                if g[0] @ S[k] > 0 and g[1] @ S[k] > 0 and np.linalg.norm(g, axis=1).min() > 1e-3 * a[k]:
+                    sp.append(k); parts.append((run, rest)); sp_r.append(best[1])
+                    continue
+            if n - sum(up) < 3:
+                mv.append(k); mv_r.append(best[1])
+    return np.array(mv, np.int64), np.array(mv_r, np.int64), np.array(sp, np.int64), parts, np.array(sp_r, np.int64)
+
+
 def faces_across_flat_patches(dom, C, S, reg, dist, wall, cos_bad=0.5):
     """The boundary faces (centres C, area vectors S; reg, dist: the solid and distance of the
     closest point of the STL) given to a flat solid that they stand across, over 60 degrees
@@ -4674,18 +4741,8 @@ def faces_across_flat_patches(dom, C, S, reg, dist, wall, cos_bad=0.5):
     T = dom.tris
     a = np.linalg.norm(S, axis=1)
     n = S / np.maximum(a, 1e-300)[:, None]
-    N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
-    A = np.linalg.norm(N, axis=1)
-    plane = {}                              # flat solid -> its normal
-    for r in range(len(wall)):
-        k = np.flatnonzero((dom.region == r) & (A > 0))
-        if len(k):
-            m = N[k[np.argmax(A[k])]]
-            m = m / np.linalg.norm(m)
-            if np.all(np.abs(N[k] @ m) > (1 - 1e-6) * A[k]):
-                plane[r] = m
     bad = np.zeros((len(wall), len(C)), bool)
-    for r, m in plane.items():
+    for r, (_, m) in flat_solids(dom).items():
         bad[r] = (np.abs(n @ m) < cos_bad) & (a > 0)
     f = np.flatnonzero(bad[reg, np.arange(len(C))])
     new = reg[f].copy()
@@ -4819,14 +4876,34 @@ def _stage_assemble(S):
         log("WARNING: boundary faces far from the STL - check that the STL is watertight")
     ptypes = cfg["patchTypes"]
     if len(dom.names) > 1:
-        ft, rt = faces_across_flat_patches(dom, bC, bS, reg, dd, np.array(
-            [ptypes.get(name, dom_types.get(name, "wall")) == "wall" for name in dom.names]))
+        is_wall = np.array([ptypes.get(name, dom_types.get(name, "wall")) == "wall" for name in dom.names])
+        ft, rt = faces_across_flat_patches(dom, bC, bS, reg, dd, is_wall)
         if len(ft):
             log(f"patches: {len(ft)} faces across a flat patch (closing a gap narrower than the cells) to the wall"
                 " beside it: " + ", ".join(
                     f"{k} {dom.names[a]} -> {dom.names[b]}" for (a, b), k in
                     zip(*np.unique(np.stack([reg[ft], rt], 1), axis=0, return_counts=True))))
             reg[ft] = rt
+        fm, rm, fs, parts, rs = split_faces_off_flat_walls(P, dom, bnn, bverts, bS, reg, is_wall)
+        if len(fm) or len(fs):
+            log(f"patches: {len(fm) + len(fs)} faces of flat walls reaching onto another wall (closing a gap narrower"
+                f" than the cells): {len(fs)} split at the plane, {len(fm)} to the other wall")
+            reg[fm] = rm
+            # the split faces as new faces at the end of the lists: the part in the plane, the rest
+            new = [q for pr in parts for q in pr]
+            if new:
+                nn_new = np.array([len(q) for q in new], np.int64)
+                first = len(o_n)
+                o_ptr = np.concatenate([np.asarray(o_ptr[:first], np.int64),
+                                        len(o_verts) + np.concatenate([[0], np.cumsum(nn_new)])])
+                o_n = np.concatenate([o_n, nn_new])
+                o_verts = np.concatenate([o_verts, np.concatenate(new)])
+                ids = first + np.arange(len(new))
+                b_occ, b_own = b_occ.copy(), np.asarray(b_own)
+                b_occ[fs] = ids[0::2]
+                b_occ = np.concatenate([b_occ, ids[1::2]])
+                b_own = np.concatenate([b_own, b_own[fs]])
+                reg = np.concatenate([reg, rs])
     patches, b_order = [], []
     start = len(i_occ)
     for r, name in enumerate(dom.names):
