@@ -644,7 +644,6 @@ impl TriMesh {
     fn wall_lines_of_cells(&self, cc: &[V3], ff: &[V3], ow: &[i64], nb: &[i64], fr: &[f64], nrm: &[V3],
                            samples: usize, cos_opposite: f64) -> Vec<(V3, f64, usize)> {
         let ts: Vec<f64> = (0..samples).map(|k| (k as f64 + 0.5) / samples as f64).collect();
-        let tl = ts[samples - 1];
         let res: Vec<Option<(V3, f64, usize)>> = (0..ow.len() + nb.len())
             .into_par_iter()
             .filter_map(|i| {
@@ -652,23 +651,63 @@ impl TriMesh {
                 let (a, b) = (cc[cell], ff[f]);
                 let d = sub(b, a);
                 let full = ((d[0] * d[0] + d[1] * d[1]) + d[2] * d[2]).sqrt();
-                if full * tl >= fr[cell] { Some(self.wall_line(a, b, &ts, nrm, cos_opposite).map(|m| (m, full, i))) } else { None }
+                if full >= fr[cell] { Some(self.wall_line(a, b, &ts, nrm, cos_opposite).map(|m| (m, full, i))) } else { None }
             })
             .collect();
         res.into_iter().flatten().collect()
     }
 
+    /// the midpoint of the line a -> b if it runs through a wall: the normals at its first and
+    /// last sample in the solid opposite, or a wall crossed between two samples
     fn wall_line(&self, a: V3, b: V3, ts: &[f64], nrm: &[V3], cos_opposite: f64) -> Option<V3> {
+        if self.wall_sampled(a, b, ts, nrm, cos_opposite) || self.wall_crossed(a, b, nrm, cos_opposite) {
+            Some([0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1]), 0.5 * (a[2] + b[2])])
+        } else {
+            None
+        }
+    }
+
+    /// a -> b enters the solid and leaves it at the next crossing, the normals opposite: a wall
+    /// however thin (one thinner than the distance of the samples falls between them)
+    fn wall_crossed(&self, a: V3, b: V3, nrm: &[V3], cos_opposite: f64) -> bool {
+        let d = sub(b, a);
+        let mut hits: Vec<(f64, i64)> = Vec::new();
+        self.visit_segment_hits(a, d, |t, i| hits.push((t, i)));
+        if hits.len() < 2 {
+            return false;
+        }
+        hits.sort_by(|x, y| x.partial_cmp(y).unwrap());
+        let dot = |u: V3, v: V3| (u[0] * v[0] + u[2] * v[2]) + u[1] * v[1];
+        // the last crossing into the solid (the crossings of the triangles sharing an edge or a
+        // vertex are at one point; outward normals)
+        let mut enter: Option<(f64, V3)> = None;
+        for &(t, i) in &hits {
+            let n = nrm[i as usize];
+            if dot(n, d) > 0.0 {
+                enter = Some((t, n));
+            } else if let Some((t0, n0)) = enter {
+                if t - t0 > 1e-9 {
+                    if dot(n0, n) < cos_opposite {
+                        return true;
+                    }
+                    enter = None;
+                }
+            }
+        }
+        false
+    }
+
+    fn wall_sampled(&self, a: V3, b: V3, ts: &[f64], nrm: &[V3], cos_opposite: f64) -> bool {
         let samples = ts.len();
         let d = sub(b, a);
         let q = |t: f64| [a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]];
-        let first = ts.iter().position(|&t| !self.inside_one(q(t)))?;
+        let Some(first) = ts.iter().position(|&t| !self.inside_one(q(t))) else { return false };
         let last = (first..samples).rev().find(|&k| !self.inside_one(q(ts[k]))).unwrap_or(first);
         let t1 = self.closest_one(q(ts[first])).2;
         let t2 = self.closest_one(q(ts[last])).2;
         let (n1, n2) = (nrm[t1], nrm[t2]);
         let c = (n1[0] * n2[0] + n1[2] * n2[2]) + n1[1] * n2[1]; // np.einsum order
-        if c < cos_opposite { Some([0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1]), 0.5 * (a[2] + b[2])]) } else { None }
+        c < cos_opposite
     }
 
     /// signed distance of one point (negative inside), as sdf()

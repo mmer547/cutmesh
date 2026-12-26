@@ -20,6 +20,7 @@ from .featclip import PlaneClip, clip_cell, clipped_face, make_alloc
 from .config import validate_config, check_names, upgrade_keys, ConfigError, _is_comment  # noqa: F401
 from . import quality, __version__
 from . import diagnose
+from .collapse import collapse_skewed_faces
 
 
 DEFAULTS = {
@@ -2419,8 +2420,10 @@ _CORNER_PAIRS = np.array([(a, b) for a in range(8) for b in range(a + 1, 8)])   
 
 def _through_wall_segments(dom, A, B):
     """Segments A-B that enter the solid and leave it again through faces with opposite
-    normals (they cross a wall; a corner of the solid gives normals at 90 degrees or less)."""
-    out = np.zeros(len(A), bool)
+    normals (they cross a wall; a corner of the solid gives normals at 90 degrees or less):
+    the thickness of the wall there, along its normal (the thickest of a segment's walls;
+    0 for the segments that cross none)."""
+    out = np.zeros(len(A))
     seg, t, tri = dom.segment_hits(A, B)
     if not len(seg):
         return out
@@ -2431,14 +2434,22 @@ def _through_wall_segments(dom, A, B):
     # drop repeated crossings (a line through a shared edge or vertex hits two triangles)
     keep = np.ones(len(seg), bool)
     keep[1:] = ~((seg[1:] == seg[:-1]) & (np.abs(t[1:] - t[:-1]) < 1e-9) & (enter[1:] == enter[:-1]))
-    seg, n, enter = seg[keep], n[keep], enter[keep]
+    seg, n, enter, t = seg[keep], n[keep], enter[keep], t[keep]
     pair = (seg[1:] == seg[:-1]) & enter[:-1] & ~enter[1:] & (np.einsum("ij,ij->i", n[:-1], n[1:]) < -0.5)
-    out[seg[:-1][pair]] = True
+    k = np.flatnonzero(pair)
+    w = (t[k + 1] - t[k]) * np.abs(np.einsum("ij,ij->i", n[k], (B - A)[seg[k]]))
+    np.maximum.at(out, seg[k], np.maximum(w, 1e-300))
     return out
 
 
+# fillThinWalls: a wall thinner than this fraction of the smallest cell its passes can make is
+# not split for (the cut would lose it there too)
+THIN_WALL_MIN = 0.25
+
+
 def _thin_wall_cells(dom, c, h, cache=None):
-    """Cells (centres c, sizes h) in which a solid wall would vanish:
+    """Cells (centres c, sizes h) in which a solid wall would vanish: the thickness of the wall
+    (the thickest on the lines below; 0 where none would vanish):
     - no corner in the solid, and on one of 13 lines through the cell the surface is
       entered and left again with opposite normals (the two faces of a wall; a convex
       edge of the solid, poking into the cell, has its face normals at 90 degrees or less
@@ -2462,7 +2473,7 @@ def _thin_wall_cells(dom, c, h, cache=None):
     # corners on the wall (within thr) are neither: two bodies touching along an edge
     # on a lattice plane would otherwise join their fluid corners through it
     fluid = fluid.reshape(len(c), 8)
-    out = np.zeros(len(c), bool)
+    out = np.zeros(len(c))
     # the 13 lines and the corner pairs stay within 0.5 sqrt(3) h of the centre: a cell
     # farther from the STL has no crossing
     near = np.zeros(len(c), bool)
@@ -2474,8 +2485,7 @@ def _thin_wall_cells(dom, c, h, cache=None):
     if len(idx):
         A = (c[idx][:, None, :] - 0.5 * h[idx][:, None, None] * D[None]).reshape(-1, 3)
         B = (c[idx][:, None, :] + 0.5 * h[idx][:, None, None] * D[None]).reshape(-1, 3)
-        hit = np.nonzero(_through_wall_segments(dom, A, B))[0] // len(D)
-        out[idx[hit]] = True
+        out[idx] = _through_wall_segments(dom, A, B).reshape(len(idx), len(D)).max(1)
     # corners in the solid, but two fluid corners with a wall between them: the cut keeps
     # the fluid of the cell in one cell, whether the two corners are joined by fluid cell
     # edges or apart with solid corners between them
@@ -2489,8 +2499,7 @@ def _thin_wall_cells(dom, c, h, cache=None):
     if not len(cell):
         return out
     P = c[idx][cell, None, :] + 0.5 * h[idx][cell, None, None] * corners[_CORNER_PAIRS[pr]]
-    hit = _through_wall_segments(dom, P[:, 0], P[:, 1])
-    out[idx[unique(cell[hit])]] = True
+    np.maximum.at(out, idx[cell], _through_wall_segments(dom, P[:, 0], P[:, 1]))
     return out
 
 
@@ -3155,7 +3164,8 @@ def _stage_octree(S):
         far = ~dom.approx_below(c, np.nextafter(hd + dom._rmax, np.inf))     # approx > hd + rmax
         return ~(out & far)
     # cells split in the last fillThinWalls pass (0: the passes ended before the last one,
-    # or none): walls may be left that more passes would keep (a hint for the leak check)
+    # or none) or not split for a wall too thin: walls may be left that more passes would keep
+    # (a hint for the leak check)
     walls_last_pass = 0
     if cyl is not None:
         oc = cyl
@@ -3196,6 +3206,7 @@ def _stage_octree(S):
                 nv = np.full(len(oc.lev), -1, np.int8)
                 nv[:len(oc.src)] = near_v[oc.src]
                 near_v = nv
+        too_thin = 0
         n_old = 0      # after a pass: the leaves before this index were tested there, unsplit
         for it in range(max(nfill_g, nfill_w)):
             near = oc.lev < oc.Lmax
@@ -3221,8 +3232,13 @@ def _stage_octree(S):
             if it < nfill_w:
                 # a solid wall inside the cell with no corner in the solid vanishes: the
                 # fluid on both sides joins (a bypass).  Split until a corner lands in it.
+                # A wall far thinner than the smallest cell the passes left can make would
+                # be lost all the same: splitting for it only leaves tiny, skewed cells
                 cand = np.nonzero(near)[0]
-                wall = _thin_wall_cells(dom, oc.centers(cand), oc.leaf_sizes(cand))
+                hc = oc.leaf_sizes(cand)
+                width = _thin_wall_cells(dom, oc.centers(cand), hc)
+                wall = width > THIN_WALL_MIN * hc / 2 ** (nfill_w - it)
+                too_thin += int(((width > 0) & ~wall).sum())
                 mark[cand[wall]] = True
                 nw = int(wall.sum())
                 if it == nfill_w - 1:
@@ -3239,6 +3255,10 @@ def _stage_octree(S):
             T.mark("splits")
             log(f"thin gaps / walls: split {nh} cells with fluid inside but no fluid corner,"
                 f" {nw} with a solid wall inside but no solid corner")
+        if too_thin:
+            walls_last_pass += too_thin
+            log(f"thin walls: {too_thin} cells not split (the wall in them is thinner than {THIN_WALL_MIN:g} x the"
+                " smallest cell fillThinWalls can make: it would vanish there too)")
         n_tc = int(cfg["thinCutCells"])
         thr = float(cfg["thinCutFraction"])
         nsplit = 0
@@ -4643,6 +4663,46 @@ def _stage_number(S):
     S.put(locals(), "b_occ", "b_own", "cell_zone", "i_nei", "i_occ", "i_own", "nC", "o_n", "o_ptr", "o_verts")
 
 
+def faces_across_flat_patches(dom, C, S, reg, dist, wall, cos_bad=0.5):
+    """The boundary faces (centres C, area vectors S; reg, dist: the solid and distance of the
+    closest point of the STL) given to a flat solid that they stand across, over 60 degrees
+    (cos_bad) from its plane.  They close a gap narrower than the cells between it and another
+    wall (a tyre on the ground) and are no part of the plane: on a moving ground (a fixed
+    velocity along it) the fluid would go through them.  Each goes to the closest other wall
+    (wall: per solid) within its own size that it does not stand across a plane of.
+    Returns (faces, their new solids)."""
+    T = dom.tris
+    a = np.linalg.norm(S, axis=1)
+    n = S / np.maximum(a, 1e-300)[:, None]
+    N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    A = np.linalg.norm(N, axis=1)
+    plane = {}                              # flat solid -> its normal
+    for r in range(len(wall)):
+        k = np.flatnonzero((dom.region == r) & (A > 0))
+        if len(k):
+            m = N[k[np.argmax(A[k])]]
+            m = m / np.linalg.norm(m)
+            if np.all(np.abs(N[k] @ m) > (1 - 1e-6) * A[k]):
+                plane[r] = m
+    bad = np.zeros((len(wall), len(C)), bool)
+    for r, m in plane.items():
+        bad[r] = (np.abs(n @ m) < cos_bad) & (a > 0)
+    f = np.flatnonzero(bad[reg, np.arange(len(C))])
+    new = reg[f].copy()
+    if len(f):
+        best = dist[f] + np.sqrt(a[f])
+        for r in np.flatnonzero(wall).tolist():
+            ids = np.flatnonzero(dom.region == r)
+            k = np.flatnonzero((reg[f] != r) & ~bad[r, f])
+            if len(ids) and len(k):
+                _, d, _ = _core.TriMesh(np.ascontiguousarray(T[ids])).closest(np.ascontiguousarray(C[f[k]]))
+                d = np.asarray(d)
+                ok = d < best[k]
+                best[k[ok]], new[k[ok]] = d[ok], r
+    ch = new != reg[f]
+    return f[ch], new[ch]
+
+
 def _stage_assemble(S):
     """isolated fluid regions, the volume check, patches, face lists and zones"""
     P, T, cfg, checks, dom, hmin, log, zones = S.use("P", "T", "cfg", "checks", "dom", "hmin", "log", "zones")
@@ -4758,6 +4818,15 @@ def _stage_assemble(S):
     if dd.max() > 0.75 * h0:
         log("WARNING: boundary faces far from the STL - check that the STL is watertight")
     ptypes = cfg["patchTypes"]
+    if len(dom.names) > 1:
+        ft, rt = faces_across_flat_patches(dom, bC, bS, reg, dd, np.array(
+            [ptypes.get(name, dom_types.get(name, "wall")) == "wall" for name in dom.names]))
+        if len(ft):
+            log(f"patches: {len(ft)} faces across a flat patch (closing a gap narrower than the cells) to the wall"
+                " beside it: " + ", ".join(
+                    f"{k} {dom.names[a]} -> {dom.names[b]}" for (a, b), k in
+                    zip(*np.unique(np.stack([reg[ft], rt], 1), axis=0, return_counts=True))))
+            reg[ft] = rt
     patches, b_order = [], []
     start = len(i_occ)
     for r, name in enumerate(dom.names):
@@ -4793,6 +4862,11 @@ def _stage_assemble(S):
         nn_, vv, owner, patches, nsk = join_skewed_wall_faces(P, nn_, vv, owner, neighbour, patches, nC)
         if nsk:
             log(f"wall faces: {nsk} faces skewed over 4 joined to a wall face of their cell")
+        nn_, vv, owner, neighbour, patches, ne, ng = collapse_skewed_faces(
+            P, nn_, vv, owner, neighbour, patches, nC, cell_zone, CHECKMESH_LIMITS["maxSkewness"],
+            CHECKMESH_LIMITS["maxNonOrtho"])
+        if ne:
+            log(f"short edges: {ne} collapsed at faces skewed over 4 ({ng} faces gone)")
     T.mark("face lists and coplanar wall faces")
 
     # ------------------------------------------------------------ zones
@@ -4875,8 +4949,8 @@ def _stage_finish(S):
                     "(" + " ".join(f"{v:.6g}" for v in x) + ")" for x in Xw[:5]))
             if walls_last_pass:
                 nf = int(cfg["fillThinWalls"])
-                log(f"WARNING: leak check: fillThinWalls ({nf}) used all its passes, the last one still"
-                    f" splitting {walls_last_pass} cells: walls thinner than {hmin / 2 ** nf:.3g}"
+                log(f"WARNING: leak check: fillThinWalls ({nf}) used all its passes, with walls left in"
+                    f" {walls_last_pass} cells: walls thinner than {hmin / 2 ** nf:.3g}"
                     f" (the smallest cell / 2^{nf}) may vanish - raise fillThinWalls")
         else:
             log("leak check: no fluid connection through a solid wall")

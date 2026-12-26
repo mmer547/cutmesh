@@ -1281,6 +1281,8 @@ def _add_layers(mesh, spec=None, log=print):
                     break
                 reach = rings(reach, 1)
             hit[widx[reach & live]] = True
+        if not rx and not (T[hit | thin_jump] > 0).any():
+            break                   # cells no layer can mend (bad before the layers): no change to come
         if it < n_half:
             T[hit] *= 0.5
         else:
