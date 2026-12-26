@@ -3,7 +3,8 @@
 # platform.  A tag v* (e.g. v0.9.0) attaches them to a GitHub release of that tag; cutmesh is
 # not published on PyPI.  The macOS arm64 wheel is built for major versions only (tags vN.0.0):
 # GitHub's macOS arm64 runners are often short, and its job was cancelled unacquired again and
-# again, holding up the release.
+# again, holding up the release.  macos-latest is arm64 too, so the x86_64 wheel is built on an Intel
+# runner.
 name: wheels
 
 on:
@@ -35,7 +36,7 @@ jobs:
           inc='{"os": "ubuntu-latest", "target": "x86_64", "test": true},
                {"os": "ubuntu-latest", "target": "aarch64", "test": false},
                {"os": "windows-latest", "target": "x64", "test": true},
-               {"os": "macos-latest", "target": "x86_64", "test": false}'
+               {"os": "macos-15-intel", "target": "x86_64", "test": true}'
           if [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.0\.0$ ]]; then
             inc="$inc, {\"os\": \"macos-latest\", \"target\": \"aarch64\", \"test\": true}"
           fi
