@@ -2,6 +2,37 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.16.0 (2026-12-26)
+
+**Skewed wall faces mended ([#156](https://github.com/mmer547/cutmesh/issues/156), [#158](https://github.com/mmer547/cutmesh/issues/158)).** Most faces skewed over checkMesh's limit of 4 were small triangles with a short edge, made where the wall passes close to a vertex of a cell. They are folded far from the next wall face or meet it at one point only, so they could not be joined to it (v2.11.2).
+
+- One short edge of such a face is collapsed: one end is joined to the other, and no vertex is moved elsewhere.
+- An edge goes only where the cells around it stay closed and valid, the fluid changes by at most 2% of the cell, and no vertex leaves a patch or a zone interface.
+- This works with `mergeWallFaces` `true` (the default). The `short edges:` line of the log gives the number collapsed.
+
+**No splits for thin walls that cannot be kept.** `fillThinWalls` kept splitting for walls far thinner than the cells of its last pass (under a quarter of their size). Such walls vanish all the same, and only small cells are left. Those cells are no longer split; the `thin walls:` line of the log gives their number. The leak warning still reports a wall that is not kept.
+
+| Default settings | | v2.15.0 | v2.16.0 |
+|---|---|---:|---:|
+| Axial fan | Faces skewed over 4 | 308 | 17 |
+| | Cells | 1,476,529 | 1,417,246 |
+| | Leak lines (both counted by the new check below) | 21,408 | 385 |
+| DrivAer (notchback) | Faces skewed over 4 | 28 | 10 |
+| Vertical-axis turbine | Faces skewed over 4 | 11 | 1 |
+| Centrifugal pump | Faces skewed over 4 | 7 | 0 |
+| DrivAer Fastback (3 layers) | Faces skewed over 4 (largest) | 8 (43.4) | 2 (6.8) |
+
+- The fan's blades have a film of solid about 0.05 mm thick at their roots (the surface cells are 2.7 mm). There are fewer leak lines because there are fewer useless small cells there. v2.16.0 does not keep the film either: to keep it, refine there.
+
+**Thin walls the leak check missed.** The leak check looked for walls at 16 points along each line, and missed walls thinner than the distance between the points. It now looks at the crossings with the STL too, so a leak warning can appear where there was none before.
+
+**Also:**
+
+- A face standing across a flat patch (over 60° from it) goes to the other wall beside it. Faces closing a gap narrower than the cells, such as between a tyre and the ground, went to the ground patch only because it was the closest. In DrivAer Fastback, the ground faces tilted over 45° go from 72 to 0.
+- When a cell was invalid before the layers, the iterations of the layers end once nothing changes any more. They used to repeat the same state to the last one (69 iterations).
+
+**Checks:** the 312 synthetic runs have no unexpected findings. 15 of the 16 example meshes are the same byte for byte. In `helical_coil`, one face at the rim of the inlet goes from the patch `inlet` to `walls`, with the same quality figures. In the rotor-stator example with a gap of 0.5 mm (about 1.97 million cells), looking for skewed faces takes about 1.6 s (about 3% of the total).
+
 ## v2.15.0 (2026-12-26)
 
 **No small cells in narrow gaps ([#158](https://github.com/mmer547/cutmesh/issues/158)).** The default of `fillThinGaps` is 0 instead of 2. `fillThinGaps` splits cells with fluid inside but no corner in the fluid, to keep gaps thinner than the cells. In DrivAer, those splits made small cells deep in the wedge where a tyre meets the ground (the smallest cell at the front contact: 56 mm³). Without them such cells are dropped, and the gap closes there.

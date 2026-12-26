@@ -44,7 +44,7 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `mergeWallFaces` | Join nearly coplanar, edge-sharing wall-face fragments of a cell into one face. See step 6 of [Algorithm](#algorithm). | true |
 | `hangingSnap` | Treatment of hanging vertices that cannot reach the surface along an edge or face. `"free"` projects them directly to the surface. `"constrained"` leaves them in place and treats them as φ=0. | `"free"` |
 | `fillThinGaps` | Number of extra splits, each one level beyond the maximum, for cells that contain fluid but have no corners in fluid. This captures thin gaps between grid planes. Set to 0 to disable (the default since v2.15.0). Cartesian base only. | 0 |
-| `fillThinWalls` | Number of extra splits, each one level beyond the maximum, when both sides of a thin wall cross the cell but no corner is in the solid. This guards against a missing wall joining the fluid on both sides. As a rule of thumb, n splits keep walls thicker than the smallest cell / 2ⁿ (half the smallest cell for one split); thinner walls may vanish, and when the splits run out with a leak left, the `checkLeaks` warning says to raise this value. Set to 0 to disable. Cartesian base only. | 3 |
+| `fillThinWalls` | Number of extra splits, each one level beyond the maximum, when both sides of a thin wall cross the cell but no corner is in the solid. This guards against a missing wall joining the fluid on both sides. As a rule of thumb, n splits keep walls thicker than the smallest cell / 2ⁿ (half the smallest cell for one split); thinner walls may vanish. Cells are not split for a wall thinner than a quarter of that (it would vanish all the same, and leave only small cells). When the splits run out with a leak left, the `checkLeaks` warning says to raise this value. Set to 0 to disable. Cartesian base only. | 3 |
 | `thinCutCells` | Number of splits for wall cut cells with fluid fraction below `thinCutFraction` and an adjacent finer cell. Moves the level transition away from the wall to avoid high non-orthogonality when cell centers lie close to the wall. Set to 0 to disable. Cartesian base only. | 2 |
 | `thinCutFraction` | Fluid volume fraction threshold for `thinCutCells`, estimated by interpolating signed distances at octree cell corners | 0.35 |
 | `checkLeaks` | Check for fluid cells that connect through a solid wall, log warnings with locations and write the lines (from a cell centre to a face centre, across the wall) to `CASE/cutmesh_leaks.vtk` (a file of that name that cutmesh did not write is kept, and the lines go to `cutmesh_leaks_1.vtk` or the next free name; since v2.1.0). With `"error"`, stop with an error (exit code 2) after writing the mesh if there is a leak (since v2.1.0). | true |
@@ -478,6 +478,12 @@ cutmesh stops with an error before meshing.
    each is within 2.5° of the merged normal. This merges two faces with a bend up to 5° while keeping continuously
    curving strips separate. Small fragments otherwise have face centers far from the cell-center normal, so inserting
    layers can make their non-orthogonality exceed `maxNonOrtho`. Layer termination can then spread along the wall in strips.
+   A face still skewed over 4 (a small triangle in a corner of the wall, for example) is mended by collapsing one of
+   its short edges (with `mergeWallFaces` true; `cutmesh/collapse.py`): one end is joined to the other, and no vertex
+   is moved elsewhere. An edge goes only where the cells around it stay valid, the fluid changes by at most 2% of the
+   cell, and no vertex leaves a patch or a zone interface. Boundary faces go to the patch of the closest STL surface.
+   A face that closes a gap narrower than the cells (around a tyre on the ground, for example) and stands across a flat
+   patch (over 60° from it) goes to the other wall beside it instead.
 
 ## Validation results (examples/stirred_tank, 2026-11-19, 4 cores, with Rust)
 

@@ -4,7 +4,8 @@ through_wall(): connections of the fluid through a solid wall (a bypass).  For e
 cell, the line from its centre to each of its face centres is sampled, and where cells
 fill a wall, the lines between the fluid on the two sides of their faces and across
 them (see through_wall).  Where a line runs through the solid, the STL normals near
-the entry and the exit are compared.  Opposite normals mean the line crossed a wall (fluid on both sides joined by the mesh); a line
+the entry and the exit are compared; a wall thinner than the distance of the samples is
+found by the crossings of the line with the STL.  Opposite normals mean the line crossed a wall (fluid on both sides joined by the mesh); a line
 merely cutting a corner of the solid sees normals at about 90 degrees or less.
 
 python -m cutmesh.diagnose meshDict.json [CASE]   (CASE default: the meshDict's case)
