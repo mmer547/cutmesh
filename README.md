@@ -41,7 +41,7 @@ https://mmer547.github.io/cutmesh/ ）にあります。
 ## インストール
 
 **wheel（おすすめ）**: [GitHub の Releases](https://github.com/mmer547/cutmesh/releases) から、自分の OS 用の
-wheel（`cutmesh-<版>-cp39-abi3-<OS>.whl`。Linux・Windows・macOS、Python 3.9 以上で共通）をダウンロードしてインストールします。
+wheel（`cutmesh-<版>-cp39-abi3-<OS>.whl`。Linux・Windows・macOS、Python 3.9 以上で共通）をダウンロードしてインストールします。macOS arm64（Apple Silicon）の wheel はメジャー版（vX.0.0）だけにあります。ほかの版は sdist から入れます（Rust が要ります）。
 Rust 拡張が入っているので、ビルドは要りません。PyPI には公開していません。
 
 ```bash

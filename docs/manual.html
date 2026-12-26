@@ -75,7 +75,7 @@
 
 <h2 id="install">インストール</h2>
 <p>必要なもの: Python 3.9 以上、numpy、scipy（断面図を描くなら matplotlib）。メッシュ生成に OpenFOAM は要りません。</p>
-<p><strong>wheel（おすすめ）</strong>: <a href="https://github.com/mmer547/cutmesh/releases">GitHub の Releases</a> から自分の OS 用の wheel（<code>cutmesh-&lt;版&gt;-cp39-abi3-&lt;OS&gt;.whl</code>。Linux・Windows・macOS、Python 3.9 以上で共通）をダウンロードしてインストールします。Rust 拡張が入っているのでビルドは要りません。PyPI には公開していません。</p>
+<p><strong>wheel（おすすめ）</strong>: <a href="https://github.com/mmer547/cutmesh/releases">GitHub の Releases</a> から自分の OS 用の wheel（<code>cutmesh-&lt;版&gt;-cp39-abi3-&lt;OS&gt;.whl</code>。Linux・Windows・macOS、Python 3.9 以上で共通）をダウンロードしてインストールします。Rust 拡張が入っているのでビルドは要りません。PyPI には公開していません。macOS arm64（Apple Silicon）の wheel はメジャー版（vX.0.0）だけにあります。ほかの版は sdist から入れます（Rust が要ります）。</p>
 <pre><code>pip install cutmesh-0.9.0-cp39-abi3-win_amd64.whl     # ダウンロードした wheel のファイル名
 cutmesh --version</code></pre>
 <p><strong>ソースから</strong>: Rust ツールチェーン（cargo）があれば、<code>pip install .</code>（<code>maturin</code> でビルド）で Rust 拡張ごと入ります。</p>
