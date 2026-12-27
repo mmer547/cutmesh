@@ -11,12 +11,13 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from cutmesh import quality                                   # noqa: E402
+from cutmesh import layers, quality                           # noqa: E402
 from cutmesh.geometry import write_stl_ascii                  # noqa: E402
 from cutmesh.layers import add_layers                         # noqa: E402
 from cutmesh.mesher import generate, load_config              # noqa: E402
@@ -99,6 +100,66 @@ class LayerEnds(unittest.TestCase):
             e = Tp[v] > 0
             if e.sum() == 1:
                 self.assertGreaterEqual(Tp[v][e][0], 0.5 * Tq[v][e][0] - 1e-12)
+
+
+def columns(L, N):
+    """per layer face the number of its layer cells (cell numbers from the outermost, _last)"""
+    la = np.asarray(L["layer_stats"][0]["_last"])
+    nC = int(max(np.asarray(L["owner"]).max(), np.asarray(L["neighbour"]).max())) + 1
+    return np.diff(np.append(la, nC))
+
+
+class MergedEnds(unittest.TestCase):
+    """v2.18.0: where the layers end, the nLayers thin wedges of a face become one cell"""
+
+    def quality(self, L):
+        return quality.check(np.asarray(L["points"]), quality.FlatFaces(L["faces"]), np.asarray(L["owner"]),
+                             np.asarray(L["neighbour"]), log=lambda s: None)
+
+    def test_one_cell_at_the_ends(self):
+        R = LayerEnds.mesh()
+        spec = {"patches": ["walls"], "nLayers": 4}
+        on = add_layers(R, spec, log=lambda s: None)
+        with mock.patch.object(layers, "_ends_to_merge", lambda *a, **k: np.zeros(len(a[7]), bool)):
+            off = add_layers(R, spec, log=lambda s: None)
+        # the same layers: thickness, points and coverage
+        np.testing.assert_array_equal(on["layer_thickness"]["T"], off["layer_thickness"]["T"])
+        np.testing.assert_array_equal(on["points"], off["points"])
+        c1, c0 = columns(on, 4), columns(off, 4)
+        self.assertEqual(set(c0.tolist()), {4})
+        self.assertEqual(set(c1.tolist()), {1, 4})
+        # one cell only at faces with a point without layers
+        T, W = on["layer_thickness"]["T"], on["layer_thickness"]["points"]
+        zero = np.zeros(len(R["points"]), bool)
+        zero[W[T <= 0]] = True
+        n, v = R["faces"]
+        ptr = np.concatenate([[0], np.cumsum(n)])
+        walls = next(p for p in R["patches"] if p["name"] == "walls")
+        part = []
+        for f in range(walls["startFace"], walls["startFace"] + walls["nFaces"]):
+            z = zero[v[ptr[f]:ptr[f + 1]]]
+            if not z.all():
+                part.append(bool(z.any()))
+        part = np.array(part)
+        self.assertEqual(len(part), len(c1))
+        self.assertFalse((c1[~part] == 1).any())
+        # (the others would be over the limits as one cell, near the edge where the walls meet)
+        self.assertGreater((c1[part] == 1).mean(), 0.5)
+        # the same fluid, a valid mesh
+        q1, q0 = self.quality(on), self.quality(off)
+        self.assertEqual((q1["nNegVol"], q1["nOpenCells"], q1["nBadPyramids"]), (0, 0, 0))
+        self.assertAlmostEqual(q1["totalVol"], q0["totalVol"], places=12)
+        self.assertLessEqual(q1["nSkew4"], q0["nSkew4"])
+        self.assertEqual(q0["nCells"] - q1["nCells"], 3 * int((c1 == 1).sum()))
+        self.assertEqual(on["layer_stats"][0]["layerCells"], int(c1.sum()))
+
+    def test_single_layer(self):
+        # one layer: nothing to merge
+        R = LayerEnds.mesh()
+        lines = []
+        L = add_layers(R, {"patches": ["walls"], "nLayers": 1}, log=lines.append)
+        self.assertEqual(set(columns(L, 1).tolist()), {1})
+        self.assertFalse(any("made one cell each" in s for s in lines))
 
 
 if __name__ == "__main__":

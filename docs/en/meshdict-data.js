@@ -1718,7 +1718,7 @@ window.MESHDICT_SCHEMA = {
     "maxThicknessSlope": {
      "type": "number",
      "description": "Maximum change in total thickness along the wall, so layers taper gradually at their ends",
-     "default": 0.5,
+     "default": 1.0,
      "minimum": 0
     },
     "minEndThickness": {
@@ -2345,7 +2345,7 @@ window.MESHDICT_EXAMPLES = {
    },
    "maxSkewness": 4.0,
    "maxGapFraction": 0.3,
-   "maxThicknessSlope": 0.5,
+   "maxThicknessSlope": 1.0,
    "minEndThickness": 0.5,
    "minVolumeRatio": 0.05,
    "minNormalCos": 0.25,
@@ -2853,7 +2853,7 @@ window.MESHDICT_EXAMPLES = {
    },
    "maxSkewness": 4.0,
    "maxGapFraction": 0.3,
-   "maxThicknessSlope": 0.5,
+   "maxThicknessSlope": 1.0,
    "minEndThickness": 0.5,
    "minVolumeRatio": 0.05,
    "minNormalCos": 0.25,

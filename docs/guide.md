@@ -232,7 +232,7 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
 | `maxNonOrtho` | 非直交角 [deg] がこれを超えるセルは不正とみなす（元からある内部面は元の値 + 2° まで許す） | 65 |
 | `maxSkewness` | skewness（checkMesh と同じ定義）がこれを超える面のセルは不正とみなす（元からある面は元の値 + 0.2 まで許す。`null` で無効） | 4 |
 | `wallNonOrthMargin` | 元の壁面（層の挿入後は内部面）に、境界面としての角度 + この値 [deg] まで許す。被覆率は上がるが 70° 超の面が出る | なし |
-| `maxThicknessSlope` | 壁に沿った単位長さあたりの総厚の変化の上限（層の端を徐々に細らせる） | 0.5 |
+| `maxThicknessSlope` | 壁に沿った単位長さあたりの総厚の変化の上限（層の端を徐々に細らせる。v2.18.0 より前は 0.5） | 1.0 |
 | `cornerStretch` | 角の節点を T/cos 動かし、角でも層厚 T を保つ | true |
 | `maxGapFraction` | 総厚を、向かい合う壁までの距離のこの割合以下に抑える（狭い隙間で両側の層がぶつからないように。0 で無効） | 0.3 |
 | `mergeWallPoints` | 層を付ける前に、壁上でこの値 × 周りの壁の辺長より近い節点どうしを1点にまとめる（0 で無効） | 0.1 |
@@ -269,6 +269,7 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
    最初の元セルとの内部面になる。
 4. 体積・面ピラミッド・非直交角で不正なセルがあれば、関わる壁節点の厚さを半減し、それでも残れば
    0 にする（その節点で層の点が1点に縮退し、層はくさび形のセルで終わる。snappyHexMesh と同じ）。
+   層の端の面では、重なるくさびを 1 つのセルにまとめる（妥当なとき）。
    厚さは壁に沿って `maxThicknessSlope` で滑らかに変化させる。
 
 ログに、目標の厚さに達した壁節点・薄くなった節点・層なしの節点の割合と、層の時間の内訳（反復の前・妥当性の反復とその回数・層を入れたメッシュの組み立て）が出ます。時間の内訳は JSON の結果の `layers.seconds`・`layers.iterations` にも出ます（v2.7.0 から）。
