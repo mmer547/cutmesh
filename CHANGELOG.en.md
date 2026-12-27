@@ -2,6 +2,28 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.18.0 (2026-12-27)
+
+**The ends of the layers ([#166](https://github.com/mmer547/cutmesh/issues/166)).** Leaving one point at the end of the layers without them made the points beside it thinner, and those were then left out too, so that the layers could be lost over wide areas. Also, where only some points of a face are extruded, its `nLayers` thin wedge cells lie on top of each other, and the cell velocity of the solver went far wrong there.
+
+- The wedges on top of each other at the ends of the layers become one cell. A face stays as it is where that cell would be invalid or over `maxNonOrtho` or `maxSkewness`. The line `addLayers: the layer cells of ... wall faces at the ends` of the log gives the number.
+- The default of `addLayers.maxThicknessSlope` is 1 instead of 0.5: the layers are no longer lost in a chain around the points left out.
+- There are no new settings.
+
+Results (DrivAer Fastback, simpleFoam, the course settings):
+
+| | 3 layers: v2.17.0 | v2.18.0 | 5 layers: v2.17.0 | v2.18.0 |
+|---|---:|---:|---:|---:|
+| Points with layers of full thickness | 77% | 84% | 49% | 74% |
+| Points without layers | 13% | 12% | 43% | 17% |
+| Median of the largest velocity (iterations 201 to 1,000) | 50 m/s | 28 m/s | 31 m/s | 25 m/s |
+| Its largest value there | 107 m/s | 28 m/s | 83 m/s | 26 m/s |
+| Cd (mean of iterations 501 to 1,000) | 0.274 | 0.270 | 0.289 | 0.275 |
+
+- The course computes a Cd of 0.264 with 3 layers and 0.278 with 5.
+- With 3 layers run to 2,000 iterations, the mean Cd of iterations 1,001 to 2,000 is 0.274 for both versions: the difference with 3 layers is within the variation from iteration to iteration.
+- The 312 synthetic runs have no unexpected findings. Of the 16 example meshes only `tank_layers`, which has layers, changed (points with full thickness from 97.1% to 98.8%).
+
 ## v2.17.0 (2026-12-26)
 
 **Flat walls stay flat ([#158](https://github.com/mmer547/cutmesh/issues/158)).** Where a gap narrower than the cells closes, such as between a tyre and the ground, one face could have some of its vertices on the ground and the others on the tyre. Such faces stayed in the ground patch, tilted by 10 to 23°. With a moving ground (a fixed velocity along it), the fluid went in and out through them, and the velocity in a cell deep in the gap became far too large.

@@ -238,7 +238,7 @@ python -m cutmesh.layers CASE [layerDict.json] [-out CASE2] [-noCheck] [-ascii |
 | `maxNonOrtho` | Treat cells above this non-orthogonality angle [deg] as invalid. Existing internal faces may retain their original angle plus 2°. | 65 |
 | `maxSkewness` | Treat cells adjacent to faces above this skewness limit (using the checkMesh definition) as invalid. Existing faces may retain their original skewness plus 0.2. `null` disables the check. | 4 |
 | `wallNonOrthMargin` | Allow the original wall face, now an internal face, up to its boundary-face angle plus this margin [deg]. Coverage improves, but faces above 70° can appear. | None |
-| `maxThicknessSlope` | Maximum change in total thickness per unit length along the wall, so layer ends taper gradually | 0.5 |
+| `maxThicknessSlope` | Maximum change in total thickness per unit length along the wall, so layer ends taper gradually (0.5 before v2.18.0) | 1.0 |
 | `cornerStretch` | Move corner vertices by T/cos to maintain thickness T at corners. | true |
 | `maxGapFraction` | Limit total thickness to this fraction of the distance to the opposing wall to prevent layers on the two sides from colliding. Set to 0 to disable. | 0.3 |
 | `mergeWallPoints` | Before adding layers, merge wall vertices closer than this value times the local wall edge length. Set to 0 to disable. | 0.1 |
@@ -276,7 +276,7 @@ of 0.3 (total thickness about 0.76 times the wall cell size) often results in th
    mesh face becomes the internal face between the prisms and the original cell.
 4. Check volume, face pyramids, and non-orthogonality. Where invalid cells appear, halve the thickness at the corresponding
    wall vertices. If cells are still invalid, set the thickness to 0, collapsing all layer points there to one vertex and
-   ending the layers with wedge-shaped cells, as in snappyHexMesh. Use `maxThicknessSlope` to keep thickness changes gradual.
+   ending the layers with wedge-shaped cells, as in snappyHexMesh. The wedges of all layers at such a face become one cell where it is valid. Use `maxThicknessSlope` to keep thickness changes gradual.
 
 The log reports the wall vertices at the target thickness, with thinner layers, and with no layers, and the time of the
 layers (before the iterations, the validity iterations and their number, building the mesh with the layers). The JSON result

@@ -57,7 +57,7 @@ DEFAULTS = {
     "nSmooth": 60,               # Laplacian smoothing sweeps of the interior displacement
     "nIter": 8,                  # validity iterations halving the thickness at bad cells
     "nCollapseIter": 60,         # then iterations collapsing the layers there
-    "maxThicknessSlope": 0.5,    # thickness may change by this much per unit length along the wall
+    "maxThicknessSlope": 1.0,    # thickness may change by this much per unit length along the wall (0.5 before v2.18.0)
     "minEndThickness": 0.5,      # a point alone extruded on a layer face, thinner than this x its target, gets none (0 = off)
     "minVolumeRatio": 0.05,      # outermost layer cell / cell outside it below this, where the layers are thinner than their target: none there (0 = off)
     "maxNonOrtho": 65.0,         # [deg] cells at faces above this (original faces: above their value + 2) are bad
@@ -1312,6 +1312,26 @@ def _add_layers(mesh, spec=None, log=print):
     del o_nei, o_pat, ln, lv, lo, lne, lpat, lzone
     lz = np.repeat(czone[own[fa]], N)
     cz = np.concatenate([czone, lz])
+    # the ends of the layers: the wedges of a wall face with some points not extruded into one
+    cell_of = np.arange(nCn)                # layer cells -> their number in the mesh returned
+    n_ends = 0
+    if N > 1 and nA:
+        part = np.bincount(lff, weights=ext[lfw], minlength=len(Lf))[A] < lfn[A]
+        part = _ends_to_merge(P, n_all, v_all, o_all, ne_all, nC, N, part, float(s["maxNonOrtho"]), skmax)
+        n_ends = int(part.sum())
+    if n_ends:
+        keepc = np.ones(nCn, bool)
+        keepc[nC:] = ~np.repeat(part, N) | (np.arange(nA * N) % N == 0)
+        cell_of = (np.cumsum(keepc) - 1)[_end_cells(nC, N, part)]
+        o_all = cell_of[o_all]
+        ne_all = np.where(ne_all >= 0, cell_of[np.maximum(ne_all, 0)], -1)
+        kf = o_all != ne_all                # not the faces between the wedges made one
+        v_all = v_all[np.repeat(kf, n_all)]
+        n_all, o_all, ne_all, p_all = n_all[kf], o_all[kf], ne_all[kf], p_all[kf]
+        z_all, old_all = z_all[kf], old_all[kf]
+        cz = cz[keepc]
+        nCn = int(keepc.sum())
+        log(f"addLayers: the layer cells of {n_ends} wall faces at the ends of the layers made one cell each")
     intl = ne_all >= 0
     ii = np.nonzero(intl)[0]
     # internal faces by (owner, neighbour), as a stable sort: the original internal faces
@@ -1348,6 +1368,8 @@ def _add_layers(mesh, spec=None, log=print):
         # the regions of a mesh with rotating zones (regionZones): a layer cell in the region
         # of the cell it grew from
         par = np.concatenate([np.arange(nC), np.repeat(own[fa], N)])
+        if n_ends:
+            par = par[keepc]
         out_rz = {}
         for zn, c in mesh["region_zones"].items():
             inr = np.zeros(nC, bool)
@@ -1370,7 +1392,7 @@ def _add_layers(mesh, spec=None, log=print):
     red = (T > 0) & ~full
     t_all = time.time() - t0
     secs = dict(setup=round(t_setup, 3), iterations=round(t_iter, 3), result=round(t_all - t_setup - t_iter, 3))
-    log(f"addLayers: {nA * N} layer cells, total {nCn} cells; wall points with full thickness"
+    log(f"addLayers: {nCn - nC} layer cells, total {nCn} cells; wall points with full thickness"
         f" {100 * full.mean():.1f}%, reduced {100 * red.mean():.1f}%,"
         f" none {100 * (T <= 0).mean():.1f}% ({t_all:.1f}s: setup {t_setup:.1f}s, {n_it} iterations"
         f" {t_iter:.1f}s, result {secs['result']:.1f}s)")
@@ -1380,10 +1402,10 @@ def _add_layers(mesh, spec=None, log=print):
                     none=int((T[w] <= 0).sum()))
 
     lpk = bpatch[Lf]                                   # patch of each layer face
-    stats = dict(nLayers=N, layerCells=int(nA * N), **counts(np.arange(nW)), seconds=secs, iterations=n_it,
+    stats = dict(nLayers=N, layerCells=int(nCn - nC), **counts(np.arange(nW)), seconds=secs, iterations=n_it,
                  patches={patches[k]["name"]: counts(unique(lfw[lpk[lff] == k])) for k in np.unique(lpk).tolist()},
                  # the cell outside the layers and the outermost layer cell of each layer face
-                 _outer=own[fa], _last=nC + np.arange(nA, dtype=np.int64) * N, _patch=lpk[A],
+                 _outer=own[fa], _last=cell_of[nC + np.arange(nA, dtype=np.int64) * N], _patch=lpk[A],
                  _names=[p["name"] for p in patches])
     ne_cut, nv_cut = int((cut_end & (T <= 0)).sum()), int((cut_vr & (T <= 0)).sum())
     why = []
@@ -1405,6 +1427,60 @@ def _add_layers(mesh, spec=None, log=print):
                 patches=out_p, cell_zones=out_cz, face_zones=out_fz, region_zones=out_rz, layer_relaxed=n_relaxed,
                 layer_thickness=dict(points=W, T=T, T_target=T_target, hw=hw, X=P0[W]), _layer_stats=stats,
                 _yplus_pass=dict(yp, patches=list(names)) if yp is not None else None)
+
+
+def _end_cells(nC, N, part):
+    """per cell of the layered mesh the cell it becomes part of: the first one of its column for
+    the layer cells of the wall faces part, itself for the others"""
+    c = np.arange(nC + len(part) * N)
+    k = np.flatnonzero(np.repeat(part, N))
+    c[nC + k] = nC + k // N * N
+    return c
+
+
+def _ends_to_merge(P, nn, vv, own, nei, nC, N, part, max_no, max_sk, rounds=4):
+    """The wall faces of part (mask over the layer faces, some of whose points are not extruded)
+    whose N layer cells can become one cell.  They are thin wedges on top of each other, flat
+    and with few faces, where the solvers' cell velocity goes wrong (#158); together they are as
+    thick as the layers.  A face whose one cell would be invalid, or have a face more
+    non-orthogonal than max_no or more skewed than max_sk, keeps its layers."""
+    part = part.copy()
+    nCn = nC + len(part) * N
+    sizes = np.asarray(nn, np.int64)
+    for k in range(rounds + 1):
+        if not part.any():
+            break
+        c = _end_cells(nC, N, part)
+        o, ne = c[own], np.where(nei >= 0, c[np.maximum(nei, 0)], -1)
+        one = np.zeros(nCn, bool)
+        one[nC + np.flatnonzero(part) * N] = True
+        # the cells made one and those beside them: all their faces
+        at = (one[o] | ((ne >= 0) & one[np.maximum(ne, 0)])) & (o != ne)
+        near = one.copy()
+        near[o[at]] = True
+        near[ne[at & (ne >= 0)]] = True
+        f = np.flatnonzero((near[o] | ((ne >= 0) & near[np.maximum(ne, 0)])) & (o != ne))
+        ids = unique(np.concatenate([o[f], ne[f][ne[f] >= 0]]))
+        lid = np.full(nCn, -1, np.int64)
+        lid[ids] = np.arange(len(ids))
+        fo, fn = lid[o[f]], np.where(ne[f] >= 0, lid[np.maximum(ne[f], 0)], -1)
+        mine = at[f]
+        v = np.asarray(vv)[_gather_idx(_ptr(sizes), f)]
+        ps = unique(v)
+        # (the cells farther away have some of their faces only: their centre does not count, as
+        # no limit holds at their faces, and their flags are not read)
+        bad = _cells_bad(P[ps], sizes[f], np.searchsorted(ps, v), fo, fn, len(ids),
+                         np.where(mine, max_no, 180.0),
+                         None if max_sk is None else (None, np.where(mine, float(max_sk), np.inf)))
+        hit = np.zeros(nCn, bool)
+        hit[ids[bad]] = True
+        b = hit & one
+        if not b.any():
+            break
+        part[(np.flatnonzero(b) - nC) // N] = False
+        if k == rounds:
+            part[:] = False
+    return part
 
 
 def _gather_idx(ptr, faces):

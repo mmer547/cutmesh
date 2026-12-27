@@ -1717,7 +1717,7 @@
     "maxThicknessSlope": {
      "type": "number",
      "description": "壁に沿った総厚の変化の上限（層の端を徐々に細らせる）",
-     "default": 0.5,
+     "default": 1.0,
      "minimum": 0
     },
     "minEndThickness": {
