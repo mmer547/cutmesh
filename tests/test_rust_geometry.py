@@ -5,6 +5,7 @@ python -m unittest discover -s tests   (build the extension first: python tools/
 import os
 import sys
 import unittest
+import unittest.mock
 
 import numpy as np
 
@@ -222,6 +223,25 @@ class RustMatchesReference(unittest.TestCase):
         d.release_search()
         self.assertIsNone(d._centroid_search)
         np.testing.assert_array_equal(d.approx_below(pts, thr), before)
+        self.assertIsNotNone(d._centroid_search)
+
+    def test_large_surface_without_index(self):
+        # a surface too large for the spacing gets no centroid index: the exact distance decides (#168)
+        d = G.Surface(G.read_stl(STL))
+        pts = self.X[::7]
+        dist = d.closest(pts)[1]
+        n, _ = G.subdivide_triangles(d.tris, 0.002)
+        self.assertLess(G._centroid_estimate(d.tris, 0.002), 1.5 * len(n))
+        self.assertGreater(G._centroid_estimate(d.tris, 0.002), len(n) / 3)
+        with unittest.mock.patch.object(G, "MAX_CENTROIDS", 10):
+            d.build_search(0.002)
+        self.assertIsNone(d._centroid_search)
+        self.assertEqual(d._rmax, 0.0)
+        for threshold in (0.0, 0.004, np.inf, dist * 0.999, dist * 1.001 + 1e-12):
+            np.testing.assert_array_equal(d.approx_below(pts, threshold), dist < threshold)
+        d.release_search()
+        np.testing.assert_array_equal(d.approx_below(pts, 0.004), dist < 0.004)
+        d.build_search(0.002)                      # within the limit again: the index
         self.assertIsNotNone(d._centroid_search)
 
     def test_centroid_thresholds(self):

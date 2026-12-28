@@ -2,6 +2,21 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.18.1 (2026-12-28)
+
+**No more running out of memory where the STL is large for the smallest cell ([#168](https://github.com/mmer547/cutmesh/issues/168)).** To see which cells are near the STL, points were put all over its surface, two smallest cells apart. A far boundary, or a cylindrical base mesh graded finely to a wall, needed hundreds of millions of them, and the run could stop with `memory allocation of ... bytes failed` before meshing.
+
+- Where more than about 100 million points would be needed, none are made: the exact distance to the STL decides.
+- Below that nothing changes. The 16 example meshes are all the same as with v2.18.0.
+- There are no new settings.
+
+| Mesh | v2.18.0 | v2.18.1 |
+|---|---:|---:|
+| Gap between cylinders (radial cells down to 8 µm, 0.22 million cells) | stops, out of memory | 0.86 GB |
+| Peak memory of the flow round a car (120 × 44 × 20 m, cells down to 6.25 mm, 11.6 million cells) | 28.4 GB | 18.0 GB |
+
+- The car's mesh has the same number of cells, non-orthogonality, skewness and layer coverage as with v2.18.0.
+
 ## v2.18.0 (2026-12-27)
 
 **The ends of the layers ([#166](https://github.com/mmer547/cutmesh/issues/166)).** Leaving one point at the end of the layers without them made the points beside it thinner, and those were then left out too, so that the layers could be lost over wide areas. Also, where only some points of a face are extruded, its `nLayers` thin wedge cells lie on top of each other, and the cell velocity of the solver went far wrong there.
