@@ -533,6 +533,20 @@ def subdivide_triangles(tris, maxedge):
     return np.concatenate(doneT), np.concatenate(doneP)
 
 
+# Surface.build_search: more centroids than this (estimated) are not made; the queries take
+# the exact distance instead.  The index of 1e8 centroids takes several GB
+MAX_CENTROIDS = 1e8
+
+
+def _centroid_estimate(tris, spacing):
+    """about how many triangles subdivide_triangles makes: 8 per spacing^2 of area (4 to 8 of
+    right isosceles triangles, more of slender ones)"""
+    a, b, c = (np.asarray(tris, float)[:, k] for k in range(3))
+    area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    longest = np.sqrt(np.maximum.reduce([((b - a) ** 2).sum(1), ((c - b) ** 2).sum(1), ((a - c) ** 2).sum(1)]))
+    return float(np.maximum(1.0, np.maximum(8.0 * area / spacing ** 2, longest / spacing)).sum())
+
+
 def _sample_triangles(tris, spacing):
     """Points on triangles (vertices + centroids of a subdivision). Returns (pts, tri_index).
     The subdivision of subdivide_triangles, with each vertex once per input triangle:
@@ -727,6 +741,7 @@ class Surface:
         self.inside_shift = float(self.L * np.linalg.norm(INSIDE_PERT))
         self._search_tree = None
         self._centroid_search = None
+        self._exact_search = False
         self._kd_spacing = None
         self._rs = _core.TriMesh(np.ascontiguousarray(self.tris))
         self._flood = None
@@ -737,9 +752,16 @@ class Surface:
 
     # ---------------- sampling / nearest search ----------------
     def build_search(self, spacing):
-        """Index the centroids of the STL subdivision with edges <= spacing."""
-        self._centroid_search = self._rs.centroid_search(spacing)
-        self._rmax = self._centroid_search.rmax
+        """Index the centroids of the STL subdivision with edges <= spacing.  A surface that is
+        too large for that spacing (MAX_CENTROIDS) gets no index: approx_below then takes the
+        exact distance, slower per point but without memory (#168)."""
+        self._exact_search = _centroid_estimate(self.tris, spacing) > MAX_CENTROIDS
+        if self._exact_search:
+            self._centroid_search = None
+            self._rmax = 0.0
+        else:
+            self._centroid_search = self._rs.centroid_search(spacing)
+            self._rmax = self._centroid_search.rmax
         self._search_tree = None
         self._kd_spacing = spacing
 
@@ -793,9 +815,13 @@ class Surface:
 
     def approx_below(self, p, thr):
         """Whether a subdivision centroid is strictly within thr (scalar or per point).
-        The Rust index can stop at the first such centroid."""
+        The Rust index can stop at the first such centroid.  Without the index (build_search
+        of a large surface): whether the surface itself is."""
         p = np.atleast_2d(p)
         thr = np.broadcast_to(np.asarray(thr, float), (len(p),))
+        if self._exact_search:
+            t = np.ascontiguousarray(np.maximum(thr, 0.0))
+            return self._rs.distance_below_each(np.ascontiguousarray(p, float), t) < thr
         if self._centroid_search is None and getattr(self, "_search_released", False):
             self.build_search(self._kd_spacing)         # released: build it again
         return self._centroid_search.below(np.ascontiguousarray(p, float), thr)
