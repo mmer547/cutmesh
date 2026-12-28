@@ -533,7 +533,7 @@ def subdivide_triangles(tris, maxedge):
     return np.concatenate(doneT), np.concatenate(doneP)
 
 
-# TriSurface.build_search: more centroids than this (estimated) are not made; the queries take
+# Surface.build_search: more centroids than this (estimated) are not made; the queries take
 # the exact distance instead.  The index of 1e8 centroids takes several GB
 MAX_CENTROIDS = 1e8
 
