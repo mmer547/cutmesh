@@ -1,9 +1,11 @@
 """cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report] [--layers-only]
 cutmesh mesh -case DIR --snappy [-noCheck] [--json] [--no-report] [--layers-only]
 cutmesh convert -case DIR [-o meshDict.json] [--force] [--json]
-cutmesh validate meshDict.json [--json]
-cutmesh check [meshDict.json] [-case DIR] [--json]
-cutmesh schema [--lang ja|en] [--report]
+cutmesh run request.json [--tracking-id ID] [--json]
+cutmesh validate meshDict.json|request.json [--tracking-id ID] [--json]
+cutmesh check [meshDict.json|request.json] [-case DIR] [--tracking-id ID] [--json]
+cutmesh capabilities [--json]
+cutmesh schema [NAME] [--lang ja|en] [--report]
 cutmesh templates [--json]
 cutmesh init --template NAME [-o meshDict.json] [--force]
 cutmesh --version
@@ -17,20 +19,28 @@ cutmesh --version
   convert   write a meshDict from a snappyHexMesh case (-o: the file, default
             DIR/meshDict.json; --force: over an existing file); what has no counterpart
             is listed in the log and in the meshDict's "//convert"
+  run       carry out a request (schema request: a meshDict with the names of the case and of
+            the run, and output_dir, a new directory): the mesh goes to output_dir/case, and
+            the input in effect, the result, the checks, the versions and the checksums beside it
   validate  check the input without meshing: the meshDict, the STL files, the names,
             the refinement levels and a lower bound of the cell count
   check     check a written mesh (CASE, or the meshDict's case): the checkMesh-like figures,
             with a meshDict also its meshQuality criteria and the leak check
-  schema    the JSON schema of the meshDict (--report: of the JSON report)
+            (validate and check of a request leave a record as run does)
+  capabilities  what this version can do, as JSON
+  schema    the JSON schema of the meshDict (--report: of the JSON report), or of NAME: parameters
+            (the meshDict), request, report, manifest, evidence, progress, capabilities,
+            intake_error, preprocessor-report, native-report (the same as --report)
   templates list the meshDict templates (internal flow, external flow, MRF, ...)
   init      write a meshDict from a template (-o: the file, default meshDict.json;
             --force: over an existing file)
 
   --json    print the result as one JSON object on stdout (the log goes to stderr)
+  --tracking-id  an id of the caller's, given back in the answer to a request that cannot be read
 
 exit codes: 0 ok, 1 the input is wrong (meshDict, STL, files, command line), 2 the mesh breaks
 its quality criteria (mesh: meshQuality onViolation "error" or checkLeaks "error", the mesh is written; check: negative
-volumes, meshQuality or the leak check), 3 any other failure, 130 interrupted (Ctrl-C)
+volumes, meshQuality or the leak check; run: a required check, also with onViolation "warn"), 3 any other failure, 130 interrupted (Ctrl-C)
 (or python -m cutmesh ...; `pip install -e .` once makes both work from any folder)"""
 import os
 import sys
@@ -40,12 +50,14 @@ from . import __version__
 from . import report as rpt
 from .config import ConfigError
 
-COMMANDS = ("mesh", "convert", "validate", "check", "schema", "templates", "init")
+COMMANDS = ("mesh", "convert", "run", "validate", "check", "capabilities", "schema", "templates", "init")
 _OPTIONS = {  # command: (options with a value, flags)
     "mesh": ({"-case"}, {"-noCheck", "--json", "--no-report", "--layers-only", "--snappy"}),
     "convert": ({"-case", "-o"}, {"--force", "--json"}),
-    "validate": (set(), {"--json"}),
-    "check": ({"-case"}, {"--json"}),
+    "run": ({"--tracking-id"}, {"--json"}),
+    "validate": ({"--tracking-id"}, {"--json"}),
+    "check": ({"-case", "--tracking-id"}, {"--json"}),
+    "capabilities": (set(), {"--json"}),
     "schema": ({"--lang"}, {"--report"}),
     "templates": (set(), {"--json"}),
     "init": ({"--template", "-o"}, {"--force"}),
@@ -90,7 +102,7 @@ def _emit(rep, as_json):
     if as_json:
         sys.stdout.write(rpt.dumps(rep, ascii=True))
         sys.stdout.flush()
-    return rep["exitCode"]
+    return rep["exitCode"] if "exitCode" in rep else rep["exit_code"]
 
 
 def _fail(e, as_json):
@@ -192,11 +204,42 @@ def cmd_convert(argv):
     return _emit(rep, as_json)
 
 
+def _request(cmd, path, opts, argv):
+    """carry out a request: the log and the outcome as the other commands give them"""
+    from . import api
+    from .record import command_line
+    as_json = bool(opts.get("--json"))
+    r = api._request(path, cmd, _log(as_json), opts.get("--tracking-id"), command_line([cmd] + argv))
+    if not as_json and "operation" in r.report:
+        print(f"{cmd} {r.report['run_id']}: {r.report['execution_status']}, quality {r.report['quality_status']}"
+              + (f"; the record is in {r.output_dir}" if r.output_dir else ""))
+    return _end(r, as_json)
+
+
+def _tracking_id(opts):
+    from .record import check_id
+    try:
+        return None if opts.get("--tracking-id") is None else check_id(opts["--tracking-id"], "--tracking-id")
+    except ValueError as e:
+        raise UsageError(str(e))
+
+
+def cmd_run(argv):
+    opts, files = _parse("run", argv)
+    if len(files) != 1:
+        raise UsageError("give one request.json")
+    _tracking_id(opts)
+    return _request("run", files[0], opts, argv)
+
+
 def cmd_validate(argv):
     from . import api
+    from .record import is_request
     opts, files = _parse("validate", argv)
     path = _one_file(files)
     as_json = bool(opts.get("--json"))
+    if is_request(path, _tracking_id(opts)):
+        return _request("validate", path, opts, argv)
     r = api.validate(path, log=_log(as_json))
     if r.ok and not as_json:
         i, n = r.report["input"], len(r.report["warnings"])
@@ -207,11 +250,16 @@ def cmd_validate(argv):
 
 def cmd_check(argv):
     from . import api
+    from .record import is_request
     opts, files = _parse("check", argv)
     path = _one_file(files, optional=True)
     as_json = bool(opts.get("--json"))
     if path is None and opts.get("-case") is None:
         raise UsageError("give a meshDict.json or -case DIR")
+    if path is not None and is_request(path, _tracking_id(opts)):
+        if opts.get("-case") is not None:
+            raise UsageError("a request names the case to check in its parameters: no -case")
+        return _request("check", path, opts, argv)
     r = api.check(path, opts.get("-case"), log=_log(as_json))
     if r.ok and not as_json:
         n = len(r.report["warnings"])
@@ -219,11 +267,37 @@ def cmd_check(argv):
     return _end(r, as_json)
 
 
-def cmd_schema(argv):
-    opts, files = _parse("schema", argv)
+def cmd_capabilities(argv):
+    from .record import capabilities
+    _, files = _parse("capabilities", argv)
     if files:
-        raise UsageError(f"schema takes no files: {' '.join(files)}")
-    if opts.get("--report"):
+        raise UsageError(f"capabilities takes no files: {' '.join(files)}")
+    sys.stdout.write(rpt.dumps(capabilities(), ascii=True))
+    return 0
+
+
+def _print_text(s):
+    """s, a JSON text, with \\u escapes where stdout cannot write its characters"""
+    import json
+    try:
+        s.encode(sys.stdout.encoding or "utf-8")
+    except (UnicodeEncodeError, LookupError):
+        s = json.dumps(json.loads(s), indent=1) + "\n"
+    sys.stdout.write(s)
+
+
+def cmd_schema(argv):
+    from .record import schema_names, schema_text
+    opts, files = _parse("schema", argv)
+    if len(files) > 1 or files and files[0] not in schema_names():
+        raise UsageError(f"schema {' '.join(files)}: give one of {', '.join(schema_names())}")
+    name = files[0] if files else "native-report" if opts.get("--report") else "parameters"
+    if opts.get("--report") and name != "native-report":
+        raise UsageError(f"schema {name} --report: give one of the two")
+    if name not in ("parameters", "native-report"):
+        sys.stdout.write(schema_text(name))
+        return 0
+    if name == "native-report":
         import json
         sys.stdout.write(json.dumps(rpt.REPORT_SCHEMA, indent=1) + "\n")
         return 0
@@ -231,7 +305,7 @@ def cmd_schema(argv):
     if lang not in ("ja", "en"):
         raise UsageError(f"--lang {lang!r}: 'ja' or 'en'")
     from .schema import schema_json
-    sys.stdout.write(schema_json(language=lang))
+    _print_text(schema_json(language=lang))
     return 0
 
 
@@ -292,12 +366,15 @@ def main(argv=None):
         print(__doc__)
         return 0
     try:
-        return {"mesh": cmd_mesh, "convert": cmd_convert, "validate": cmd_validate, "check": cmd_check, "schema": cmd_schema,
-                "templates": cmd_templates, "init": cmd_init}[cmd](rest)
+        return {"mesh": cmd_mesh, "convert": cmd_convert, "run": cmd_run, "validate": cmd_validate,
+                "check": cmd_check, "capabilities": cmd_capabilities, "schema": cmd_schema, "templates": cmd_templates, "init": cmd_init}[cmd](rest)
     except UsageError as e:
         usage = __doc__.split("\n\n")[0].splitlines()
         print(f"cutmesh {cmd}: {e}\nusage:\n  " + "\n  ".join(usage), file=sys.stderr)
-        if "--json" in rest and cmd in ("mesh", "convert", "validate", "check"):
+        if "--json" in rest and cmd == "run":
+            from .record import IntakeError
+            _emit(IntakeError("usage", str(e), "cutmesh --help").document(), True)
+        elif "--json" in rest and cmd in ("mesh", "convert", "validate", "check"):
             rep = rpt.build(cmd, [], exc=e)
             rep["errors"] = [{"code": "usage", "path": None, "message": str(e), "hint": "cutmesh --help"}]
             rep["exitCode"] = rpt.EXIT_INPUT
@@ -305,8 +382,11 @@ def main(argv=None):
         return rpt.EXIT_INPUT
     except KeyboardInterrupt as e:
         print(f"cutmesh {cmd}: interrupted", file=sys.stderr)
-        if "--json" in rest and cmd in ("mesh", "convert", "validate", "check"):
-            _emit(getattr(e, "report", None) or rpt.build(cmd, [], exc=e), True)
+        rep = getattr(e, "report", None)
+        if rep is None and cmd in ("mesh", "convert", "validate", "check"):
+            rep = rpt.build(cmd, [], exc=e)
+        if "--json" in rest and rep is not None:
+            _emit(rep, True)
         return rpt.EXIT_CANCELLED
 
 

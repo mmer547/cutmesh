@@ -264,7 +264,7 @@
   }
   function help(p) {
     var bits = [p.description || ""];
-    if (p["x-unit"]) bits.push("［" + p["x-unit"] + "］");
+    if (p["x-unit"] && p["x-unit"] !== "1") bits.push("［" + p["x-unit"] + "］");
     var t = el("div", { class: "mdf-help" }, bits.join(" "));
     if ("default" in p && !(isObj(p.default) && !Object.keys(p.default).length) &&
         !(Array.isArray(p.default) && !p.default.length)) {

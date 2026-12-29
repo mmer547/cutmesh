@@ -1,5 +1,5 @@
-"""The public Python API: cutmesh.validate, cutmesh.mesh and cutmesh.check, which the commands of
-the same names call as well.
+"""The public Python API: cutmesh.validate, cutmesh.mesh, cutmesh.check and cutmesh.run, which the
+commands of the same names call as well, and cutmesh.capabilities and cutmesh.get_schema.
 
     import cutmesh
     r = cutmesh.mesh("meshDict.json", case="case01", log=print)
@@ -11,6 +11,9 @@ fails: exit_code is the exit code of the command and report the JSON object it p
 raise_for_status() raises a CutmeshError for those who want an exception.  Ctrl-C
 (KeyboardInterrupt) is raised on, with the report so far as its .report.
 
+run carries out a request (a JSON file, or a dict) and leaves a record of it, and validate and
+check take a request as well: see record.py.  Their report is the common one, with exit_code.
+
 The public names are those of cutmesh.__all__; everything else in the package is internal and
 may change in any version.
 """
@@ -20,6 +23,7 @@ import time
 import traceback
 
 from . import report as rpt
+from .record import capabilities, get_schema                  # noqa: F401  (public names)
 
 
 class CutmeshError(Exception):
@@ -34,23 +38,26 @@ class CutmeshError(Exception):
 
 
 class Result:
-    """what validate, mesh and check return.  It holds no mesh arrays: read those from the case.
+    """what validate, mesh, check and run return.  It holds no mesh arrays: read those from the case.
 
-    exit_code  0 ok, 1 the input is wrong, 2 the mesh breaks its quality criteria, 3 another failure
-    ok         exit_code is 0 (there may be warnings: report["warnings"])
-    case       the case directory (an absolute path), None if it is not known
-    report     the report (cutmesh schema --report): what the command prints with --json
-    error      the message of what stopped the run, None if ok
-    traceback  the traceback of an unexpected failure (exit code 3) as text, else None"""
+    exit_code   0 ok, 1 the input is wrong, 2 the mesh breaks its quality criteria, 3 another failure
+    ok          exit_code is 0 (there may be warnings: report["warnings"])
+    case        the case directory (an absolute path), None if it is not known
+    output_dir  of a request: the directory of its record, None if there is none
+    report      the report (cutmesh schema native-report; of a request, cutmesh schema report, or
+                intake_error if it cannot be read): what the command prints with --json
+    error       the message of what stopped the run, None if ok
+    traceback   the traceback of an unexpected failure (exit code 3) as text, else None"""
 
-    def __init__(self, report, error=None, traceback=None):
+    def __init__(self, report, error=None, traceback=None, output_dir=None):
         self.report = json.loads(rpt.dumps(report))       # (plain JSON values, as a script reads them)
         self.error = error
         self.traceback = traceback
+        self.output_dir = output_dir
 
     @property
     def exit_code(self):
-        return self.report["exitCode"]
+        return self.report["exitCode"] if "exitCode" in self.report else self.report["exit_code"]
 
     @property
     def ok(self):
@@ -58,6 +65,9 @@ class Result:
 
     @property
     def case(self):
+        if self.output_dir is not None:
+            d = os.path.join(self.output_dir, "case")
+            return d if os.path.isdir(d) else None
         return self.report.get("case")
 
     def raise_for_status(self):
@@ -67,8 +77,9 @@ class Result:
         return self
 
     def __repr__(self):
-        return (f"<cutmesh.Result {self.report['command']}: exit_code {self.exit_code}, case {self.case!r},"
-                f" {len(self.report['warnings'])} warnings>")
+        what = self.report.get("command") or self.report.get("operation") or self.report.get("kind")
+        return (f"<cutmesh.Result {what}: exit_code {self.exit_code}, case {self.case!r},"
+                f" {len(self.report.get('warnings', ()))} warnings>")
 
 
 def _source(meshdict):
@@ -105,10 +116,32 @@ def _logger(log):
     return lines, add
 
 
-def validate(meshdict, *, log=None):
+def _request(source, operation, log, tracking_id, invocation=None):
+    """the Result of a request (record.py)"""
+    from .record import execute
+    return Result(*execute(source, operation, log=log, tracking_id=tracking_id, invocation=invocation))
+
+
+def run(request, *, log=None, tracking_id=None):
+    """carry out a request to mesh (operation "run"; `cutmesh schema request`): a path, or a dict,
+    whose paths are read from the current directory.  The mesh goes to output_dir/case and the record
+    beside it.  log: as validate.  tracking_id: an id of the caller's, given back in the intake_error
+    of a request that cannot be read"""
+    return _request(request, "run", log, tracking_id)
+
+
+def validate(meshdict, *, log=None, tracking_id=None):
     """check the input without meshing: the meshDict (a path, or a dict, whose paths are read from
     the current directory), the STL files, the names, the levels; report["input"] sums it up.
-    log: a function that gets each line of the log (such as print)"""
+    log: a function that gets each line of the log (such as print).  A request (operation
+    "validate") is carried out as by run"""
+    from .record import is_request
+    if is_request(meshdict, tracking_id):
+        return _request(meshdict, "validate", log, tracking_id)
+    return _validate(meshdict, log=log)
+
+
+def _validate(meshdict, *, log=None):
     from .mesher import load_config, read_input
     t0 = time.time()
     lines, add = _logger(log)
@@ -125,6 +158,12 @@ def mesh(meshdict=None, case=None, *, log=None, check=True, write_report=True, l
     (write_report False: not).  meshdict, log: as validate.  check False: without the quality
     figures.  layers_only: only make the layers again, from the mesh before them that an earlier
     run kept in the case.  snappy: mesh the snappyHexMesh case of case, without a meshdict"""
+    return _mesh(meshdict, case, log=log, check=check, write_report=write_report, layers_only=layers_only,
+                 snappy=snappy)
+
+
+def _mesh(meshdict, case, *, log=None, check=True, write_report=True, layers_only=False, snappy=False,
+          progress=None):
     from .mesher import run
     if snappy and (meshdict is not None or case is None):
         raise TypeError("snappy meshes the snappyHexMesh case of case: give case and no meshdict")
@@ -133,15 +172,25 @@ def mesh(meshdict=None, case=None, *, log=None, check=True, write_report=True, l
     try:
         R = run(None if snappy else _source(meshdict), None if case is None else os.fspath(case),
                 log=log or (lambda s: None), check=check, report=write_report, layers_only=layers_only,
-                snappy=snappy)
+                snappy=snappy, progress=progress)
         return Result(R["report"])
     except (Exception, KeyboardInterrupt) as e:
         return _stopped(e, "mesh")
 
 
-def check(meshdict=None, case=None, *, log=None):
+def check(meshdict=None, case=None, *, log=None, tracking_id=None):
     """check a written mesh: that of case (default: the meshDict's case).  With a meshdict also its
-    meshQuality criteria and the leak check.  meshdict, log: as validate"""
+    meshQuality criteria and the leak check.  meshdict, log: as validate.  A request (operation
+    "check", with the mesh to check as the case of its parameters) is carried out as by run"""
+    from .record import is_request
+    if meshdict is not None and is_request(meshdict, tracking_id):
+        if case is not None:
+            raise TypeError("a request names the case to check in its parameters")
+        return _request(meshdict, "check", log, tracking_id)
+    return _check(meshdict, case, log=log)
+
+
+def _check(meshdict=None, case=None, *, log=None, leak_dir=None):
     from .mesher import load_config, validate_config, _rel
     if meshdict is None and case is None:
         raise TypeError("give a meshdict or a case")
@@ -156,7 +205,7 @@ def check(meshdict=None, case=None, *, log=None):
             case = case or _rel(cfg, cfg.get("case", "."))
         if not os.path.isfile(os.path.join(case, "constant", "polyMesh", "owner")):
             raise FileNotFoundError(f"no mesh in {case} (constant/polyMesh/owner)")
-        m, problems = check_case(case, cfg, add)
+        m, problems = check_case(case, cfg, add, leak_dir)
         rep = rpt.build("check", lines, R=m, case=case, seconds=time.time() - t0)
     except (Exception, KeyboardInterrupt) as e:
         return _stopped(e, "check", lines, case, time.time() - t0)
@@ -181,8 +230,9 @@ def _input_summary(cfg, I):
             "baseMesh": (cfg.get("baseMesh") or {}).get("type", "cartesian")}
 
 
-def check_case(case, cfg=None, log=print):
-    """the report figures of a written mesh: (R-like dict with quality, checks, problems)"""
+def check_case(case, cfg=None, log=print, leak_dir=None):
+    """the report figures of a written mesh: (R-like dict with quality, checks, problems); the leak
+    lines go to leak_dir (default: the case)"""
     import numpy as np
     from . import quality
     from .readfoam import read_mesh
@@ -217,7 +267,7 @@ def check_case(case, cfg=None, log=print):
                                ends=wall_ends(dom, cfg["featureAngle"]), stats=st, segments=True)
         checks["leak"] = {"lines": int(n), "at": [[float(v) for v in x] for x in np.asarray(X)[:5]],
                           "atWallEnds": int(st.get("atWallEnds", 0)),
-                          "file": write_leak_lines(case, S if n else None, log)}
+                          "file": write_leak_lines(leak_dir or case, S if n else None, log)}
         if n:
             log(f"WARNING: leak check: {n} lines within cells cross a solid wall, e.g. at "
                 + ", ".join(f"({x[0]:.4g} {x[1]:.4g} {x[2]:.4g})" for x in np.asarray(X)[:3]))

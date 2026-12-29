@@ -219,7 +219,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "basic",
    "x-advanced": true,
-   "x-doc": "md-basic"
+   "x-doc": "md-basic",
+   "x-unit": "1"
   },
   "surfaceRefinement": {
    "type": "object",
@@ -227,7 +228,8 @@ window.MESHDICT_SCHEMA = {
    "default": {},
    "additionalProperties": {
     "type": "integer",
-    "minimum": 0
+    "minimum": 0,
+    "x-unit": "1"
    },
    "x-group": "refine",
    "x-widget": "solidLevels",
@@ -242,7 +244,8 @@ window.MESHDICT_SCHEMA = {
    "default": null,
    "minimum": 0,
    "x-group": "refine",
-   "x-doc": "md-refine"
+   "x-doc": "md-refine",
+   "x-unit": "1"
   },
   "featureRefinement": {
    "type": "object",
@@ -250,7 +253,8 @@ window.MESHDICT_SCHEMA = {
    "default": {},
    "additionalProperties": {
     "type": "integer",
-    "minimum": 0
+    "minimum": 0,
+    "x-unit": "1"
    },
    "x-group": "refine",
    "x-widget": "solidLevels",
@@ -471,7 +475,8 @@ window.MESHDICT_SCHEMA = {
          "minItems": 3,
          "maxItems": 3
         },
-        "x-widget": "points"
+        "x-widget": "points",
+        "x-unit": "m"
        },
        "radius": {
         "type": "number",
@@ -506,7 +511,8 @@ window.MESHDICT_SCHEMA = {
      "level": {
       "type": "integer",
       "description": "細分化レベル",
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      }
     }
    },
@@ -554,7 +560,8 @@ window.MESHDICT_SCHEMA = {
         }
        ]
       },
-      "x-widget": "pairs"
+      "x-widget": "pairs",
+      "x-unit": "[m, 1]"
      }
     }
    },
@@ -593,7 +600,8 @@ window.MESHDICT_SCHEMA = {
      "maxLevel": {
       "type": "integer",
       "description": "レベルの上限",
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      }
     }
    },
@@ -606,7 +614,8 @@ window.MESHDICT_SCHEMA = {
    "default": 2,
    "minimum": 0,
    "x-group": "refine",
-   "x-doc": "md-refine"
+   "x-doc": "md-refine",
+   "x-unit": "1"
   },
   "gapRefinement": {
    "type": [
@@ -629,7 +638,8 @@ window.MESHDICT_SCHEMA = {
     "level": {
      "type": "integer",
      "description": "細分化レベル",
-     "minimum": 0
+     "minimum": 0,
+     "x-unit": "1"
     }
    },
    "x-group": "refine",
@@ -662,12 +672,14 @@ window.MESHDICT_SCHEMA = {
      "cellsAcross": {
       "type": "number",
       "description": "隙間に入れるセルの数",
-      "exclusiveMinimum": 0
+      "exclusiveMinimum": 0,
+      "x-unit": "1"
      },
      "maxLevel": {
       "type": "integer",
       "description": "レベルの上限（既定: 表面レベルの最大 + 2）",
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      }
     }
    },
@@ -676,12 +688,14 @@ window.MESHDICT_SCHEMA = {
      "type": "number",
      "description": "隙間に入れるセルの数",
      "default": 3,
-     "exclusiveMinimum": 0
+     "exclusiveMinimum": 0,
+     "x-unit": "1"
     },
     "maxLevel": {
      "type": "integer",
      "description": "レベルの上限（既定: 表面レベルの最大 + 2）",
-     "minimum": 0
+     "minimum": 0,
+     "x-unit": "1"
     }
    },
    "x-group": "refine",
@@ -803,19 +817,22 @@ window.MESHDICT_SCHEMA = {
       },
       "minItems": 3,
       "maxItems": 3,
-      "x-widget": "vec3"
+      "x-widget": "vec3",
+      "x-unit": "1"
      },
      "surfaceLevel": {
       "type": "integer",
       "description": "ゾーンの面の細分化レベル",
       "default": 0,
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      },
      "volumeLevel": {
       "type": "integer",
       "description": "ゾーンの内部の細分化レベル",
       "default": 0,
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      },
      "omega": {
       "type": "number",
@@ -853,12 +870,14 @@ window.MESHDICT_SCHEMA = {
        "level": {
         "type": "integer",
         "description": "細分化レベル",
-        "minimum": 0
+        "minimum": 0,
+        "x-unit": "1"
        },
        "bufferLayers": {
         "type": "integer",
         "description": "バッファセルの数",
-        "minimum": 0
+        "minimum": 0,
+        "x-unit": "1"
        }
       },
       "x-advanced": true
@@ -1001,13 +1020,15 @@ window.MESHDICT_SCHEMA = {
       "type": "integer",
       "description": "領域の表面の細分化レベル",
       "default": 0,
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      },
      "volumeLevel": {
       "type": "integer",
       "description": "領域の内部の細分化レベル",
       "default": 0,
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      }
     }
    },
@@ -1048,7 +1069,8 @@ window.MESHDICT_SCHEMA = {
    "default": 0.3,
    "minimum": 0,
    "x-group": "snap",
-   "x-doc": "md-snap"
+   "x-doc": "md-snap",
+   "x-unit": "1"
   },
   "featureSnapTolerance": {
    "type": "number",
@@ -1056,7 +1078,8 @@ window.MESHDICT_SCHEMA = {
    "default": 0.5,
    "minimum": 0,
    "x-group": "snap",
-   "x-doc": "md-snap"
+   "x-doc": "md-snap",
+   "x-unit": "1"
   },
   "featureSnapMax": {
    "type": "number",
@@ -1065,7 +1088,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "snap",
    "x-advanced": true,
-   "x-doc": "md-snap"
+   "x-doc": "md-snap",
+   "x-unit": "1"
   },
   "concaveSnapMax": {
    "type": "number",
@@ -1074,7 +1098,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "snap",
    "x-advanced": true,
-   "x-doc": "md-snap"
+   "x-doc": "md-snap",
+   "x-unit": "1"
   },
   "mergeRatio": {
    "type": "number",
@@ -1083,7 +1108,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "exclusiveMaximum": 1,
    "x-group": "snap",
-   "x-doc": "md-snap"
+   "x-doc": "md-snap",
+   "x-unit": "1"
   },
   "mergeMaxNonOrtho": {
    "type": "number",
@@ -1151,7 +1177,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "thin",
    "x-advanced": true,
-   "x-doc": "md-thin"
+   "x-doc": "md-thin",
+   "x-unit": "1"
   },
   "fillThinWalls": {
    "type": "integer",
@@ -1160,7 +1187,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "thin",
    "x-advanced": true,
-   "x-doc": "md-thin"
+   "x-doc": "md-thin",
+   "x-unit": "1"
   },
   "thinCutCells": {
    "type": "integer",
@@ -1169,7 +1197,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "thin",
    "x-advanced": true,
-   "x-doc": "md-thin"
+   "x-doc": "md-thin",
+   "x-unit": "1"
   },
   "thinCutFraction": {
    "type": "number",
@@ -1179,7 +1208,8 @@ window.MESHDICT_SCHEMA = {
    "exclusiveMaximum": 1,
    "x-group": "thin",
    "x-advanced": true,
-   "x-doc": "md-thin"
+   "x-doc": "md-thin",
+   "x-unit": "1"
   },
   "minRegionVolume": {
    "type": "number",
@@ -1189,7 +1219,8 @@ window.MESHDICT_SCHEMA = {
    "exclusiveMaximum": 1,
    "x-group": "thin",
    "x-advanced": true,
-   "x-doc": "md-thin"
+   "x-doc": "md-thin",
+   "x-unit": "1"
   },
   "checkLeaks": {
    "type": [
@@ -1221,7 +1252,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "check",
    "x-advanced": true,
-   "x-doc": "md-check"
+   "x-doc": "md-check",
+   "x-unit": "1"
   },
   "writeFormat": {
    "type": "string",
@@ -1253,7 +1285,8 @@ window.MESHDICT_SCHEMA = {
     "maxSkewness": {
      "type": "number",
      "description": "歪度の上限",
-     "exclusiveMinimum": 0
+     "exclusiveMinimum": 0,
+     "x-unit": "1"
     },
     "relaxed": {
      "type": "object",
@@ -1270,7 +1303,8 @@ window.MESHDICT_SCHEMA = {
       "maxSkewness": {
        "type": "number",
        "description": "歪度の上限",
-       "exclusiveMinimum": 0
+       "exclusiveMinimum": 0,
+       "x-unit": "1"
       }
      }
     },
@@ -1298,7 +1332,8 @@ window.MESHDICT_SCHEMA = {
     "n": {
      "type": "integer",
      "description": "processor の数",
-     "minimum": 1
+     "minimum": 1,
+     "x-unit": "1"
     },
     "method": {
      "type": "string",
@@ -1399,7 +1434,8 @@ window.MESHDICT_SCHEMA = {
      },
      "minItems": 3,
      "maxItems": 3,
-     "x-widget": "vec3"
+     "x-widget": "vec3",
+     "x-unit": "1"
     },
     "zRange": {
      "type": "array",
@@ -1415,7 +1451,8 @@ window.MESHDICT_SCHEMA = {
     "nz": {
      "type": "integer",
      "description": "軸方向の分割数（nz か dz）",
-     "minimum": 1
+     "minimum": 1,
+     "x-unit": "1"
     },
     "dz": {
      "type": "number",
@@ -1442,7 +1479,8 @@ window.MESHDICT_SCHEMA = {
      "description": "ブロック境界をまたぐセル寸法の比の上限（1 より大きい値。セルは半分ずつになるため、1 以下は満たせない）",
      "default": 2.5,
      "exclusiveMinimum": 0,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "core": {
      "type": "object",
@@ -1461,7 +1499,8 @@ window.MESHDICT_SCHEMA = {
       "n": {
        "type": "integer",
        "description": "一辺の分割数",
-       "minimum": 1
+       "minimum": 1,
+       "x-unit": "1"
       }
      },
      "x-advanced": true
@@ -1485,12 +1524,14 @@ window.MESHDICT_SCHEMA = {
        "nr": {
         "type": "integer",
         "description": "半径方向の分割数",
-        "minimum": 1
+        "minimum": 1,
+        "x-unit": "1"
        },
        "nTheta": {
         "type": "integer",
         "description": "周方向の分割数",
-        "minimum": 4
+        "minimum": 4,
+        "x-unit": "1"
        },
        "radii": {
         "type": "array",
@@ -1533,19 +1574,22 @@ window.MESHDICT_SCHEMA = {
      "type": "integer",
      "description": "層の数",
      "default": 3,
-     "minimum": 1
+     "minimum": 1,
+     "x-unit": "1"
     },
     "expansionRatio": {
      "type": "number",
      "description": "壁から内側への層厚の比",
      "default": 1.2,
-     "exclusiveMinimum": 0
+     "exclusiveMinimum": 0,
+     "x-unit": "1"
     },
     "finalLayerThickness": {
      "type": "number",
      "description": "最も内側の層の厚さ（relativeSizes なら局所セル寸法比）",
      "default": 0.3,
-     "exclusiveMinimum": 0
+     "exclusiveMinimum": 0,
+     "x-unit": "1 (relativeSizes) / m"
     },
     "firstLayerThickness": {
      "type": [
@@ -1554,7 +1598,8 @@ window.MESHDICT_SCHEMA = {
      ],
      "description": "壁に接する層の厚さ（finalLayerThickness の代わりに与える。両方は不可。relativeSizes なら局所セル寸法比）",
      "default": null,
-     "exclusiveMinimum": 0
+     "exclusiveMinimum": 0,
+     "x-unit": "1 (relativeSizes) / m"
     },
     "yPlus": {
      "type": [
@@ -1574,7 +1619,8 @@ window.MESHDICT_SCHEMA = {
       "target": {
        "type": "number",
        "description": "目標の y⁺",
-       "exclusiveMinimum": 0
+       "exclusiveMinimum": 0,
+       "x-unit": "1"
       },
       "velocity": {
        "type": "number",
@@ -1607,22 +1653,26 @@ window.MESHDICT_SCHEMA = {
        "nLayers": {
         "type": "integer",
         "description": "層の数",
-        "minimum": 1
+        "minimum": 1,
+        "x-unit": "1"
        },
        "expansionRatio": {
         "type": "number",
         "description": "成長率",
-        "exclusiveMinimum": 0
+        "exclusiveMinimum": 0,
+        "x-unit": "1"
        },
        "finalLayerThickness": {
         "type": "number",
         "description": "最も外側の層の厚さ",
-        "exclusiveMinimum": 0
+        "exclusiveMinimum": 0,
+        "x-unit": "1 (relativeSizes) / m"
        },
        "firstLayerThickness": {
         "type": "number",
         "description": "壁に接する層の厚さ",
-        "exclusiveMinimum": 0
+        "exclusiveMinimum": 0,
+        "x-unit": "1 (relativeSizes) / m"
        },
        "yPlus": {
         "type": "object",
@@ -1632,7 +1682,8 @@ window.MESHDICT_SCHEMA = {
          "target": {
           "type": "number",
           "description": "目標の y⁺",
-          "exclusiveMinimum": 0
+          "exclusiveMinimum": 0,
+          "x-unit": "1"
          },
          "velocity": {
           "type": "number",
@@ -1667,7 +1718,8 @@ window.MESHDICT_SCHEMA = {
      "type": "number",
      "description": "総厚がこれ未満の所は層を付けない（relativeSizes なら局所セル寸法比。relativeSizes が false でも、省いたときは局所セル寸法の 0.05 倍）",
      "default": 0.05,
-     "minimum": 0
+     "minimum": 0,
+     "x-unit": "1 (relativeSizes) / m"
     },
     "maxNonOrtho": {
      "type": "number",
@@ -1696,7 +1748,8 @@ window.MESHDICT_SCHEMA = {
       "maxSkewness": {
        "type": "number",
        "description": "歪度の上限",
-       "exclusiveMinimum": 0
+       "exclusiveMinimum": 0,
+       "x-unit": "1"
       }
      }
     },
@@ -1707,39 +1760,45 @@ window.MESHDICT_SCHEMA = {
      ],
      "description": "歪度がこれを超える面のセルは不正とみなす（null で無効）",
      "default": 4.0,
-     "exclusiveMinimum": 0
+     "exclusiveMinimum": 0,
+     "x-unit": "1"
     },
     "maxGapFraction": {
      "type": "number",
      "description": "総厚を、向かい合う壁までの距離のこの割合以下に抑える（0 で無効）",
      "default": 0.3,
-     "minimum": 0
+     "minimum": 0,
+     "x-unit": "1"
     },
     "maxThicknessSlope": {
      "type": "number",
      "description": "壁に沿った総厚の変化の上限（層の端を徐々に細らせる）",
      "default": 1.0,
-     "minimum": 0
+     "minimum": 0,
+     "x-unit": "1"
     },
     "minEndThickness": {
      "type": "number",
      "description": "層の面で押し出す点がその 1 点だけになり、厚さが目標のこの割合未満まで削られた点には層を付けない（尖った薄い層のセルが外側の大きなセルと接するのを避ける。0 で無効。v2.14.0 から）",
      "default": 0.5,
      "minimum": 0,
-     "maximum": 1
+     "maximum": 1,
+     "x-unit": "1"
     },
     "minVolumeRatio": {
      "type": "number",
      "description": "一番外の層のセルと、その外側のセルの体積比がこれ未満になる所では、目標より薄くした層を付けない（狭い隙間や不正なセルのまわりで削った薄い層が、ずっと大きなセルと接するのを避ける。目標どおりの厚さの層は残す。0 で無効。v2.14.0 から）",
      "default": 0.05,
      "minimum": 0,
-     "maximum": 1
+     "maximum": 1,
+     "x-unit": "1"
     },
     "minNormalCos": {
      "type": "number",
      "description": "節点法線と面法線の cos がこれ未満（鋭い凸エッジ）の所は層を付けない",
      "default": 0.25,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "wallNonOrthMargin": {
      "type": [
@@ -1762,7 +1821,8 @@ window.MESHDICT_SCHEMA = {
      "description": "壁上でこの値 × 周りの辺長より近い節点どうしを 1 点にまとめる（0 で無効）",
      "default": 0.1,
      "minimum": 0,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "concaveSlide": {
      "type": [
@@ -1771,35 +1831,40 @@ window.MESHDICT_SCHEMA = {
      ],
      "description": "凹の角で、もう一方の壁の層に食い込む節点を自分の壁に沿って滑らせる（null で無効）",
      "default": 0.5,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "nRings": {
      "type": "integer",
      "description": "内部節点を押し込む範囲（壁からの辺数）",
      "default": 6,
      "minimum": 0,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "nSmooth": {
      "type": "integer",
      "description": "内部の変位のラプラス平滑化の回数",
      "default": 60,
      "minimum": 0,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "nIter": {
      "type": "integer",
      "description": "不正セルの所の厚さを半減する反復回数",
      "default": 8,
      "minimum": 0,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "nCollapseIter": {
      "type": "integer",
      "description": "その後に層を止める反復回数",
      "default": 60,
      "minimum": 0,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     }
    },
    "x-group": "layers",

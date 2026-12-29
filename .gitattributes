@@ -1,2 +1,4 @@
 # OpenFOAM case files are run on Linux (also from a Windows checkout, through WSL or docker)
 examples/heated_duct/cht/** text eol=lf
+# the schemas of the common format are kept byte for byte (tests/test_record.py)
+cutmesh/schemas/** text eol=lf
