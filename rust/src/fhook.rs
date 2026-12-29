@@ -88,6 +88,14 @@ impl Split<'_> {
         true
     }
 
+    /// the loop runs along the feature through these points (all of them on it)
+    fn follows(&self, q: &[V3]) -> bool {
+        q.windows(2).all(|w| {
+            let m = [0.5 * (w[1][0] + w[0][0]), 0.5 * (w[1][1] + w[0][1]), 0.5 * (w[1][2] + w[0][2])];
+            self.segs.closest_pd(m).1 < Self::TOL * self.h
+        })
+    }
+
     fn add(&mut self, x: V3) -> i64 {
         let vid = self.base + self.newp.len() as i64;
         self.newp.push(x);
@@ -192,6 +200,7 @@ fn split_on_features(sp: &mut Split, corners: &[V3], lp: &[i64], p: &[V3], onfea
     for (k, &v) in lp.iter().enumerate() {
         lpos.insert(v, p[k]);
     }
+    let on: Vec<i64> = f.iter().map(|&k| lp[k]).collect();
     for a_ in 0..f.len() {
         for b_ in a_ + 1..f.len() {
             let (vi, vj) = (lp[f[a_]], lp[f[b_]]);
@@ -202,6 +211,14 @@ fn split_on_features(sp: &mut Split, corners: &[V3], lp: &[i64], p: &[V3], onfea
                 };
                 let (i, j) = if ii < jj { (ii, jj) } else { (jj, ii) };
                 if j - i == 1 || (i == 0 && j == q.len() - 1) {
+                    break;
+                }
+                let q2: Vec<i64> = q[j..].iter().chain(q[..=i].iter()).copied().collect();
+                // (a piece between a curved edge and its chord is no wall)
+                let along = |ids: &[i64]| {
+                    ids.iter().all(|v| on.contains(v)) && sp.follows(&ids.iter().map(|v| lpos[v]).collect::<Vec<V3>>())
+                };
+                if along(&q[i..=j]) || along(&q2) {
                     break;
                 }
                 let Some(t) = sp.path(lpos[&vi], lpos[&vj], 0) else {
@@ -215,7 +232,6 @@ fn split_on_features(sp: &mut Split, corners: &[V3], lp: &[i64], p: &[V3], onfea
                 };
                 let mut g1: Vec<V3> = q[i..=j].iter().map(|&v| pos_of(v, sp)).collect();
                 g1.extend(t.iter().rev().copied());
-                let q2: Vec<i64> = q[j..].iter().chain(q[..=i].iter()).copied().collect();
                 let mut g2: Vec<V3> = q2.iter().map(|&v| pos_of(v, sp)).collect();
                 g2.extend(t.iter().copied());
                 if sp.area_ok(&[g1, g2]) {

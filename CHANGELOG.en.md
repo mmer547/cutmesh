@@ -2,6 +2,24 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.18.3 (2026-12-29)
+
+**The layers are no longer lost at the edge where a curved wall meets a flat face ([#172](https://github.com/mmer547/cutmesh/issues/172)).** On shapes such as a sphere cut by a symmetry plane, small wall faces turned the wrong way and dents in the wall appeared around the edge, and the layers were lost in a chain from there.
+
+- No wall faces are made between the arc of the edge and its chords.
+- The cut is no longer bent just beside a vertex snapped onto the edge, which made the dents.
+- There are no new settings. The defaults of `featureCaps` and `exactFeatureCut` stay as they are.
+- Meshes of shapes with curved edges change slightly.
+
+| Wall points of a sphere (32 cells per diameter, 4 layers) | v2.18.2 | v2.18.3 |
+|---|---:|---:|
+| Half sphere: full thickness | 88% | 96% |
+| Half sphere: no layers | 4.6% | 0% |
+| Quarter sphere: full thickness | 36% | 80% |
+| Quarter sphere: no layers | 31% | 0% |
+
+- Some points can still be without layers where the triangles of the STL are larger than the cells, or with only about 16 cells per diameter.
+
 ## v2.18.2 (2026-12-29)
 
 **The memory limit of v2.18.1 also holds for an STL with many slender triangles ([#170](https://github.com/mmer547/cutmesh/issues/170)).** v2.18.1 estimates how many points it would put on the STL's surface and, over 100 million, puts none and takes the exact distance to the STL instead. Slender triangles can need more than 30 times the estimate, and the points were then made although they were over the limit.

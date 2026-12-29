@@ -367,6 +367,7 @@ class RustChordHook(unittest.TestCase):
         fr = G.FeatureSet(seg, L=10.0)
         fp = G.FeatureSet(seg, L=10.0)
         fp._rs = None
+        fp.closest = fr.closest
 
         class Ctx:
             pos = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.2, 0.0], [0.2, 1.0, 0.0]]

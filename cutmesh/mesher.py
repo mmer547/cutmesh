@@ -471,8 +471,8 @@ def make_chord_hook(feat):
         if not ok.any():
             return None
         t = sA[ok] / (sA[ok] - sB[ok])
-        X = S[ok, 0] + t[:, None] * (S[ok, 1] - S[ok, 0])
-        X -= ((X - c0) @ n)[:, None] * n
+        X0 = S[ok, 0] + t[:, None] * (S[ok, 1] - S[ok, 0])
+        X = X0 - ((X0 - c0) @ n)[:, None] * n
         E = np.roll(V, -1, 0) - V
         side = np.einsum("kj,j->k", np.cross(E[None], X[:, None] - V[None]).reshape(-1, 3), n).reshape(len(X), -1)
         inside = (side >= -1e-9 * diam * diam).all(1)
@@ -484,12 +484,19 @@ def make_chord_hook(feat):
         good = inside & (dl > 1e-3 * diam) & (dl < L)
         if not good.any():
             return None
-        X = X[good]
+        X, X0 = X[good], X0[good]
         # side of the chord: the kept vertices on one side, a convex corner on the other
         neg = [k for k, v in enumerate(poly) if ctx.phi[v] < 0]
         sn = np.cross(u, V[neg] - A) @ n
         sx = np.cross(u, X - A) @ n
-        X = X[(sx * sn.mean() < 0)]
+        good = sx * sn.mean() < 0
+        X, X0 = X[good], X0[good]
+        # a chord end on a feature: the feature passes the face there, and seems to pierce
+        # the mean plane of a warped face beside that end
+        for Q in (A, B):
+            if len(X) and feat.closest(Q[None])[1][0] < 1e-6 * diam:
+                good = feat.closest(0.5 * (Q + X0))[1] >= 0.05 * diam
+                X, X0 = X[good], X0[good]
         if not len(X):
             return None
         return X[np.argmin(np.linalg.norm(X - mid, axis=1))].tolist()
@@ -588,6 +595,13 @@ def _split_on_features(ctx, loop, feat, h, tol=0.05, reach=0.75, depth=4):
                     return False
         return True
 
+    def follows(ids):
+        """the loop runs along the feature from the first to the last of these vertices"""
+        if not all(v in along for v in ids):
+            return False
+        Q = np.array([lpos[v] for v in ids])
+        return bool((feat.closest(0.5 * (Q[1:] + Q[:-1]))[1] < tol * h).all())
+
     def add(X):
         vid = len(pos)
         pos.append(list(X)); ctx.phi.append(0.0)
@@ -622,6 +636,7 @@ def _split_on_features(ctx, loop, feat, h, tol=0.05, reach=0.75, depth=4):
     polys = [list(loop)]
     used = 0
     lpos = {v: P[k] for k, v in enumerate(loop)}
+    along = set(loop[k] for k in F)
     for a_ in range(len(F)):
         for b_ in range(a_ + 1, len(F)):
             vi, vj = loop[F[a_]], loop[F[b_]]
@@ -631,6 +646,8 @@ def _split_on_features(ctx, loop, feat, h, tol=0.05, reach=0.75, depth=4):
                 i, j = sorted((q.index(vi), q.index(vj)))
                 if j - i == 1 or (i == 0 and j == len(q) - 1):
                     break
+                if follows(q[i:j + 1]) or follows(q[j:] + q[:i + 1]):
+                    break        # (a piece between a curved edge and its chord is no wall)
                 t = path(lpos[vi], lpos[vj])
                 if t is None:
                     break

@@ -93,10 +93,10 @@ def frustum_stl(path, r0, r1, z0, z1, n=96):
 
 
 class CloseWallPoints(unittest.TestCase):
-    """The bottom of a cyclone cone: along the concave edge between the cone and the flat
-    bottom, cutting leaves wall points a few thousandths of a cell apart (a snapped octree
-    vertex next to a cut point).  Unmerged, the zero-length edges between them flip the
-    layer faces there and the layers collapse along the edge (mergeWallPoints)."""
+    """The bottom of a cyclone cone, with wall points a few thousandths of a cell apart along
+    the edge between the cone and the flat bottom.  Unmerged, the zero-length edges between
+    them flip the layer faces there and the layers collapse along the edge (mergeWallPoints).
+    The cutting left such points there until #172: they are put in here."""
     z0 = -0.0254
     _mesh = None
 
@@ -110,16 +110,41 @@ class CloseWallPoints(unittest.TestCase):
                 cls._mesh = generate(load_config(os.path.join(d, "m.json")), log=lambda s: None)
         return cls._mesh
 
-    def ring_cover(self, spec):
+    @classmethod
+    def close_points(cls):
+        """mesh() with a second point close to one end of every edge along the bottom's rim"""
+        M = cls.mesh()
+        P = M["points"]
+        ff = quality.FlatFaces(M["faces"])
+        rim = (np.abs(P[:, 2] - cls.z0) < 1e-9) & (np.abs(np.hypot(P[:, 0], P[:, 1]) - 0.00381) < 2e-5)
+        new, extra, F = {}, [], []
+        ptr = np.concatenate([[0], np.cumsum(ff.n)])
+        for f in range(len(ff.n)):
+            face = ff.v[ptr[f]:ptr[f + 1]].tolist()
+            out = []
+            for a, b in zip(face, face[1:] + face[:1]):
+                out.append(a)
+                if rim[a] and rim[b]:
+                    lo, hi = min(a, b), max(a, b)
+                    if (lo, hi) not in new:
+                        new[lo, hi] = len(P) + len(extra)
+                        extra.append(P[lo] + 0.004 * (P[hi] - P[lo]))
+                    out.append(new[lo, hi])
+            F.append(out)
+        return dict(M, points=np.concatenate([P, extra]),
+                    faces=(np.array([len(f) for f in F]), np.array(sum(F, [])))), len(extra)
+
+    def ring_cover(self, spec, mesh=None):
         msgs = []
-        L = add_layers(self.mesh(), spec, log=msgs.append)
+        L = add_layers(mesh or self.mesh(), spec, log=msgs.append)
         X, T = L["layer_thickness"]["X"], L["layer_thickness"]["T"]
         ring = np.abs(X[:, 2] - self.z0) < 0.0015
         return L, (T[ring] > 0).mean(), msgs
 
     def test_layers_along_the_bottom_edge(self):
-        _, cover_off, _ = self.ring_cover({"mergeWallPoints": 0})
-        L, cover, msgs = self.ring_cover({})
+        M, _ = self.close_points()
+        _, cover_off, _ = self.ring_cover({"mergeWallPoints": 0}, M)
+        L, cover, msgs = self.ring_cover({}, M)
         self.assertTrue(any("merged" in m for m in msgs))
         self.assertLess(cover_off, 0.9)
         self.assertEqual(cover, 1.0)
@@ -130,12 +155,18 @@ class CloseWallPoints(unittest.TestCase):
         self.assertEqual(q["nBadPyramids"], 0)
         self.assertTrue(q["upperTriangular"])
 
+    def test_no_close_points_from_the_cut(self):
+        _, cover, msgs = self.ring_cover({"mergeWallPoints": 0})
+        self.assertEqual(cover, 1.0)
+        self.assertFalse(any("merged" in m for m in self.ring_cover({})[2]))
+
     def test_merge_keeps_the_mesh(self):
         # cells, patches and volume unchanged; no unused points
         from cutmesh.layers import _merge_close_wall_points
-        M = self.mesh()
+        M, n = self.close_points()
         out, nm, nf = _merge_close_wall_points(M, ["walls"], 0.1, lambda s: None)
-        self.assertGreater(nm, 0)
+        self.assertGreater(n, 10)
+        self.assertEqual(nm, n)
         nC = lambda R: int(max(np.max(R["owner"]), np.max(R["neighbour"]))) + 1
         self.assertEqual(nC(out), nC(M))
         self.assertEqual(sum(p["nFaces"] for p in out["patches"]) + len(out["neighbour"]), len(out["faces"][0]))
