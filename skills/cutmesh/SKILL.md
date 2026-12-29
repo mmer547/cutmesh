@@ -83,6 +83,7 @@ are filled from it).
 | Code | What to do |
 |---|---|
 | `meshDict.unknownKey` | The key is ignored: fix its spelling (the message names the closest known key) or remove it. |
+| `meshDict.duplicateKey` | Only the last value of the key is used: remove the others. |
 | `meshDict.deprecated` | Use the key the message names instead; the old one goes in the next major version. |
 | `meshDict.snapTolerance` | Keep snapTolerance within 0.2 to 0.45 (default 0.3). |
 | `meshDict.unknownSolid` | Use the solid names of the domain STL (the log line 'domain: ... regions [...]' lists them). |

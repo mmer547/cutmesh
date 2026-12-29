@@ -30,18 +30,15 @@ cutmesh --version
 
 exit codes: 0 ok, 1 the input is wrong (meshDict, STL, files, command line), 2 the mesh breaks
 its quality criteria (mesh: meshQuality onViolation "error" or checkLeaks "error", the mesh is written; check: negative
-volumes, meshQuality or the leak check), 3 any other failure
+volumes, meshQuality or the leak check), 3 any other failure, 130 interrupted (Ctrl-C)
 (or python -m cutmesh ...; `pip install -e .` once makes both work from any folder)"""
 import os
 import sys
-import time
 import traceback
 
 from . import __version__
 from . import report as rpt
 from .config import ConfigError
-from .geometry import STLError
-from .mesher import MeshQualityError
 
 COMMANDS = ("mesh", "convert", "validate", "check", "schema", "templates", "init")
 _OPTIONS = {  # command: (options with a value, flags)
@@ -104,23 +101,32 @@ def _fail(e, as_json):
         print(f"ERROR: {e}", file=sys.stderr)
 
 
+def _log(as_json):
+    """where the log of a command goes: stdout, or stderr with --json"""
+    return (lambda s: print(s, file=sys.stderr)) if as_json else print
+
+
+def _end(r, as_json):
+    """print what stopped the run of an api.Result, and the report with --json -> the exit code"""
+    if r.traceback:
+        sys.stderr.write(r.traceback)
+    elif r.error:
+        print(f"ERROR: {r.error}", file=sys.stderr)
+    return _emit(r.report, as_json)
+
+
 def cmd_mesh(argv):
-    from .mesher import run
+    from . import api
     opts, files = _parse("mesh", argv)
     snappy = bool(opts.get("--snappy"))
     if snappy and (files or not opts.get("-case")):
         raise UsageError("--snappy meshes the snappyHexMesh case of -case DIR: give -case DIR and no meshDict")
     path = None if snappy else _one_file(files)
     as_json = bool(opts.get("--json"))
-    log = (lambda s: print(s, file=sys.stderr)) if as_json else print
-    try:
-        R = run(path, opts.get("-case"), log=log, check=not opts.get("-noCheck"),
-                report=not opts.get("--no-report"), layers_only=bool(opts.get("--layers-only")), snappy=snappy)
-    except Exception as e:
-        _fail(e, as_json)
-        rep = getattr(e, "report", None) or rpt.build("mesh", [], exc=e)
-        return _emit(rep, as_json)
-    return _emit(R["report"], as_json)
+    r = api.mesh(path, opts.get("-case"), log=_log(as_json), check=not opts.get("-noCheck"),
+                 write_report=not opts.get("--no-report"), layers_only=bool(opts.get("--layers-only")),
+                 snappy=snappy)
+    return _end(r, as_json)
 
 
 def _write_new(path, text):
@@ -186,128 +192,31 @@ def cmd_convert(argv):
     return _emit(rep, as_json)
 
 
-def _input_summary(cfg, I):
-    dom = I["dom"]
-    rp = dom.repair
-    return {"domain": {"triangles": int(len(dom.tris)), "solids": list(dom.names),
-                       "patchTypes": {n: (cfg.get("patchTypes") or {}).get(n, I["dom_types"].get(n, "wall"))
-                                      for n in dom.names},
-                       "openEdges": int(rp["openEdges"]), "nonManifoldEdges": int(rp["nonManifoldEdges"]),
-                       "boundingBox": [[float(x) for x in dom.bbmin], [float(x) for x in dom.bbmax]]},
-            "baseCellSize": float(I["h0"]), "maxLevel": int(I["Lmax"]), "smallestCell": float(I["hmin"]),
-            "zones": [z["name"] for z in I["zones"]],
-            "minCells": int(I["n_min"]),
-            "baseMesh": (cfg.get("baseMesh") or {}).get("type", "cartesian")}
-
-
 def cmd_validate(argv):
-    from .mesher import load_config, read_input
+    from . import api
     opts, files = _parse("validate", argv)
     path = _one_file(files)
     as_json = bool(opts.get("--json"))
-    lines, t0 = [], time.time()
-
-    def log(s):
-        lines.append(str(s))
-        print(s, file=sys.stderr if as_json else sys.stdout)
-    try:
-        cfg = load_config(path)
-        I = read_input(cfg, log)
-        extra = {"input": _input_summary(cfg, I)}
-    except Exception as e:
-        _fail(e, as_json)
-        return _emit(rpt.build("validate", lines, exc=e, seconds=time.time() - t0), as_json)
-    rep = rpt.build("validate", lines, seconds=time.time() - t0, extra=extra)
-    if not as_json:
-        n = extra["input"]["minCells"]
-        print(f"input ok: max level {extra['input']['maxLevel']}, at least {n:.3g} cells"
-              + (f", {len(rep['warnings'])} warnings" if rep["warnings"] else ""))
-    return _emit(rep, as_json)
-
-
-def check_case(case, cfg=None, log=print):
-    """the report figures of a written mesh: (R-like dict with quality, checks, problems)"""
-    import numpy as np
-    from . import quality
-    from .readfoam import read_mesh
-    m = read_mesh(case)
-    ff = quality.FlatFaces(m["faces"])
-    m["quality"] = quality.check(m["points"], ff, m["owner"], m["neighbour"], log=log)
-    quality.symmetry_planes(m["patches"], m["quality"]["_Cf"], m["quality"]["_Sf"], log)
-    problems = []
-    if m["quality"]["nNegVol"] > 0:
-        problems.append(f"{m['quality']['nNegVol']} cells with no positive volume")
-    from .mesher import checkmesh_limits_check, open_cell_check
-    checks = {"openCells": open_cell_check(m["quality"], log),
-              "checkMeshLimits": checkmesh_limits_check(m["quality"], m["owner"],
-                                                        (cfg or {}).get("meshQuality"), log)}
-    if checks["openCells"]["geometric"]:
-        problems.append(f"{checks['openCells']['geometric']} open cells")
-    if m["quality"]["nBadPyramids"]:
-        problems.append(f"{m['quality']['nBadPyramids']} faces with an inverted face pyramid")
-    if cfg is not None:
-        if cfg.get("meshQuality"):
-            from .mesher import quality_report
-            c = dict(cfg, meshQuality=dict(cfg["meshQuality"], onViolation="warn"))
-            m["quality_report"] = quality_report(c, m, log)
-            if not m["quality_report"]["passed"]:
-                problems.append("the mesh breaks meshQuality")
-        from .diagnose import through_wall, wall_ends
-        from .mesher import write_leak_lines
-        from .mesher import domain_surface
-        dom = domain_surface(cfg, log)
-        st = {}
-        n, X, S = through_wall(dom, m["points"], m["faces"], m["owner"], m["neighbour"],
-                               ends=wall_ends(dom, cfg["featureAngle"]), stats=st, segments=True)
-        checks["leak"] = {"lines": int(n), "at": [[float(v) for v in x] for x in np.asarray(X)[:5]],
-                          "atWallEnds": int(st.get("atWallEnds", 0)),
-                          "file": write_leak_lines(case, S if n else None, log)}
-        if n:
-            log(f"WARNING: leak check: {n} lines within cells cross a solid wall, e.g. at "
-                + ", ".join(f"({x[0]:.4g} {x[1]:.4g} {x[2]:.4g})" for x in np.asarray(X)[:3]))
-            problems.append("fluid joined through a solid wall")
-        else:
-            log("leak check: no fluid connection through a solid wall")
-    m["checks"] = checks
-    return m, problems
+    r = api.validate(path, log=_log(as_json))
+    if r.ok and not as_json:
+        i, n = r.report["input"], len(r.report["warnings"])
+        print(f"input ok: max level {i['maxLevel']}, at least {i['minCells']:.3g} cells"
+              + (f", {n} warnings" if n else ""))
+    return _end(r, as_json)
 
 
 def cmd_check(argv):
-    from .mesher import load_config, validate_config, _rel
+    from . import api
     opts, files = _parse("check", argv)
     path = _one_file(files, optional=True)
     as_json = bool(opts.get("--json"))
-    lines, t0 = [], time.time()
-
-    def log(s):
-        lines.append(str(s))
-        print(s, file=sys.stderr if as_json else sys.stdout)
-    case = opts.get("-case")
-    try:
-        cfg = None
-        if path is not None:
-            cfg = load_config(path)
-            validate_config(cfg, log)
-            case = case or _rel(cfg, cfg.get("case", "."))
-        if case is None:
-            raise UsageError("give a meshDict.json or -case DIR")
-        if not os.path.isfile(os.path.join(case, "constant", "polyMesh", "owner")):
-            raise FileNotFoundError(f"no mesh in {case} (constant/polyMesh/owner)")
-        m, problems = check_case(case, cfg, log)
-    except UsageError:
-        raise
-    except Exception as e:
-        _fail(e, as_json)
-        return _emit(rpt.build("check", lines, case=case, exc=e, seconds=time.time() - t0), as_json)
-    rep = rpt.build("check", lines, R=m, case=case, seconds=time.time() - t0)
-    if problems:
-        rep["status"] = "error"
-        rep["exitCode"] = rpt.EXIT_QUALITY
-        rep["errors"] = [{"code": "check.failed", "path": None, "message": p, "hint": None} for p in problems]
-        print("ERROR: " + "; ".join(problems), file=sys.stderr)
-    elif not as_json:
-        print("mesh ok" + (f", {len(rep['warnings'])} warnings" if rep["warnings"] else ""))
-    return _emit(rep, as_json)
+    if path is None and opts.get("-case") is None:
+        raise UsageError("give a meshDict.json or -case DIR")
+    r = api.check(path, opts.get("-case"), log=_log(as_json))
+    if r.ok and not as_json:
+        n = len(r.report["warnings"])
+        print("mesh ok" + (f", {n} warnings" if n else ""))
+    return _end(r, as_json)
 
 
 def cmd_schema(argv):
@@ -394,6 +303,11 @@ def main(argv=None):
             rep["exitCode"] = rpt.EXIT_INPUT
             sys.stdout.write(rpt.dumps(rep, ascii=True))
         return rpt.EXIT_INPUT
+    except KeyboardInterrupt as e:
+        print(f"cutmesh {cmd}: interrupted", file=sys.stderr)
+        if "--json" in rest and cmd in ("mesh", "convert", "validate", "check"):
+            _emit(getattr(e, "report", None) or rpt.build(cmd, [], exc=e), True)
+        return rpt.EXIT_CANCELLED
 
 
 if __name__ == "__main__":

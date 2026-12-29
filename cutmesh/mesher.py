@@ -17,7 +17,8 @@ from .cutcell import CutContext, split_components
 from .external import domain_solids
 from .polymesh import write_polymesh
 from .featclip import PlaneClip, clip_cell, clipped_face, make_alloc
-from .config import validate_config, check_names, upgrade_keys, ConfigError, _is_comment  # noqa: F401
+from .config import (validate_config, check_names, upgrade_keys, read_json,  # noqa: F401
+                     ConfigError, _is_comment)
 from . import quality, __version__
 from . import diagnose
 from .collapse import collapse_skewed_faces
@@ -133,12 +134,12 @@ class Timer:
 def load_config(path):
     """the meshDict of a file, or of a dict with its folder as "_base" (cutmesh mesh --snappy)"""
     if isinstance(path, dict):
-        cfg = dict(path)
+        cfg, dup = dict(path), []
         base = os.path.abspath(cfg.pop("_base"))
     else:
         with open(path, encoding="utf-8-sig") as f:      # editors on Windows may add a BOM
             try:
-                cfg = json.load(f)
+                cfg, dup = read_json(f)
             except json.JSONDecodeError as e:
                 raise ConfigError(f"{path}: not valid JSON: {e}") from None
         if not isinstance(cfg, dict):
@@ -148,6 +149,7 @@ def load_config(path):
     full = dict(DEFAULTS); full.update(cfg)
     full["_base"] = base
     full["_given"] = sorted(k for k in cfg if not k.startswith(("_", "//")))   # keys the meshDict sets
+    full["_duplicates"] = dup              # keys given more than once (validate_config warns)
     if dep:
         full["_deprecated"] = dep
     return full
@@ -5200,7 +5202,7 @@ def run(config_path, case_dir=None, log=print, check=True, report=True, layers_o
     instead of generate, for other addLayers settings.  snappy: config_path None, the meshDict
     made from the snappyHexMesh case case_dir (snappy.py; the report's convert holds it and its notes).
     Also builds the JSON report of the run (report.py): R["report"], or the .report of the
-    exception that stopped it (a MeshQualityError also carries the mesh as .result); report True
+    exception that stopped it, Ctrl-C too (a MeshQualityError also carries the mesh as .result); report True
     writes it to CASE/cutmesh_report.json when the case directory is known"""
     from . import report as rpt
     lines, ctx, t0 = [], {"case": case_dir}, time.time()
@@ -5216,7 +5218,7 @@ def run(config_path, case_dir=None, log=print, check=True, report=True, layers_o
             ctx["convert"] = {"file": None, "meshDict": dict(d), "notes": notes}
             config_path = dict(d, _base=case_dir)
         R = _run(config_path, case_dir, log_all, check, ctx, layers_only)
-    except Exception as e:
+    except (Exception, KeyboardInterrupt) as e:
         R = ctx.get("R")
         if isinstance(e, MeshQualityError):
             e.result = R
