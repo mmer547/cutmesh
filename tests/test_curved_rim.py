@@ -118,8 +118,9 @@ class ChordHook(unittest.TestCase):
 
     def test_another_feature_beside_an_end_on_one(self):
         P = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0.5, 0, 0), (0.5, 1, 0)]
-        seg = [[(0.5, 0, 0), (0.5, 0, 1)], [(0.7, 0.5, -1), (0.7, 0.5, 1)]]
-        np.testing.assert_allclose(self.bends(seg, P, [-1, 1, 1, -1, 0, 0], 4, 5, [0, 1, 2, 3]), (0.7, 0.5, 0))
+        for x in ((0.7, 0.5, 0), (0.58, 0.04, 0)):           # also close to that end
+            seg = [[(0.5, 0, 0), (0.5, 0, 1)], [(x[0], x[1], -1), (x[0], x[1], 1)]]
+            np.testing.assert_allclose(self.bends(seg, P, [-1, 1, 1, -1, 0, 0], 4, 5, [0, 1, 2, 3]), x)
 
 
 if __name__ == "__main__":

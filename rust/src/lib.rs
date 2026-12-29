@@ -1659,7 +1659,8 @@ impl SegSet {
         let sn = kept.iter().map(|&v| dot(cross(u, sub(v, a)), n)).sum::<f64>() / kept.len().max(1) as f64;
         let tol = -1e-9 * diam * diam;
         // a chord end on a feature: the feature passes the face there, and seems to pierce
-        // the mean plane of a warped face beside that end
+        // the mean plane of a warped face beside that end (halfway between the two is on that
+        // feature; between two features it is half their distance off both)
         let ends: Vec<V3> = [a, b].into_iter().filter(|&p| self.closest_d(p) < 1e-6 * diam).collect();
         let mut best: Option<(f64, V3)> = None;
         for &i in &idx {
@@ -1687,7 +1688,7 @@ impl SegSet {
                 continue;
             }
             let along = |p: V3| [0.5 * (p[0] + x0[0]), 0.5 * (p[1] + x0[1]), 0.5 * (p[2] + x0[2])];
-            if ends.iter().any(|&p| self.closest_d(along(p)) < 0.05 * diam) {
+            if ends.iter().any(|&p| self.closest_d(along(p)) < 0.2 * dist2(x0, p).sqrt()) {
                 continue;
             }
             let dm = dist2(x, mid);

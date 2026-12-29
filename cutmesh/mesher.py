@@ -492,10 +492,11 @@ def make_chord_hook(feat):
         good = sx * sn.mean() < 0
         X, X0 = X[good], X0[good]
         # a chord end on a feature: the feature passes the face there, and seems to pierce
-        # the mean plane of a warped face beside that end
+        # the mean plane of a warped face beside that end (halfway between the two is on that
+        # feature; between two features it is half their distance off both)
         for Q in (A, B):
             if len(X) and feat.closest(Q[None])[1][0] < 1e-6 * diam:
-                good = feat.closest(0.5 * (Q + X0))[1] >= 0.05 * diam
+                good = feat.closest(0.5 * (Q + X0))[1] >= 0.2 * np.linalg.norm(X0 - Q, axis=1)
                 X, X0 = X[good], X0[good]
         if not len(X):
             return None
