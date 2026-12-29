@@ -11,7 +11,8 @@ REPORT_SCHEMA is the JSON schema of the report (`cutmesh schema --report`).  Eve
 line of the log gets a stable code from WARNING_CODES (the message text may change between
 versions, the code does not) and a hint how to act on it; the table is also the list in
 AGENTS.md.  Exit codes: EXIT_OK 0, EXIT_INPUT 1 (the meshDict, an STL or a file is wrong),
-EXIT_QUALITY 2 (meshQuality onViolation "error"), EXIT_FAILED 3 (anything else)."""
+EXIT_QUALITY 2 (meshQuality onViolation "error"), EXIT_FAILED 3 (anything else),
+EXIT_CANCELLED 130 (Ctrl-C)."""
 import json
 import os
 import re
@@ -21,11 +22,14 @@ from . import __version__
 REPORT_VERSION = 1
 REPORT_FILE = "cutmesh_report.json"
 EXIT_OK, EXIT_INPUT, EXIT_QUALITY, EXIT_FAILED = 0, 1, 2, 3
+EXIT_CANCELLED = 130                 # as shells give for a command that Ctrl-C stopped
 
 # (code, regular expression searched in the WARNING line, hint)
 WARNING_CODES = [
     ("meshDict.unknownKey", r"meshDict: unknown key",
      "The key is ignored: fix its spelling (the message names the closest known key) or remove it."),
+    ("meshDict.duplicateKey", r"meshDict: key .* is given more than once",
+     "Only the last value of the key is used: remove the others."),
     ("meshDict.deprecated", r"meshDict: .* is deprecated",
      "Use the key the message names instead; the old one goes in the next major version."),
     ("meshDict.snapTolerance", r"meshDict: snapTolerance",
@@ -168,6 +172,10 @@ def errors_of(exc):
     """the error entries of an exception: one per meshDict problem for a ConfigError"""
     from .config import ConfigError
     from .geometry import STLError
+    if isinstance(exc, KeyboardInterrupt):
+        return [{"code": "cancelled", "path": None, "message": "interrupted before the end",
+                 "hint": "Run it again. The mesh in the case may be missing, incomplete or from an earlier run:"
+                         " do not use it."}]
     if isinstance(exc, ConfigError):
         out = []
         for p in exc.problems:
@@ -226,6 +234,8 @@ def exit_code(exc):
     from .mesher import MeshQualityError
     if exc is None:
         return EXIT_OK
+    if isinstance(exc, KeyboardInterrupt):
+        return EXIT_CANCELLED
     if isinstance(exc, MeshQualityError):
         return EXIT_QUALITY
     if isinstance(exc, (ConfigError, STLError, FileNotFoundError)):
@@ -406,8 +416,9 @@ REPORT_SCHEMA = {
         "reportVersion": {"const": REPORT_VERSION},
         "command": {"enum": ["mesh", "validate", "check", "convert"]},
         "status": {"enum": ["ok", "warn", "error"]},
-        "exitCode": {"enum": [EXIT_OK, EXIT_INPUT, EXIT_QUALITY, EXIT_FAILED],
-                     "description": "0 ok, 1 input error, 2 meshQuality error (mesh written), 3 failure"},
+        "exitCode": {"enum": [EXIT_OK, EXIT_INPUT, EXIT_QUALITY, EXIT_FAILED, EXIT_CANCELLED],
+                     "description": "0 ok, 1 input error, 2 meshQuality error (mesh written), 3 failure,"
+                     " 130 interrupted (Ctrl-C)"},
         "case": {"type": ["string", "null"]},
         "mesh": {"type": "object", "required": ["cells", "faces", "points", "patches"],
                  "properties": {"cells": {"type": "integer"}, "faces": {"type": "integer"},

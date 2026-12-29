@@ -80,6 +80,36 @@ def _is_comment(k):
     return isinstance(k, str) and (k.startswith("_") or k.startswith("//"))
 
 
+def read_json(f):
+    """the JSON of the open file f, and the keys given more than once in an object of it (JSON keeps
+    the last value), as "rotatingZones[0].name"; comment keys and what is in them do not count"""
+    twice = []                                       # (object, its keys given more than once)
+
+    def pairs(kv):
+        d = dict(kv)
+        if len(d) < len(kv):
+            seen = set()
+            twice.append((d, sorted({k for k, _ in kv if k in seen or seen.add(k)})))
+        return d
+    v = json.load(f, object_pairs_hook=pairs)
+    keys = {id(d): ks for d, ks in twice}
+    out = []
+
+    def walk(x, path):
+        if isinstance(x, dict):
+            dot = path + "." if path else ""
+            out.extend(dot + k for k in keys.get(id(x), ()) if not _is_comment(k))
+            for k, y in x.items():
+                if not _is_comment(k):
+                    walk(y, dot + k)
+        elif isinstance(x, list):
+            for i, y in enumerate(x):
+                walk(y, f"{path}[{i}]")
+    if keys:
+        walk(v, "")
+    return v, out
+
+
 def _is_int(v):
     """an integer; a float with an integer value (3.0) counts, as in JSON schema"""
     if isinstance(v, float):
@@ -343,6 +373,8 @@ def validate_config(cfg, log=None, layer_keys=None):
         from .layers import DEFAULTS as LD
         layer_keys = set(LD)
     c = _Checker(log)
+    for k in cfg.get("_duplicates", ()):
+        c.warn(f"key {k!r} is given more than once: only the last value is used")
     for old, new, ver, note in cfg.get("_deprecated", ()):
         c.warn(f"{old!r} is deprecated since {ver}" + (f": read as {new!r}" if new else ": it is ignored")
                + (f" ({note})" if note else "") + "; it will be removed in the next major version")
