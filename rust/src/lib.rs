@@ -973,12 +973,14 @@ impl TriMesh {
         Ok(TriMesh { t, bvh, pert, tol: 1e-9 * len, yz, flood: std::sync::OnceLock::new() })
     }
 
-    /// Index the centroids of Surface.build_search's longest-edge subdivision.
-    fn centroid_search(&self, py: Python<'_>, spacing: f64) -> PyResult<centroids::CentroidSearch> {
+    /// Index the centroids of Surface.build_search's longest-edge subdivision; None when
+    /// there would be more than max_centres.
+    fn centroid_search(&self, py: Python<'_>, spacing: f64, max_centres: usize)
+        -> PyResult<Option<centroids::CentroidSearch>> {
         if spacing == 0.0 {
             return Err(pyo3::exceptions::PyValueError::new_err("search spacing must be nonzero"));
         }
-        py.detach(|| centroids::CentroidSearch::build(&self.t, spacing))
+        py.detach(|| centroids::CentroidSearch::build(&self.t, spacing, max_centres))
     }
 
     /// The same vertices, centroids and original triangle IDs as Surface.samples.

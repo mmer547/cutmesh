@@ -533,14 +533,15 @@ def subdivide_triangles(tris, maxedge):
     return np.concatenate(doneT), np.concatenate(doneP)
 
 
-# Surface.build_search: more centroids than this (estimated) are not made; the queries take
-# the exact distance instead.  The index of 1e8 centroids takes several GB
-MAX_CENTROIDS = 1e8
+# Surface.build_search: no index of more centroids than this; the queries take the exact
+# distance instead.  The index of 1e8 centroids takes several GB (this limits the index, not
+# the memory of the whole run)
+MAX_CENTROIDS = 100_000_000
 
 
 def _centroid_estimate(tris, spacing):
     """about how many triangles subdivide_triangles makes: 8 per spacing^2 of area (4 to 8 of
-    right isosceles triangles, more of slender ones)"""
+    right isosceles triangles; slender ones can make 30 times the estimate, #170)"""
     a, b, c = (np.asarray(tris, float)[:, k] for k in range(3))
     area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
     longest = np.sqrt(np.maximum.reduce([((b - a) ** 2).sum(1), ((c - b) ** 2).sum(1), ((a - c) ** 2).sum(1)]))
@@ -754,14 +755,14 @@ class Surface:
     def build_search(self, spacing):
         """Index the centroids of the STL subdivision with edges <= spacing.  A surface that is
         too large for that spacing (MAX_CENTROIDS) gets no index: approx_below then takes the
-        exact distance, slower per point but without memory (#168)."""
-        self._exact_search = _centroid_estimate(self.tris, spacing) > MAX_CENTROIDS
-        if self._exact_search:
-            self._centroid_search = None
-            self._rmax = 0.0
-        else:
-            self._centroid_search = self._rs.centroid_search(spacing)
-            self._rmax = self._centroid_search.rmax
+        exact distance, slower per point but without memory (#168).  The estimate saves
+        starting on a surface far too large; the Rust subdivision counts what it makes and
+        stops over the limit (#170)."""
+        self._centroid_search = None
+        if _centroid_estimate(self.tris, spacing) <= MAX_CENTROIDS:
+            self._centroid_search = self._rs.centroid_search(spacing, MAX_CENTROIDS)
+        self._exact_search = self._centroid_search is None
+        self._rmax = 0.0 if self._exact_search else self._centroid_search.rmax
         self._search_tree = None
         self._kd_spacing = spacing
 

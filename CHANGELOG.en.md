@@ -2,6 +2,15 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v2.18.2 (2026-12-29)
+
+**The memory limit of v2.18.1 also holds for an STL with many slender triangles ([#170](https://github.com/mmer547/cutmesh/issues/170)).** v2.18.1 estimates how many points it would put on the STL's surface and, over 100 million, puts none and takes the exact distance to the STL instead. Slender triangles can need more than 30 times the estimate, and the points were then made although they were over the limit.
+
+- The points are counted while they are made. Over 100 million in all, it stops there and the exact distance decides.
+- Up to 100 million points nothing changes. The 16 example meshes are all the same as with v2.18.1.
+- Only the number of these points is limited, not the memory of the whole run.
+- There are no new settings.
+
 ## v2.18.1 (2026-12-28)
 
 **No more running out of memory where the STL is large for the smallest cell ([#168](https://github.com/mmer547/cutmesh/issues/168)).** To see which cells are near the STL, points were put all over its surface, two smallest cells apart. A far boundary, or a cylindrical base mesh graded finely to a wall, needed hundreds of millions of them, and the run could stop with `memory allocation of ... bytes failed` before meshing.

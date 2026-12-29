@@ -244,6 +244,27 @@ class RustMatchesReference(unittest.TestCase):
         d.build_search(0.002)                      # within the limit again: the index
         self.assertIsNotNone(d._centroid_search)
 
+    def test_slender_triangles_over_limit(self):
+        # slender triangles make far more centroids than estimated: the count made decides (#170)
+        v = np.array([(0, 0, 0), (8192, 0, 0), (8192, 1, 0), (0, 1, 0),
+                      (0, 0, 1), (8192, 0, 1), (8192, 1, 1), (0, 1, 1)], float) / 8192
+        quads = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (3, 7, 6, 2), (0, 4, 7, 3), (1, 2, 6, 5)]
+        s = G.Surface([("box", v[[(a, b, c) for a, b, c, _ in quads] + [(a, c, d) for a, _, c, d in quads]])])
+        spacing = 120 / 8192
+        pieces, parent = G.subdivide_triangles(s.tris, spacing)
+        n = len(pieces)
+        self.assertEqual(n, 17500)
+        self.assertEqual(np.bincount(parent).max(), 2187)      # over 3000 only all triangles together
+        self.assertLess(G._centroid_estimate(s.tris, spacing), 1000)
+        centres = pieces.mean(1)
+        for limit, exact in ((10, True), (1000, True), (3000, True), (n - 1, True), (n, False), (20000, False)):
+            with self.subTest(limit=limit), unittest.mock.patch.object(G, "MAX_CENTROIDS", limit):
+                s.build_search(spacing)
+                self.assertEqual(s._exact_search, exact)
+                self.assertEqual(s._centroid_search is None, exact)
+                self.assertEqual(s._rmax == 0.0, exact)
+                np.testing.assert_array_equal(s.approx_below(centres, 1e-7), True)
+
     def test_centroid_thresholds(self):
         # the Rust centroid index against the KD-tree of the same centroids (approx_distance)
         pts = self.X[::11]
