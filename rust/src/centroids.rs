@@ -2,6 +2,7 @@
 //! centroids share a BVH primitive so the index stays small on large flat walls.
 
 use std::ops::Range;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use numpy::{IntoPyArray, PyArray1, PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods};
 use pyo3::{exceptions::PyValueError, prelude::*};
@@ -9,28 +10,55 @@ use rayon::prelude::*;
 
 use crate::{box_d2, dist2, sampling, Bvh, V3};
 
+/// Centroids a triangle makes between two looks at the total of all threads.
+const COUNT_STEP: usize = 1024;
+
+enum Stop {
+    /// more centroids than allowed
+    TooMany,
+    /// an edge too short to halve in f64
+    CannotBisect,
+}
+
+/// The centroids made so far, by all threads, and how many are allowed.
+struct Budget {
+    made: AtomicUsize,
+    max: usize,
+}
+
+impl Budget {
+    fn add(&self, n: usize) -> Result<(), Stop> {
+        if self.made.fetch_add(n, Ordering::Relaxed) + n > self.max {
+            return Err(Stop::TooMany);
+        }
+        Ok(())
+    }
+}
+
 fn subdivide(
     mut tri: [V3; 3],
     limit: f64,
     centres: &mut Vec<V3>,
     radius2: &mut f64,
-) -> PyResult<()> {
+    budget: &Budget,
+) -> Result<(), Stop> {
     if let Some(k) = sampling::split_edge(tri, limit) {
         tri.rotate_left(k);
         let [a, b, c] = tri;
         let mid = std::array::from_fn(|i| 0.5 * (a[i] + b[i]));
         if mid == a || mid == b || mid.iter().any(|v| !v.is_finite()) {
-            return Err(PyValueError::new_err(
-                "cannot bisect edge at this spacing and coordinate scale",
-            ));
+            return Err(Stop::CannotBisect);
         }
-        subdivide([a, mid, c], limit, centres, radius2)?;
-        subdivide([mid, b, c], limit, centres, radius2)?;
+        subdivide([a, mid, c], limit, centres, radius2, budget)?;
+        subdivide([mid, b, c], limit, centres, radius2, budget)?;
     } else {
         let centre = sampling::centroid(tri);
         centres.push(centre);
         for v in tri {
             *radius2 = radius2.max(dist2(v, centre));
+        }
+        if centres.len() % COUNT_STEP == 0 {
+            budget.add(COUNT_STEP)?;
         }
     }
     Ok(())
@@ -46,16 +74,33 @@ pub(super) struct CentroidSearch {
 }
 
 impl CentroidSearch {
-    pub(super) fn build(tris: &[[V3; 3]], spacing: f64) -> PyResult<Self> {
+    /// None when there would be more than max_centres: the subdivision stops soon after
+    /// that many (each thread may make up to COUNT_STEP more), not after making them all.
+    pub(super) fn build(
+        tris: &[[V3; 3]],
+        spacing: f64,
+        max_centres: usize,
+    ) -> PyResult<Option<Self>> {
+        let budget = Budget { made: AtomicUsize::new(0), max: max_centres };
         let pieces = tris
             .par_iter()
             .map(|&tri| {
                 let mut points = Vec::new();
                 let mut radius2 = 0.0;
-                subdivide(tri, spacing * spacing, &mut points, &mut radius2)?;
+                subdivide(tri, spacing * spacing, &mut points, &mut radius2, &budget)?;
+                budget.add(points.len() % COUNT_STEP)?;
                 Ok((points, radius2))
             })
-            .collect::<PyResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, Stop>>();
+        let pieces = match pieces {
+            Ok(pieces) => pieces,
+            Err(Stop::TooMany) => return Ok(None),
+            Err(Stop::CannotBisect) => {
+                return Err(PyValueError::new_err(
+                    "cannot bisect edge at this spacing and coordinate scale",
+                ));
+            }
+        };
         let mut centres = Vec::with_capacity(pieces.iter().map(|(p, _)| p.len()).sum());
         let mut blocks = Vec::new();
         let (mut lo, mut hi) = (Vec::new(), Vec::new());
@@ -78,12 +123,12 @@ impl CentroidSearch {
                 centres.extend_from_slice(block);
             }
         }
-        Ok(Self {
+        Ok(Some(Self {
             centres,
             blocks,
             bvh: Bvh::build(&lo, &hi),
             rmax: rmax2.sqrt(),
-        })
+        }))
     }
 
     fn any_below(&self, node: u32, p: V3, radius: f64, radius2: f64) -> bool {
