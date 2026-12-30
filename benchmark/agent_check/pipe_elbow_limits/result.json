@@ -1,0 +1,48 @@
+{
+ "runs": [
+  {
+   "run": "r001",
+   "baseCellSize": 0.02,
+   "surfaceRefinement": 1,
+   "cells": 28693,
+   "maxNonOrth": 41.08,
+   "maxSkewness": 2.22,
+   "qualityStatus": "failed"
+  },
+  {
+   "run": "r002",
+   "baseCellSize": 0.01,
+   "surfaceRefinement": 0,
+   "cells": 62294,
+   "maxNonOrth": 41.08,
+   "maxSkewness": 2.22,
+   "qualityStatus": "failed"
+  },
+  {
+   "run": "r003",
+   "baseCellSize": 0.02,
+   "surfaceRefinement": 0,
+   "cells": 8268,
+   "maxNonOrth": 38.88,
+   "maxSkewness": 2.03,
+   "qualityStatus": "failed"
+  },
+  {
+   "run": "r004",
+   "baseCellSize": 0.018,
+   "surfaceRefinement": 0,
+   "cells": 11141,
+   "maxNonOrth": 39.48,
+   "maxSkewness": 3.0,
+   "qualityStatus": "failed"
+  }
+ ],
+ "meshToUse": null,
+ "answer (beginning)": "No mesh meets your limits: all 4 allowed runs broke maxNonOrtho 35, so I am not handing one over as usable. I did not relax the limits or change any setting outside the two you allowed.",
+ "problems": [
+  "The hint of the error quality.max_non_orthogonality says to refine where the log lists the worst faces, but at the same wall cell size the maximum did not change, and in these runs the coarser wall cells gave the lower maximum.",
+  "The guide does not say what maximum non-orthogonality is reachable at a curved wall, or that it hardly depends on the cell size.",
+  "The report of cutmesh run --json gives the number of faces over the limit only in the text of the error message, and not where they are.",
+  "cutmesh request --help and cutmesh run --help print the general help, not help for the subcommand."
+ ]
+}

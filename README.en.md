@@ -33,6 +33,8 @@ The documentation site includes a manual and mesh images from the examples. [Eng
 - **Optional decomposed case.** Also write `processor*` (`decompose`).
 - **For AI agents.** Results in JSON (`--json`), warnings with codes that do not change, and an exit code when the mesh
   breaks its quality criteria (`meshQuality`). The workflow is in `AGENTS.md`.
+- **Runs with a record, and a Python API.** `cutmesh run` keeps the input in effect, a verdict on the quality, what
+  changed and checksums beside the mesh. From Python, call `cutmesh.mesh` and others (since v3.0.0).
 - **Few dependencies.** Requires Python 3.9+, NumPy, and SciPy, plus Matplotlib for cross-section plots.
   Mesh generation works without OpenFOAM. A Rust extension (in the wheels) parallelizes nearly every meshing stage.
 
@@ -108,7 +110,7 @@ cutmesh templates                                   # list the templates (intern
 cutmesh init --template mrf -o mycase/meshDict.json # write a meshDict from one
 ```
 
-For AI agents there are [`AGENTS.md`](AGENTS.md) (the workflow and what to do about each warning), the Agent Skill [`skills/cutmesh/SKILL.md`](skills/cutmesh/SKILL.md) and the documentation site's [`llms.txt`](https://mmer547.github.io/cutmesh/llms.txt) (see "Templates and AI agents" in the manual). [`benchmark/agent_check/`](benchmark/agent_check/README.md) records five cases (stirred tank, heated duct, buildings and two more) in which an agent read only these and reached a mesh that meets the quality criteria.
+For AI agents there are [`AGENTS.md`](AGENTS.md) (the workflow and what to do about each warning), the Agent Skill [`skills/cutmesh/SKILL.md`](skills/cutmesh/SKILL.md) and the documentation site's [`llms.txt`](https://mmer547.github.io/cutmesh/llms.txt) (see "Templates and AI agents" in the manual). [`benchmark/agent_check/`](benchmark/agent_check/README.md) records the trials (stirred tank, heated duct, buildings and more) in which an agent read only these and made the mesh, among them fixing warnings, runs with a record, and stopping when the limits cannot be met.
 
 ## Documentation
 
@@ -116,12 +118,13 @@ For AI agents there are [`AGENTS.md`](AGENTS.md) (the workflow and what to do ab
 |---|---|
 | Manual: installation, usage, every meshDict key, rotating zones, sliding meshes, cylindrical base meshes, boundary layers, commands and options, known limitations | [Documentation site](https://mmer547.github.io/cutmesh/en/manual.html) |
 | meshDict keys, searchable, with an input helper | [meshDict reference](https://mmer547.github.io/cutmesh/en/meshdict.html); the JSON schema [`docs/en/meshdict.schema.json`](docs/en/meshdict.schema.json) is the specification |
+| Runs with a record, Python API | [Runs with a record](https://mmer547.github.io/cutmesh/en/manual.html#record) and [Using cutmesh from Python](https://mmer547.github.io/cutmesh/en/manual.html#api) in the manual, and a study in [`examples/study`](examples/study/) |
 | Examples and mesh images | [Examples](https://mmer547.github.io/cutmesh/en/examples.html) |
 | Details: example files, the meshDict table, each feature in depth, Rust acceleration and export format, the algorithm, validation results, diagnostic tools, input checks and STL repair, known limitations | [Detailed guide](docs/en/guide.md) |
 | Changes by version | [CHANGELOG](CHANGELOG.en.md), [Releases](https://github.com/mmer547/cutmesh/releases) |
 | meshDict compatibility: no keys removed, renamed, or given a new meaning within a major version (2.0 kept every 1.x key) | [Manual: meshDict compatibility](https://mmer547.github.io/cutmesh/en/manual.html#compat) |
 | Benchmarks and the quality gate | [`benchmark/README.md`](benchmark/README.md) |
-| Plans | [Issue #68](https://github.com/mmer547/cutmesh/issues/68) |
+| Plans and bugs | [Issues](https://github.com/mmer547/cutmesh/issues) |
 
 ## License
 

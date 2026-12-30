@@ -210,6 +210,7 @@
   <div class="card"><h3>Narrow gaps and thin walls</h3><p>Detect and refine features thinner than a cell to prevent blocked flow paths and leaks through missing walls. Automatic refinement can also use the measured gap width.</p></div>
   <div class="card"><h3>Boundary layers</h3><p>Add prismatic layers to wall patches, including on polyMesh files created with other tools.</p></div>
   <div class="card"><h3>Cylindrical base mesh</h3><p>Use concentric blocks around the rotation axis as the roots of the octree for rotating machinery.</p></div>
+  <div class="card"><h3>Runs with a record, and a Python API</h3><p><code>cutmesh run</code> keeps the input in effect, a verdict on the quality, what changed and checksums beside the mesh. Python scripts and AI agents can use it too (<a href="manual.html#record">Runs with a record</a>, <a href="manual.html#api">Using cutmesh from Python</a>; since v3.0.0).</p></div>
   <div class="card"><h3>Few dependencies</h3><p>Runs with Python 3.9+, NumPy, and SciPy. OpenFOAM is optional for mesh generation. The Rust extension parallelizes almost every meshing stage (about 100× faster on the stirred tank example).</p></div>
 </div>
 

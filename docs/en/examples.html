@@ -38,6 +38,7 @@
     <li><a href="#showcase">Showcase geometries</a></li>
     <li><a href="#heated-duct">Named regions and conjugate heat transfer</a></li>
     <li><a href="#buildings">External flow (buildings)</a></li>
+    <li><a href="#study">Parameter study</a></li>
     <li><a href="#reproduce">Reproducing the images</a></li>
   </ol>
 </nav>
@@ -417,6 +418,16 @@ To make the domain larger or smaller, change only <code>externalFlow.box</code>.
   "case": "case"
 }</code></pre>
 </details>
+
+<h2 id="study">Parameter study (<code>examples/study</code>)</h2>
+<p>Meshes a square duct in all 6 combinations of 3 values of <code>baseCellSize</code> and 2 surface levels. Each run keeps a <a href="manual.html#record">record</a> (since v3.0.0).</p>
+<pre><code>cd examples/study
+python study.py --out runs</code></pre>
+<ul>
+  <li><code>study.json</code> holds the settings that may change, their ranges, and the limits of cases, time and retries. At a limit the study stops without running the rest.</li>
+  <li>The first case is the parent of the others, and <code>runs/rNNN/manifest.json</code> lists what changed and why.</li>
+  <li><code>runs/summary.json</code> gives the cell count, the quality and the verdict of each case. The cases are not ranked.</li>
+</ul>
 
 <h2 id="reproduce">Reproducing the images</h2>
 <p>Use the commands below to regenerate the images. With the Rust extension, both variants together take about 2 minutes.</p>

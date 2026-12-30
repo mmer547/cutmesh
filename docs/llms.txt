@@ -16,6 +16,7 @@ The command line has the subcommands `cutmesh templates`, `init --template NAME`
 ## Templates and examples
 
 - [All options template](https://github.com/mmer547/cutmesh/blob/main/examples/all_options/meshDict.en.json): every meshDict key with its default, and complete examples of the optional features
+- [Parameter study](https://github.com/mmer547/cutmesh/tree/main/examples/study): meshes of different settings with a record of each run, within fixed ranges and limits
 - [Built-in templates](https://github.com/mmer547/cutmesh/tree/main/cutmesh/templates): internal_flow, boundary_layers, external_flow, mrf, ami, cylindrical_base, regions_cht (`cutmesh templates`)
 - [Agent Skill](https://github.com/mmer547/cutmesh/blob/main/skills/cutmesh/SKILL.md): the same workflow as a skill for Claude Code and other agents
 

@@ -87,6 +87,8 @@ def capabilities():
         "limitations": [
             "Meshes only: no flow is solved (convergence_status is always not_applicable), nothing is compared with"
             " measurements (validation_status is always not_evaluated), and no run is eligible for a ranking.",
+            "No graphical interface: cutmesh is a mesher for the command line and Python. The meshDict form of the"
+            " documentation site edits the settings, and ParaView shows the mesh.",
             "Whether a mesh suits a simulation is not judged: see the warnings, and the checks of evidence.json.",
             "quality_status is passed only with maxNonOrtho or maxSkewness in parameters.meshQuality, and failed"
             " when a required check fails, also with onViolation \"warn\".",
@@ -413,16 +415,20 @@ def _plan(cfg, operation):
         rows += [("volume_difference", False), ("fluid_regions", False)]
         if cfg.get("addLayers") is not None:
             rows += [("layer_coverage", False)]
-    return [{"code": c, "required": r, "status": "not_evaluated", "detail": "not carried out"} for c, r in rows]
+    why = ("needs the mesh: `cutmesh run` carries it out" if operation == "validate" else
+           f"not carried out: the {operation} did not get to it")
+    return [{"code": c, "required": r, "status": "not_evaluated", "detail": why} for c, r in rows]
 
 
 _LIMITS = (("max_non_orthogonality", "maxNonOrtho"), ("max_skewness", "maxSkewness"))
+_LIMIT_HINT = ("Refine where the log lists the worst faces. Do not relax meshQuality to make the mesh pass: that is for"
+               " whoever set the limits to decide.")
 _CHECK_HINTS = {
     "positive_volume": "Refine there or lower the layer thickness; do not use the mesh.",
     "closed_cells": "See the warning mesh.openCells; do not use the mesh.",
     "face_pyramids": "See the warning mesh.facePyramids; do not use the mesh.",
-    "max_non_orthogonality": "Refine where the log lists the worst faces, or relax meshQuality.",
-    "max_skewness": "Refine where the log lists the worst faces, or relax meshQuality.",
+    "max_non_orthogonality": _LIMIT_HINT,
+    "max_skewness": _LIMIT_HINT,
     "leak": "Refine the solid at the positions given, to cells about as thick as the wall.",
 }
 _CHECK_PATHS = {"max_non_orthogonality": "/parameters/meshQuality/maxNonOrtho",
@@ -449,7 +455,9 @@ def _judge(plan, native, cfg):
         if c:
             put(code, c["overRelaxed"] == 0, f"{c['over']} faces over {c['limit']:g}"
                 + (f", {c['overRelaxed']} over the relaxed limit {c['relaxedLimit']:g}"
-                   if c["relaxedLimit"] != c["limit"] else "") + f"; largest {q[_NATIVE_MAX[key]]:.6g}")
+                   if c["relaxedLimit"] != c["limit"] else "") + f"; largest {q[_NATIVE_MAX[key]]:.6g}"
+                + ("; worst at " + ", ".join(f"({x[0]:.4g} {x[1]:.4g} {x[2]:.4g})" for _, x in c["worst"])
+                   if c["worst"] else ""))
     if ch.get("leak"):
         n = ch["leak"]["lines"]
         put("leak", n == 0, f"{n} lines within cells cross a solid wall"
@@ -884,14 +892,12 @@ class _Run:
                 "artifacts": [{"role": r, "path": p} for r, p in art]}
 
     def manifest(self):
-        import numpy
-        import scipy
         from .geometry import _core
         return {"schema_version": CORE_VERSION, "tool": TOOL, **self.ids, "operation": self.operation,
                 "tool_version": __version__, "started_at": self.started.isoformat(timespec="milliseconds"),
                 "duration_s": round(max(time.time() - self.t0, 0.0), 3), "invocation": self.invocation,
-                "environment": f"{platform.platform()} {platform.machine()}; Python {platform.python_version()};"
-                               f" numpy {numpy.__version__}; scipy {scipy.__version__}",
+                "environment": "; ".join([f"{platform.platform()} {platform.machine()}",
+                                          f"Python {platform.python_version()}"] + self.packages()),
                 "solver": "not_applicable", "parallelism": int(_core.num_threads()), "seed": None,
                 "parent_case_id": self.parent_case_id, "changes": self.changes,
                 "request": "request.json", "resolved_input": "resolved_input.json", "report": "report.json",
@@ -899,6 +905,17 @@ class _Run:
                 "unit_system": "SI: the coordinates of the surface files are taken as metres, without conversion;"
                                " angles in degrees",
                 "dependencies": self.dependencies, "criteria": self.criteria()}
+
+    def packages(self):
+        """the packages the mesh depends on, with their versions (manifold3d: externalFlow's boolean)"""
+        from importlib import metadata
+        out = []
+        for name in ["numpy", "scipy"] + (["manifold3d"] if self.cfg.get("externalFlow") else []):
+            try:
+                out.append(f"{name} {metadata.version(name)}")
+            except metadata.PackageNotFoundError:
+                out.append(f"{name} not installed")
+        return out
 
     def criteria(self):
         """the required checks that were carried out, and whether the user gave limits"""

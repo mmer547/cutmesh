@@ -21,6 +21,8 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
   two cyclicAMI patches + `dynamicMeshDict`). It also does named regions for conjugate heat transfer
   (`regions`), a cylindrical base mesh (`baseMesh`), prism layers (`addLayers`) and a decomposed case
   (`decompose`).
+- It keeps a record of a run where asked (`cutmesh run`, below): the input in effect, a verdict on the quality, what
+  changed from an earlier run, and checksums. It can be called from Python as well (`cutmesh.mesh` and others).
 - An STL with holes (not watertight) meshes with `insidePoint`, a point in the fluid: the fluid is filled
   from it without crossing the STL. Holes smaller than about 1.5 cells of the surface level are closed; through
   a larger one meshing stops with the error `insidePoint.leak` (`at`: near the hole, `file`: the path out, VTK).
@@ -146,6 +148,21 @@ fix the settings that may change, their ranges and the limits of cases and time 
 From Python: `cutmesh.run("r001.json", parent=..., reason=...)`, `cutmesh.mesh`, `cutmesh.validate` and
 `cutmesh.check` return a result with `exit_code`, `ok`, `case` and `report`.
 
+## Limits and when to stop
+
+- **Change only what you may.** Ask, or take from the task, which settings may change and in which range. Do not
+  change `meshQuality`, `checkLeaks`, the geometry, the patches or the zones to make a mesh pass. If the limits
+  cannot be met within what you may change, stop and say so, with the best result and what would have to change.
+- **Fix a budget first**: the number of runs, the time and the cells (`validate` gives a lower bound). Count every
+  run, retries too, and start no new one when the budget is spent.
+- **Do not repeat blindly.** Run the same request again only if an entry of `errors` has `retryable` true, and
+  once. Do not take up a run again that the user stopped.
+- **Before you use or hand on a mesh**, check that `report.json` is there, that `run_id` is the run you started,
+  that `exit_code` is that of the command, and that `quality_status` is `passed`. If a check is missing or the
+  limits were not given, say so instead of calling the mesh good.
+- **Report** what you ran and what you did not, the limits and the figures, the warnings left, where the record is,
+  and what cutmesh cannot tell: that the simulation will converge or be accurate.
+
 ## Exit codes
 
 0 ok, 1 the input is wrong (meshDict, STL, files, command line), 2 the mesh breaks its quality criteria
@@ -154,6 +171,10 @@ interrupted with Ctrl-C (do not use what is in the case).
 
 ## Tips
 
+- `meshQuality` also shapes the mesh: without `mergeMaxNonOrtho`, its `maxNonOrtho` is the limit of the cell
+  merging too, so a lower limit can give a mesh of lower non-orthogonality. Set the limit you need from the start.
+- The templates set `autoGapRefinement` and limits of their own: `autoGapRefinement` can refine gaps up to 2 levels
+  beyond the surface levels. Take it out where the levels are fixed or there are no narrow gaps.
 - Cell count grows about 4x for each extra surface level and 8x for each extra volume level. Refine
   locally (`refinementRegions`, `distanceRefinement`) instead of everywhere.
 - Narrow gaps that close in the mesh (`fluid.separateRegions`) need about 3 cells across. Use
@@ -168,8 +189,8 @@ interrupted with Ctrl-C (do not use what is in the case).
 - Tuning layers: after a run with `addLayers`, change only `addLayers` (or `meshQuality`) and run
   `cutmesh mesh meshDict.json --layers-only --json`. It starts from the mesh before the layers that the
   first run kept (`CASE/cutmesh_prelayers.npz`) and gives the mesh a full run would. If any other setting or
-  an STL changed, it stops with exit 1: mesh again without `--layers-only`. Without `mergeMaxNonOrtho`,
-  `meshQuality.maxNonOrtho` is also the limit of the cell merging, so a change of it needs a full run.
+  an STL changed, it stops with exit 1: mesh again without `--layers-only`. That includes
+  `meshQuality.maxNonOrtho` where it is the limit of the cell merging.
 - `quality.nBadTetDecomp` counts the face-triangle tets of non-positive volume, in the tet decomposition
   that particle tracking and sampling use (finite-volume solvers do not). `quality.badTetDecompAt` gives
   where the worst are, and `badTetDecompWhere` the faces per patch. They matter only for Lagrangian,
@@ -210,13 +231,13 @@ between versions, even when the log text does.
 | `mesh.openCells` | Cells whose faces do not close them: checkMesh fails on those with closedness over 1e-6, and solvers can diverge there. Look at them (checks.openCells gives the cells and where): from the layers, mesh again without addLayers to see if the mesh before the layers has them; report them with the STL and the meshDict. |
 | `zone.notRevolution` | Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them). |
 | `zone.foreignDictionary` | A dictionary written by hand names a zone this mesh does not have: update or remove it. |
-| `quality.criteria` | Faces break meshQuality: refine where the log lists the worst faces, or relax the criteria. |
+| `quality.criteria` | Faces break meshQuality: refine where the log lists the worst faces. Do not relax the limits to make a mesh pass: that is for whoever set them to decide. |
 | `mesh.facePyramids` | Faces whose pyramid to a cell centre is inverted: checkMesh fails on them and solvers can diverge there (checks.checkMeshLimits.facePyramids counts them as openfoam.org and openfoam.com compute warped faces). Report them with the STL and the meshDict; from the layers, lower the layer thickness or the number of layers. |
-| `quality.checkMeshLimits` | Faces over OpenFOAM's checkMesh limits (non-orthogonality 70, skewness 4; checks.checkMeshLimits gives the worst and where): refine there (refinementRegions), or, if the solver settings allow them (non-orthogonal correctors), put the limits you accept in meshQuality. |
+| `quality.checkMeshLimits` | Faces over OpenFOAM's checkMesh limits (non-orthogonality 70, skewness 4; checks.checkMeshLimits gives the worst and where): refine there (refinementRegions), or, if the solver settings allow them (non-orthogonal correctors), put the limits that the user of the mesh accepts in meshQuality. |
 | `regions.regionPropertiesStale` | Update or remove the hand-written constant/regionProperties. |
 | `regions.regionPropertiesMissing` | Add the regions the message lists to the hand-written constant/regionProperties. |
 | `decompose.staleProcessors` | Remove the processor directories left from an earlier mesh or run. |
-| `layers.invalidCells` | Lower the layer thickness or the number of layers, or relax meshQuality. |
+| `layers.invalidCells` | Lower the layer thickness or the number of layers. Do not relax meshQuality to keep them: that is for whoever set the limits to decide. |
 | `convert.notConverted` | The snappyHexMesh entry the message names is not in the meshDict: add its effect by hand (or change the case as the message says), or keep it out if the mesh does not need it. |
 <!-- end of warning codes -->
 

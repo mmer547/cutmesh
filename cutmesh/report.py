@@ -95,7 +95,8 @@ WARNING_CODES = [
     ("zone.foreignDictionary", r"\(not written by this run\) names cellZone",
      "A dictionary written by hand names a zone this mesh does not have: update or remove it."),
     ("quality.criteria", r"meshQuality: the mesh breaks the criteria",
-     "Faces break meshQuality: refine where the log lists the worst faces, or relax the criteria."),
+     "Faces break meshQuality: refine where the log lists the worst faces. Do not relax the limits to make a mesh"
+     " pass: that is for whoever set them to decide."),
     ("mesh.facePyramids", r"faces with an inverted face pyramid",
      "Faces whose pyramid to a cell centre is inverted: checkMesh fails on them and solvers can diverge"
      " there (checks.checkMeshLimits.facePyramids counts them as openfoam.org and openfoam.com compute"
@@ -104,7 +105,7 @@ WARNING_CODES = [
     ("quality.checkMeshLimits", r"faces over checkMesh's limits",
      "Faces over OpenFOAM's checkMesh limits (non-orthogonality 70, skewness 4; checks.checkMeshLimits gives the"
      " worst and where): refine there (refinementRegions), or, if the solver settings allow them (non-orthogonal"
-     " correctors), put the limits you accept in meshQuality."),
+     " correctors), put the limits that the user of the mesh accepts in meshQuality."),
     ("regions.regionPropertiesStale", r"constant/regionProperties \(not written by cutmesh\) is in the case",
      "Update or remove the hand-written constant/regionProperties."),
     ("regions.regionPropertiesMissing", r"does not name the regions",
@@ -112,7 +113,8 @@ WARNING_CODES = [
     ("decompose.staleProcessors", r"processor directories .* hold an older mesh",
      "Remove the processor directories left from an earlier mesh or run."),
     ("layers.invalidCells", r"addLayers: WARNING",
-     "Lower the layer thickness or the number of layers, or relax meshQuality."),
+     "Lower the layer thickness or the number of layers. Do not relax meshQuality to keep them: that is for whoever"
+     " set the limits to decide."),
     ("convert.notConverted", r"WARNING: convert: ",
      "The snappyHexMesh entry the message names is not in the meshDict: add its effect by hand (or change the"
      " case as the message says), or keep it out if the mesh does not need it."),
@@ -222,8 +224,8 @@ def errors_of(exc):
                          " when leak.fillThinWallsExhausted is reported too."}]
     if isinstance(exc, MeshQualityError):
         return [{"code": "quality.criteria", "path": "meshQuality", "message": str(exc),
-                 "hint": "The mesh was written for inspection: refine where the worst faces are, or relax"
-                         " meshQuality."}]
+                 "hint": "The mesh was written for inspection: refine where the worst faces are. Do not relax"
+                         " meshQuality to make it pass: that is for whoever set the limits to decide."}]
     return [{"code": "failed", "path": None, "message": f"{type(exc).__name__}: {exc}",
              "hint": "Unexpected failure: report it with the STL and the meshDict."}]
 

@@ -470,7 +470,7 @@ The wheels include it. To run from a checkout, build it with the Rust toolchain 
 <ul>
   <li><strong>Errors stop meshing.</strong> One message collects missing required keys or files, invalid types or ranges,
   duplicate zone names, zones with both or neither of <code>cylinder</code> and <code>stl</code>, overlapping zones, and invalid JSON.</li>
-  <li><strong>Warnings</strong> (<code>WARNING: meshDict:</code>) report unknown keys with suggestions and names in settings such as <code>surfaceRefinement</code> that do not match an STL solid.</li>
+  <li><strong>Warnings</strong> (<code>WARNING: meshDict:</code>) report unknown keys with suggestions, keys given more than once (only the last value is used; since v3.0.0), and names in settings such as <code>surfaceRefinement</code> that do not match an STL solid.</li>
   <li>The <code>cutmesh</code> command prints <code>ERROR: ...</code> without a traceback and returns exit code 1. Invalid command-line arguments also return 1 since v2.0.0 (2 in 1.x). To run only these checks without meshing, use <code>cutmesh validate meshDict.json</code>.</li>
 </ul>
 <p><strong>Automatic STL repairs</strong> always produce a log line beginning with <code>REPAIR:</code>.</p>
@@ -517,6 +517,7 @@ cutmesh mesh mycase/meshDict.json</code></pre>
   <li><a href="https://github.com/mmer547/cutmesh/blob/main/AGENTS.md"><code>AGENTS.md</code></a> (at the repository root): what cutmesh does and does not do, the workflow (template, <code>validate</code>, <code>mesh</code>, <code>check</code>, fix), and the warning codes with what to do. Agents that open the repository read it.</li>
   <li>The Agent Skill <a href="https://github.com/mmer547/cutmesh/blob/main/skills/cutmesh/SKILL.md"><code>skills/cutmesh/SKILL.md</code></a>: the same workflow as a skill. In Claude Code, copy the folder <code>skills/cutmesh</code> to <code>~/.claude/skills/</code> (all projects) or a project's <code>.claude/skills/</code>; it is used when you ask for a mesh from an STL.</li>
   <li><a href="../llms.txt"><code>llms.txt</code></a> (at the root of the documentation site, in the llmstxt.org format): an overview with links to each page.</li>
+  <li><a href="#record">Runs with a record</a> describes runs that keep their conditions and verdict, and <a href="#api">Using cutmesh from Python</a> the calls from Python.</li>
   <li>The <code>--json</code> result, <code>cutmesh_report.json</code>, the warning codes and the exit codes are under <a href="#cmd-cutmesh">Commands and options</a>.</li>
 </ul>
 
@@ -553,8 +554,8 @@ cutmesh run r001.json --json</code></pre>
   <tr><td><code>report.json</code></td><td>The result, written last. Without it the run is still on, or was killed</td></tr>
   <tr><td><code>resolved_input.json</code></td><td>The meshDict that was used. <code>cutmesh mesh</code> of the same version makes the same mesh of it</td></tr>
   <tr><td><code>effective_values.json</code></td><td>The values used for the settings left out, and where they come from. To read, not to use as input</td></tr>
-  <tr><td><code>manifest.json</code></td><td>Date, time taken, environment, threads, SHA-256 of the surface files, criteria, and what changed</td></tr>
-  <tr><td><code>evidence.json</code></td><td>Each check with its result, the reasons for what was not judged, and the SHA-256 of the files</td></tr>
+  <tr><td><code>manifest.json</code></td><td>Date, time taken, environment (with the versions of the packages that matter), threads, SHA-256 of the surface files, criteria, and what changed</td></tr>
+  <tr><td><code>evidence.json</code></td><td>Each check with its result (for faces over a limit, where the worst 3 are), the reasons for what was not judged, and the SHA-256 of the files</td></tr>
   <tr><td><code>progress.json</code>, <code>run.log</code>, <code>request.json</code></td><td>Progress (the last stage that ended, and the time so far), the log, and the request as received</td></tr>
 </table></div>
 <h3>Reading the verdict</h3>
@@ -574,6 +575,21 @@ cutmesh run r001.json --json</code></pre>
   <li>cutmesh does not judge whether a simulation will work on the mesh: <code>validation_status</code> is always <code>not_evaluated</code>, and <code>eligible_for_ranking</code> always <code>false</code>.</li>
   <li>For a request that cannot be read, the answer is a JSON with <code>"kind": "intake_error"</code>, and nothing is written. It holds the name given with <code>--tracking-id</code>.</li>
 </ul>
+<p>Besides the codes of <code>cutmesh mesh</code>, <code>errors</code> and <code>warnings</code> have these. <code>path</code> is the place in the request file (a JSON Pointer).</p>
+<div class="table-wrap"><table>
+  <tr><th>Code</th><th>Meaning</th></tr>
+  <tr><td><code>request.not_readable</code>, <code>request.invalid_json</code>, <code>request.invalid</code></td><td>The request file cannot be opened, is not valid JSON, or cannot be made</td></tr>
+  <tr><td><code>request.unsupported_version</code>, <code>request.wrong_tool</code>, <code>request.unidentified</code></td><td><code>schema_version</code>, <code>tool</code>, or <code>case_id</code>, <code>run_id</code> or <code>operation</code> cannot be used</td></tr>
+  <tr><td><code>request.unknownKey</code>, <code>request.parameters</code></td><td>A key that a request does not have, or <code>parameters</code> is not an object</td></tr>
+  <tr><td><code>request.operation</code></td><td>The <code>operation</code> of the request is not that of the command</td></tr>
+  <tr><td><code>request.outputDir</code></td><td><code>output_dir</code> is not empty, or cannot be written</td></tr>
+  <tr><td><code>request.case</code></td><td><code>case</code> in <code>parameters</code> is not where the run writes (<code>run</code>), or is missing (<code>check</code>)</td></tr>
+  <tr><td><code>request.parent</code>, <code>request.caseId</code></td><td>The record of the parent cannot be used, or the <code>case_id</code> does not fit what changed</td></tr>
+  <tr><td><code>quality.</code> and the name of a check</td><td>A required check fails. The names are those of <code>checks</code> in <code>evidence.json</code></td></tr>
+  <tr><td><code>quality.criteriaMissing</code>, <code>quality.notEvaluated</code></td><td>Warning: not judged, as no limit was given or a required check was not carried out</td></tr>
+  <tr><td><code>lineage.versionChanged</code></td><td>Warning: the parent was made with another version of cutmesh</td></tr>
+  <tr><td><code>check.meshChanged</code></td><td>Warning: the mesh was changed after its run</td></tr>
+</table></div>
 <h3>Running with a change</h3>
 <pre><code>cutmesh request runs/r001 --case-id case02 --run-id r002 --set surfaceRefinement.walls=2 -o r002.json
 cutmesh run r002.json --parent runs/r001 --reason "finer walls" --json</code></pre>
