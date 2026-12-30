@@ -49,11 +49,12 @@ class Result:
     error       the message of what stopped the run, None if ok
     traceback   the traceback of an unexpected failure (exit code 3) as text, else None"""
 
-    def __init__(self, report, error=None, traceback=None, output_dir=None):
+    def __init__(self, report, error=None, traceback=None, output_dir=None, case=None):
         self.report = json.loads(rpt.dumps(report))       # (plain JSON values, as a script reads them)
         self.error = error
         self.traceback = traceback
         self.output_dir = output_dir
+        self.case = case if case is not None else self.report.get("case")
 
     @property
     def exit_code(self):
@@ -62,13 +63,6 @@ class Result:
     @property
     def ok(self):
         return self.exit_code == rpt.EXIT_OK
-
-    @property
-    def case(self):
-        if self.output_dir is not None:
-            d = os.path.join(self.output_dir, "case")
-            return d if os.path.isdir(d) else None
-        return self.report.get("case")
 
     def raise_for_status(self):
         """raise a CutmeshError unless ok; returns the result itself"""

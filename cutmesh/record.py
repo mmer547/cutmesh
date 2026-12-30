@@ -646,7 +646,7 @@ class _Run:
     def compare_with_its_run(self):
         """check: the files of the mesh as dependencies, and whether they are still those of the run
         that made it (its evidence.json, beside the case)"""
-        case = os.path.normpath(os.path.join(self.out, self.cfg["case"]))
+        case = self.case() or os.path.join(self.out, self.cfg["case"])
         poly = os.path.join(case, "constant", "polyMesh")
         now = {n: sha256(os.path.join(poly, n)) for n in (_files_under(poly) if os.path.isdir(poly) else ())}
         self.dependencies += [{"path": _relative(os.path.join(poly, n), self.out), "revision": "sha256:" + h}
@@ -708,6 +708,13 @@ class _Run:
         if left:
             return "check_missing", "required checks were not carried out: " + ", ".join(left)
         return "criteria_missing", "meshQuality gives no limit (maxNonOrtho, maxSkewness): the quality is not judged"
+
+    def case(self):
+        """the directory of the case that was meshed or checked, None if there is none"""
+        if self.cfg is None or self.operation == "validate":
+            return None
+        d = os.path.normpath(os.path.join(self.out, self.cfg["case"] if self.operation == "check" else "case"))
+        return d if os.path.isdir(d) else None
 
     def has(self, name):
         return self.out is not None and os.path.exists(os.path.join(self.out, *name.split("/")))
@@ -804,15 +811,15 @@ class _Run:
 
 def execute(source, operation, *, log=None, tracking_id=None, invocation=None):
     """carry out a request -> (its report or an intake_error, the message of what stopped it or None,
-    the traceback of an unexpected failure or None, the output directory or None).  A
-    KeyboardInterrupt is raised on, with the report as its .report"""
+    the traceback of an unexpected failure or None, the output directory or None, the case or
+    None: the arguments of api.Result).  A KeyboardInterrupt is raised on, with the report as its .report"""
     if tracking_id is not None:
         check_id(tracking_id, "tracking_id")
     try:
         req, raw, base = _read(source)
         _identify(req)
     except IntakeError as e:
-        return e.document(tracking_id), str(e), None, None
+        return e.document(tracking_id), str(e), None, None, None
     if invocation is None:
         invocation = f"cutmesh.{operation}({'<dict>' if isinstance(source, dict) else os.fspath(source)!r})"
     run, interrupt = _Run(req, raw, base, invocation, log), None
@@ -843,7 +850,7 @@ def execute(source, operation, *, log=None, tracking_id=None, invocation=None):
     if interrupt is not None:
         interrupt.report = rep
         raise interrupt
-    return rep, run.error, run.traceback, run.out
+    return rep, run.error, run.traceback, run.out, run.case()
 
 
 def command_line(argv):

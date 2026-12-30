@@ -424,6 +424,7 @@ class ValidateAndCheck(Requests):
         self.assertGreater(doc["metrics"]["min_cells"]["value"], 0)
         ev = self.verify(doc)
         self.assertFalse(os.path.exists(self.out("case")))
+        self.assertIsNone(cutmesh.validate(self.request(operation="validate", output_dir="runs/r003")).case)
         st = {c["code"]: c["status"] for c in ev["checks"]}
         self.assertEqual((st.pop("input"), set(st.values())), ("passed", {"not_evaluated"}))
         self.assertIn("max_skewness", st)
@@ -452,6 +453,10 @@ class ValidateAndCheck(Requests):
         rc, doc, _ = self.check()                     # no criteria: not passed
         self.assertEqual((rc, doc["quality_status"]), (0, "not_evaluated"))
         self.assertIn("quality.criteriaMissing", [w["code"] for w in doc["warnings"]])
+        # the case of the result is the one that was checked
+        shutil.rmtree(os.path.join(self.d, "runs", "c1"))
+        r = cutmesh.check(os.path.join(self.d, "check.json"))
+        self.assertEqual((r.exit_code, os.path.realpath(r.case)), (0, os.path.realpath(self.out("case"))))
         self.assertEqual(self.polymesh(self.out("case")), before)
         self.verify(self.read("report.json"))         # (nothing written into the run)
         # a mesh changed since its run
