@@ -43,6 +43,8 @@ cutmesh --version
   init      write a meshDict from a template (-o: the file, default meshDict.json;
             --force: over an existing file)
 
+  -case     the case directory (default: the meshDict's case)
+  -noCheck  leave out the quality figures
   --json    print the result as one JSON object on stdout (the log goes to stderr)
   --tracking-id  an id of the caller's, given back in the answer to a request that cannot be read
 
@@ -51,6 +53,7 @@ its quality criteria (mesh: meshQuality onViolation "error" or checkLeaks "error
 volumes, meshQuality or the leak check; run: a required check, also with onViolation "warn"), 3 any other failure, 130 interrupted (Ctrl-C)
 (or python -m cutmesh ...; `pip install -e .` once makes both work from any folder)"""
 import os
+import re
 import sys
 import traceback
 
@@ -75,6 +78,27 @@ _OPTIONS = {  # command: (options with a value, flags)
 
 class UsageError(Exception):
     pass
+
+
+def _help(cmd):
+    """the part of __doc__ about one command: its usage, what it does, its options, the exit codes"""
+    usage, commands, options, codes = __doc__.split("\n\n")
+
+    def block(text, start):
+        """the lines of the entry that begins with start, and those further in that go on with it"""
+        out, on = [], False
+        for s in text.splitlines():
+            if s.startswith(start + " "):
+                on = True
+            elif s[:len(start) - len(start.lstrip()) + 1].strip():
+                on = False
+            if on:
+                out.append(s)
+        return out
+    opts = [s for o in sorted(_OPTIONS[cmd][0] | _OPTIONS[cmd][1]) for s in block(options, "  " + o)]
+    return "\n".join(["usage:"] + ["  " + s for s in block(usage, "cutmesh " + cmd)]
+                     + ["", *block(commands, "  " + cmd)] + ([""] + opts if opts else [])
+                     + ["", *codes.split("\n(or python")[0].splitlines(), "", "cutmesh --help lists all the commands"])
 
 
 def _parse(cmd, argv):
@@ -418,10 +442,13 @@ def main(argv=None):
         print(f"cutmesh {__version__}")
         return 0
     cmd, rest = (argv[0], argv[1:]) if argv[0] in COMMANDS else ("mesh", argv)
-    if any(a in ("-h", "--help") for a in rest):
-        print(__doc__)
-        return 0
     try:
+        # a word that is no command and no file (cutmesh study, cutmesh version)
+        if argv[0] not in COMMANDS and re.fullmatch(r"\w+", argv[0]) and not os.path.exists(argv[0]):
+            raise UsageError(f"no command and no file {argv[0]!r}; commands: {', '.join(COMMANDS)}")
+        if any(a in ("-h", "--help") for a in rest):
+            print(_help(cmd))
+            return 0
         return {"mesh": cmd_mesh, "convert": cmd_convert, "request": cmd_request, "run": cmd_run,
                 "validate": cmd_validate, "check": cmd_check, "capabilities": cmd_capabilities, "schema": cmd_schema,
                 "templates": cmd_templates, "init": cmd_init}[cmd](rest)

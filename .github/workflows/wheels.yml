@@ -86,6 +86,12 @@ jobs:
           python -c "import json; json.dump({'schema_version': '1.0', 'tool': 'cutmesh', 'case_id': 'tank', 'run_id': 'r1', 'operation': 'run', 'output_dir': 'case_run', 'parameters': dict(json.load(open('meshDict.json', encoding='utf-8')), case='case_run/case')}, open('request.json', 'w'))"
           cutmesh run request.json --json
           test -f case_run/report.json
+          # an external flow by the mesh boolean: the record names the version of manifold3d
+          python -m pip install manifold3d
+          cd ../buildings
+          python -c "import json; json.dump({'schema_version': '1.0', 'tool': 'cutmesh', 'case_id': 'buildings', 'run_id': 'r1', 'operation': 'run', 'output_dir': 'case_run', 'parameters': json.load(open('meshDict.json', encoding='utf-8')) | {'case': 'case_run/case'}}, open('request.json', 'w'))"
+          cutmesh run request.json --json
+          python -c "import json; from importlib.metadata import version; e = json.load(open('case_run/manifest.json', encoding='utf-8'))['environment']; print(e); assert 'manifold3d ' + version('manifold3d') in e"
 
       - uses: actions/upload-artifact@v7
         with:
