@@ -185,11 +185,11 @@ def plate(dirs):
 
 def airfoil(dirs):
     fig, ax = plt.subplots(1, 2, figsize=(11, 4.4), width_ratios=(1.35, 1), layout="constrained")
-    d = next(x for x in dirs if ck.case_name(x) == "airfoil_10")
+    d = next((x for x in dirs if ck.case_name(x) == "airfoil_10"), dirs[0])
     m = read_mesh(d)
     draw(ax[0], m, 2, 0.0127, speed(d), limits=(0, 1.8), window=((-0.15, 1.15), (-0.35, 0.35)), lines=0, label="speed / free stream",
          shrink=0.8)
-    ax[0].set_title("NACA 0012 at 10 degrees, Re = 6 million")
+    ax[0].set_title(f"NACA 0012 at {ck.case_name(d).split('_')[1]} degrees, Re = 6 million")
     for x, colour, style in zip(sorted(dirs, key=ck.case_name, reverse=True), (BLUE, ORANGE), ("-", "--")):
         c, s, own = ck.patch_faces(x, "wing")
         cp = 2 * ck.internal(x, "p")[own]
@@ -198,7 +198,7 @@ def airfoil(dirs):
             b = np.round(c[k, 0] * 400) / 400
             xs = np.unique(b)
             ax[1].plot(xs, [cp[k][b == v].mean() for v in xs], style, color=colour, lw=1.6,
-                       label=("10 degrees" if ck.case_name(x) == "airfoil_10" else "0 degrees") if up else None)
+                       label=f"{ck.case_name(x).split('_')[1]} degrees" if up else None)
     ax[1].invert_yaxis()
     ax[1].set(xlabel="distance along the chord [m]", ylabel="pressure coefficient (axis upside down)",
               title="Pressure on the wing (calculated)", xlim=(0, 1))
