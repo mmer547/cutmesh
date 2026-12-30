@@ -47,6 +47,7 @@ are filled from it).
    - 2 quality criteria broken (the mesh is written): `meshQuality` with `"onViolation": "error"`, or a
      leak with `"checkLeaks": "error"`
    - 3 failure
+   - 130 interrupted (Ctrl-C)
 5. **Check.** Aim for:
    - `warnings` empty
    - `quality.nNegVol` 0, `quality.nOpenCells` 0, `quality.maxNonOrth` under 70 and `quality.maxSkewness`
@@ -61,6 +62,25 @@ are filled from it).
 6. **Tell the user** the cell count, the quality figures, the time and peak memory (`timings`,
    `memory.peakGB`; `memory.stagePeakGB` per stage), any warning left and why, and the next
    OpenFOAM steps the log names, such as `splitMeshRegions` for regions.
+
+## Runs with a record
+
+For a parameter study, or a mesh that others must be able to trust and repeat (needs a version whose
+`cutmesh capabilities` works):
+
+```bash
+cutmesh request meshDict.json --case-id case01 --run-id r001 -o r001.json
+cutmesh run r001.json --json          # mesh in runs/r001/case, record in runs/r001
+cutmesh request runs/r001 --case-id case02 --run-id r002 --set surfaceRefinement.walls=2 -o r002.json
+cutmesh run r002.json --parent runs/r001 --reason "finer walls" --json
+```
+
+- Use a mesh only if `exit_code` is 0 and `quality_status` is `passed`: this needs limits in `meshQuality`.
+  A broken limit gives exit code 2, also with `"onViolation": "warn"`.
+- Run the same request again only if an entry of `errors` has `retryable` true. A changed setting needs a
+  new `case_id`; every run needs a new `run_id` and `output_dir`.
+- `manifest.json` lists what changed from the parent, `evidence.json` the checks and the SHA-256 of the
+  files, and `resolved_input.json` is the meshDict to mesh again. cutmesh does not rank meshes.
 
 ## Rules of thumb
 

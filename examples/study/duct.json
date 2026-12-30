@@ -1,0 +1,8 @@
+{
+ "//": "A square duct, 1.0 x 0.2 x 0.2 m. study.py changes only what study.json allows.",
+ "domain": "../all_options/model.stl",
+ "baseCellSize": 0.04,
+ "patchTypes": {"inlet": "patch", "outlet": "patch", "walls": "wall"},
+ "surfaceRefinement": {"default": 0},
+ "meshQuality": {"maxNonOrtho": 65, "maxSkewness": 4}
+}

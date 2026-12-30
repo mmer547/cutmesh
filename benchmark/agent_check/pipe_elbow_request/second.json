@@ -1,0 +1,28 @@
+{
+ "schema_version": "1.0",
+ "tool": "cutmesh",
+ "case_id": "elbow_walls2",
+ "run_id": "r002",
+ "operation": "run",
+ "output_dir": "runs/r002",
+ "parameters": {
+  "domain": "pipe_elbow.stl",
+  "baseCellSize": 0.01,
+  "patchTypes": {
+   "inlet": "patch",
+   "outlet": "patch",
+   "walls": "wall"
+  },
+  "surfaceRefinement": {
+   "default": 1,
+   "walls": 2
+  },
+  "featureAngle": 30,
+  "checkLeaks": "error",
+  "meshQuality": {
+   "maxNonOrtho": 65,
+   "maxSkewness": 4,
+   "onViolation": "error"
+  }
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "firstRequest": "first.json (r001.json)",
+ "secondRequest": "second.json (r002.json)",
+ "commands": [
+  "cutmesh --help",
+  "cutmesh run --help",
+  "cutmesh templates",
+  "cutmesh capabilities --json",
+  "cutmesh init --template internal_flow -o meshDict.json",
+  "cutmesh validate meshDict.json --json",
+  "cutmesh request meshDict.json --case-id elbow_walls1 --run-id r001 -o r001.json",
+  "cutmesh run r001.json --json",
+  "cutmesh request runs/r001 --case-id elbow_walls2 --run-id r002 --set surfaceRefinement.walls=2 -o r002.json",
+  "cutmesh validate r002.json --json",
+  "cutmesh run r002.json --parent runs/r001 --reason \"Finer walls for a mesh comparison: walls surface level 1 to 2 (5 mm to 2.5 mm cells in STL units of metres), all else equal\" --json"
+ ],
+ "cells": [
+  145166,
+  507374
+ ],
+ "maxNonOrth": [
+  55.487,
+  60.576
+ ],
+ "maxSkewness": [
+  2.474,
+  2.555
+ ],
+ "qualityStatus": [
+  "passed",
+  "passed"
+ ],
+ "changes": [
+  {
+   "path": "/parameters/surfaceRefinement/walls",
+   "before": 1,
+   "after": 2,
+   "reason": "Finer walls for a mesh comparison: walls surface level 1 to 2 (5 mm to 2.5 mm cells in STL units of metres), all else equal"
+  }
+ ],
+ "problems": [
+  "cutmesh validate r002.json (a request made for run) was rejected with exit 1, code request.operation: the operation is 'run', not 'validate'. The usage text says validate takes a request.json, but a request has to be written with --operation validate, and another run_id and output_dir, so a run request cannot be checked beforehand as it is. Nothing was written, and I went on to run it.",
+  "One changed setting also changes a derived one: featureLevel is not set, so it follows the highest surface level. The pipe's end edges went from level 1 to level 2 too. The records do not show this as a change: effective_values.json is the same in both runs (featureLevel null, note 'the highest level of the surfaces'), and the level used appears only in run.log.",
+  "The parent is split over two files: parent_case_id is in manifest.json, parent_run_id is in evidence.json. The guide only mentions the changes in manifest.json.",
+  "The internal_flow template contains \"case\": \"case\", while capabilities says to leave parameters.case out for run.",
+  "My own slip, not cutmesh's: the first calls to capabilities and init failed with 'command not found', because a C:/ path does not work in PATH in Git Bash; /c/ does."
+ ]
+}

@@ -15,6 +15,10 @@ output_dir, which must be new or empty:
     evidence.json          the checks and their results, the reasons, the SHA-256 of the files
     report.json            the result; written last: a folder without it is of a run that is on or was killed
 
+A run can name the run it comes from (parent, its output_dir) and why it is made (reason): the
+manifest then lists what differs, and evidence.json names that run.  make_request() writes the
+request of a run from a meshDict or from an earlier run, with settings changed.
+
 Only this module knows the common format (the schemas in cutmesh/schemas, versions 1.0 and 1.1);
 its contents all come from the report of the command (report.py).  A mesh is not a solution: there
 is no convergence to report, nothing is compared with measurements, and no run is ever eligible
@@ -79,7 +83,7 @@ def capabilities():
         "schema_version": EXTRA_VERSION, "tool": TOOL, "tool_version": __version__,
         "core_schema_versions": [CORE_VERSION], "operations": list(OPERATIONS),
         "schemas": {n: f"cutmesh schema {n}" + (" --lang en" if n == "parameters" else "") for n in schema_names()},
-        "features": ["intake_error", "progress", "evidence", "preprocessor-report", "sha256", "tracking_id"],
+        "features": ["intake_error", "progress", "evidence", "preprocessor-report", "sha256", "tracking_id", "lineage"],
         "limitations": [
             "Meshes only: no flow is solved (convergence_status is always not_applicable), nothing is compared with"
             " measurements (validation_status is always not_evaluated), and no run is eligible for a ranking.",
@@ -89,10 +93,13 @@ def capabilities():
             "Lengths are the coordinates of the STL files, taken as metres without conversion; x-unit in the"
             " parameters schema gives the unit of each number.",
             "output_dir must be new or empty; it and the paths in parameters are read from the folder of the request.",
-            "run writes the mesh to output_dir/case: leave parameters.case out. check needs parameters.case, the"
+            "run writes the mesh to output_dir/case: parameters.case is not needed (that of the templates is accepted)."
+            " check needs parameters.case, the"
             " case directory of the mesh to check.",
             "resolved_input.json gives the same mesh with the same version of cutmesh on the same machine; another"
             " machine may give slightly different numbers.",
+            "A changed setting or surface file needs a new case_id; the same run again keeps the case_id and takes a"
+            " new run_id. run --parent refuses what breaks this. Studies are not managed: examples/study shows one.",
             "progress.json names the last stage that ended; the result is in report.json. A killed process leaves"
             " no report.json.",
             "validate and check also take a plain meshDict and then answer in the format of native-report; a file"
@@ -101,7 +108,11 @@ def capabilities():
         "examples": [
             "cutmesh capabilities --json",
             "cutmesh schema request",
-            "cutmesh run request.json --json",
+            "cutmesh request meshDict.json --case-id case01 --run-id r001 -o r001.json",
+            "cutmesh validate meshDict.json --json",
+            "cutmesh run r001.json --json",
+            "cutmesh request runs/r001 --case-id case02 --run-id r002 --set surfaceRefinement.default=2 -o r002.json",
+            "cutmesh run r002.json --parent runs/r001 --reason \"finer walls\" --json",
             json.dumps({"schema_version": CORE_VERSION, "tool": TOOL, "case_id": "case01", "run_id": "r001",
                         "operation": "run", "output_dir": "runs/r001",
                         "parameters": {"domain": "model.stl", "baseCellSize": 0.01,
@@ -258,15 +269,17 @@ class Rejected(Exception):
 # ------------------------------------------------------------------ the meshDict
 def _map_files(md, f):
     """a copy of the meshDict md with f(path) for each file it names"""
-    md = dict(md)
-    if md.get("domain") is not None:
-        d = md["domain"]
-        md["domain"] = [f(p) for p in d] if isinstance(d, list) else f(d)
-    if md.get("externalFlow"):
-        md["externalFlow"] = dict(md["externalFlow"], bodies=[f(b) for b in md["externalFlow"].get("bodies", [])])
+    def g(p):                                # (make_request: before the meshDict is checked)
+        return [g(x) for x in p] if isinstance(p, list) else f(p) if isinstance(p, str) else p
+
+    def h(v, key):
+        return dict(v, **{key: g(v[key])}) if isinstance(v, dict) and key in v else v
+    md = h(md, "domain")
+    if "externalFlow" in md:
+        md = dict(md, externalFlow=h(md["externalFlow"], "bodies"))
     for k in ("refinementRegions", "regions", "rotatingZones"):
-        if md.get(k):
-            md[k] = [dict(r, stl=f(r["stl"])) if r.get("stl") is not None else r for r in md[k]]
+        if isinstance(md.get(k), list):
+            md = dict(md, **{k: [h(r, "stl") for r in md[k]]})
     return md
 
 
@@ -282,10 +295,75 @@ def _relative(path, folder):
         return path.replace(os.sep, "/")
 
 
-def effective_values(cfg):
+# ------------------------------------------------------------------ the run before
+class _Parent:
+    """the run in folder that another one comes from: its names, version and input"""
+
+    def __init__(self, folder):
+        def no(why):
+            raise Rejected([_entry("request.parent", f"--parent {folder}: {why}", None, "Give the output_dir of a"
+                                   " run whose record is whole (manifest.json, resolved_input.json, evidence.json).")])
+        folder = os.fspath(folder)
+        docs = {}
+        for n in ("evidence", "manifest", "resolved_input"):
+            try:
+                with open(os.path.join(folder, n + ".json"), "rb") as f:
+                    raw = f.read()
+                docs[n] = _strict_json(raw)
+                if n != "evidence" and {"path": n + ".json", "sha256": hashlib.sha256(raw).hexdigest()} \
+                        not in docs["evidence"]["files"]:
+                    no(f"{n}.json was changed after the run")
+            except OSError as e:
+                no(f"no record of a run ({e})")
+            except (ValueError, KeyError, TypeError, RecursionError) as e:
+                no(f"{n}.json cannot be read: {e}")
+        m = docs["manifest"]
+        try:
+            if (m["tool"], m["schema_version"], m["operation"]) != (TOOL, CORE_VERSION, "run"):
+                no("not a run of cutmesh with schema_version " + CORE_VERSION)
+            self.case_id, self.run_id, self.version = m["case_id"], m["run_id"], m["tool_version"]
+            self.input = _with_checksums(docs["resolved_input"], m["dependencies"])
+        except (KeyError, TypeError) as e:
+            no(f"manifest.json cannot be read: {type(e).__name__}: {e}")
+        self.folder = os.path.realpath(folder)
+
+
+def _with_checksums(md, dependencies):
+    """the meshDict md with {path, sha256} for each file it names"""
+    rev = {d["path"]: d["revision"] for d in dependencies}
+    return _map_files(md, lambda p: {"path": p, "sha256": rev[p].replace("sha256:", "", 1)})
+
+
+_OMITTED = {"omitted": True}                 # (a key that one side does not have; null is a value)
+
+
+def _differences(a, b, path=""):
+    """[(JSON pointer, value in a, value in b)] of what differs.  A file is the same when its name
+    and contents are, wherever it is (the name can be that of a patch)"""
+    if isinstance(a, dict) and isinstance(b, dict):
+        if a.keys() == b.keys() == {"path", "sha256"}:
+            same = a["sha256"] == b["sha256"] and a["path"].rsplit("/", 1)[-1] == b["path"].rsplit("/", 1)[-1]
+            return [] if same else [(path, a, b)]
+        out = []
+        for k in list(a) + [k for k in b if k not in a]:
+            p = path + "/" + k.replace("~", "~0").replace("/", "~1")
+            if k in a and k in b:
+                out += _differences(a[k], b[k], p)
+            else:
+                out.append((p, a.get(k, _OMITTED), b.get(k, _OMITTED)))
+        return out
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        out = [d for i, (x, y) in enumerate(zip(a, b)) for d in _differences(x, y, f"{path}/{i}")]
+        # (a point or a list of names as a whole)
+        return [(path, a, b)] if out and not any(isinstance(x, (dict, list)) for x in a + b) else out
+    return [] if a == b and isinstance(a, bool) == isinstance(b, bool) else [(path, a, b)]
+
+
+def effective_values(cfg, levels):
     """the settings the meshDict cfg (as load_config gives it) leaves out, with the values used and
     where each comes from: [{path, value, source, note}].  Only to read: written into the meshDict
-    they can change the mesh (a key given and one left out are not the same for some settings)"""
+    they can change the mesh (a key given and one left out are not the same for some settings).
+    levels: those that follow from the surfaces, once they are read (mesher.run)"""
     from .layers import DEFAULTS as LD
     from .mesher import DEFAULTS, layer_spec, quality_limit
     given, mq = set(cfg["_given"]), cfg.get("meshQuality") or {}
@@ -299,7 +377,8 @@ def effective_values(cfg):
         if k == "mergeMaxNonOrtho" and "maxNonOrtho" in mq:
             add("/" + k, quality_limit(cfg, "maxNonOrtho", k), "meshQuality", "meshQuality.maxNonOrtho")
         elif k == "featureLevel":
-            add("/" + k, v, "default", "null: the highest level of the surfaces")
+            add("/" + k, levels.get(k, v), "derived" if k in levels else "default", "the highest level of the surfaces"
+                + (", or the default of featureRefinement" if cfg.get("featureRefinement") else ""))
         elif k == "patchTypes":
             add("/" + k, v, "default", "a patch that is not named is of type wall (the box of externalFlow has"
                 " types of its own)")
@@ -513,7 +592,9 @@ class _Progress:
 class _Run:
     """one request on its way: the steps of execute(), and what is known so far"""
 
-    def __init__(self, req, raw, base, invocation, log):
+    def __init__(self, req, raw, base, invocation, log, parent=None, reason=None):
+        self.parent_folder, self.reason = parent, reason
+        self.parent, self.parent_case_id, self.changes = None, None, []
         self.req, self.raw, self.base, self.invocation, self.user_log = req, raw, base, invocation, log
         self.t0, self.started = time.time(), datetime.datetime.now().astimezone()
         self.ids = {"case_id": req["case_id"], "run_id": req["run_id"]}
@@ -536,8 +617,50 @@ class _Run:
     def check_operation(self, operation):
         if self.operation != operation:
             raise Rejected([_entry("request.operation", f"the operation of the request is {self.operation!r}, not"
-                                   f" {operation!r}", "/operation", f"Use `cutmesh {self.operation} request.json`, or"
-                                   f" change operation to {operation!r} (with another run_id and output_dir)")])
+                                   f" {operation!r}", "/operation", f"Use `cutmesh {self.operation} request.json`; for {operation}"
+                                   f" make another one: `cutmesh request request.json --operation {operation}` with a"
+                                   " run_id of its own.")])
+
+    def check_parent(self):
+        """read the run this one comes from, if one is given"""
+        if self.parent_folder is None and self.reason is None:
+            return
+        if self.parent_folder is None or self.reason is None:
+            raise Rejected([_entry("request.parent", "--parent and --reason go together", None,
+                                   "Give the output_dir of the run before, and why this one is made.")])
+        if not isinstance(self.reason, str) or not self.reason.strip():
+            raise Rejected([_entry("request.parent", "--reason is empty", None, "Say why this run is made.")])
+        p = _Parent(self.parent_folder)
+        if p.run_id == self.req["run_id"]:
+            raise Rejected([_entry("request.parent", f"the run and its parent have the same run_id {p.run_id!r}",
+                                   "/run_id", "Give each run a run_id of its own.")])
+        self.parent = p
+
+    def compare_with_parent(self, md):
+        """what the meshDict md changes: a new case with its changes, or the same case run again"""
+        p = self.parent
+        if p is None:
+            return
+        diff = [("/parameters" + path, a, b)
+                for path, a, b in _differences(p.input, _with_checksums(md, self.dependencies))]
+        same_case = p.case_id == self.req["case_id"]
+        if diff and same_case:
+            raise Rejected([_entry("request.caseId", f"case_id is that of the parent, {p.case_id!r}, but "
+                                   + ", ".join(d[0] for d in diff[:5]) + (", ..." if len(diff) > 5 else "")
+                                   + " changed", "/case_id", "Give a changed case a new case_id.")])
+        if p.version != __version__:
+            diff.append(("/tool_version", p.version, __version__))
+            self.warnings.append(_entry("lineage.versionChanged", f"the parent was made with cutmesh {p.version},"
+                                        f" this run with {__version__}", None, "The mesh can differ for that alone: run"
+                                        " the parent again with this version to compare them."))
+        if not diff and not same_case:
+            raise Rejected([_entry("request.caseId", f"nothing changed from the parent, but its case_id is"
+                                   f" {p.case_id!r}", "/case_id", "Keep the case_id for the same run again, or change"
+                                   " a setting.")])
+        if not same_case:
+            self.parent_case_id = p.case_id
+            self.changes = [{"path": path, "before": a, "after": b, "reason": self.reason} for path, a, b in diff]
+        self.log(f"parent: run {p.run_id} of case {p.case_id}, {len(self.changes)} changes: {self.reason}")
 
     def prepare(self):
         """take output_dir for this run: made here, or empty"""
@@ -611,25 +734,33 @@ class _Run:
         _map_files(md, files.append)
         self.dependencies = [{"path": p, "revision": "sha256:" + sha256(os.path.join(self.out, p))}
                              for p in dict.fromkeys(files)]
+        self.compare_with_parent(md)
         resolved = os.path.join(self.out, "resolved_input.json")
         _write_json(resolved, md)
         # from here on the file is what is used: a run from it is the same run
         self.cfg = load_config(resolved)
-        _write_json(os.path.join(self.out, "effective_values.json"),
-                    {"tool": TOOL, "tool_version": __version__, "values": effective_values(self.cfg)})
+        self.write_effective_values()
         self.resolved = resolved
         self.checks = _plan(self.cfg, self.operation)
+
+    def write_effective_values(self, levels=()):
+        _write_json(os.path.join(self.out, "effective_values.json"),
+                    {"tool": TOOL, "tool_version": __version__, "values": effective_values(self.cfg, dict(levels))})
 
     # -------------------------------------------------- the work
     def compute(self):
         from . import api
+        levels = {}
         if self.operation == "run":
-            r = api._mesh(self.resolved, os.path.join(self.out, "case"), log=self.log, progress=self.progress)
+            r = api._mesh(self.resolved, os.path.join(self.out, "case"), log=self.log, progress=self.progress,
+                          levels=levels)
         elif self.operation == "validate":
-            r = api._validate(self.resolved, log=self.log)
+            r = api._validate(self.resolved, log=self.log, levels=levels)
         else:
             self.compare_with_its_run()
             r = api._check(self.resolved, log=self.log, leak_dir=self.out)
+        if levels:
+            self.write_effective_values(levels)
         self.native = r.report
         self.warnings += _entries(r.report["warnings"])
         if r.exit_code in (rpt.EXIT_INPUT, rpt.EXIT_FAILED):
@@ -762,7 +893,7 @@ class _Run:
                 "environment": f"{platform.platform()} {platform.machine()}; Python {platform.python_version()};"
                                f" numpy {numpy.__version__}; scipy {scipy.__version__}",
                 "solver": "not_applicable", "parallelism": int(_core.num_threads()), "seed": None,
-                "parent_case_id": None, "changes": [],
+                "parent_case_id": self.parent_case_id, "changes": self.changes,
                 "request": "request.json", "resolved_input": "resolved_input.json", "report": "report.json",
                 "log": "run.log", "coordinate_system": "that of the surface files (right-handed), not transformed",
                 "unit_system": "SI: the coordinates of the surface files are taken as metres, without conversion;"
@@ -791,11 +922,12 @@ class _Run:
                    ("eligible_for_ranking", "preprocessor", "a mesh is an input of a simulation, not a result to rank")]
         if self.quality_status() == "not_evaluated":
             reasons.append(("quality_status", *self.why_not_evaluated()))
+        parent = {} if self.parent is None else {"parent_run_id": self.parent.run_id}
         skip = {"evidence.json", "progress.json", "progress.json.tmp", "report.json"}
         return {"schema_version": EXTRA_VERSION, "tool": TOOL, **self.ids, "native_exit_code": None,
                 "reasons": [{"field": f, "code": c, "message": m} for f, c, m in reasons], "checks": self.checks,
                 "files": [{"path": p, "sha256": sha256(os.path.join(self.out, p))}
-                          for p in _files_under(self.out) if p not in skip]}
+                          for p in _files_under(self.out) if p not in skip], **parent}
 
     def finish(self):
         """write the record -> the report.  The report comes last, when what it names is there"""
@@ -824,10 +956,11 @@ class _Run:
             self.progress._stop.set()
 
 
-def execute(source, operation, *, log=None, tracking_id=None, invocation=None):
-    """carry out a request -> (its report or an intake_error, the message of what stopped it or None,
-    the traceback of an unexpected failure or None, the output directory or None, the case or
-    None: the arguments of api.Result).  A KeyboardInterrupt is raised on, with the report as its .report"""
+def execute(source, operation, *, log=None, tracking_id=None, invocation=None, parent=None, reason=None):
+    """carry out a request (parent, reason: of a run) -> (its report or an intake_error, the message of
+    what stopped it or None, the traceback of an unexpected failure or None, the output directory or
+    None, the case or None: the arguments of api.Result).  A KeyboardInterrupt is raised on, with the
+    report as its .report"""
     if tracking_id is not None:
         check_id(tracking_id, "tracking_id")
     try:
@@ -837,10 +970,11 @@ def execute(source, operation, *, log=None, tracking_id=None, invocation=None):
         return e.document(tracking_id), str(e), None, None, None
     if invocation is None:
         invocation = f"cutmesh.{operation}({'<dict>' if isinstance(source, dict) else os.fspath(source)!r})"
-    run, interrupt = _Run(req, raw, base, invocation, log), None
+    run, interrupt = _Run(req, raw, base, invocation, log, parent, reason), None
     try:
         try:
             run.check_operation(operation)
+            run.check_parent()
             run.prepare()
             run.resolve()
             run.compute()
@@ -866,6 +1000,71 @@ def execute(source, operation, *, log=None, tracking_id=None, invocation=None):
         interrupt.report = rep
         raise interrupt
     return rep, run.error, run.traceback, run.out, run.case()
+
+
+# ------------------------------------------------------------------ making a request
+def _set(md, key, value):
+    """set the setting key (surfaceRefinement.walls, refinementRegions[0].level, or a JSON Pointer)
+    of the meshDict md"""
+    if key.startswith("/"):
+        parts = [p.replace("~1", "/").replace("~0", "~") for p in key[1:].split("/")]
+    else:
+        parts = re.findall(r"[^.\[\]]+", key)
+    if not parts:
+        raise ConfigError(f"--set {key!r}: no key")
+    at = md
+    for i, p in enumerate(parts):
+        last = i == len(parts) - 1
+        if isinstance(at, list):
+            if not p.isdigit() or int(p) >= len(at):
+                raise ConfigError(f"--set {key}: the list has the items 0 to {len(at) - 1}, not {p!r}")
+            p = int(p)
+        elif not isinstance(at, dict):
+            raise ConfigError(f"--set {key}: {'.'.join(parts[:i])} is not an object or a list")
+        elif not last and at.get(p) is None:
+            at[p] = {}
+        if last:
+            at[p] = value
+        else:
+            at = at[p]
+
+
+def make_request(source, case_id, run_id, *, settings=(), operation="run", output_dir=None, folder="."):
+    """a request made of source: a meshDict, a request, or the output_dir of a run.  settings: (key,
+    value) pairs that change the meshDict (_set).  folder: where the request will be, from which
+    its paths are written.  Raises a ConfigError when the meshDict is not valid"""
+    from .config import validate_config
+    from .mesher import load_config
+    check_id(case_id, "--case-id")
+    check_id(run_id, "--run-id")
+    is_run = os.path.isdir(source)
+    path = os.path.join(source, "resolved_input.json") if is_run else source
+    try:
+        with open(path, "rb") as f:
+            md = _strict_json(f.read())
+    except (ValueError, RecursionError) as e:
+        raise ConfigError(f"{path}: not valid JSON: {e}") from None
+    if is_request(md):
+        md = md["parameters"]
+    if not isinstance(md, dict):
+        raise ConfigError(f"{path}: a meshDict is a JSON object, got {type(md).__name__}")
+    base = os.path.dirname(os.path.abspath(path))
+
+    def move(p):
+        return _relative(os.path.join(base, p), folder)
+    case = md.get("case", "case" if is_run else ".")
+    md = _map_files({k: v for k, v in md.items() if not k.startswith(("_", "//")) and k != "case"}, move)
+    if operation == "check" and isinstance(case, str):
+        md["case"] = move(case)
+    for key, value in settings:
+        _set(md, key, value)
+    lines = []
+    validate_config(load_config(dict(md, _base=folder)), lines.append)
+    bad = _unknown_keys(lines)
+    if bad:
+        raise ConfigError("\n".join(e["message"] for e in bad))
+    return {"schema_version": CORE_VERSION, "tool": TOOL, "case_id": case_id, "run_id": run_id,
+            "operation": operation, "output_dir": output_dir or f"runs/{run_id}", "parameters": md}
 
 
 def command_line(argv):

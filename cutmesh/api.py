@@ -110,18 +110,19 @@ def _logger(log):
     return lines, add
 
 
-def _request(source, operation, log, tracking_id, invocation=None):
+def _request(source, operation, log, tracking_id, **k):
     """the Result of a request (record.py)"""
     from .record import execute
-    return Result(*execute(source, operation, log=log, tracking_id=tracking_id, invocation=invocation))
+    return Result(*execute(source, operation, log=log, tracking_id=tracking_id, **k))
 
 
-def run(request, *, log=None, tracking_id=None):
+def run(request, *, parent=None, reason=None, log=None, tracking_id=None):
     """carry out a request to mesh (operation "run"; `cutmesh schema request`): a path, or a dict,
     whose paths are read from the current directory.  The mesh goes to output_dir/case and the record
-    beside it.  log: as validate.  tracking_id: an id of the caller's, given back in the intake_error
-    of a request that cannot be read"""
-    return _request(request, "run", log, tracking_id)
+    beside it.  parent, reason (both or none): the output_dir of the run this one comes from, and why
+    it is made; the manifest then lists what changed.  log: as validate.  tracking_id: an id of the
+    caller's, given back in the intake_error of a request that cannot be read"""
+    return _request(request, "run", log, tracking_id, parent=parent, reason=reason)
 
 
 def validate(meshdict, *, log=None, tracking_id=None):
@@ -135,12 +136,13 @@ def validate(meshdict, *, log=None, tracking_id=None):
     return _validate(meshdict, log=log)
 
 
-def _validate(meshdict, *, log=None):
+def _validate(meshdict, *, log=None, levels=None):
     from .mesher import load_config, read_input
     t0 = time.time()
     lines, add = _logger(log)
     try:
         cfg = load_config(_source(meshdict))
+        cfg["_levels"] = levels
         extra = {"input": _input_summary(cfg, read_input(cfg, add))}
     except (Exception, KeyboardInterrupt) as e:
         return _stopped(e, "validate", lines, seconds=time.time() - t0)
@@ -157,7 +159,7 @@ def mesh(meshdict=None, case=None, *, log=None, check=True, write_report=True, l
 
 
 def _mesh(meshdict, case, *, log=None, check=True, write_report=True, layers_only=False, snappy=False,
-          progress=None):
+          progress=None, levels=None):
     from .mesher import run
     if snappy and (meshdict is not None or case is None):
         raise TypeError("snappy meshes the snappyHexMesh case of case: give case and no meshdict")
@@ -166,7 +168,7 @@ def _mesh(meshdict, case, *, log=None, check=True, write_report=True, layers_onl
     try:
         R = run(None if snappy else _source(meshdict), None if case is None else os.fspath(case),
                 log=log or (lambda s: None), check=check, report=write_report, layers_only=layers_only,
-                snappy=snappy, progress=progress)
+                snappy=snappy, progress=progress, levels=levels)
         return Result(R["report"])
     except (Exception, KeyboardInterrupt) as e:
         return _stopped(e, "mesh")

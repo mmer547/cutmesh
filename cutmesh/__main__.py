@@ -1,7 +1,9 @@
 """cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report] [--layers-only]
 cutmesh mesh -case DIR --snappy [-noCheck] [--json] [--no-report] [--layers-only]
 cutmesh convert -case DIR [-o meshDict.json] [--force] [--json]
-cutmesh run request.json [--tracking-id ID] [--json]
+cutmesh request SOURCE --case-id ID --run-id ID [--set KEY=VALUE ...] [--operation run|validate|check]
+                [--output-dir DIR] [-o request.json] [--force] [--json]
+cutmesh run request.json [--parent DIR --reason TEXT] [--tracking-id ID] [--json]
 cutmesh validate meshDict.json|request.json [--tracking-id ID] [--json]
 cutmesh check [meshDict.json|request.json] [-case DIR] [--tracking-id ID] [--json]
 cutmesh capabilities [--json]
@@ -19,9 +21,15 @@ cutmesh --version
   convert   write a meshDict from a snappyHexMesh case (-o: the file, default
             DIR/meshDict.json; --force: over an existing file); what has no counterpart
             is listed in the log and in the meshDict's "//convert"
+  request   write a request (-o: the file, default request.json; --force: over an existing file) from
+            SOURCE: a meshDict, a request, or the output_dir of a run.  --set changes a setting
+            (surfaceRefinement.walls=2, refinementRegions[0].level=3; VALUE is JSON, or else text;
+            a path is read from the folder of the request).  --output-dir: default runs/RUN_ID
   run       carry out a request (schema request: a meshDict with the names of the case and of
             the run, and output_dir, a new directory): the mesh goes to output_dir/case, and
-            the input in effect, the result, the checks, the versions and the checksums beside it
+            the input in effect, the result, the checks, the versions and the checksums beside it.
+            --parent, --reason: the output_dir of the run it comes from, and why it is made: what
+            changed is recorded (a changed case has a new case_id, the same one again keeps it)
   validate  check the input without meshing: the meshDict, the STL files, the names,
             the refinement levels and a lower bound of the cell count
   check     check a written mesh (CASE, or the meshDict's case): the checkMesh-like figures,
@@ -50,11 +58,12 @@ from . import __version__
 from . import report as rpt
 from .config import ConfigError
 
-COMMANDS = ("mesh", "convert", "run", "validate", "check", "capabilities", "schema", "templates", "init")
+COMMANDS = ("mesh", "convert", "request", "run", "validate", "check", "capabilities", "schema", "templates", "init")
 _OPTIONS = {  # command: (options with a value, flags)
     "mesh": ({"-case"}, {"-noCheck", "--json", "--no-report", "--layers-only", "--snappy"}),
     "convert": ({"-case", "-o"}, {"--force", "--json"}),
-    "run": ({"--tracking-id"}, {"--json"}),
+    "request": ({"--case-id", "--run-id", "--set", "--operation", "--output-dir", "-o"}, {"--force", "--json"}),
+    "run": ({"--parent", "--reason", "--tracking-id"}, {"--json"}),
     "validate": ({"--tracking-id"}, {"--json"}),
     "check": ({"-case", "--tracking-id"}, {"--json"}),
     "capabilities": (set(), {"--json"}),
@@ -76,7 +85,10 @@ def _parse(cmd, argv):
         if a in with_value:
             if i + 1 >= len(argv) or argv[i + 1].startswith("-"):
                 raise UsageError(f"{a} needs a value")
-            opts[a] = argv[i + 1]
+            if a == "--set":
+                opts.setdefault(a, []).append(argv[i + 1])
+            else:
+                opts[a] = argv[i + 1]
             i += 2
             continue
         if a in flags:
@@ -209,7 +221,8 @@ def _request(cmd, path, opts, argv):
     from . import api
     from .record import command_line
     as_json = bool(opts.get("--json"))
-    r = api._request(path, cmd, _log(as_json), opts.get("--tracking-id"), command_line([cmd] + argv))
+    more = {k: opts.get("--" + k) for k in ("parent", "reason")} if cmd == "run" else {}
+    r = api._request(path, cmd, _log(as_json), opts.get("--tracking-id"), invocation=command_line([cmd] + argv), **more)
     if not as_json and "operation" in r.report:
         print(f"{cmd} {r.report['run_id']}: {r.report['execution_status']}, quality {r.report['quality_status']}"
               + (f"; the record is in {r.output_dir}" if r.output_dir else ""))
@@ -222,6 +235,49 @@ def _tracking_id(opts):
         return None if opts.get("--tracking-id") is None else check_id(opts["--tracking-id"], "--tracking-id")
     except ValueError as e:
         raise UsageError(str(e))
+
+
+def cmd_request(argv):
+    """write a request; with --json print it (an intake_error if it cannot be made)"""
+    from .config import ConfigError
+    from .record import OPERATIONS, IntakeError, _strict_json, make_request
+    opts, files = _parse("request", argv)
+    if len(files) != 1:
+        raise UsageError("give one SOURCE: a meshDict, a request, or the output_dir of a run")
+    for a in ("--case-id", "--run-id"):
+        if a not in opts:
+            raise UsageError(f"{a} is required")
+    op = opts.get("--operation", "run")
+    if op not in OPERATIONS:
+        raise UsageError(f"--operation {op!r}: one of {', '.join(OPERATIONS)}")
+    settings = []
+    for s in opts.get("--set", ()):
+        key, eq, v = s.partition("=")
+        if not eq or not key.strip():
+            raise UsageError(f"--set {s!r}: give KEY=VALUE")
+        try:
+            v = _strict_json(v.encode("utf-8"))
+        except ValueError:
+            pass                                     # text
+        settings.append((key.strip(), v))
+    out = opts.get("-o", "request.json")
+    folder = os.path.dirname(os.path.abspath(out))
+    try:
+        if os.path.exists(out) and not opts.get("--force"):
+            raise ConfigError(f"{out} exists (--force writes over it)")
+        req = make_request(files[0], opts["--case-id"], opts["--run-id"], settings=settings, operation=op,
+                           output_dir=opts.get("--output-dir"), folder=folder)
+        os.makedirs(folder, exist_ok=True)
+        _write_new(out, rpt.dumps(req))
+    except (ValueError, OSError) as e:               # (ConfigError is a ValueError)
+        print(f"ERROR: {e}", file=sys.stderr)
+        return _emit(IntakeError("request.invalid", str(e), "Correct the source or --set; `cutmesh schema parameters`"
+                                 " gives the keys of the meshDict.").document(), opts.get("--json"))
+    print(f"wrote {out}: then cutmesh {op} {out}" + (" (--parent and --reason: the run it comes from)"
+                                                     if op == "run" and os.path.isdir(files[0]) else ""), file=sys.stderr)
+    if opts.get("--json"):
+        sys.stdout.write(rpt.dumps(req, ascii=True))
+    return 0
 
 
 def cmd_run(argv):
@@ -366,12 +422,13 @@ def main(argv=None):
         print(__doc__)
         return 0
     try:
-        return {"mesh": cmd_mesh, "convert": cmd_convert, "run": cmd_run, "validate": cmd_validate,
-                "check": cmd_check, "capabilities": cmd_capabilities, "schema": cmd_schema, "templates": cmd_templates, "init": cmd_init}[cmd](rest)
+        return {"mesh": cmd_mesh, "convert": cmd_convert, "request": cmd_request, "run": cmd_run,
+                "validate": cmd_validate, "check": cmd_check, "capabilities": cmd_capabilities, "schema": cmd_schema,
+                "templates": cmd_templates, "init": cmd_init}[cmd](rest)
     except UsageError as e:
         usage = __doc__.split("\n\n")[0].splitlines()
         print(f"cutmesh {cmd}: {e}\nusage:\n  " + "\n  ".join(usage), file=sys.stderr)
-        if "--json" in rest and cmd == "run":
+        if "--json" in rest and cmd in ("request", "run"):
             from .record import IntakeError
             _emit(IntakeError("usage", str(e), "cutmesh --help").document(), True)
         elif "--json" in rest and cmd in ("mesh", "convert", "validate", "check"):
