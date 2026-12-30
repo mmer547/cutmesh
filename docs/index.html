@@ -40,16 +40,18 @@
 
 <h2 id="news">更新情報</h2>
 <ul class="news">
+  <li><time datetime="2026-12-30">2026-12-30</time><span class="ver">v3.0.0</span>
+    <p><strong>記録を残す実行と Python API。</strong><code>cutmesh run</code> で、使った入力、品質の判定、変更の履歴、チェックサムを格子と一緒に残せます（<a href="manual.html#record">記録を残す実行</a>）。Python からは <code>cutmesh.mesh</code> などで呼べます（<a href="manual.html#api">Python から使う</a>）。Ctrl-C で中断したときの終了コードは 130 です。meshDict のキーと格子の作り方は、v2.18.3 と同じです。</p></li>
   <li><time datetime="2026-12-29">2026-12-29</time><span class="ver">v2.18.3</span>
     <p>対称面で切った球のように、曲面が平らな面に接する縁で、レイヤーが抜けるのを直しました。1/4 の球では、レイヤーのない壁の点が 31% から 0% になります（<a href="https://github.com/mmer547/cutmesh/issues/172">#172</a>）。</p></li>
   <li><time datetime="2026-12-29">2026-12-29</time><span class="ver">v2.18.2</span>
     <p>細長い三角形の多い STL でも、v2.18.1 で入れたメモリの保護が働くようにしました。見積もりだけでなく、実際の点の数で判断します（<a href="https://github.com/mmer547/cutmesh/issues/170">#170</a>）。</p></li>
-  <li><time datetime="2026-12-28">2026-12-28</time><span class="ver">v2.18.1</span>
-    <p>最小のセルに比べて STL が大きいときに、格子を作る前にメモリ不足で落ちるのを直しました。大きな外部流れの格子（1,161 万セル）では、最大メモリが 28.4 GB から 18.0 GB に減ります（<a href="https://github.com/mmer547/cutmesh/issues/168">#168</a>）。</p></li>
 </ul>
 <details class="news-more">
 <summary>それ以前の更新情報</summary>
 <ul class="news">
+  <li><time datetime="2026-12-28">2026-12-28</time><span class="ver">v2.18.1</span>
+    <p>最小のセルに比べて STL が大きいときに、格子を作る前にメモリ不足で落ちるのを直しました。大きな外部流れの格子（1,161 万セル）では、最大メモリが 28.4 GB から 18.0 GB に減ります（<a href="https://github.com/mmer547/cutmesh/issues/168">#168</a>）。</p></li>
   <li><time datetime="2026-12-27">2026-12-27</time><span class="ver">v2.18.0</span>
     <p>レイヤーの端で重なる薄いくさび形のセルを 1 つにまとめ、レイヤーが連鎖してなくなるのを抑えました。DrivAer の 5 層で、全厚のレイヤーの点が 49% から 74% に増え、異常な速度がなくなります（<a href="https://github.com/mmer547/cutmesh/issues/166">#166</a>）。</p></li>
   <li><time datetime="2026-12-26">2026-12-26</time><span class="ver">v2.17.0</span>

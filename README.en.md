@@ -49,7 +49,7 @@ Windows, or macOS and any Python 3.9 or later) and install it. The Rust extensio
 arm64 (Apple Silicon) wheel comes with major versions (vX.0.0) only; for the others, install from the sdist (needs Rust).
 
 ```bash
-pip install cutmesh-1.0.2-cp39-abi3-win_amd64.whl     # the file name of the wheel you downloaded
+pip install cutmesh-3.0.0-cp39-abi3-win_amd64.whl     # the file name of the wheel you downloaded
 cutmesh --version
 ```
 
@@ -122,7 +122,7 @@ For AI agents there are [`AGENTS.md`](AGENTS.md) (the workflow and what to do ab
 | Examples and mesh images | [Examples](https://mmer547.github.io/cutmesh/en/examples.html) |
 | Details: example files, the meshDict table, each feature in depth, Rust acceleration and export format, the algorithm, validation results, diagnostic tools, input checks and STL repair, known limitations | [Detailed guide](docs/en/guide.md) |
 | Changes by version | [CHANGELOG](CHANGELOG.en.md), [Releases](https://github.com/mmer547/cutmesh/releases) |
-| meshDict compatibility: no keys removed, renamed, or given a new meaning within a major version (2.0 kept every 1.x key) | [Manual: meshDict compatibility](https://mmer547.github.io/cutmesh/en/manual.html#compat) |
+| meshDict compatibility: no keys removed, renamed, or given a new meaning within a major version (2.0 and 3.0 kept every earlier key) | [Manual: meshDict compatibility](https://mmer547.github.io/cutmesh/en/manual.html#compat) |
 | Benchmarks and the quality gate | [`benchmark/README.md`](benchmark/README.md) |
 | Plans and bugs | [Issues](https://github.com/mmer547/cutmesh/issues) |
 

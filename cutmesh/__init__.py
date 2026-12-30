@@ -2,7 +2,7 @@
 
 # The version of cutmesh.  rust/Cargo.toml carries the same (maturin takes the wheel's version
 # from there; tests/test_version.py checks that both agree).
-__version__ = "2.18.3"
+__version__ = "3.0.0"
 
 # The public names (cutmesh/api.py).  Everything else in the package is internal.
 __all__ = ["CutmeshError", "Result", "__version__", "capabilities", "check", "get_schema", "mesh", "run", "validate"]

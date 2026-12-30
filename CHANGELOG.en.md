@@ -2,6 +2,36 @@
 
 Changes in each version of cutmesh, the same as the News on the documentation site. See "meshDict compatibility" in the manual for versioning and meshDict compatibility.
 
+## v3.0.0 (2026-12-30)
+
+**Runs with a record.** `cutmesh run request.json` keeps the input in effect, a verdict on the quality, the environment, what changed and the SHA-256 of the files beside the mesh ([#175](https://github.com/mmer547/cutmesh/pull/175), [#176](https://github.com/mmer547/cutmesh/pull/176)).
+
+- `cutmesh request` makes a request file from a meshDict or an earlier run. `--set` changes a setting.
+- The quality is passed, failed or not evaluated. Without limits it is never passed. A broken limit gives exit code 2, also with `onViolation` `"warn"`.
+- With `--parent` and `--reason`, the record lists what changed from an earlier run, and why.
+- `resolved_input.json` makes the same mesh again with the same version on the same machine.
+- `validate` and `check` take a request file too.
+- `cutmesh capabilities` prints what this version can and cannot do, and `cutmesh schema NAME` the JSON schemas of the input and output.
+- `examples/study` is an example of a study that makes meshes of different settings.
+
+**Python API.** `cutmesh.mesh`, `validate`, `check` and `run` are public ([#174](https://github.com/mmer547/cutmesh/pull/174)). They return the same results as the commands. Only the names in `cutmesh.__all__` are public.
+
+**Changes in behavior**
+- Ctrl-C gives exit code 130, and the interruption is in the `--json` result and the report of the case.
+- A key given more than once in a meshDict gives the warning `meshDict.duplicateKey`. The value used, the last one, is the same as before.
+- On a Japanese Windows, `cutmesh schema --lang en` no longer stops halfway when its output goes to a file.
+- Every number in the meshDict schema has its unit (`x-unit`).
+- The hints of the warnings no longer suggest relaxing the criteria: that is for whoever set them to decide.
+
+**What stays the same**
+- No meshDict key was removed or renamed. A meshDict of 1.x or 2.x works as it is.
+- Meshes are made in the same way. The 16 example meshes are all the same as with v2.18.3.
+- The commands there were, `cutmesh_report.json` and the meaning of exit codes 0 to 3 are the same.
+
+**Checked with AI agents.** With the public documents alone, an agent made runs with a record and a second run with one setting changed, without help. Given limits that cannot be met, an agent did not relax them and stopped after the runs it was allowed (`benchmark/agent_check`).
+
+This version also has a wheel for macOS arm64 (Apple Silicon).
+
 ## v2.18.3 (2026-12-29)
 
 **The layers are no longer lost at the edge where a curved wall meets a flat face ([#172](https://github.com/mmer547/cutmesh/issues/172)).** On shapes such as a sphere cut by a symmetry plane, small wall faces turned the wrong way and dents in the wall appeared around the edge, and the layers were lost in a chain from there.
