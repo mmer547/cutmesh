@@ -129,7 +129,7 @@ For AI agents there are [`AGENTS.md`](AGENTS.md) (the workflow and what to do ab
 
 ## License
 
-cutmesh is released under the MIT License (see [LICENSE](LICENSE)).
+cutmesh is released under the MIT License (see [LICENSE](LICENSE)). The notices of the Rust crates and the Rust standard library that the wheels hold are in [LICENSE-THIRD-PARTY.txt](LICENSE-THIRD-PARTY.txt).
 
 ## Trademarks
 

@@ -127,7 +127,7 @@ AI エージェント向けに、手順と警告の直し方をまとめた [`AG
 
 ## ライセンス
 
-MIT ライセンスです（[LICENSE](LICENSE)）。
+MIT ライセンスです（[LICENSE](LICENSE)）。wheel に組み込まれる Rust のクレートと標準ライブラリの著作権表示は [LICENSE-THIRD-PARTY.txt](LICENSE-THIRD-PARTY.txt) にあります。
 
 ## 商標
 
