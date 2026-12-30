@@ -47,6 +47,8 @@
     <li><a href="#checks">設定と入力の検査</a></li>
     <li><a href="#compat">meshDict の互換性</a></li>
     <li><a href="#agents">ひな形と AI エージェント</a></li>
+    <li><a href="#record">記録を残す実行</a></li>
+    <li><a href="#api">Python から使う</a></li>
     <li><a href="#snappy">snappyHexMesh のケースから作る</a></li>
     <li><a href="#tools">コマンドとオプション</a>
       <ol>
@@ -517,6 +519,112 @@ cutmesh mesh mycase/meshDict.json</code></pre>
   <li><code>--json</code> の結果と <code>cutmesh_report.json</code>、警告のコード、終了コードは「<a href="#cmd-cutmesh">コマンドとオプション</a>」にあります。</li>
 </ul>
 
+<h2 id="record">記録を残す実行（<code>cutmesh run</code>）</h2>
+<p>パラメータスタディや、ほかの人に渡す格子のように、条件と結果を後から確かめたいときに使います（v3.0.0 から）。1 回だけ格子を作るなら <code>cutmesh mesh</code> で足ります。</p>
+<h3>要求を作って実行する</h3>
+<pre><code>cutmesh request meshDict.json --case-id case01 --run-id r001 -o r001.json
+cutmesh run r001.json --json</code></pre>
+<p><code>cutmesh request</code> は、meshDict から次のような要求ファイルを作ります。<code>parameters</code> が meshDict です。</p>
+<pre><code>{
+  "schema_version": "1.0",
+  "tool": "cutmesh",
+  "case_id": "case01",
+  "run_id": "r001",
+  "operation": "run",
+  "output_dir": "runs/r001",
+  "parameters": {
+    "domain": "model.stl",
+    "baseCellSize": 0.01,
+    "surfaceRefinement": {"default": 1},
+    "meshQuality": {"maxNonOrtho": 65, "maxSkewness": 4}
+  }
+}</code></pre>
+<ul>
+  <li><code>case_id</code> は条件の名前、<code>run_id</code> は実行の名前です。実行ごとに新しい <code>run_id</code> を付けます。</li>
+  <li><code>output_dir</code> は、新しいフォルダーか空のフォルダーにします。中身があると実行せず、中のファイルにも触れません。</li>
+  <li><code>output_dir</code> と形状ファイルのパスは、要求ファイルのあるフォルダーから読みます。</li>
+  <li>要求では、知らないキー、重複したキー、NaN はエラーになります。</li>
+</ul>
+<p>終わると、<code>runs/r001</code> に次のファイルが残ります。</p>
+<div class="table-wrap"><table>
+  <tr><th>ファイル</th><th>内容</th></tr>
+  <tr><td><code>case/</code></td><td>OpenFOAM のケース</td></tr>
+  <tr><td><code>report.json</code></td><td>結果。最後に書きます。なければ、実行中か、強制終了した実行です</td></tr>
+  <tr><td><code>resolved_input.json</code></td><td>使った meshDict。同じ版の <code>cutmesh mesh</code> に渡すと、同じ格子になります</td></tr>
+  <tr><td><code>effective_values.json</code></td><td>省略した設定に使った値と、その出所。読むためのもので、入力には使いません</td></tr>
+  <tr><td><code>manifest.json</code></td><td>日時、時間、環境、並列数、形状ファイルの SHA-256、判定の基準、変更の履歴</td></tr>
+  <tr><td><code>evidence.json</code></td><td>検査の一覧と結果、判定しなかった理由、ファイルの SHA-256</td></tr>
+  <tr><td><code>progress.json</code>、<code>run.log</code>、<code>request.json</code></td><td>進み具合（最後に終わった段階と経過時間）、ログ、受け取った要求</td></tr>
+</table></div>
+<h3>判定の読み方</h3>
+<div class="table-wrap"><table>
+  <tr><th>状況</th><th><code>exit_code</code></th><th><code>execution_status</code></th><th><code>quality_status</code></th></tr>
+  <tr><td>指定した上限と必須の検査にすべて合格</td><td>0</td><td><code>completed</code></td><td><code>passed</code></td></tr>
+  <tr><td><code>meshQuality</code> に上限の指定がなく、必須の検査に違反なし</td><td>0（警告あり）</td><td><code>completed</code></td><td><code>not_evaluated</code></td></tr>
+  <tr><td>必須の検査に違反</td><td>2</td><td><code>completed</code></td><td><code>failed</code></td></tr>
+  <tr><td>要求、meshDict、STL の誤り</td><td>1</td><td><code>rejected</code></td><td><code>not_evaluated</code></td></tr>
+  <tr><td>そのほかの失敗</td><td>3</td><td><code>failed</code></td><td><code>not_evaluated</code></td></tr>
+  <tr><td>Ctrl-C で中断</td><td>130</td><td><code>cancelled</code></td><td><code>not_evaluated</code></td></tr>
+</table></div>
+<ul>
+  <li>必須の検査は、体積が 0 以下のセル、開いたセル、裏返った面、<code>meshQuality</code> に書いた上限です。<code>checkLeaks</code> が <code>"error"</code> のときは、リークも加わります。</li>
+  <li><code>cutmesh mesh</code> と違い、<code>onViolation</code> が <code>"warn"</code> でも、上限に違反すれば終了コード 2 です。</li>
+  <li>格子は、<code>quality_status</code> が <code>passed</code> のものだけを使ってください。不合格の格子も、調べるために残します。</li>
+  <li>その格子で流れをうまく計算できるかは判定しません。<code>validation_status</code> は常に <code>not_evaluated</code>、順位付けの可否 <code>eligible_for_ranking</code> は常に <code>false</code> です。</li>
+  <li>要求を読めないときは、<code>"kind": "intake_error"</code> の JSON を返し、何も書きません。<code>--tracking-id</code> で渡した名前は、その JSON に入ります。</li>
+</ul>
+<h3>条件を変えて実行する</h3>
+<pre><code>cutmesh request runs/r001 --case-id case02 --run-id r002 --set surfaceRefinement.walls=2 -o r002.json
+cutmesh run r002.json --parent runs/r001 --reason "壁を細かくする" --json</code></pre>
+<ul>
+  <li><code>--set</code> の値は JSON として読み、JSON でなければ文字列とします。リストの中は <code>refinementRegions[0].level=3</code> のように書きます。</li>
+  <li><code>--parent</code> と <code>--reason</code> を付けると、<code>manifest.json</code> の <code>changes</code> に、変えた設定、前後の値、理由が残ります。元の <code>run_id</code> は <code>evidence.json</code> にあります。</li>
+  <li>条件を変えたら、新しい <code>case_id</code> にします。同じ条件でもう一度実行するときは、<code>case_id</code> を変えません。合わないときはエラーになります。</li>
+  <li>形状ファイルは、名前と SHA-256 で比べます。</li>
+  <li>スタディを管理する機能はありません。変えてよい設定、範囲、ケース数と時間の上限を決めて回す例が <a href="https://github.com/mmer547/cutmesh/tree/main/examples/study"><code>examples/study</code></a> にあります。</li>
+</ul>
+<h3>入力の検査と、書き出した格子の検査</h3>
+<pre><code>cutmesh request meshDict.json --case-id case01 --run-id v001 --operation validate -o v001.json
+cutmesh validate v001.json --json
+cutmesh request runs/r001 --case-id case01 --run-id c001 --operation check -o c001.json
+cutmesh check c001.json --json</code></pre>
+<p>要求は 1 つの操作のためのものです。<code>run</code> 用の要求を <code>validate</code> に渡すとエラーになります。<code>check</code> の要求では、調べる格子のケースを <code>parameters</code> の <code>case</code> に書きます。その格子が実行の後に変わっていれば、警告 <code>check.meshChanged</code> が出ます。</p>
+<h3 id="reproduce">もう一度同じ格子を作る</h3>
+<ul>
+  <li>同じ版、同じ PC では、<code>polyMesh</code> のファイルがすべて同じになります。<code>evidence.json</code> の SHA-256 で確かめられます。</li>
+  <li>違う PC や OS では、ファイルは同じになるとは限りません。次の範囲に入れば、同じ格子とみなせます。</li>
+</ul>
+<div class="table-wrap"><table>
+  <tr><th>値</th><th>目安</th><th>Windows と Linux の実測の差（24 個の格子、16 個はセル数だけ）</th></tr>
+  <tr><td>セル数</td><td>0.1% 以内</td><td>最大 0.0025%（7 個で違い、最大 9 セル）</td></tr>
+  <tr><td>最大非直交角</td><td>0.5° 以内</td><td>0.1° 未満（8 個）</td></tr>
+  <tr><td>最大歪度</td><td>0.05 以内</td><td>0.01 未満（8 個）</td></tr>
+  <tr><td><code>quality_status</code></td><td>同じ</td><td>8 個とも同じ基準に合格</td></tr>
+</table></div>
+<h3>機能とスキーマを調べる</h3>
+<p><code>cutmesh capabilities</code> は、できること、制限、例を JSON で返します。<code>cutmesh schema 名前</code> は、<code>request</code>、<code>report</code>、<code>manifest</code>、<code>evidence</code> などの JSON スキーマを返します。</p>
+
+<h2 id="api">Python から使う</h2>
+<p>v3.0.0 から、次の関数を公開しています。CLI も同じ関数を呼ぶので、結果は同じです。</p>
+<pre><code>import cutmesh
+
+r = cutmesh.validate("meshDict.json")
+r = cutmesh.mesh("meshDict.json", case="case01", log=print)
+r = cutmesh.check("meshDict.json", case="case01")
+r = cutmesh.run("r002.json", parent="runs/r001", reason="壁を細かくする")
+
+if r.ok:                                 # 終了コード 0（警告はありうる）
+    print(r.case, r.report)
+r.raise_for_status()                     # 失敗なら cutmesh.CutmeshError</code></pre>
+<ul>
+  <li>入力の誤りや品質の未達も、例外ではなく結果として返します。<code>exit_code</code> は CLI の終了コード、<code>report</code> は <code>--json</code> の内容、<code>error</code> は止まった理由です。</li>
+  <li>meshDict は、ファイル名の代わりに dict でも渡せます。その場合、中のパスは現在のフォルダーから読みます。</li>
+  <li>結果に格子の配列は入りません。格子は <code>case</code> から読んでください。</li>
+  <li>Ctrl-C は <code>KeyboardInterrupt</code> として送出します。<code>.report</code> に、そこまでの結果があります。</li>
+  <li><code>cutmesh.capabilities()</code> と <code>cutmesh.get_schema("request")</code> は、同じ名前のコマンドと同じ内容を返します。</li>
+  <li>公開しているのは <code>cutmesh.__all__</code> の名前だけです。ほかのモジュールや関数は内部のもので、予告なく変わります。</li>
+</ul>
+
 <h2 id="snappy">snappyHexMesh のケースから作る</h2>
 <p>snappyHexMesh のケース（<code>system/snappyHexMeshDict</code> と <code>system/blockMeshDict</code>、<code>constant/triSurface</code> の表面）から meshDict を作れます（v2.3.0 から）。表面は STL・OBJ・VTK と、その gzip（<code>.gz</code>）が読めます。表面と <code>#include</code> のファイルは、ケースの中のものだけを読みます（外を指すシンボリックリンクはエラー）。</p>
 <pre><code>cutmesh convert -case motorBike          # motorBike/meshDict.json を書く（-o で別の場所）
@@ -543,9 +651,13 @@ cutmesh mesh -case motorBike --snappy    # 変換とメッシュの生成を一�
 <pre><code>cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report] [--layers-only]
 cutmesh mesh -case DIR --snappy [-noCheck] [--json] [--no-report] [--layers-only]
 cutmesh convert -case DIR [-o meshDict.json] [--force] [--json]
-cutmesh validate meshDict.json [--json]
-cutmesh check [meshDict.json] [-case DIR] [--json]
-cutmesh schema [--lang ja|en] [--report]
+cutmesh request SOURCE --case-id ID --run-id ID [--set KEY=VALUE ...] [--operation run|validate|check]
+                [--output-dir DIR] [-o request.json] [--force] [--json]
+cutmesh run request.json [--parent DIR --reason TEXT] [--tracking-id ID] [--json]
+cutmesh validate meshDict.json|request.json [--tracking-id ID] [--json]
+cutmesh check [meshDict.json|request.json] [-case DIR] [--tracking-id ID] [--json]
+cutmesh capabilities [--json]
+cutmesh schema [NAME] [--lang ja|en] [--report]
 cutmesh templates [--json]
 cutmesh init --template NAME [-o meshDict.json] [--force]
 cutmesh meshDict.json ...        # mesh と同じ（1.x からの書き方）。python -m cutmesh でも同じ</code></pre>
@@ -553,9 +665,12 @@ cutmesh meshDict.json ...        # mesh と同じ（1.x からの書き方）。
   <tr><th>サブコマンド</th><th>意味</th></tr>
   <tr><td><code>mesh</code></td><td>メッシュを作る。結果を <code>CASE/cutmesh_report.json</code> にも書く（v2.0.0 から）</td></tr>
   <tr><td><code>convert</code></td><td>snappyHexMesh のケース（<code>-case</code>）から meshDict を書く（<code>-o</code> で出力先。既定 <code>DIR/meshDict.json</code>。<code>--force</code> で上書き）。<a href="#snappy">snappyHexMesh のケースから作る</a>。v2.3.0 から</td></tr>
+  <tr><td><code>request</code></td><td>meshDict、要求、前の実行先（<code>SOURCE</code>）から要求ファイルを作る。<a href="#record">記録を残す実行</a>。v3.0.0 から</td></tr>
+  <tr><td><code>run</code></td><td>要求を実行し、格子と記録を <code>output_dir</code> に書く。v3.0.0 から</td></tr>
   <tr><td><code>validate</code></td><td>メッシュを作らずに入力を検査する: meshDict、STL の読み込みと修復、名前、細分化のレベル、セル数の下限の見積もり</td></tr>
   <tr><td><code>check</code></td><td>書き出したメッシュ（<code>-case</code> のケース、または meshDict の <code>case</code>）を検査する: checkMesh と同様の値。meshDict を渡すと <code>meshQuality</code> の基準とリーク検査も</td></tr>
-  <tr><td><code>schema</code></td><td>meshDict の JSON スキーマを出す（<code>--report</code> で JSON の結果のスキーマ）</td></tr>
+  <tr><td><code>capabilities</code></td><td>この版でできること、制限、例を JSON で出す。v3.0.0 から</td></tr>
+  <tr><td><code>schema</code></td><td>meshDict の JSON スキーマを出す（<code>--report</code> で JSON の結果のスキーマ）。<code>NAME</code> に <code>request</code>・<code>report</code>・<code>manifest</code> などを書くと、そのスキーマ（v3.0.0 から）</td></tr>
   <tr><td><code>templates</code></td><td>meshDict のひな形の一覧（<code>--json</code> で読む STL と書き換える項目も）。<a href="#agents">ひな形と AI エージェント</a></td></tr>
   <tr><td><code>init</code></td><td>ひな形から meshDict を書く（<code>-o</code> で出力先。既定 <code>meshDict.json</code>。<code>--force</code> で上書き）</td></tr>
 </table></div>
@@ -567,16 +682,19 @@ cutmesh meshDict.json ...        # mesh と同じ（1.x からの書き方）。
   <tr><td><code>--no-report</code></td><td><code>cutmesh_report.json</code> を書かない</td></tr>
   <tr><td><code>--layers-only</code></td><td>境界層だけを作り直す。前の実行がケースに残した層の前のメッシュ（<code>cutmesh_prelayers.npz</code>）から始め、<code>addLayers</code>・<code>meshQuality</code>・出力の設定だけを変えられる（<a href="#layers-only">層だけのやり直し</a>。v2.2.0 から）</td></tr>
   <tr><td><code>--snappy</code></td><td><code>mesh</code> で、meshDict の代わりに <code>-case</code> の snappyHexMesh のケースを変換してメッシュを作る（<a href="#snappy">snappyHexMesh のケースから作る</a>。v2.3.0 から）</td></tr>
+  <tr><td><code>--parent DIR</code>、<code>--reason TEXT</code></td><td><code>run</code> で、元の実行の <code>output_dir</code> と、変えた理由。必ず両方を書く</td></tr>
+  <tr><td><code>--tracking-id ID</code></td><td>要求を読めないときの答えに入れる、呼び出し側の名前</td></tr>
   <tr><td><code>--lang ja|en</code></td><td>スキーマの説明の言語</td></tr>
   <tr><td><code>-h</code>, <code>--help</code></td><td>使い方を表示する</td></tr>
   <tr><td><code>--version</code></td><td>版を表示する（ログの先頭にも出る）</td></tr>
 </table></div>
-<p>終了コード（v2.0.0 から）: 0 = 成功、1 = 入力の誤り（meshDict・STL・ファイル・コマンドの引数。<code>ERROR: ...</code> と表示）、2 = メッシュが品質の基準を満たさない（<code>mesh</code> では <code>meshQuality</code> の <code>onViolation: "error"</code> と、v2.1.0 から <code>checkLeaks: "error"</code>。メッシュは書く。<code>check</code> では負の体積・閉じていないセル（v2.5.0 から）・<code>meshQuality</code>・リーク検査）、3 = その他の失敗。1.x では引数の誤りが 2、品質の基準によるエラーが 1 でした。</p>
+<p>終了コード（v2.0.0 から）: 0 = 成功、1 = 入力の誤り（meshDict・STL・ファイル・コマンドの引数。<code>ERROR: ...</code> と表示）、2 = メッシュが品質の基準を満たさない（<code>mesh</code> では <code>meshQuality</code> の <code>onViolation: "error"</code> と、v2.1.0 から <code>checkLeaks: "error"</code>。メッシュは書く。<code>check</code> では負の体積・閉じていないセル（v2.5.0 から）・<code>meshQuality</code>・リーク検査）、3 = その他の失敗、130 = Ctrl-C で中断（v3.0.0 から。ケースの格子は使わないでください）。1.x では引数の誤りが 2、品質の基準によるエラーが 1 でした。</p>
 <p><strong>JSON の結果</strong>（<code>--json</code> の出力と <code>cutmesh_report.json</code>）は、スクリプトや AI エージェントが読むためのものです。主な項目: <code>status</code>（<code>ok</code>・<code>warn</code>・<code>error</code>）、<code>exitCode</code>、<code>mesh</code>（セル・面・点の数、パッチ、ゾーン）、<code>quality</code>（<code>maxNonOrth</code>・<code>maxSkewness</code>・<code>nNegVol</code> など。<code>meshQuality</code> があれば基準を超えた面。v2.1.0 から、粒子追跡などが使う四面体分割（face tets）に落ちる面の位置 <code>badTetDecompAt</code> と内訳 <code>badTetDecompWhere</code>（内部の面かパッチか））、<code>checks</code>（<code>leak</code>: 壁を越える線の数と位置、線を書いたファイル <code>file</code>（v2.1.0 から）、<code>volume</code>: メッシュと STL の体積、<code>fluidRegions</code>、<code>boundaryDistance</code>、<code>wallPockets</code>: 壁に接する小さいセルの組で、流体の残りとは 1 つのセルだけでつながるもの（層を付ける前のメッシュで、隣の一番大きいセルの体積の 1/100 より小さいセル。数と、体積比の小さい順に 10 組までのセル番号・つながるセル <code>joinedTo</code>・体積比 <code>volumeRatio</code>・パッチ・位置。警告 <code>mesh.wallPockets</code>。ソルバーで圧力が極端な値になることがある。v2.4.1 から）、<code>openCells</code>: 面がセルを閉じていないセル（数、閉じ具合 |ΣS<sub>f</sub>|/Σ|S<sub>f</sub>| が 1e-6 を超えるもの <code>geometric</code>（checkMesh が <code>Open cells</code> とするもの）、面は数値的には閉じるが面の辺が対にならないもの <code>topological</code>、最大の閉じ具合 <code>maxClosedness</code>、悪い順に 10 個までのセル番号・閉じ具合・対のない辺の数・位置。警告 <code>mesh.openCells</code>。<code>quality.nOpenCells</code> も。v2.5.0 から）、<code>checkMeshLimits</code>: checkMesh の上限（<code>maxNonOrtho</code> 70°、<code>maxSkewness</code> 4）ごとに、超える面の数 <code>over</code> と悪い 3 面の値と位置 <code>worst</code>、<code>meshQuality</code> が決めていない上限 <code>checked</code>（それを超える面があれば警告 <code>quality.checkMeshLimits</code>。v2.11.0 から）、<code>layers</code>（v2.2.0 から。層のセルの数 <code>layerCells</code>、層が全厚・薄くした・なしの壁の点の割合 <code>coverage</code>（ログの <code>wall points with full thickness</code> と同じ）、層の外のセルと一番外の層の厚さの比 <code>thicknessRatio</code>（層の面ごとに、面から両側のセルの中心までの、面の法線方向の距離の比。中央値 <code>median</code>、95 パーセンタイル <code>p95</code>、最大 <code>max</code> とその位置 <code>maxAt</code>、10・100・1000 を超える面の数 <code>over</code>、全体では比の大きい 10 面 <code>worst</code>（比、位置、パッチ、外のセルと一番外の層のセルの番号、それぞれの厚さ、層のセルの体積と外のセルの体積の比。<code>over</code> と <code>worst</code> は v2.4.1 から）。<code>expansionRatio</code> 程度なら層から外へ滑らかにつながる。大きい比は層から外への厚さの急な変化で、層が途切れる所（面の一部の頂点だけに層がある）でも大きくなる。<code>-noCheck</code> では出ない）、パッチごとの同じ値 <code>patches</code>、<code>addLayers.yPlus</code> で決めた層の Re・C<sub>f</sub>・u<sub>τ</sub>・厚さ <code>yPlus</code>、層の時間の内訳 <code>seconds</code>（反復の前 <code>setup</code>・妥当性の反復 <code>iterations</code>・層を付けたメッシュの組み立て <code>result</code>）と反復の回数 <code>iterations</code>（v2.7.0 から））、<code>warnings</code>・<code>errors</code>（<code>code</code>・<code>message</code>・<code>hint</code>。meshDict のエラーには <code>path</code> も）、段階ごとの時間 <code>timings</code>、常駐メモリ（GB）<code>memory</code>（プロセスのピーク <code>peakGB</code> と段階ごとのピーク <code>stagePeakGB</code>。段階がプロセスのピークを上げたときは正確な値、ほかは 0.05 秒ごとの測定の最大。macOS ではピークを上げた段階だけ。ログの段階の行の <code>peak</code> も段階ごとの値。v2.7.0 から）。<code>validate</code> は <code>input</code>（STL の solid と修復、最大レベル、最小セル寸法、セル数の下限）を加えます。全項目は <code>cutmesh schema --report</code> にあります。</p>
 <p>警告にはログの文面が変わっても変わらないコードが付きます:</p>
 <div class="table-wrap"><table>
   <tr><th>コード</th><th>意味</th></tr>
   <tr><td><code>meshDict.unknownKey</code></td><td>知らないキー（無視される。近いキー名を示す）</td></tr>
+  <tr><td><code>meshDict.duplicateKey</code></td><td>同じキーが 2 回以上ある（最後の値だけを使う）。v3.0.0 から</td></tr>
   <tr><td><code>meshDict.deprecated</code></td><td>廃止予定のキー（新しいキーとして読む）</td></tr>
   <tr><td><code>meshDict.snapTolerance</code></td><td>snapTolerance が 0.2〜0.45 の外</td></tr>
   <tr><td><code>meshDict.unknownSolid</code></td><td>名前が domain STL の solid にない</td></tr>

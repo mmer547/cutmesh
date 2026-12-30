@@ -545,6 +545,22 @@ cell-count estimate) without meshing. With `--json`, errors come as JSON with th
   and the benchmark quality gate checks them. Patch versions do not change meshes except to fix bugs.
 - Before 1.0 (0.x), keys may still change.
 
+## The API and the record (`cutmesh/api.py`, `cutmesh/record.py`)
+
+The manual's "Runs with a record" and "Using cutmesh from Python" describe their use. This is how the code is divided:
+
+| File | Role |
+|---|---|
+| `cutmesh/__main__.py` | arguments, output and exit codes |
+| `cutmesh/api.py` | the public API: calls the work and makes a `Result` of what `report.build()` gives |
+| `cutmesh/record.py` | requests, the input in effect, and `report.json`, `manifest.json` and `evidence.json` in the common format |
+| `cutmesh/schemas/` | the 8 JSON schemas of the common format (MIT, `LICENSE.schemas.txt`); not edited here (a test checks their SHA-256) |
+
+- Only `record.py` knows the common format. All it writes is converted from the JSON result that was there before.
+- `run` writes `resolved_input.json` and then meshes from that file, so a run from it is the same run. Some keys act differently when given and when left out (`_given` in `mesher.load_config`), so keys left out are not filled in.
+- The order of writing is: the mesh and the log, `manifest.json`, `evidence.json`, `report.json`. If `report.json` is there, so is all it names. The list in `evidence.json` leaves out itself, `progress.json`, and `report.json`, which comes after it.
+- A new criterion of `meshQuality` also goes into `_LIMITS`, `_NATIVE_MAX`, `_CHECK_HINTS` and `_CHECK_PATHS` of `record.py`, and a new key that names a surface file into `_map_files` (a test compares it with the schema).
+
 ## Input STL repair and checks
 
 **Whenever cutmesh automatically repairs an input, it logs a `REPAIR:` line with the repair type and count.**
