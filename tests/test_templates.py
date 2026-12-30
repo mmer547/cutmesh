@@ -170,7 +170,7 @@ class AgentFiles(unittest.TestCase):
         self.assertTrue(text.startswith("# cutmesh\n\n> "))
         links = re.findall(r"\]\((https://[^)]+)\)", text)
         self.assertGreater(len(links), 8)
-        for url in links:             # the files the links point to are in the repository
+        for url in (u.split("#")[0] for u in links):    # the files the links point to are in the repository
             with self.subTest(url=url):
                 if url.startswith("https://mmer547.github.io/cutmesh/"):
                     rel = ("docs", *url[len("https://mmer547.github.io/cutmesh/"):].split("/"))

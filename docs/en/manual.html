@@ -47,6 +47,8 @@
     <li><a href="#checks">Configuration and input checks</a></li>
     <li><a href="#compat">meshDict compatibility</a></li>
     <li><a href="#agents">Templates and AI agents</a></li>
+    <li><a href="#record">Runs with a record</a></li>
+    <li><a href="#api">Using cutmesh from Python</a></li>
     <li><a href="#snappy">From a snappyHexMesh case</a></li>
     <li><a href="#tools">Commands and options</a>
       <ol>
@@ -518,6 +520,112 @@ cutmesh mesh mycase/meshDict.json</code></pre>
   <li>The <code>--json</code> result, <code>cutmesh_report.json</code>, the warning codes and the exit codes are under <a href="#cmd-cutmesh">Commands and options</a>.</li>
 </ul>
 
+<h2 id="record">Runs with a record (<code>cutmesh run</code>)</h2>
+<p>For a parameter study, or a mesh handed on to others, where the conditions and the result must be open to checking later (since v3.0.0). For a single mesh, <code>cutmesh mesh</code> is enough.</p>
+<h3>Making and running a request</h3>
+<pre><code>cutmesh request meshDict.json --case-id case01 --run-id r001 -o r001.json
+cutmesh run r001.json --json</code></pre>
+<p><code>cutmesh request</code> makes a request file like this one from a meshDict. <code>parameters</code> is the meshDict.</p>
+<pre><code>{
+  "schema_version": "1.0",
+  "tool": "cutmesh",
+  "case_id": "case01",
+  "run_id": "r001",
+  "operation": "run",
+  "output_dir": "runs/r001",
+  "parameters": {
+    "domain": "model.stl",
+    "baseCellSize": 0.01,
+    "surfaceRefinement": {"default": 1},
+    "meshQuality": {"maxNonOrtho": 65, "maxSkewness": 4}
+  }
+}</code></pre>
+<ul>
+  <li><code>case_id</code> names the conditions and <code>run_id</code> the run. Give each run a new <code>run_id</code>.</li>
+  <li><code>output_dir</code> must be new or empty. Otherwise nothing is run, and the files in it are not touched.</li>
+  <li><code>output_dir</code> and the paths of the surface files are read from the folder of the request file.</li>
+  <li>In a request, an unknown key, a key given twice and NaN are errors.</li>
+</ul>
+<p>The run leaves these files in <code>runs/r001</code>:</p>
+<div class="table-wrap"><table>
+  <tr><th>File</th><th>Contents</th></tr>
+  <tr><td><code>case/</code></td><td>The OpenFOAM case</td></tr>
+  <tr><td><code>report.json</code></td><td>The result, written last. Without it the run is still on, or was killed</td></tr>
+  <tr><td><code>resolved_input.json</code></td><td>The meshDict that was used. <code>cutmesh mesh</code> of the same version makes the same mesh of it</td></tr>
+  <tr><td><code>effective_values.json</code></td><td>The values used for the settings left out, and where they come from. To read, not to use as input</td></tr>
+  <tr><td><code>manifest.json</code></td><td>Date, time taken, environment, threads, SHA-256 of the surface files, criteria, and what changed</td></tr>
+  <tr><td><code>evidence.json</code></td><td>Each check with its result, the reasons for what was not judged, and the SHA-256 of the files</td></tr>
+  <tr><td><code>progress.json</code>, <code>run.log</code>, <code>request.json</code></td><td>Progress (the last stage that ended, and the time so far), the log, and the request as received</td></tr>
+</table></div>
+<h3>Reading the verdict</h3>
+<div class="table-wrap"><table>
+  <tr><th>What happened</th><th><code>exit_code</code></th><th><code>execution_status</code></th><th><code>quality_status</code></th></tr>
+  <tr><td>All the limits given and all the required checks are met</td><td>0</td><td><code>completed</code></td><td><code>passed</code></td></tr>
+  <tr><td>No limit in <code>meshQuality</code>, and no required check fails</td><td>0 (with a warning)</td><td><code>completed</code></td><td><code>not_evaluated</code></td></tr>
+  <tr><td>A required check fails</td><td>2</td><td><code>completed</code></td><td><code>failed</code></td></tr>
+  <tr><td>The request, the meshDict or an STL is wrong</td><td>1</td><td><code>rejected</code></td><td><code>not_evaluated</code></td></tr>
+  <tr><td>Any other failure</td><td>3</td><td><code>failed</code></td><td><code>not_evaluated</code></td></tr>
+  <tr><td>Interrupted with Ctrl-C</td><td>130</td><td><code>cancelled</code></td><td><code>not_evaluated</code></td></tr>
+</table></div>
+<ul>
+  <li>The required checks are: cells of volume 0 or less, open cells, inverted faces, and the limits given in <code>meshQuality</code>. With <code>checkLeaks</code> <code>"error"</code>, leaks too.</li>
+  <li>Unlike <code>cutmesh mesh</code>, a broken limit gives exit code 2 also with <code>onViolation</code> <code>"warn"</code>.</li>
+  <li>Use a mesh only if its <code>quality_status</code> is <code>passed</code>. A mesh that failed is kept for inspection.</li>
+  <li>cutmesh does not judge whether a simulation will work on the mesh: <code>validation_status</code> is always <code>not_evaluated</code>, and <code>eligible_for_ranking</code> always <code>false</code>.</li>
+  <li>For a request that cannot be read, the answer is a JSON with <code>"kind": "intake_error"</code>, and nothing is written. It holds the name given with <code>--tracking-id</code>.</li>
+</ul>
+<h3>Running with a change</h3>
+<pre><code>cutmesh request runs/r001 --case-id case02 --run-id r002 --set surfaceRefinement.walls=2 -o r002.json
+cutmesh run r002.json --parent runs/r001 --reason "finer walls" --json</code></pre>
+<ul>
+  <li>The value of <code>--set</code> is read as JSON, or else as text. Inside a list, write <code>refinementRegions[0].level=3</code>.</li>
+  <li>With <code>--parent</code> and <code>--reason</code>, <code>changes</code> in <code>manifest.json</code> lists the settings that changed, the values before and after, and the reason. The <code>run_id</code> of the parent is in <code>evidence.json</code>.</li>
+  <li>Changed conditions need a new <code>case_id</code>. To repeat the same conditions, keep it. A mismatch is an error.</li>
+  <li>Surface files are compared by name and SHA-256.</li>
+  <li>cutmesh does not manage studies. <a href="https://github.com/mmer547/cutmesh/tree/main/examples/study"><code>examples/study</code></a> is an example that fixes the settings that may change, their ranges, and the limits of cases and time.</li>
+</ul>
+<h3>Checking the input, and a written mesh</h3>
+<pre><code>cutmesh request meshDict.json --case-id case01 --run-id v001 --operation validate -o v001.json
+cutmesh validate v001.json --json
+cutmesh request runs/r001 --case-id case01 --run-id c001 --operation check -o c001.json
+cutmesh check c001.json --json</code></pre>
+<p>A request is for one operation: <code>validate</code> does not take one made for <code>run</code>. In a request for <code>check</code>, <code>case</code> in <code>parameters</code> is the case of the mesh to check. If that mesh was changed after its run, the warning <code>check.meshChanged</code> says so.</p>
+<h3 id="reproduce">Making the same mesh again</h3>
+<ul>
+  <li>With the same version on the same machine, all the files of <code>polyMesh</code> are the same. The SHA-256 in <code>evidence.json</code> shows it.</li>
+  <li>On another machine or operating system the files may differ. Within these ranges, take the meshes as the same:</li>
+</ul>
+<div class="table-wrap"><table>
+  <tr><th>Figure</th><th>Range</th><th>Measured between Windows and Linux (24 meshes; 16 of them the cell count only)</th></tr>
+  <tr><td>Cell count</td><td>0.1%</td><td>0.0025% at most (7 differ, by 9 cells at most)</td></tr>
+  <tr><td>Largest non-orthogonality</td><td>0.5°</td><td>Below 0.1° (8 meshes)</td></tr>
+  <tr><td>Largest skewness</td><td>0.05</td><td>Below 0.01 (8 meshes)</td></tr>
+  <tr><td><code>quality_status</code></td><td>The same</td><td>All 8 meet the same limits on both</td></tr>
+</table></div>
+<h3>Capabilities and schemas</h3>
+<p><code>cutmesh capabilities</code> prints what this version can do, its limits and examples as JSON. <code>cutmesh schema NAME</code> prints the JSON schema of <code>request</code>, <code>report</code>, <code>manifest</code>, <code>evidence</code> and others.</p>
+
+<h2 id="api">Using cutmesh from Python</h2>
+<p>These functions are public since v3.0.0. The commands call them too, so the results are the same.</p>
+<pre><code>import cutmesh
+
+r = cutmesh.validate("meshDict.json")
+r = cutmesh.mesh("meshDict.json", case="case01", log=print)
+r = cutmesh.check("meshDict.json", case="case01")
+r = cutmesh.run("r002.json", parent="runs/r001", reason="finer walls")
+
+if r.ok:                                 # exit code 0 (there may be warnings)
+    print(r.case, r.report)
+r.raise_for_status()                     # a cutmesh.CutmeshError if it failed</code></pre>
+<ul>
+  <li>Wrong input and a mesh that breaks its criteria are results too, not exceptions. <code>exit_code</code> is the exit code of the command, <code>report</code> what it prints with <code>--json</code>, and <code>error</code> what stopped it.</li>
+  <li>A meshDict can be a dict instead of a file name. Its paths are then read from the current directory.</li>
+  <li>The result holds no mesh arrays. Read the mesh from <code>case</code>.</li>
+  <li>Ctrl-C raises <code>KeyboardInterrupt</code>, with the result so far as its <code>.report</code>.</li>
+  <li><code>cutmesh.capabilities()</code> and <code>cutmesh.get_schema("request")</code> return what the commands of the same names print.</li>
+  <li>Only the names in <code>cutmesh.__all__</code> are public. The other modules and functions are internal and change without notice.</li>
+</ul>
+
 <h2 id="snappy">From a snappyHexMesh case</h2>
 <p>cutmesh makes a meshDict from a snappyHexMesh case: <code>system/snappyHexMeshDict</code>, <code>system/blockMeshDict</code> and the surfaces in <code>constant/triSurface</code> (since v2.3.0). The surfaces can be STL, OBJ or VTK, also gzipped (<code>.gz</code>). Only surface files and <code>#include</code> files in the case are read (a symbolic link out of it is an error).</p>
 <pre><code>cutmesh convert -case motorBike          # writes motorBike/meshDict.json (-o: elsewhere)
@@ -544,9 +652,13 @@ cutmesh mesh -case motorBike --snappy    # converts and meshes in one go (writes
 <pre><code>cutmesh mesh meshDict.json [-case DIR] [-noCheck] [--json] [--no-report] [--layers-only]
 cutmesh mesh -case DIR --snappy [-noCheck] [--json] [--no-report] [--layers-only]
 cutmesh convert -case DIR [-o meshDict.json] [--force] [--json]
-cutmesh validate meshDict.json [--json]
-cutmesh check [meshDict.json] [-case DIR] [--json]
-cutmesh schema [--lang ja|en] [--report]
+cutmesh request SOURCE --case-id ID --run-id ID [--set KEY=VALUE ...] [--operation run|validate|check]
+                [--output-dir DIR] [-o request.json] [--force] [--json]
+cutmesh run request.json [--parent DIR --reason TEXT] [--tracking-id ID] [--json]
+cutmesh validate meshDict.json|request.json [--tracking-id ID] [--json]
+cutmesh check [meshDict.json|request.json] [-case DIR] [--tracking-id ID] [--json]
+cutmesh capabilities [--json]
+cutmesh schema [NAME] [--lang ja|en] [--report]
 cutmesh templates [--json]
 cutmesh init --template NAME [-o meshDict.json] [--force]
 cutmesh meshDict.json ...        # the same as mesh (the 1.x form); python -m cutmesh also works</code></pre>
@@ -554,9 +666,12 @@ cutmesh meshDict.json ...        # the same as mesh (the 1.x form); python -m cu
   <tr><th>Subcommand</th><th>Description</th></tr>
   <tr><td><code>mesh</code></td><td>Generate the mesh. Also writes the result to <code>CASE/cutmesh_report.json</code> (since v2.0.0).</td></tr>
   <tr><td><code>convert</code></td><td>Write a meshDict from the snappyHexMesh case of <code>-case</code> (<code>-o</code>: the file, default <code>DIR/meshDict.json</code>; <code>--force</code>: over an existing file). See <a href="#snappy">From a snappyHexMesh case</a>. Since v2.3.0.</td></tr>
+  <tr><td><code>request</code></td><td>Make a request file from a meshDict, a request or the folder of an earlier run (<code>SOURCE</code>). See <a href="#record">Runs with a record</a>. Since v3.0.0.</td></tr>
+  <tr><td><code>run</code></td><td>Carry out a request, and write the mesh and its record to <code>output_dir</code>. Since v3.0.0.</td></tr>
   <tr><td><code>validate</code></td><td>Check the input without meshing: the meshDict, reading and repairing the STL files, the names, the refinement levels and a lower bound of the cell count.</td></tr>
   <tr><td><code>check</code></td><td>Check a written mesh (the case of <code>-case</code>, or the meshDict's <code>case</code>): checkMesh-like figures, and with a meshDict also its <code>meshQuality</code> criteria and the leak check.</td></tr>
-  <tr><td><code>schema</code></td><td>Print the JSON schema of the meshDict (<code>--report</code>: of the JSON result).</td></tr>
+  <tr><td><code>capabilities</code></td><td>Print what this version can do, its limits and examples as JSON. Since v3.0.0.</td></tr>
+  <tr><td><code>schema</code></td><td>Print the JSON schema of the meshDict (<code>--report</code>: of the JSON result), or of <code>NAME</code>: <code>request</code>, <code>report</code>, <code>manifest</code> and others (since v3.0.0).</td></tr>
   <tr><td><code>templates</code></td><td>List the meshDict templates (<code>--json</code>: with the files each reads and what to edit). See <a href="#agents">Templates and AI agents</a>.</td></tr>
   <tr><td><code>init</code></td><td>Write a meshDict from a template (<code>-o</code>: the file, default <code>meshDict.json</code>; <code>--force</code>: over an existing file).</td></tr>
 </table></div>
@@ -568,16 +683,19 @@ cutmesh meshDict.json ...        # the same as mesh (the 1.x form); python -m cu
   <tr><td><code>--no-report</code></td><td>Do not write <code>cutmesh_report.json</code>.</td></tr>
   <tr><td><code>--layers-only</code></td><td>Make the boundary layers again, from the mesh before the layers that an earlier run left in the case (<code>cutmesh_prelayers.npz</code>); only <code>addLayers</code>, <code>meshQuality</code> and the output settings may change (<a href="#layers-only">The layers alone again</a>; since v2.2.0).</td></tr>
   <tr><td><code>--snappy</code></td><td>With <code>mesh</code>: convert the snappyHexMesh case of <code>-case</code> and mesh it, instead of a meshDict (<a href="#snappy">From a snappyHexMesh case</a>; since v2.3.0).</td></tr>
+  <tr><td><code>--parent DIR</code>, <code>--reason TEXT</code></td><td>With <code>run</code>: the <code>output_dir</code> of the run this one comes from, and why it is made. Give both.</td></tr>
+  <tr><td><code>--tracking-id ID</code></td><td>A name of the caller's, given back in the answer to a request that cannot be read.</td></tr>
   <tr><td><code>--lang ja|en</code></td><td>Language of the schema's descriptions.</td></tr>
   <tr><td><code>-h</code>, <code>--help</code></td><td>Show usage.</td></tr>
   <tr><td><code>--version</code></td><td>Show the version (also the first line of the log).</td></tr>
 </table></div>
-<p>Exit codes (since v2.0.0): 0 success; 1 the input is wrong (meshDict, STL, files or command-line arguments; printed as <code>ERROR: ...</code>); 2 the mesh breaks its quality criteria (<code>mesh</code>: <code>meshQuality</code> with <code>onViolation: "error"</code>, and since v2.1.0 <code>checkLeaks: "error"</code>; the mesh is written; <code>check</code>: negative volumes, open cells (since v2.5.0), <code>meshQuality</code> or the leak check); 3 any other failure. In 1.x, argument errors returned 2 and quality-criteria errors 1.</p>
+<p>Exit codes (since v2.0.0): 0 success; 1 the input is wrong (meshDict, STL, files or command-line arguments; printed as <code>ERROR: ...</code>); 2 the mesh breaks its quality criteria (<code>mesh</code>: <code>meshQuality</code> with <code>onViolation: "error"</code>, and since v2.1.0 <code>checkLeaks: "error"</code>; the mesh is written; <code>check</code>: negative volumes, open cells (since v2.5.0), <code>meshQuality</code> or the leak check); 3 any other failure; 130 interrupted with Ctrl-C (since v3.0.0; do not use the mesh in the case). In 1.x, argument errors returned 2 and quality-criteria errors 1.</p>
 <p><strong>The JSON result</strong> (the <code>--json</code> output and <code>cutmesh_report.json</code>) is for scripts and AI agents. Main fields: <code>status</code> (<code>ok</code>, <code>warn</code>, <code>error</code>), <code>exitCode</code>, <code>mesh</code> (cell, face and point counts, patches, zones), <code>quality</code> (<code>maxNonOrth</code>, <code>maxSkewness</code>, <code>nNegVol</code> and more; with <code>meshQuality</code> the faces over its criteria; since v2.1.0, where the faces failing the tet decomposition of particle tracking and sampling (face tets) are, <code>badTetDecompAt</code>, and how many are internal or on each patch, <code>badTetDecompWhere</code>), <code>checks</code> (<code>leak</code>: lines through a wall, where, and the file they are written to, <code>file</code> (since v2.1.0), <code>volume</code>: mesh and STL volume, <code>fluidRegions</code>, <code>boundaryDistance</code>, <code>wallPockets</code>: groups of small cells against a wall that only one cell joins to the rest of the fluid (in the mesh before the layers; cells below 1/100 of the volume of their largest neighbour): their number and up to 10 of them, the smallest volume ratio first, with their cell numbers, the cell joining them, <code>joinedTo</code>, the volume ratio, <code>volumeRatio</code>, the patches and where; the warning <code>mesh.wallPockets</code>; solvers can give extreme pressures in them; since v2.4.1), <code>openCells</code>: cells whose faces do not close them (their number; those of closedness |ΣS<sub>f</sub>|/Σ|S<sub>f</sub>| over 1e-6, <code>geometric</code>, which checkMesh reports as <code>Open cells</code>; those whose faces close them numerically but whose face edges do not pair up, <code>topological</code>; the largest closedness, <code>maxClosedness</code>; and up to 10 of them, the worst first, with the cell number, closedness, edges without a partner and where; the warning <code>mesh.openCells</code>; also <code>quality.nOpenCells</code>; since v2.5.0), <code>checkMeshLimits</code>: per limit of checkMesh (<code>maxNonOrtho</code> 70, <code>maxSkewness</code> 4) the faces over it, <code>over</code>, and the values and places of the 3 worst, <code>worst</code>, and the limits <code>meshQuality</code> does not set, <code>checked</code> (a face over one of those gives the warning <code>quality.checkMeshLimits</code>; since v2.11.0), <code>layers</code> (since v2.2.0: the layer cells, <code>layerCells</code>; the wall points with layers of full thickness, reduced ones and none, <code>coverage</code> (as the log's <code>wall points with full thickness</code>); the thickness of the cell outside the layers over that of the outermost layer, <code>thicknessRatio</code> (at each layer face, the ratio of the distances of the two cell centres from the face along its normal: <code>median</code>, the 95th percentile <code>p95</code>, the largest <code>max</code> and where it is, <code>maxAt</code>, the faces over 10, 100 and 1000, <code>over</code>, and in all the 10 faces of the largest ratios, <code>worst</code> (the ratio, where, the patch, the numbers of the cell outside and of the outermost layer cell, their thicknesses, and the volume of the layer cell over that of the cell outside; <code>over</code> and <code>worst</code> since v2.4.1); about <code>expansionRatio</code> is a smooth transition from the layers to the cells outside; a large ratio is a jump in thickness from the layers to the cells outside, which is also where the layers taper off (layers at only some vertices of a face); not with <code>-noCheck</code>); the same per patch, <code>patches</code>; the Re, C<sub>f</sub>, u<sub>τ</sub> and thickness of the layers set by <code>addLayers.yPlus</code>, <code>yPlus</code>; and the time of the layers, <code>seconds</code> (before the iterations, <code>setup</code>; the validity iterations, <code>iterations</code>; building the mesh with the layers, <code>result</code>), with the number of iterations, <code>iterations</code>, since v2.7.0), <code>warnings</code> and <code>errors</code> (<code>code</code>, <code>message</code>, <code>hint</code>; meshDict errors also have <code>path</code>), the time of each stage, <code>timings</code>, and the resident memory in GB, <code>memory</code> (the peak of the process, <code>peakGB</code>, and the peak during each stage, <code>stagePeakGB</code>: exact where the stage raised the peak of the process, else the largest of samples every 0.05 s; on macOS only the stages that raised the peak; the <code>peak</code> of the log's stage lines is the stage's too; since v2.7.0). <code>validate</code> adds <code>input</code> (the STL solids and repairs, maximum level, smallest cell, lower bound of the cell count). <code>cutmesh schema --report</code> lists every field.</p>
 <p>Each warning has a code that stays the same when the log text changes:</p>
 <div class="table-wrap"><table>
   <tr><th>Code</th><th>Description</th></tr>
   <tr><td><code>meshDict.unknownKey</code></td><td>Unknown key (ignored; the closest known key is shown)</td></tr>
+  <tr><td><code>meshDict.duplicateKey</code></td><td>A key is given more than once (only the last value is used). Since v3.0.0</td></tr>
   <tr><td><code>meshDict.deprecated</code></td><td>Deprecated key (read as the new key)</td></tr>
   <tr><td><code>meshDict.snapTolerance</code></td><td>snapTolerance outside 0.2 to 0.45</td></tr>
   <tr><td><code>meshDict.unknownSolid</code></td><td>A name that is not a solid of the domain STL</td></tr>

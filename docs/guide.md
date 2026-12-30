@@ -516,6 +516,22 @@ STL が空・途中で切れている・頂点の行が壊れている・三角�
   確かめる）。パッチ版は、不具合の修正を除いてメッシュを変えない。
 - 1.0 より前（0.x）は、キーが変わることがある。
 
+## API と記録の実装（`cutmesh/api.py`、`cutmesh/record.py`）
+
+使い方はマニュアルの「記録を残す実行」と「Python から使う」にあります。ここでは、コードの分担を示します。
+
+| ファイル | 役割 |
+|---|---|
+| `cutmesh/__main__.py` | 引数の解釈、表示、終了コード |
+| `cutmesh/api.py` | 公開 API。処理を呼び、`report.build()` の結果を `Result` にする |
+| `cutmesh/record.py` | 要求の受付、実効入力、共通形式の `report.json`・`manifest.json`・`evidence.json` |
+| `cutmesh/schemas/` | 共通形式の 8 つの JSON スキーマ（MIT、`LICENSE.schemas.txt`）。ここでは編集しない（テストが SHA-256 を確かめる） |
+
+- 共通形式を知っているのは `record.py` だけです。中身はすべて、これまでの JSON の結果からの変換で作ります。
+- `run` は、`resolved_input.json` を書いてから、そのファイルを読んで格子を作ります。このファイルから作り直せば同じ実行になります。書かれているかどうかで動作が変わるキーがあるので（`mesher.load_config` の `_given`）、省略されたキーは書き足しません。
+- 書く順番は、格子とログ、`manifest.json`、`evidence.json`、`report.json` です。`report.json` があれば、参照先はそろっています。`evidence.json` の一覧には、自分自身、`progress.json`、後から書く `report.json` は入りません。
+- `meshQuality` に基準を増やすときは、`record.py` の `_LIMITS`・`_NATIVE_MAX`・`_CHECK_HINTS`・`_CHECK_PATHS` にも加えます。形状ファイルを指すキーを増やすときは、`_map_files` に加えます（テストがスキーマと比べる）。
+
 ## 入力 STL の修正と検査
 
 **仕様: cutmesh が入力を自動で修正したときは、必ずログに `REPAIR:` で始まる行を出し、何を何件直したかを記録する。**

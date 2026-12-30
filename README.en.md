@@ -84,7 +84,9 @@ A minimal `meshDict.json` for meshing the inside of an STL follows.
 A template with every key written out is [`examples/all_options/meshDict.en.json`](examples/all_options/) (with complete examples of the features that are off by default).
 
 cutmesh writes `case/constant/polyMesh` and then logs the quality checks. Use `-noCheck` to skip them.
-The cell counts, quality, warnings (with codes) and errors also go to `case/cutmesh_report.json`; with `--json` the same JSON is printed on stdout (for scripts and AI agents; exit codes 0 success, 1 input error, 2 quality criteria, 3 other failure).
+The cell counts, quality, warnings (with codes) and errors also go to `case/cutmesh_report.json`; with `--json` the same JSON is printed on stdout (for scripts and AI agents; exit codes 0 success, 1 input error, 2 quality criteria, 3 other failure, 130 interrupted).
+
+From Python, call `cutmesh.mesh("meshDict.json")`. To keep a record of the conditions, the checks and the checksums, use `cutmesh run` (see [Runs with a record](https://mmer547.github.io/cutmesh/en/manual.html#record) and [Using cutmesh from Python](https://mmer547.github.io/cutmesh/en/manual.html#api) in the manual).
 
 ### Example (stirred tank)
 
