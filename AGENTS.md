@@ -104,10 +104,53 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
    - To check a written mesh again, run `cutmesh check meshDict.json --json` (or `cutmesh check -case DIR`).
 6. **Report** the cell count, the quality figures and any warning you kept, with the reason.
 
+## Runs with a record (requests)
+
+For work that others, or you later, must be able to trust and repeat (a parameter study, a mesh handed on),
+mesh with a request instead of step 4. The request names the case and the run, and cutmesh keeps the input
+in effect, the checks, the versions and the checksums beside the mesh.
+
+1. `cutmesh capabilities` lists what this version can do and does not do, and how to get each schema.
+2. Write the request from a meshDict that validates:
+   `cutmesh request meshDict.json --case-id case01 --run-id r001 -o r001.json`. It holds the meshDict as
+   `parameters`, and `output_dir` (default `runs/r001`, from the folder of the request; new or empty).
+   `cutmesh request` checks the settings; `cutmesh validate meshDict.json` reads the surfaces too. (A request is
+   for one operation: `cutmesh validate` takes only one made with `--operation validate`.)
+   Put the limits the mesh must keep in `meshQuality`: without them the quality is `not_evaluated`.
+3. `cutmesh run r001.json --json`. The mesh goes to `runs/r001/case`. The report on stdout is also
+   `runs/r001/report.json`:
+   - `exit_code` and `execution_status`: did the run end.
+   - `quality_status`: `passed`, `failed` (exit code 2, also with `"onViolation": "warn"`) or `not_evaluated`.
+     Use a mesh only if it is `passed`.
+   - `errors` and `warnings`: `code`, `path` (a JSON Pointer into the request), `hint`, and `retryable`: only
+     then can the same request work a second time.
+   - `metrics` (each with its unit), and `artifacts`: the files, from `runs/r001`.
+   - An answer with `"kind": "intake_error"` means that the request could not be read; nothing was written.
+4. To change something, make a new request from that run, with a new case and run, and say what it comes from:
+
+   ```bash
+   cutmesh request runs/r001 --case-id case02 --run-id r002 --set surfaceRefinement.walls=2 -o r002.json
+   cutmesh run r002.json --parent runs/r001 --reason "finer walls" --json
+   ```
+
+   `runs/r002/manifest.json` gives the `parent_case_id` and the `changes`, and `evidence.json` the
+   `parent_run_id`. A change can move settings that were left out, such as `featureLevel`, which follows the finest
+   surface: compare the `effective_values.json` of the two. To repeat a run, keep the `case_id` and give a new `run_id`.
+5. While a run is on, `progress.json` in its folder gives the last stage that ended and the time. A folder
+   without `report.json` is of a run that is still on or was killed: do not use its mesh.
+
+`evidence.json` holds each check with its result, the reasons for what was not judged, and the SHA-256 of the
+files. `resolved_input.json` is the meshDict that was used: `cutmesh mesh` of it with the same version gives the
+same mesh. cutmesh never says that a mesh is good enough for a simulation, and never ranks meshes. For a study,
+fix the settings that may change, their ranges and the limits of cases and time first: `examples/study` is one.
+From Python: `cutmesh.run("r001.json", parent=..., reason=...)`, `cutmesh.mesh`, `cutmesh.validate` and
+`cutmesh.check` return a result with `exit_code`, `ok`, `case` and `report`.
+
 ## Exit codes
 
 0 ok, 1 the input is wrong (meshDict, STL, files, command line), 2 the mesh breaks its quality criteria
-(the mesh is written for inspection), 3 any other failure (report it with the STL and the meshDict).
+(the mesh is written for inspection), 3 any other failure (report it with the STL and the meshDict), 130
+interrupted with Ctrl-C (do not use what is in the case).
 
 ## Tips
 

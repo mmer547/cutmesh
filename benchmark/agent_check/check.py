@@ -11,7 +11,11 @@ in the meshDict and passed.
 The cases that start from a colleague's meshDict (<case>/start.json) also mesh that one and check
 that it still gives the warnings or the error the agent had to fix (START), so that the case
 still tests what it was made for.  Settings that a task tells the agent to keep (TASK) are checked
-before meshing.  Exit code 1 if a case fails."""
+before meshing.
+
+The case with requests (REQUESTS) runs the agent's first.json and then second.json as its child: both
+must be of quality_status "passed", with the one change of the task in the record of the second.
+Exit code 1 if a case fails."""
 import json
 import os
 import shutil
@@ -31,6 +35,10 @@ INPUTS = {
     "two_pass_leak": ["benchmark/agent_check/two_pass_leak/two_pass.stl"],
     "pin_fins_coarse": ["benchmark/data/synthetic/pin_fins.stl"],
     "rotor_stator_quality": ["examples/stirred_tank/tank_stator_1mm.stl"],
+}
+# case: the input files, and what second.json changes from first.json
+REQUESTS = {
+    "pipe_elbow_request": (["benchmark/data/synthetic/pipe_elbow.stl"], ["/parameters/surfaceRefinement/walls"]),
 }
 # case: (exit code, warning codes, error codes) of its start.json
 START = {
@@ -143,11 +151,38 @@ def check(case):
             "seconds": rep.get("seconds")}
 
 
+def check_requests(case):
+    inputs, changed = REQUESTS[case]
+    problems, cells = [], []
+    env = dict(os.environ, PYTHONPATH=ROOT + os.pathsep + os.environ.get("PYTHONPATH", ""))
+    with tempfile.TemporaryDirectory() as d:
+        for p in inputs + [os.path.join("benchmark", "agent_check", case, n) for n in ("first.json", "second.json")]:
+            shutil.copy(os.path.join(ROOT, p), d)
+        out = [_load(case, n)["output_dir"] for n in ("first.json", "second.json")]
+        for n, more in (("first.json", []), ("second.json", ["--parent", out[0], "--reason", "the task"])):
+            r = subprocess.run([sys.executable, "-m", "cutmesh", "run", n, "--json"] + more, cwd=d, env=env,
+                               capture_output=True, text=True)
+            try:
+                rep = json.loads(r.stdout)
+            except json.JSONDecodeError:
+                return {"case": case, "ok": False, "problems": [f"{n}: no report (exit {r.returncode}): {r.stderr[-500:]}"]}
+            if (r.returncode, rep.get("quality_status"), rep.get("warnings")) != (0, "passed", []):
+                problems.append(f"{n}: exit {r.returncode}, quality {rep.get('quality_status')}, warnings"
+                                f" {rep.get('warnings')}, errors {rep.get('errors')}")
+            cells.append(rep.get("metrics", {}).get("cells", {}).get("value"))
+        if not problems:
+            with open(os.path.join(d, out[1], "manifest.json"), encoding="utf-8") as f:
+                got = [c["path"] for c in json.load(f)["changes"]]
+            if got != changed:
+                problems.append(f"changes {got}, not {changed}")
+    return {"case": case, "ok": not problems, "problems": problems, "cells": cells}
+
+
 def main(argv):
-    cases = argv or sorted(INPUTS)
+    cases = argv or sorted([*INPUTS, *REQUESTS])
     bad = 0
     for c in cases:
-        for res in ([check_start(c)] if c in START else []) + [check(c)]:
+        for res in [check_requests(c)] if c in REQUESTS else ([check_start(c)] if c in START else []) + [check(c)]:
             bad += not res["ok"]
             print(json.dumps(res), flush=True)
     return 1 if bad else 0

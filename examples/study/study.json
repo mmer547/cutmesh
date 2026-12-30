@@ -1,0 +1,8 @@
+{
+ "meshDict": "duct.json",
+ "variables": {
+  "baseCellSize": {"unit": "m", "min": 0.01, "max": 0.05, "values": [0.04, 0.03, 0.02]},
+  "surfaceRefinement.default": {"unit": "1", "min": 0, "max": 2, "values": [0, 1]}
+ },
+ "limits": {"max_cases": 6, "max_seconds": 600, "max_retries": 1}
+}

@@ -7,7 +7,9 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
@@ -173,6 +175,7 @@ class Run(Requests):
         self.assertEqual((ev["/addLayers/maxSkewness"]["value"], ev["/addLayers/maxSkewness"]["source"]),
                          (4, "meshQuality"))
         self.assertEqual(ev["/bufferLayers"]["source"], "default")
+        self.assertEqual((ev["/featureLevel"]["value"], ev["/featureLevel"]["source"]), (1, "derived"))
         self.assertNotIn("/baseCellSize", ev)
         self.assertNotIn("/addLayers/nLayers", ev)
 
@@ -448,6 +451,287 @@ class Rejections(Requests):
                 t.join()
         self.assertEqual(sorted(codes), [0, 1, 1, 1])
         self.verify(self.read("report.json"))
+
+
+class Lineage(Requests):
+    """--parent and --reason: a changed case with what changed, or the same case run again"""
+
+    def first(self, **md):
+        md = md or {"surfaceRefinement": {"walls": 1}, "refinementRegions": [
+            {"box": {"min": [0, 0, 0], "max": [0.5, 0.5, 0.5]}, "level": 1}]}
+        rc, doc, err = self.cli("run", self.request(md=md))
+        self.assertEqual(rc, 0, err)
+        return md
+
+    def child(self, md, case_id="case02", run_id="r002", parent=None, reason="finer walls"):
+        """(exit code, report, manifest or None) of runs/<run_id>, a child of runs/r001"""
+        shutil.rmtree(os.path.join(self.d, "runs", run_id), ignore_errors=True)
+        p = self.request("child.json", md=md, case_id=case_id, run_id=run_id, output_dir="runs/" + run_id)
+        rc, doc, _ = self.cli("run", p, "--parent", parent or self.out(), "--reason", reason)
+        m = os.path.join(self.d, "runs", run_id, "manifest.json")
+        if not os.path.exists(m):
+            return rc, doc, None
+        with open(m, encoding="utf-8") as f:
+            man = json.load(f)
+        self.valid(man, "manifest")
+        with open(os.path.join(self.d, "runs", run_id, "evidence.json"), encoding="utf-8") as f:
+            ev = json.load(f)
+        self.valid(ev, "evidence")
+        self.assertEqual(ev["parent_run_id"], "r001")
+        return rc, doc, man
+
+    def test_changes(self):
+        md = self.first()
+        new = json.loads(json.dumps(md))
+        new["surfaceRefinement"] = {"inlet": 1}
+        new["refinementRegions"][0]["box"]["max"] = [0.5, 0.5, 0.75]
+        new["checkLeaks"] = True                         # (the default, but written now)
+        rc, doc, man = self.child(new)
+        self.assertEqual((rc, man["parent_case_id"]), (0, "case01"))
+        got = {c["path"]: (c["before"], c["after"]) for c in man["changes"]}
+        self.assertEqual(got, {
+            "/parameters/surfaceRefinement/walls": (1, {"omitted": True}),
+            "/parameters/surfaceRefinement/inlet": ({"omitted": True}, 1),
+            "/parameters/refinementRegions/0/box/max": ([0.5, 0.5, 0.5], [0.5, 0.5, 0.75]),
+            "/parameters/checkLeaks": ({"omitted": True}, True)})
+        self.assertEqual({c["reason"] for c in man["changes"]}, {"finer walls"})
+
+    def test_the_same_again(self):
+        md = self.first()
+        rc, doc, man = self.child(md, case_id="case01", reason="again")
+        self.assertEqual((rc, man["parent_case_id"], man["changes"]), (0, None, []))
+        self.assertEqual(self.polymesh(os.path.join(self.d, "runs", "r002", "case")), self.polymesh(self.out("case")))
+
+    def test_surface_file(self):
+        """a changed surface is a change, the same one in another folder is not"""
+        self.first(surfaceRefinement={"walls": 1})
+        os.makedirs(os.path.join(self.d, "copy"))
+        stl = os.path.join(self.d, "copy", "box.stl")
+        shutil.copyfile(os.path.join(self.d, "box.stl"), stl)
+        md = {"surfaceRefinement": {"walls": 1}, "domain": "copy/box.stl"}
+        self.assertEqual(self.child(md, case_id="case01")[0], 0)
+        write_stl_ascii(stl, [("inlet", box(hi=(1, 1, 2))[:2]), ("walls", box(hi=(1, 1, 2))[2:])])
+        rc, doc, man = self.child(md)
+        self.assertEqual((rc, [c["path"] for c in man["changes"]]), (0, ["/parameters/domain"]))
+        c = man["changes"][0]
+        self.assertNotEqual(c["before"]["sha256"], c["after"]["sha256"])
+
+    def rejected(self, code, md, stored, **kw):
+        rc, doc, man = self.child(md, **kw)
+        self.assertEqual((rc, [e["code"] for e in doc["errors"]], man), (1, [code], None))
+        self.assertEqual(os.path.exists(os.path.join(self.d, "runs", "r002", "report.json")), stored)
+
+    def test_refused(self):
+        md = self.first()
+        self.rejected("request.caseId", dict(md, baseCellSize=0.2), True, case_id="case01")    # changed, same name
+        self.rejected("request.caseId", md, True)                                              # new name, no change
+        self.rejected("request.parent", md, False, parent=os.path.join(self.d, "nowhere"))
+        self.rejected("request.parent", md, False, reason="  ")
+        for one in (("--parent", self.out()), ("--reason", "x")):
+            p = self.request("c.json", md=md, run_id="r003", output_dir="runs/r003")
+            self.assertEqual(self.cli("run", p, *one)[1]["errors"][0]["code"], "request.parent")
+        self.assertFalse(os.path.exists(os.path.join(self.d, "runs", "r003")))
+        # itself
+        p = self.request("c.json", md=md, output_dir="runs/r003")
+        self.assertEqual(self.cli("run", p, "--parent", self.out(), "--reason", "x")[1]["errors"][0]["path"], "/run_id")
+        # a record that was changed
+        with open(self.out("resolved_input.json"), "a") as f:
+            f.write(" ")
+        self.rejected("request.parent", md, False)
+
+    def test_another_version(self):
+        md = self.first()
+        with mock.patch.object(record, "__version__", "9.9.9"):
+            rc, doc, man = self.child(dict(md, baseCellSize=0.2))
+            self.assertEqual([c["path"] for c in man["changes"]], ["/parameters/baseCellSize", "/tool_version"])
+            self.assertIn("lineage.versionChanged", [w["code"] for w in doc["warnings"]])
+            rc, doc, man = self.child(md)                          # a new case: the version alone changed
+            self.assertEqual((rc, [c["path"] for c in man["changes"]]), (0, ["/tool_version"]))
+            rc, doc, man = self.child(md, case_id="case01")        # the same case again
+            self.assertEqual((rc, man["parent_case_id"], man["changes"]), (0, None, []))
+            self.assertIn("lineage.versionChanged", [w["code"] for w in doc["warnings"]])
+
+    def test_api(self):
+        md = self.first()
+        p = self.request("c.json", md=dict(md, baseCellSize=0.2), case_id="case02", run_id="r002", output_dir="runs/r002")
+        r = cutmesh.run(p, parent=self.out(), reason="coarser")
+        self.assertTrue(r.ok, r.error)
+        r = cutmesh.run(p, parent=self.out())
+        self.assertEqual(r.report["errors"][0]["code"], "request.parent")
+
+    def test_differences(self):
+        d = record._differences
+        self.assertEqual(d({"a": 1}, {"a": 1.0}), [])
+        self.assertEqual(d({"a": 1}, {"a": True}), [("/a", 1, True)])
+        self.assertEqual(d({"a": None}, {}), [("/a", None, {"omitted": True})])
+        self.assertEqual(d({"a/b": [1]}, {"a/b": [1, 2]}), [("/a~1b", [1], [1, 2])])
+        self.assertEqual(d([{"x": 1}, {"x": 2}], [{"x": 1}, {"x": 3}]), [("/1/x", 2, 3)])
+
+
+class MakeRequest(Requests):
+    IDS = ("--case-id", "case01", "--run-id", "r9")
+
+    def request_command(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = cli(["request", *args, "--json"])
+        return rc, json.loads(out.getvalue()), err.getvalue()
+
+    def make(self, *args):
+        """(exit code, the JSON of stdout, stderr, the file) of a request in another folder than its source"""
+        out = os.path.join(self.d, "made", "req.json")
+        return (*self.request_command(*args, "-o", out), out)
+
+    def test_from_a_meshdict_and_a_run(self):
+        p = self.meshdict(**{"//n": "x", "refinementRegions": [{"box": {"min": [0, 0, 0], "max": [1, 1, 1]}, "level": 0}]})
+        rc, req, err, out = self.make(p, *self.IDS, "--set", "surfaceRefinement.walls=1", "--set",
+                                      "refinementRegions[0].level=1", "--set", 'meshQuality={"maxNonOrtho": 65}', "--set",
+                                      "/patchTypes/inlet=patch")
+        self.assertEqual(rc, 0, err)
+        self.valid(req, "request")
+        with open(out, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), req)
+        self.assertEqual(req["parameters"], {
+            "domain": "../box.stl", "baseCellSize": 0.25, "refinementRegions": [
+                {"box": {"min": [0, 0, 0], "max": [1, 1, 1]}, "level": 1}],
+            "surfaceRefinement": {"walls": 1}, "meshQuality": {"maxNonOrtho": 65}, "patchTypes": {"inlet": "patch"}})
+        self.assertEqual(req["output_dir"], "runs/r9")
+        rc, doc, _ = self.cli("run", out)
+        self.assertEqual((rc, doc["quality_status"]), (0, "passed"))
+        # a child of that run
+        run = os.path.join(self.d, "made", "runs", "r9")
+        child = os.path.join(self.d, "child.json")
+        rc, req, err = self.request_command(run, "--case-id", "case02", "--run-id", "r10", "--set", "baseCellSize=0.2",
+                                            "-o", child)
+        self.assertEqual((rc, req["parameters"]["domain"], req["parameters"]["baseCellSize"]), (0, "box.stl", 0.2))
+        r = cutmesh.run(child, parent=run, reason="finer")
+        with open(os.path.join(r.output_dir, "manifest.json"), encoding="utf-8") as f:
+            self.assertEqual([c["path"] for c in json.load(f)["changes"]], ["/parameters/baseCellSize"])
+        # a check of it, and a request made of a request
+        check = os.path.join(self.d, "check.json")
+        rc, req, err = self.request_command(run, "--case-id", "case01", "--run-id", "c1", "--operation", "check", "-o", check)
+        self.assertEqual((rc, req["parameters"]["case"]), (0, "made/runs/r9/case"))
+        rc, doc, _ = self.cli("check", check)
+        self.assertEqual((rc, doc["quality_status"]), (0, "passed"))
+        rc, req, err = self.request_command(out, "--case-id", "case01", "--run-id", "c2", "--operation", "check", "-o",
+                                            os.path.join(self.d, "check2.json"))
+        self.assertEqual((rc, req["parameters"]["case"]), (0, "made/runs/r9/case"))
+        rc, again, _ = self.request_command(out, *self.IDS, "-o", os.path.join(self.d, "made", "second.json"))
+        with open(out, encoding="utf-8") as f:
+            self.assertEqual(again, json.load(f))
+
+    def test_refused(self):
+        p = self.meshdict()
+        for args, text in ((("--set", "baseCelSize=1"), "did you mean 'baseCellSize'"),
+                           (("--set", "domain=no.stl"), "no.stl"), (("--set", "baseCellSize=big"), "baseCellSize"),
+                           (("--set", "baseCellSize.x=1"), "baseCellSize")):
+            with self.subTest(args=args):
+                rc, doc, err, out = self.make(p, *self.IDS, *args)
+                self.assertEqual((rc, doc.get("kind")), (1, "intake_error"), doc)
+                self.assertIn(text, doc["message"])
+                self.assertFalse(os.path.exists(out))
+        self.assertEqual(self.make(os.path.join(self.d, "none"), *self.IDS)[0], 1)
+        for args in ((p, "--run-id", "r"), (p, *self.IDS, "--set", "x"), (p, *self.IDS, "--operation", "mesh"), self.IDS):
+            self.assertEqual(self.make(*args)[1]["code"], "usage")
+        self.assertEqual(self.make(p, "--case-id", "a b", "--run-id", "r")[0], 1)
+        self.assertEqual(self.make(p, *self.IDS)[0], 0)
+        self.assertEqual(self.make(p, *self.IDS)[0], 1)              # not written over
+        self.assertEqual(self.make(p, *self.IDS, "--force")[0], 0)
+
+    def test_set_in_a_list(self):
+        md = {"refinementRegions": [{"level": 1}]}
+        record._set(md, "refinementRegions[0].level", 2)
+        self.assertEqual(md, {"refinementRegions": [{"level": 2}]})
+        for key in ("refinementRegions[1].level", "refinementRegions.x", "[]"):
+            with self.assertRaises(ValueError):
+                record._set(md, key, 1)
+
+
+class Study(unittest.TestCase):
+    """examples/study"""
+    DIR = os.path.join(ROOT, "examples", "study")
+
+    def study(self, **limits):
+        with open(os.path.join(self.DIR, "study.json"), encoding="utf-8") as f:
+            s = json.load(f)
+        s["meshDict"] = os.path.join(self.DIR, "duct.json")
+        s["variables"] = {"baseCellSize": {"unit": "m", "min": 0.01, "max": 0.1, "values": [0.1, 0.05, 0.04]}}
+        s["limits"].update(limits)
+        return s
+
+    def run_study(self, s):
+        """(the process, its summary.json or None, its output folder)"""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        with open(os.path.join(tmp.name, "study.json"), "w", encoding="utf-8") as f:
+            json.dump(s, f)
+        out = os.path.join(tmp.name, "out")
+        env = dict(os.environ, PYTHONPATH=ROOT + os.pathsep + os.environ.get("PYTHONPATH", ""))
+        q = subprocess.run([sys.executable, os.path.join(self.DIR, "study.py"), os.path.join(tmp.name, "study.json"),
+                            "--out", out], env=env, capture_output=True, text=True)
+        if not os.path.isdir(out):
+            return q, None, out
+        with open(os.path.join(out, "summary.json"), encoding="utf-8") as f:
+            return q, json.load(f), out
+
+    def test_study(self):
+        q, s, out = self.run_study(self.study())
+        self.assertEqual((q.returncode, s["stopped"], [r["usable"] for r in s["cases"]]), (0, None, [True] * 3), q.stderr)
+        for r in s["cases"][1:]:
+            with open(os.path.join(out, r["run_id"], "manifest.json"), encoding="utf-8") as f:
+                m = json.load(f)
+            self.assertEqual((m["parent_case_id"], [c["path"] for c in m["changes"]]),
+                             ("case01", ["/parameters/baseCellSize"]))
+
+    def test_limits(self):
+        q, s, _ = self.run_study(self.study(max_cases=1))
+        self.assertEqual((q.returncode, s["stopped"], len(s["cases"])), (1, "max_cases 1", 1), q.stderr)
+        q, s, _ = self.run_study(self.study(max_seconds=0))
+        self.assertEqual((q.returncode, s["stopped"], s["cases"]), (1, "max_seconds 0", []), q.stderr)
+        bad = self.study()
+        bad["variables"]["baseCellSize"]["max"] = 0.05
+        q, s, _ = self.run_study(bad)
+        self.assertEqual((q.returncode, s), (1, None))
+
+    def simulated(self, slow, spec):
+        """summary.json of the study spec with a cutmesh that answers at once, but for the third
+        `slow` command, which takes until its time limit; and the commands"""
+        import importlib.util
+        m = importlib.util.spec_from_file_location("study", os.path.join(self.DIR, "study.py"))
+        study = importlib.util.module_from_spec(m)
+        m.loader.exec_module(study)
+        commands = []
+
+        def cutmesh_(command, *args, timeout=None):
+            commands.append(command)
+            if command == slow and commands.count(slow) == 3:
+                time.sleep(timeout + 0.01)
+                return None, None
+            return 0, {"quality_status": "passed", "metrics": {}}
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "study.json"), "w", encoding="utf-8") as f:
+                json.dump(spec, f)
+            argv = ["study.py", os.path.join(d, "study.json"), "--out", os.path.join(d, "out")]
+            with mock.patch.object(study, "cutmesh", cutmesh_), mock.patch.object(sys, "argv", argv),                     redirect_stdout(io.StringIO()):
+                self.assertEqual(study.main(), 1)
+            with open(os.path.join(d, "out", "summary.json"), encoding="utf-8") as f:
+                return json.load(f), commands
+
+    def test_the_last_case_at_the_time_limit(self):
+        """is a stopped study too, whether the run or the request took the time"""
+        for slow in ("run", "request"):
+            with self.subTest(slow=slow):
+                s, commands = self.simulated(slow, self.study(max_seconds=1))
+                self.assertEqual((s["stopped"], [r["usable"] for r in s["cases"]]),
+                                 ("max_seconds 1", [True, True, False]))
+                self.assertEqual(commands.count("run"), 3 if slow == "run" else 2)
+
+    def test_many_combinations(self):
+        """are not all made before the limit of cases counts"""
+        s = self.study(max_cases=2)
+        s["variables"] = {f"k{i}": {"unit": "1", "min": 0, "max": 9, "values": list(range(10))} for i in range(12)}
+        s, _ = self.simulated(None, s)
+        self.assertEqual((s["cases_planned"], len(s["cases"]), s["stopped"]), (10 ** 12, 2, "max_cases 2"))
 
 
 class ValidateAndCheck(Requests):

@@ -94,6 +94,25 @@ cutmesh の結果（警告のコード・ヒント・位置、JSON の結果）�
 - `rotor_stator_quality`: エージェントはマニュアルの「狭い隙間の中の回転域の境界」の説明に沿って `wallProximity` を選び、
   回転域の円柱も `meshQuality` も変えずに直しました。セル数は約 6 万から 62 万に増えています。
 
+## 記録を残す実行（2026-12-30、v2.18.3 の後の開発版）
+
+要求ファイルでの実行（`cutmesh request`、`cutmesh run`）を、公開文書だけで使えるかを見ました。課題
+（[`pipe_elbow_request.md`](pipe_elbow_request.md)）は、曲がり管の格子を記録つきで作り、設定を 1 つだけ変えた 2 つ目を作って、
+記録だけから合否と変更を示すことです。やり方は上と同じです。
+
+| 格子 | 要求 | セル数 | maxNonOrth | maxSkewness | `quality_status` | 記録された変更 |
+|---|---|---|---|---|---|---|
+| 1 つ目 | `first.json` | 145,166 | 55.5 | 2.47 | `passed` | — |
+| 2 つ目 | `second.json` | 507,374 | 60.6 | 2.56 | `passed` | `surfaceRefinement.walls` 1 → 2 |
+
+エージェントは `capabilities` で機能を調べ、どちらも 1 回の実行で合格しました。指摘（`result.json` の `problems`）を受けて、次を直しました。
+
+- `run` 用の要求を `validate` に渡して拒否されました。検査用の要求の作り方を、エラーの `hint` と `AGENTS.md` に書きました。
+- 省略した `featureLevel` は、表面のレベルと一緒に変わります。`effective_values.json` に、実際に使った値を書くようにしました。
+- 親の実行 ID が `evidence.json` にあることと、ひな形の `case` はそのままでよいことを、説明に加えました。
+
+直した後にエージェントを動かし直してはいません。
+
 ## face tets の位置（v2.1.0）
 
 v2.0.0 の確認では、`quality.nBadTetDecomp`（粒子追跡・サンプリングが使う四面体分割で体積が正にならない三角形の数）が

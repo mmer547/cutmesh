@@ -2985,6 +2985,8 @@ def read_input(cfg, log=print):
                        cartesian=(cfg.get("baseMesh") or {}).get("type", "cartesian") != "cylindrical",
                        tri_level=curv_level)
     _check_size(n_min, log)
+    if cfg.get("_levels") is not None:       # (record.py: the levels that follow from the input)
+        cfg["_levels"].update(featureLevel=int(flevel), maxLevel=Lmax)
     return dict(dom=dom, dom_types=dom_types, zones=zones, h0=h0, sref=sref, region_level=region_level,
                 flevel=flevel, frf=frf, regions=regions, Lmax=Lmax, hmin=hmin, n_min=n_min,
                 curv_level=curv_level)
@@ -5202,7 +5204,7 @@ def final_patches(patches, cfg, log=print):
 
 
 def run(config_path, case_dir=None, log=print, check=True, report=True, layers_only=False, snappy=False,
-        progress=None):
+        progress=None, levels=None):
     """mesh the case of a meshDict: generate, layers, sliding interfaces, write, decompose, check.
     layers_only: the mesh before the layers from an earlier run of the case (prelayers.py)
     instead of generate, for other addLayers settings.  snappy: config_path None, the meshDict
@@ -5210,7 +5212,8 @@ def run(config_path, case_dir=None, log=print, check=True, report=True, layers_o
     Also builds the JSON report of the run (report.py): R["report"], or the .report of the
     exception that stopped it, Ctrl-C too (a MeshQualityError also carries the mesh as .result); report True
     writes it to CASE/cutmesh_report.json when the case directory is known.  progress: called with the
-    name of each stage (of the log) that ended"""
+    name of each stage (of the log) that ended.  levels: a dict that gets the featureLevel in effect and
+    the maxLevel"""
     from . import report as rpt
     lines, ctx, t0 = [], {"case": case_dir}, time.time()
 
@@ -5224,7 +5227,7 @@ def run(config_path, case_dir=None, log=print, check=True, report=True, layers_o
             d, notes = convert(case_dir, log_all)
             ctx["convert"] = {"file": None, "meshDict": dict(d), "notes": notes}
             config_path = dict(d, _base=case_dir)
-        R = _run(config_path, case_dir, log_all, check, ctx, layers_only, progress)
+        R = _run(config_path, case_dir, log_all, check, ctx, layers_only, progress, levels)
     except (Exception, KeyboardInterrupt) as e:
         R = ctx.get("R")
         if isinstance(e, MeshQualityError):
@@ -5247,9 +5250,9 @@ def run(config_path, case_dir=None, log=print, check=True, report=True, layers_o
     return R
 
 
-def _run(config_path, case_dir, log, check, ctx, layers_only=False, progress=None):
+def _run(config_path, case_dir, log, check, ctx, layers_only=False, progress=None, levels=None):
     cfg = load_config(config_path)
-    cfg["_progress"] = progress
+    cfg["_progress"], cfg["_levels"] = progress, levels
     case_dir = case_dir or _rel(cfg, cfg.get("case", "."))
     ctx["case"] = case_dir
     cfg["_case"] = case_dir          # (where read_input writes the path of an insidePoint leak)
