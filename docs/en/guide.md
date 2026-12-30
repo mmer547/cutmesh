@@ -556,6 +556,17 @@ The manual's "Runs with a record" and "Using cutmesh from Python" describe their
 | `cutmesh/record.py` | requests, the input in effect, and `report.json`, `manifest.json` and `evidence.json` in the common format |
 | `cutmesh/schemas/` | the 8 JSON schemas of the common format (MIT, `LICENSE.schemas.txt`); not edited here (a test checks their SHA-256) |
 
+**Scope (AI-Ready Level 2)**
+
+| Item | Contents |
+|---|---|
+| Purpose | Making and checking meshes for OpenFOAM. No flow is solved |
+| Users | CFD engineers, scripts and AI agents |
+| Environment | Linux, Windows and macOS, with Python 3.9 or later |
+| Applied | Command line, public API, machine-readable input and output formats, structured errors, records of runs, an example of a parameter study |
+| Not applied | A graphical interface. The settings are one JSON file, which the form of the documentation site edits, and ParaView shows the mesh. Instead, tests check that the command, the API and a run from `resolved_input.json` give the same mesh files and verdict (`SameAsMesh` in `tests/test_record.py`) |
+| Not judged | Convergence of a solver (not applicable), agreement with measurements (not evaluated), the ranking of designs (never) |
+
 - Only `record.py` knows the common format. All it writes is converted from the JSON result that was there before.
 - `run` writes `resolved_input.json` and then meshes from that file, so a run from it is the same run. Some keys act differently when given and when left out (`_given` in `mesher.load_config`), so keys left out are not filled in.
 - The order of writing is: the mesh and the log, `manifest.json`, `evidence.json`, `report.json`. If `report.json` is there, so is all it names. The list in `evidence.json` leaves out itself, `progress.json`, and `report.json`, which comes after it.

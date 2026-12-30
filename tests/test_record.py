@@ -226,6 +226,7 @@ class Run(Requests):
                 self.assertEqual((rc, doc["execution_status"], doc["quality_status"]), (2, "completed", "failed"), err)
                 self.assertEqual([(e["code"], e["path"]) for e in doc["errors"]],
                                  [("quality.max_non_orthogonality", "/parameters/meshQuality/maxNonOrtho")])
+                self.assertRegex(doc["errors"][0]["message"], r"faces over 10; largest .*; worst at \(\S+ \S+ \S+\)")
                 self.assertIn("mesh", [a["role"] for a in doc["artifacts"]])
                 self.verify(doc)
         self.assertEqual(cutmesh.mesh(self.meshdict(**dict(md, meshQuality={"maxNonOrtho": 10}))).exit_code, 0)
@@ -745,6 +746,8 @@ class ValidateAndCheck(Requests):
         st = {c["code"]: c["status"] for c in ev["checks"]}
         self.assertEqual((st.pop("input"), set(st.values())), ("passed", {"not_evaluated"}))
         self.assertIn("max_skewness", st)
+        self.assertEqual({c["detail"] for c in ev["checks"] if c["status"] == "not_evaluated"},
+                         {"needs the mesh: `cutmesh run` carries it out"})
         rc, doc, _ = self.cli("validate", self.request(operation="run", output_dir="runs/r002"))
         self.assertEqual((rc, doc["errors"][0]["code"]), (1, "request.operation"))
 
@@ -817,6 +820,24 @@ class SameAsMesh(Requests):
             self.assertEqual(native[k], m.report[k], k)
         self.assertEqual(self.polymesh(r.case), self.polymesh(m.case))
         self.assertEqual(self.polymesh(r.case), self.polymesh(self.out("case")))
+
+    def test_packages_in_the_manifest(self):
+        """the versions of what the mesh depends on; manifold3d only where it can matter"""
+        import numpy
+        self.assertEqual(self.cli("run", self.request())[0], 0)
+        env = self.read("manifest.json")["environment"]
+        self.assertIn(f"numpy {numpy.__version__}", env)
+        self.assertNotIn("manifold3d", env)
+        shutil.rmtree(self.out())
+        md = {"baseCellSize": 0.5, "externalFlow": {"box": {"min": [-1, -1, -1], "max": [2, 2, 2]}, "bodies": ["box.stl"],
+                                                    "seed": [-0.75, -0.75, -0.75]}}
+        self.assertEqual(self.cli("run", self.request(parameters=md))[0], 0)
+        try:
+            from importlib.metadata import version
+            want = "manifold3d " + version("manifold3d")
+        except ImportError:                              # (PackageNotFoundError)
+            want = "manifold3d not installed"
+        self.assertIn(want, self.read("manifest.json")["environment"])
 
     def test_every_file_is_found_from_the_record(self):
         """the paths of all the keys that name files"""

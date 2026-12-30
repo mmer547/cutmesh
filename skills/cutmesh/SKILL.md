@@ -82,6 +82,21 @@ cutmesh run r002.json --parent runs/r001 --reason "finer walls" --json
 - `manifest.json` lists what changed from the parent, `evidence.json` the checks and the SHA-256 of the
   files, and `resolved_input.json` is the meshDict to mesh again. cutmesh does not rank meshes.
 
+## Limits and when to stop
+
+- **Change only what you may.** Ask, or take from the task, which settings may change and in which range. Do not
+  change `meshQuality`, `checkLeaks`, the geometry, the patches or the zones to make a mesh pass. If the limits
+  cannot be met within what you may change, stop and say so, with the best result and what would have to change.
+- **Fix a budget first**: the number of runs, the time and the cells (`validate` gives a lower bound). Count every
+  run, retries too, and start no new one when the budget is spent.
+- **Do not repeat blindly.** Run the same request again only if an entry of `errors` has `retryable` true, and
+  once. Do not take up a run again that the user stopped.
+- **Before you use or hand on a mesh**, check that `report.json` is there, that `run_id` is the run you started,
+  that `exit_code` is that of the command, and that `quality_status` is `passed`. If a check is missing or the
+  limits were not given, say so instead of calling the mesh good.
+- **Report** what you ran and what you did not, the limits and the figures, the warnings left, where the record is,
+  and what cutmesh cannot tell: that the simulation will converge or be accurate.
+
 ## Rules of thumb
 
 - Each extra surface level gives about 4x the cells near that surface, and each extra volume level
@@ -129,11 +144,11 @@ cutmesh run r002.json --parent runs/r001 --reason "finer walls" --json
 | `mesh.openCells` | Cells whose faces do not close them: checkMesh fails on those with closedness over 1e-6, and solvers can diverge there. Look at them (checks.openCells gives the cells and where): from the layers, mesh again without addLayers to see if the mesh before the layers has them; report them with the STL and the meshDict. |
 | `zone.notRevolution` | Check the rotating zone's origin and axis (a sliding zone must be a surface of revolution about them). |
 | `zone.foreignDictionary` | A dictionary written by hand names a zone this mesh does not have: update or remove it. |
-| `quality.criteria` | Faces break meshQuality: refine where the log lists the worst faces, or relax the criteria. |
+| `quality.criteria` | Faces break meshQuality: refine where the log lists the worst faces. Do not relax the limits to make a mesh pass: that is for whoever set them to decide. |
 | `mesh.facePyramids` | Faces whose pyramid to a cell centre is inverted: checkMesh fails on them and solvers can diverge there (checks.checkMeshLimits.facePyramids counts them as openfoam.org and openfoam.com compute warped faces). Report them with the STL and the meshDict; from the layers, lower the layer thickness or the number of layers. |
-| `quality.checkMeshLimits` | Faces over OpenFOAM's checkMesh limits (non-orthogonality 70, skewness 4; checks.checkMeshLimits gives the worst and where): refine there (refinementRegions), or, if the solver settings allow them (non-orthogonal correctors), put the limits you accept in meshQuality. |
+| `quality.checkMeshLimits` | Faces over OpenFOAM's checkMesh limits (non-orthogonality 70, skewness 4; checks.checkMeshLimits gives the worst and where): refine there (refinementRegions), or, if the solver settings allow them (non-orthogonal correctors), put the limits that the user of the mesh accepts in meshQuality. |
 | `regions.regionPropertiesStale` | Update or remove the hand-written constant/regionProperties. |
 | `regions.regionPropertiesMissing` | Add the regions the message lists to the hand-written constant/regionProperties. |
 | `decompose.staleProcessors` | Remove the processor directories left from an earlier mesh or run. |
-| `layers.invalidCells` | Lower the layer thickness or the number of layers, or relax meshQuality. |
+| `layers.invalidCells` | Lower the layer thickness or the number of layers. Do not relax meshQuality to keep them: that is for whoever set the limits to decide. |
 | `convert.notConverted` | The snappyHexMesh entry the message names is not in the meshDict: add its effect by hand (or change the case as the message says), or keep it out if the mesh does not need it. |

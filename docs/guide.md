@@ -527,6 +527,17 @@ STL が空・途中で切れている・頂点の行が壊れている・三角�
 | `cutmesh/record.py` | 要求の受付、実効入力、共通形式の `report.json`・`manifest.json`・`evidence.json` |
 | `cutmesh/schemas/` | 共通形式の 8 つの JSON スキーマ（MIT、`LICENSE.schemas.txt`）。ここでは編集しない（テストが SHA-256 を確かめる） |
 
+**対象と範囲（AI-Ready Level 2）**
+
+| 項目 | 内容 |
+|---|---|
+| 対象 | OpenFOAM の格子の生成と検査。流体解析はしません |
+| 利用者 | CFD の技術者、スクリプト、AI エージェント |
+| 環境 | Linux、Windows、macOS。Python 3.9 以降 |
+| 適用するもの | CLI、公開 API、機械可読な入出力仕様、構造化したエラー、実行の記録、パラメータスタディの例 |
+| 適用しないもの | GUI。設定は 1 つの JSON で、編集にはドキュメントサイトの入力フォーム、格子の表示には ParaView を使えるためです。代わりに、CLI、API、`resolved_input.json` からの再実行で、格子のファイルと判定が一致することをテストします（`tests/test_record.py` の `SameAsMesh`） |
+| 判定しないもの | ソルバーの収束（適用外）、実現象との照合（未評価）、設計案の順位（常に不可） |
+
 - 共通形式を知っているのは `record.py` だけです。中身はすべて、これまでの JSON の結果からの変換で作ります。
 - `run` は、`resolved_input.json` を書いてから、そのファイルを読んで格子を作ります。このファイルから作り直せば同じ実行になります。書かれているかどうかで動作が変わるキーがあるので（`mesher.load_config` の `_given`）、省略されたキーは書き足しません。
 - 書く順番は、格子とログ、`manifest.json`、`evidence.json`、`report.json` です。`report.json` があれば、参照先はそろっています。`evidence.json` の一覧には、自分自身、`progress.json`、後から書く `report.json` は入りません。
