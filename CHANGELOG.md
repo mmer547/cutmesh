@@ -16,7 +16,10 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 
 **Python API。** `cutmesh.mesh`・`validate`・`check`・`run` を公開しました（[#174](https://github.com/mmer547/cutmesh/pull/174)）。CLI と同じ結果を返します。公開するのは `cutmesh.__all__` の名前だけです。
 
+**計算事例。** cutmesh で作った格子で流れと熱伝導を計算し、解析解や文献の値と比べた 10 の事例を、ドキュメントサイトの「[計算事例](https://mmer547.github.io/cutmesh/validation.html)」に載せました。差が 5% を超えたのは、狭い隙間を 3 セルで解いた場合と、k-ω SST と壁関数で解いた円管です。形状、格子、OpenFOAM の設定は `examples/validation` で作れます。
+
 **動作の変更**
+- `cutmesh run --help` のように、サブコマンドの後に `--help` を書くと、そのサブコマンドの説明だけを出します。
 - Ctrl-C で中断すると、終了コード 130 を返し、`--json` の結果とケースのレポートにも残します。
 - meshDict に同じキーが 2 回以上あると、警告 `meshDict.duplicateKey` を出します。使う値（最後のもの）は変わりません。
 - 日本語の Windows で、`cutmesh schema --lang en` の出力をファイルに送ると途中で止まるのを直しました。

@@ -16,7 +16,10 @@ Changes in each version of cutmesh, the same as the News on the documentation si
 
 **Python API.** `cutmesh.mesh`, `validate`, `check` and `run` are public ([#174](https://github.com/mmer547/cutmesh/pull/174)). They return the same results as the commands. Only the names in `cutmesh.__all__` are public.
 
+**Validation cases.** Ten flow and heat conduction cases, computed on cutmesh meshes and compared with exact solutions and published values, are on the documentation site: [Validation cases](https://mmer547.github.io/cutmesh/en/validation.html). Two are off by more than 5%: a narrow gap with only 3 cells across it, and a pipe solved with k-ω SST and wall functions. `examples/validation` makes the shapes, the meshes and the OpenFOAM files.
+
 **Changes in behavior**
+- `--help` after a subcommand, as in `cutmesh run --help`, is about that subcommand only.
 - Ctrl-C gives exit code 130, and the interruption is in the `--json` result and the report of the case.
 - A key given more than once in a meshDict gives the warning `meshDict.duplicateKey`. The value used, the last one, is the same as before.
 - On a Japanese Windows, `cutmesh schema --lang en` no longer stops halfway when its output goes to a file.

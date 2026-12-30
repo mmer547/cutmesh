@@ -1,0 +1,2481 @@
+{
+ "cutmesh": "3.0.0",
+ "openfoam": "v2606 (openfoam.com)",
+ "date": "2026-12-30",
+ "cases": {
+  "thin_wall": {
+   "case": "thin_wall",
+   "iterations_or_time": "1780",
+   "results": [
+    {
+     "quantity": "flow of duct 1 [m3/s]",
+     "value": 0.03509927618044,
+     "reference": 0.03514425374287277,
+     "difference_percent": -0.12797984774933768,
+     "range": [
+      0.03338704105572913,
+      0.03690146643001641
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "flow of duct 2 [m3/s]",
+     "value": 0.03509883628916,
+     "reference": 0.03514425374287277,
+     "difference_percent": -0.12923152116148806,
+     "range": [
+      0.03338704105572913,
+      0.03690146643001641
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 1059867,
+    "max_non_orthogonality": 63.83,
+    "max_skewness": 3.417,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "thin_wall_coarse": {
+   "case": "thin_wall_coarse",
+   "iterations_or_time": "500",
+   "results": [
+    {
+     "quantity": "flow of duct 1 [m3/s]",
+     "value": 0.03511081775313,
+     "reference": 0.03514425374287277,
+     "difference_percent": -0.09513927934677868,
+     "range": [
+      0.03338704105572913,
+      0.03690146643001641
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "flow of duct 2 [m3/s]",
+     "value": 0.03512629369198,
+     "reference": 0.03514425374287277,
+     "difference_percent": -0.051103804975272116,
+     "range": [
+      0.03338704105572913,
+      0.03690146643001641
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 142063,
+    "max_non_orthogonality": 64.16,
+    "max_skewness": 3.935,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "layers": {
+   "case": "layers",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "heat flow [W]",
+     "value": 13.23548225062,
+     "reference": 13.233892766553911,
+     "difference_percent": 0.01201070685796779,
+     "range": [
+      12.572198128226216,
+      13.895587404881606
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "temperature error, rms [K]",
+     "value": 0.00033058851083398567,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "temperature error, largest [K]",
+     "value": 0.0037129512269203913,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 833587,
+    "max_non_orthogonality": 61.77,
+    "max_skewness": 2.807,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "layers_coarse": {
+   "case": "layers_coarse",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "heat flow [W]",
+     "value": 13.23578312915,
+     "reference": 13.233892766553911,
+     "difference_percent": 0.01428425202951722,
+     "range": [
+      12.572198128226216,
+      13.895587404881606
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "temperature error, rms [K]",
+     "value": 0.0006420593863116933,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "temperature error, largest [K]",
+     "value": 0.004623098402255832,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 105703,
+    "max_non_orthogonality": 50.4,
+    "max_skewness": 2.87,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "rotor_mrf": {
+   "case": "rotor_mrf",
+   "iterations_or_time": "510",
+   "results": [
+    {
+     "quantity": "torque on the inner cylinder [N m]",
+     "value": 8.396069079147,
+     "reference": 8.377580409572781,
+     "difference_percent": 0.22069223654472836,
+     "range": [
+      7.958701389094141,
+      8.79645943005142
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "torque on the outer cylinder [N m]",
+     "value": 8.418799883455,
+     "reference": 8.377580409572781,
+     "difference_percent": 0.4920212265001833,
+     "range": [
+      7.958701389094141,
+      8.79645943005142
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "velocity error, rms [m/s]",
+     "value": 0.0022690807051148343,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "velocity error, largest [m/s]",
+     "value": 0.0441217110570753,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 26672,
+    "max_non_orthogonality": 57.15,
+    "max_skewness": 2.743,
+    "layer_coverage_full": 0.9936,
+    "checkMesh": "ok"
+   }
+  },
+  "rotor_ami": {
+   "case": "rotor_ami",
+   "iterations_or_time": "6.28",
+   "results": [
+    {
+     "quantity": "torque on the inner cylinder [N m]",
+     "value": 8.373948874952,
+     "reference": 8.377580409572781,
+     "difference_percent": -0.04334825144300947,
+     "range": [
+      7.958701389094141,
+      8.79645943005142
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "torque on the outer cylinder [N m]",
+     "value": 8.326648610806,
+     "reference": 8.377580409572781,
+     "difference_percent": -0.6079535650721168,
+     "range": [
+      7.958701389094141,
+      8.79645943005142
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "velocity error, rms [m/s]",
+     "value": 0.003035307051216556,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "velocity error, largest [m/s]",
+     "value": 0.0062852115963216715,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 26672,
+    "max_non_orthogonality": 57.15,
+    "max_skewness": 4.668,
+    "layer_coverage_full": 0.9936,
+    "checkMesh": [
+     "Max skewness = 4.66765024386, 8 highly skew faces detected which may impair the quality of the results"
+    ]
+   }
+  },
+  "sphere": {
+   "case": "sphere",
+   "iterations_or_time": "326",
+   "results": [
+    {
+     "quantity": "drag coefficient",
+     "value": 1.084873468649,
+     "reference": 1.0852,
+     "difference_percent": -0.03008950893843565,
+     "range": [
+      1.03094,
+      1.13946
+     ],
+     "ok": true,
+     "source": "Fornberg1988"
+    },
+    {
+     "quantity": "wake length / diameter",
+     "value": 0.8587582580550757,
+     "reference": 0.88,
+     "difference_percent": -2.413834311923224,
+     "range": [
+      0.836,
+      0.924
+     ],
+     "ok": true,
+     "source": "Johnson1999"
+    }
+   ],
+   "mesh": {
+    "cells": 663752,
+    "max_non_orthogonality": 63.59,
+    "max_skewness": 1.594,
+    "layer_coverage_full": 1.0,
+    "checkMesh": "ok"
+   }
+  },
+  "cylinder_3d": {
+   "case": "cylinder_3d",
+   "iterations_or_time": "545",
+   "results": [
+    {
+     "quantity": "drag coefficient",
+     "value": 6.179007099892,
+     "reference": 6.18533,
+     "difference_percent": -0.102224135300788,
+     "range": [
+      6.05,
+      6.25
+     ],
+     "ok": true,
+     "source": "John2002; range Schaefer1996"
+    },
+    {
+     "quantity": "lift coefficient",
+     "value": 0.009232637709434,
+     "reference": 0.009401,
+     "difference_percent": -1.790897676481229,
+     "range": [
+      0.008,
+      0.01
+     ],
+     "ok": true,
+     "source": "John2002; range Schaefer1996"
+    },
+    {
+     "quantity": "pressure difference [Pa]",
+     "value": 0.1695755629162,
+     "reference": 0.1708,
+     "difference_percent": -0.7168835385246042,
+     "range": [
+      0.165,
+      0.175
+     ],
+     "ok": true,
+     "source": "John2002; range Schaefer1996"
+    }
+   ],
+   "mesh": {
+    "cells": 978584,
+    "max_non_orthogonality": 38.93,
+    "max_skewness": 1.273,
+    "layer_coverage_full": 1.0,
+    "checkMesh": "ok"
+   }
+  },
+  "plate": {
+   "case": "plate",
+   "iterations_or_time": "8000",
+   "results": [
+    {
+     "quantity": "skin friction coefficient at x = 0.97 m",
+     "value": 0.0027361625583648542,
+     "reference": 0.00270562,
+     "difference_percent": 1.1288561721473744,
+     "range": [
+      0.002570339,
+      0.0028409010000000003
+     ],
+     "ok": true,
+     "source": "TMR"
+    },
+    {
+     "quantity": "drag coefficient of the plate",
+     "value": 0.0028866395224665,
+     "reference": 0.00285985,
+     "difference_percent": 0.9367457197580364,
+     "range": [
+      0.0027168575,
+      0.0030028425
+     ],
+     "ok": true,
+     "source": "TMR"
+    }
+   ],
+   "mesh": {
+    "cells": 306770,
+    "max_non_orthogonality": 41.56,
+    "max_skewness": 0.533,
+    "layer_coverage_full": 1.0,
+    "checkMesh": [
+     "High aspect ratio cells found, Max aspect ratio: 1000, number of cells 6001"
+    ]
+   }
+  },
+  "plate_coarse": {
+   "case": "plate_coarse",
+   "iterations_or_time": "8000",
+   "results": [
+    {
+     "quantity": "skin friction coefficient at x = 0.97 m",
+     "value": 0.002737283744717848,
+     "reference": 0.00270562,
+     "difference_percent": 1.1702953377727754,
+     "range": [
+      0.002570339,
+      0.0028409010000000003
+     ],
+     "ok": true,
+     "source": "TMR"
+    },
+    {
+     "quantity": "drag coefficient of the plate",
+     "value": 0.0028941997143315,
+     "reference": 0.00285985,
+     "difference_percent": 1.2011019574977633,
+     "range": [
+      0.0027168575,
+      0.0030028425
+     ],
+     "ok": true,
+     "source": "TMR"
+    }
+   ],
+   "mesh": {
+    "cells": 83826,
+    "max_non_orthogonality": 39.51,
+    "max_skewness": 0.481,
+    "layer_coverage_full": 1.0,
+    "checkMesh": [
+     "High aspect ratio cells found, Max aspect ratio: 2000, number of cells 7424"
+    ]
+   }
+  },
+  "airfoil_0": {
+   "case": "airfoil_0",
+   "iterations_or_time": "1200",
+   "results": [
+    {
+     "quantity": "drag coefficient",
+     "value": 0.008368838286817,
+     "reference": 0.00819,
+     "difference_percent": 2.183617665653248,
+     "range": [
+      0.007780499999999999,
+      0.0085995
+     ],
+     "ok": true,
+     "source": "TMR"
+    }
+   ],
+   "mesh": {
+    "cells": 3666870,
+    "max_non_orthogonality": 61.41,
+    "max_skewness": 3.675,
+    "layer_coverage_full": 0.9511,
+    "checkMesh": [
+     "High aspect ratio cells found, Max aspect ratio: 1972.0556051, number of cells 62399"
+    ]
+   }
+  },
+  "airfoil_10": {
+   "case": "airfoil_10",
+   "iterations_or_time": "2000",
+   "results": [
+    {
+     "quantity": "lift coefficient",
+     "value": 1.069296727764,
+     "reference": 1.0909,
+     "difference_percent": -1.9803164576038146,
+     "range": [
+      1.036355,
+      1.145445
+     ],
+     "ok": true,
+     "source": "TMR"
+    },
+    {
+     "quantity": "drag coefficient",
+     "value": 0.01286452252233,
+     "reference": 0.01231,
+     "difference_percent": 4.504650871892779,
+     "range": [
+      0.0116945,
+      0.0129255
+     ],
+     "ok": true,
+     "source": "TMR"
+    }
+   ],
+   "mesh": {
+    "cells": 3666870,
+    "max_non_orthogonality": 61.41,
+    "max_skewness": 3.675,
+    "layer_coverage_full": 0.9511,
+    "checkMesh": [
+     "High aspect ratio cells found, Max aspect ratio: 1972.0556051, number of cells 62399"
+    ]
+   }
+  },
+  "diffusion_uniform_8": {
+   "case": "diffusion_uniform_8",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.02270011824124707,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.03541495338600692,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 304,
+    "max_non_orthogonality": 45.6,
+    "max_skewness": 0.753,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_uniform_16": {
+   "case": "diffusion_uniform_16",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.00624615201127907,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.010197652186259662,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 2296,
+    "max_non_orthogonality": 49.32,
+    "max_skewness": 1.629,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_uniform_32": {
+   "case": "diffusion_uniform_32",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.0016539921927420744,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.004301724617741819,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 17820,
+    "max_non_orthogonality": 51.34,
+    "max_skewness": 2.138,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_uniform_64": {
+   "case": "diffusion_uniform_64",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.0004765714104978207,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.0013610035096556367,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 139680,
+    "max_non_orthogonality": 50.12,
+    "max_skewness": 2.128,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_levels_8": {
+   "case": "diffusion_levels_8",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.010758447010375129,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.028458019549581104,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 1688,
+    "max_non_orthogonality": 51.47,
+    "max_skewness": 1.843,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_levels_16": {
+   "case": "diffusion_levels_16",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.003971636415536957,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.010088799431959658,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 10094,
+    "max_non_orthogonality": 51.34,
+    "max_skewness": 3.129,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_levels_32": {
+   "case": "diffusion_levels_32",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.001083856067558098,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.004288626353841817,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 78896,
+    "max_non_orthogonality": 52.08,
+    "max_skewness": 2.138,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_levels_64": {
+   "case": "diffusion_levels_64",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.00032411401898065095,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.0013586400663556375,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 601188,
+    "max_non_orthogonality": 54.36,
+    "max_skewness": 2.352,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_layers_8": {
+   "case": "diffusion_layers_8",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.03493595749360419,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.047332435983704346,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 904,
+    "max_non_orthogonality": 49.13,
+    "max_skewness": 0.664,
+    "layer_coverage_full": 1.0,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_layers_16": {
+   "case": "diffusion_layers_16",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.007314763760091799,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.011656797365968141,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 3880,
+    "max_non_orthogonality": 50.55,
+    "max_skewness": 1.652,
+    "layer_coverage_full": 0.7876,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_layers_32": {
+   "case": "diffusion_layers_32",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.0019279343071507411,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.004526508259566405,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 26208,
+    "max_non_orthogonality": 61.16,
+    "max_skewness": 2.049,
+    "layer_coverage_full": 1.0,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_layers_64": {
+   "case": "diffusion_layers_64",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.0005205179672213283,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.00144787771172512,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 171360,
+    "max_non_orthogonality": 59.17,
+    "max_skewness": 1.647,
+    "layer_coverage_full": 1.0,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_varying_8": {
+   "case": "diffusion_varying_8",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.0034576512633253506,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.016439444893639004,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 304,
+    "max_non_orthogonality": 45.6,
+    "max_skewness": 0.753,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_varying_16": {
+   "case": "diffusion_varying_16",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.00219209949136148,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.015158053078186177,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 2296,
+    "max_non_orthogonality": 49.32,
+    "max_skewness": 1.629,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_varying_32": {
+   "case": "diffusion_varying_32",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.0008814238716868075,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.007682923490349133,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 17820,
+    "max_non_orthogonality": 51.34,
+    "max_skewness": 2.138,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_varying_64": {
+   "case": "diffusion_varying_64",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.0004409898452149177,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.004937055683346496,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 139680,
+    "max_non_orthogonality": 50.12,
+    "max_skewness": 2.128,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "diffusion_block_8": {
+   "case": "diffusion_block_8",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.007377849225660122,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.027852856786724667,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 512,
+    "by": "blockMesh"
+   }
+  },
+  "diffusion_block_16": {
+   "case": "diffusion_block_16",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.004061628537475788,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.018734103785202343,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 4096,
+    "by": "blockMesh"
+   }
+  },
+  "diffusion_block_32": {
+   "case": "diffusion_block_32",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.002143888865512317,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.011240014693510688,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 32768,
+    "by": "blockMesh"
+   }
+  },
+  "diffusion_block_64": {
+   "case": "diffusion_block_64",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "error, rms",
+     "value": 0.0010990208480266112,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "error, largest",
+     "value": 0.00640680627742366,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.1
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 262144,
+    "by": "blockMesh"
+   }
+  },
+  "laminar_pipe_uniform_8": {
+   "case": "laminar_pipe_uniform_8",
+   "iterations_or_time": "146",
+   "results": [
+    {
+     "quantity": "velocity error, rms",
+     "value": 0.026827557267914623,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "velocity error, largest",
+     "value": 0.10268555970694052,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.2
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "pressure drop [Pa]",
+     "value": 6.54879065494,
+     "reference": 6.4,
+     "difference_percent": 2.3248539834374915,
+     "range": [
+      6.08,
+      6.720000000000001
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 894,
+    "max_non_orthogonality": 55.79,
+    "max_skewness": 2.397,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "laminar_pipe_uniform_16": {
+   "case": "laminar_pipe_uniform_16",
+   "iterations_or_time": "147",
+   "results": [
+    {
+     "quantity": "velocity error, rms",
+     "value": 0.008995786367276586,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "velocity error, largest",
+     "value": 0.05738431628355421,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.2
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "pressure drop [Pa]",
+     "value": 6.450151558222,
+     "reference": 6.4,
+     "difference_percent": 0.7836180972187412,
+     "range": [
+      6.08,
+      6.720000000000001
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 6797,
+    "max_non_orthogonality": 55.4,
+    "max_skewness": 2.62,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "laminar_pipe_uniform_32": {
+   "case": "laminar_pipe_uniform_32",
+   "iterations_or_time": "147",
+   "results": [
+    {
+     "quantity": "velocity error, rms",
+     "value": 0.004533369827711451,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "velocity error, largest",
+     "value": 0.03995510359482213,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.2
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "pressure drop [Pa]",
+     "value": 6.413088677824,
+     "reference": 6.4,
+     "difference_percent": 0.20451059099999558,
+     "range": [
+      6.08,
+      6.720000000000001
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 52933,
+    "max_non_orthogonality": 55.59,
+    "max_skewness": 2.756,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "laminar_pipe_uniform_64": {
+   "case": "laminar_pipe_uniform_64",
+   "iterations_or_time": "410",
+   "results": [
+    {
+     "quantity": "velocity error, rms",
+     "value": 0.0036061034929313674,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "velocity error, largest",
+     "value": 0.026406775177969122,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.2
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "pressure drop [Pa]",
+     "value": 6.403254723314,
+     "reference": 6.4,
+     "difference_percent": 0.05085505178124006,
+     "range": [
+      6.08,
+      6.720000000000001
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 417709,
+    "max_non_orthogonality": 58.29,
+    "max_skewness": 2.654,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "laminar_pipe_layers_8": {
+   "case": "laminar_pipe_layers_8",
+   "iterations_or_time": "159",
+   "results": [
+    {
+     "quantity": "velocity error, rms",
+     "value": 0.03270804626862203,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "velocity error, largest",
+     "value": 0.1524657666722775,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.2
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "pressure drop [Pa]",
+     "value": 6.6136310567,
+     "reference": 6.4,
+     "difference_percent": 3.3379852609374927,
+     "range": [
+      6.08,
+      6.720000000000001
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 1897,
+    "max_non_orthogonality": 63.57,
+    "max_skewness": 2.799,
+    "layer_coverage_full": 0.8872,
+    "checkMesh": "ok"
+   }
+  },
+  "laminar_pipe_layers_16": {
+   "case": "laminar_pipe_layers_16",
+   "iterations_or_time": "154",
+   "results": [
+    {
+     "quantity": "velocity error, rms",
+     "value": 0.009396885822910536,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "velocity error, largest",
+     "value": 0.09579500968951193,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.2
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "pressure drop [Pa]",
+     "value": 6.439989819604,
+     "reference": 6.4,
+     "difference_percent": 0.6248409313124981,
+     "range": [
+      6.08,
+      6.720000000000001
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 11096,
+    "max_non_orthogonality": 64.64,
+    "max_skewness": 3.1,
+    "layer_coverage_full": 0.9674,
+    "checkMesh": "ok"
+   }
+  },
+  "laminar_pipe_layers_32": {
+   "case": "laminar_pipe_layers_32",
+   "iterations_or_time": "148",
+   "results": [
+    {
+     "quantity": "velocity error, rms",
+     "value": 0.004128021821888333,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "velocity error, largest",
+     "value": 0.06145635916084578,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.2
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "pressure drop [Pa]",
+     "value": 6.395020189958,
+     "reference": 6.4,
+     "difference_percent": -0.07780953190624773,
+     "range": [
+      6.08,
+      6.720000000000001
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 69842,
+    "max_non_orthogonality": 64.17,
+    "max_skewness": 3.766,
+    "layer_coverage_full": 0.9815,
+    "checkMesh": "ok"
+   }
+  },
+  "laminar_pipe_layers_64": {
+   "case": "laminar_pipe_layers_64",
+   "iterations_or_time": "396",
+   "results": [
+    {
+     "quantity": "velocity error, rms",
+     "value": 0.003316829480256021,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.05
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "velocity error, largest",
+     "value": 0.03621664475720324,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      0,
+      0.2
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "pressure drop [Pa]",
+     "value": 6.394319164612,
+     "reference": 6.4,
+     "difference_percent": -0.08876305293750164,
+     "range": [
+      6.08,
+      6.720000000000001
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 485253,
+    "max_non_orthogonality": 64.23,
+    "max_skewness": 3.008,
+    "layer_coverage_full": 0.9926,
+    "checkMesh": "ok"
+   }
+  },
+  "turbulent_pipe_kEpsilon_1": {
+   "case": "turbulent_pipe_kEpsilon_1",
+   "iterations_or_time": "6000",
+   "results": [
+    {
+     "quantity": "friction factor",
+     "value": 0.0174003594615,
+     "reference": 0.01799259391769343,
+     "difference_percent": -3.2915457265505377,
+     "range": [
+      0.017092964221808758,
+      0.0188922236135781
+     ],
+     "ok": true,
+     "source": "Prandtl"
+    },
+    {
+     "quantity": "mean y+ of the wall",
+     "value": 37.21792892357,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      30,
+      100
+     ],
+     "ok": true,
+     "source": "chosen"
+    }
+   ],
+   "mesh": {
+    "cells": 32232,
+    "max_non_orthogonality": 61.69,
+    "max_skewness": 1.338,
+    "layer_coverage_full": 1.0,
+    "checkMesh": "ok"
+   }
+  },
+  "turbulent_pipe_kEpsilon_2": {
+   "case": "turbulent_pipe_kEpsilon_2",
+   "iterations_or_time": "6000",
+   "results": [
+    {
+     "quantity": "friction factor",
+     "value": 0.0174389956735,
+     "reference": 0.01799259391769343,
+     "difference_percent": -3.076811752245656,
+     "range": [
+      0.017092964221808758,
+      0.0188922236135781
+     ],
+     "ok": true,
+     "source": "Prandtl"
+    },
+    {
+     "quantity": "mean y+ of the wall",
+     "value": 55.64307859795,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      30,
+      100
+     ],
+     "ok": true,
+     "source": "chosen"
+    }
+   ],
+   "mesh": {
+    "cells": 32232,
+    "max_non_orthogonality": 64.15,
+    "max_skewness": 1.228,
+    "layer_coverage_full": 1.0,
+    "checkMesh": "ok"
+   }
+  },
+  "turbulent_pipe_kEpsilon_3": {
+   "case": "turbulent_pipe_kEpsilon_3",
+   "iterations_or_time": "6000",
+   "results": [
+    {
+     "quantity": "friction factor",
+     "value": 0.01722560092238,
+     "reference": 0.01799259391769343,
+     "difference_percent": -4.262826131807429,
+     "range": [
+      0.017092964221808758,
+      0.0188922236135781
+     ],
+     "ok": true,
+     "source": "Prandtl"
+    },
+    {
+     "quantity": "mean y+ of the wall",
+     "value": 81.79684530799,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      30,
+      100
+     ],
+     "ok": true,
+     "source": "chosen"
+    }
+   ],
+   "mesh": {
+    "cells": 29296,
+    "max_non_orthogonality": 61.8,
+    "max_skewness": 1.334,
+    "layer_coverage_full": 1.0,
+    "checkMesh": "ok"
+   }
+  },
+  "turbulent_pipe_kOmegaSST_1": {
+   "case": "turbulent_pipe_kOmegaSST_1",
+   "iterations_or_time": "6000",
+   "results": [
+    {
+     "quantity": "friction factor",
+     "value": 0.01666368110758,
+     "reference": 0.01799259391769343,
+     "difference_percent": -7.385887861375073,
+     "range": [
+      0.017092964221808758,
+      0.0188922236135781
+     ],
+     "ok": false,
+     "source": "Prandtl"
+    },
+    {
+     "quantity": "mean y+ of the wall",
+     "value": 36.2291363718,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      30,
+      100
+     ],
+     "ok": true,
+     "source": "chosen"
+    }
+   ],
+   "mesh": {
+    "cells": 32232,
+    "max_non_orthogonality": 61.69,
+    "max_skewness": 1.338,
+    "layer_coverage_full": 1.0,
+    "checkMesh": "ok"
+   }
+  },
+  "turbulent_pipe_kOmegaSST_2": {
+   "case": "turbulent_pipe_kOmegaSST_2",
+   "iterations_or_time": "6000",
+   "results": [
+    {
+     "quantity": "friction factor",
+     "value": 0.01685954112214,
+     "reference": 0.01799259391769343,
+     "difference_percent": -6.297328782812217,
+     "range": [
+      0.017092964221808758,
+      0.0188922236135781
+     ],
+     "ok": false,
+     "source": "Prandtl"
+    },
+    {
+     "quantity": "mean y+ of the wall",
+     "value": 54.91587904153,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      30,
+      100
+     ],
+     "ok": true,
+     "source": "chosen"
+    }
+   ],
+   "mesh": {
+    "cells": 32232,
+    "max_non_orthogonality": 64.15,
+    "max_skewness": 1.228,
+    "layer_coverage_full": 1.0,
+    "checkMesh": "ok"
+   }
+  },
+  "turbulent_pipe_kOmegaSST_3": {
+   "case": "turbulent_pipe_kOmegaSST_3",
+   "iterations_or_time": "6000",
+   "results": [
+    {
+     "quantity": "friction factor",
+     "value": 0.01696511865594,
+     "reference": 0.01799259391769343,
+     "difference_percent": -5.710545496961594,
+     "range": [
+      0.017092964221808758,
+      0.0188922236135781
+     ],
+     "ok": false,
+     "source": "Prandtl"
+    },
+    {
+     "quantity": "mean y+ of the wall",
+     "value": 81.63857808586,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      30,
+      100
+     ],
+     "ok": true,
+     "source": "chosen"
+    }
+   ],
+   "mesh": {
+    "cells": 29296,
+    "max_non_orthogonality": 61.8,
+    "max_skewness": 1.334,
+    "layer_coverage_full": 1.0,
+    "checkMesh": "ok"
+   }
+  },
+  "turbulent_wedge_kEpsilon_1": {
+   "case": "turbulent_wedge_kEpsilon_1",
+   "iterations_or_time": "6000",
+   "results": [
+    {
+     "quantity": "friction factor",
+     "value": 0.0174781491037,
+     "reference": 0.01799259391769343,
+     "difference_percent": -2.859203160737933,
+     "range": [
+      0.017092964221808758,
+      0.0188922236135781
+     ],
+     "ok": true,
+     "source": "Prandtl"
+    },
+    {
+     "quantity": "mean y+ of the wall",
+     "value": 37.25844310911,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      30,
+      100
+     ],
+     "ok": true,
+     "source": "chosen"
+    }
+   ],
+   "mesh": {
+    "cells": 68,
+    "by": "blockMesh"
+   }
+  },
+  "turbulent_wedge_kEpsilon_2": {
+   "case": "turbulent_wedge_kEpsilon_2",
+   "iterations_or_time": "6000",
+   "results": [
+    {
+     "quantity": "friction factor",
+     "value": 0.0174795365735,
+     "reference": 0.01799259391769343,
+     "difference_percent": -2.851491822359764,
+     "range": [
+      0.017092964221808758,
+      0.0188922236135781
+     ],
+     "ok": true,
+     "source": "Prandtl"
+    },
+    {
+     "quantity": "mean y+ of the wall",
+     "value": 55.62078872154,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      30,
+      100
+     ],
+     "ok": true,
+     "source": "chosen"
+    }
+   ],
+   "mesh": {
+    "cells": 64,
+    "by": "blockMesh"
+   }
+  },
+  "turbulent_wedge_kEpsilon_3": {
+   "case": "turbulent_wedge_kEpsilon_3",
+   "iterations_or_time": "6000",
+   "results": [
+    {
+     "quantity": "friction factor",
+     "value": 0.01737083097792,
+     "reference": 0.01799259391769343,
+     "difference_percent": -3.455660382364356,
+     "range": [
+      0.017092964221808758,
+      0.0188922236135781
+     ],
+     "ok": true,
+     "source": "Prandtl"
+    },
+    {
+     "quantity": "mean y+ of the wall",
+     "value": 82.20008360537,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      30,
+      100
+     ],
+     "ok": true,
+     "source": "chosen"
+    }
+   ],
+   "mesh": {
+    "cells": 64,
+    "by": "blockMesh"
+   }
+  },
+  "turbulent_wedge_kOmegaSST_1": {
+   "case": "turbulent_wedge_kOmegaSST_1",
+   "iterations_or_time": "6000",
+   "results": [
+    {
+     "quantity": "friction factor",
+     "value": 0.0168308388858,
+     "reference": 0.01799259391769343,
+     "difference_percent": -6.456851286745213,
+     "range": [
+      0.017092964221808758,
+      0.0188922236135781
+     ],
+     "ok": false,
+     "source": "Prandtl"
+    },
+    {
+     "quantity": "mean y+ of the wall",
+     "value": 36.37632437113,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      30,
+      100
+     ],
+     "ok": true,
+     "source": "chosen"
+    }
+   ],
+   "mesh": {
+    "cells": 68,
+    "by": "blockMesh"
+   }
+  },
+  "turbulent_wedge_kOmegaSST_2": {
+   "case": "turbulent_wedge_kOmegaSST_2",
+   "iterations_or_time": "6000",
+   "results": [
+    {
+     "quantity": "friction factor",
+     "value": 0.0169980175711,
+     "reference": 0.01799259391769343,
+     "difference_percent": -5.527698513861246,
+     "range": [
+      0.017092964221808758,
+      0.0188922236135781
+     ],
+     "ok": false,
+     "source": "Prandtl"
+    },
+    {
+     "quantity": "mean y+ of the wall",
+     "value": 55.08077445262,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      30,
+      100
+     ],
+     "ok": true,
+     "source": "chosen"
+    }
+   ],
+   "mesh": {
+    "cells": 64,
+    "by": "blockMesh"
+   }
+  },
+  "turbulent_wedge_kOmegaSST_3": {
+   "case": "turbulent_wedge_kOmegaSST_3",
+   "iterations_or_time": "6000",
+   "results": [
+    {
+     "quantity": "friction factor",
+     "value": 0.01716119282404,
+     "reference": 0.01799259391769343,
+     "difference_percent": -4.620796186790221,
+     "range": [
+      0.017092964221808758,
+      0.0188922236135781
+     ],
+     "ok": true,
+     "source": "Prandtl"
+    },
+    {
+     "quantity": "mean y+ of the wall",
+     "value": 82.32004948317,
+     "reference": 0.0,
+     "difference_percent": null,
+     "range": [
+      30,
+      100
+     ],
+     "ok": true,
+     "source": "chosen"
+    }
+   ],
+   "mesh": {
+    "cells": 64,
+    "by": "blockMesh"
+   }
+  },
+  "annulus_3": {
+   "case": "annulus_3",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "flow, whole section",
+     "value": 0.008207038331604957,
+     "reference": 0.008298482616703748,
+     "difference_percent": -1.1019398283094062,
+     "range": [
+      0.007883558485868561,
+      0.008713406747538935
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "mean speed at the narrowest gap",
+     "value": 4.550399838309353e-05,
+     "reference": 4.2018203502270655e-05,
+     "difference_percent": 8.295916032284678,
+     "range": [
+      3.991729332715712e-05,
+      4.411911367738419e-05
+     ],
+     "ok": false,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 28914,
+    "max_non_orthogonality": 28.87,
+    "max_skewness": 0.837,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "annulus_6": {
+   "case": "annulus_6",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "flow, whole section",
+     "value": 0.008293708314779602,
+     "reference": 0.008298482616703748,
+     "difference_percent": -0.05753222781398337,
+     "range": [
+      0.007883558485868561,
+      0.008713406747538935
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "mean speed at the narrowest gap",
+     "value": 4.124576303439845e-05,
+     "reference": 4.022026556073656e-05,
+     "difference_percent": 2.5497033879930298,
+     "range": [
+      3.820925228269973e-05,
+      4.223127883877339e-05
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 233302,
+    "max_non_orthogonality": 51.88,
+    "max_skewness": 2.223,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  },
+  "annulus_13": {
+   "case": "annulus_13",
+   "iterations_or_time": "1",
+   "results": [
+    {
+     "quantity": "flow, whole section",
+     "value": 0.008297291736804038,
+     "reference": 0.008298482616703748,
+     "difference_percent": -0.014350574131627436,
+     "range": [
+      0.007883558485868561,
+      0.008713406747538935
+     ],
+     "ok": true,
+     "source": "exact"
+    },
+    {
+     "quantity": "mean speed at the narrowest gap",
+     "value": 4.019761444612447e-05,
+     "reference": 3.991840831569673e-05,
+     "difference_percent": 0.6994420424272008,
+     "range": [
+      3.792248789991189e-05,
+      4.191432873148157e-05
+     ],
+     "ok": true,
+     "source": "exact"
+    }
+   ],
+   "mesh": {
+    "cells": 1858556,
+    "max_non_orthogonality": 59.82,
+    "max_skewness": 2.897,
+    "layer_coverage_full": null,
+    "checkMesh": "ok"
+   }
+  }
+ },
+ "orders": {
+  "diffusion_uniform": {
+   "cells_across": [
+    8,
+    16,
+    32,
+    64
+   ],
+   "errors": {
+    "error, rms": [
+     0.02270011824124707,
+     0.00624615201127907,
+     0.0016539921927420744,
+     0.0004765714104978207
+    ],
+    "error, largest": [
+     0.03541495338600692,
+     0.010197652186259662,
+     0.004301724617741819,
+     0.0013610035096556367
+    ]
+   },
+   "orders": {
+    "error, rms": [
+     1.861660226838924,
+     1.9170152557066182,
+     1.795188112631016
+    ],
+    "error, largest": [
+     1.7961216058033733,
+     1.2452499613371657,
+     1.6602443839642553
+    ]
+   }
+  },
+  "diffusion_levels": {
+   "cells_across": [
+    8,
+    16,
+    32,
+    64
+   ],
+   "errors": {
+    "error, rms": [
+     0.010758447010375129,
+     0.003971636415536957,
+     0.001083856067558098,
+     0.00032411401898065095
+    ],
+    "error, largest": [
+     0.028458019549581104,
+     0.010088799431959658,
+     0.004288626353841817,
+     0.0013586400663556375
+    ]
+   },
+   "orders": {
+    "error, rms": [
+     1.4376643767085422,
+     1.8735603726673233,
+     1.7415998560111725
+    ],
+    "error, largest": [
+     1.496080761509624,
+     1.2341669719239592,
+     1.6583523217153708
+    ]
+   }
+  },
+  "diffusion_layers": {
+   "cells_across": [
+    8,
+    16,
+    32,
+    64
+   ],
+   "errors": {
+    "error, rms": [
+     0.03493595749360419,
+     0.007314763760091799,
+     0.0019279343071507411,
+     0.0005205179672213283
+    ],
+    "error, largest": [
+     0.047332435983704346,
+     0.011656797365968141,
+     0.004526508259566405,
+     0.00144787771172512
+    ]
+   },
+   "orders": {
+    "error, rms": [
+     2.255829504415854,
+     1.9237553776804124,
+     1.8890360253087626
+    ],
+    "error, largest": [
+     2.0216577015843193,
+     1.3647009792966405,
+     1.6444588298778184
+    ]
+   }
+  },
+  "diffusion_varying": {
+   "cells_across": [
+    8,
+    16,
+    32,
+    64
+   ],
+   "errors": {
+    "error, rms": [
+     0.0034576512633253506,
+     0.00219209949136148,
+     0.0008814238716868075,
+     0.0004409898452149177
+    ],
+    "error, largest": [
+     0.016439444893639004,
+     0.015158053078186177,
+     0.007682923490349133,
+     0.004937055683346496
+    ]
+   },
+   "orders": {
+    "error, rms": [
+     0.6574790885190468,
+     1.314405403520045,
+     0.9990905349314456
+    ],
+    "error, largest": [
+     0.11707712112943873,
+     0.9803571717114737,
+     0.6380044699589382
+    ]
+   }
+  },
+  "diffusion_block": {
+   "cells_across": [
+    8,
+    16,
+    32,
+    64
+   ],
+   "errors": {
+    "error, rms": [
+     0.007377849225660122,
+     0.004061628537475788,
+     0.002143888865512317,
+     0.0010990208480266112
+    ],
+    "error, largest": [
+     0.027852856786724667,
+     0.018734103785202343,
+     0.011240014693510688,
+     0.00640680627742366
+    ]
+   },
+   "orders": {
+    "error, rms": [
+     0.8611420045388486,
+     0.9218281801660593,
+     0.9640113676452949
+    ],
+    "error, largest": [
+     0.5721583455084787,
+     0.737023041167931,
+     0.8109666480133523
+    ]
+   }
+  },
+  "laminar_pipe_uniform": {
+   "cells_across": [
+    8,
+    16,
+    32,
+    64
+   ],
+   "errors": {
+    "velocity error, rms": [
+     0.026827557267914623,
+     0.008995786367276586,
+     0.004533369827711451,
+     0.0036061034929313674
+    ],
+    "velocity error, largest": [
+     0.10268555970694052,
+     0.05738431628355421,
+     0.03995510359482213,
+     0.026406775177969122
+    ],
+    "pressure drop [Pa]": [
+     0.023248539834374915,
+     0.007836180972187412,
+     0.002045105909999956,
+     0.0005085505178124006
+    ]
+   },
+   "orders": {
+    "velocity error, rms": [
+     1.5763943933449471,
+     0.9886655406515681,
+     0.33014305780627534
+    ],
+    "velocity error, largest": [
+     0.8395049223355484,
+     0.5222766925327554,
+     0.5974716661471706
+    ],
+    "pressure drop [Pa]": [
+     1.568917486722179,
+     1.9379751581994673,
+     2.0077125589088327
+    ]
+   }
+  },
+  "laminar_pipe_layers": {
+   "cells_across": [
+    8,
+    16,
+    32,
+    64
+   ],
+   "errors": {
+    "velocity error, rms": [
+     0.03270804626862203,
+     0.009396885822910536,
+     0.004128021821888333,
+     0.003316829480256021
+    ],
+    "velocity error, largest": [
+     0.1524657666722775,
+     0.09579500968951193,
+     0.06145635916084578,
+     0.03621664475720324
+    ],
+    "pressure drop [Pa]": [
+     0.03337985260937493,
+     0.006248409313124981,
+     0.0007780953190624773,
+     0.0008876305293750164
+    ]
+   },
+   "orders": {
+    "velocity error, rms": [
+     1.7993909618693227,
+     1.186732122044412,
+     0.315645752864109
+    ],
+    "velocity error, largest": [
+     0.6704629411297093,
+     0.6403882023387028,
+     0.7629094044289054
+    ],
+    "pressure drop [Pa]": [
+     2.4174167164297677,
+     3.0054701571541784,
+     -0.1900123881798919
+    ]
+   }
+  },
+  "annulus": {
+   "cells_across": [
+    3,
+    6,
+    13
+   ],
+   "errors": {
+    "flow, whole section": [
+     0.011019398283094062,
+     0.0005753222781398337,
+     0.00014350574131627436
+    ],
+    "mean speed at the narrowest gap": [
+     0.08295916032284678,
+     0.025497033879930298,
+     0.006994420424272008
+    ]
+   },
+   "orders": {
+    "flow, whole section": [
+     4.259531300501736,
+     1.7958787938975045
+    ],
+    "mean speed at the narrowest gap": [
+     1.7020718665871182,
+     1.6728741512003313
+    ]
+   }
+  }
+ }
+}

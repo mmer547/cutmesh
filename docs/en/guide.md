@@ -23,6 +23,9 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 `examples/study` makes meshes of different settings with a record of each run, within ranges and limits of cases and time
 fixed beforehand ([README](../../examples/study/README.md)).
 
+`examples/validation` makes the shapes, meshes and OpenFOAM files of the [validation cases](https://mmer547.github.io/cutmesh/en/validation.html)
+and compares the results with the reference values ([README](../../examples/validation/README.md)).
+
 ## meshDict.json
 
 | Key | Description | Default |

@@ -119,6 +119,7 @@ For AI agents there are [`AGENTS.md`](AGENTS.md) (the workflow and what to do ab
 | Manual: installation, usage, every meshDict key, rotating zones, sliding meshes, cylindrical base meshes, boundary layers, commands and options, known limitations | [Documentation site](https://mmer547.github.io/cutmesh/en/manual.html) |
 | meshDict keys, searchable, with an input helper | [meshDict reference](https://mmer547.github.io/cutmesh/en/meshdict.html); the JSON schema [`docs/en/meshdict.schema.json`](docs/en/meshdict.schema.json) is the specification |
 | Runs with a record, Python API | [Runs with a record](https://mmer547.github.io/cutmesh/en/manual.html#record) and [Using cutmesh from Python](https://mmer547.github.io/cutmesh/en/manual.html#api) in the manual, and a study in [`examples/study`](examples/study/) |
+| Validation cases (10 cases compared with exact solutions and published values) | [Validation cases](https://mmer547.github.io/cutmesh/en/validation.html); [`examples/validation`](examples/validation/) makes them |
 | Examples and mesh images | [Examples](https://mmer547.github.io/cutmesh/en/examples.html) |
 | Details: example files, the meshDict table, each feature in depth, Rust acceleration and export format, the algorithm, validation results, diagnostic tools, input checks and STL repair, known limitations | [Detailed guide](docs/en/guide.md) |
 | Changes by version | [CHANGELOG](CHANGELOG.en.md), [Releases](https://github.com/mmer547/cutmesh/releases) |

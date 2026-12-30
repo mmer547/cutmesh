@@ -484,6 +484,9 @@ buildings 2,702 対 1,887）。各部分のセル数は 1 セル以内でそろ�
 `examples/study` は、変えてよい設定と範囲、ケース数と時間の上限を決めて、条件違いの格子を記録つきで作る例です
 （[README](../examples/study/README.md)）。
 
+`examples/validation` は、[計算事例](https://mmer547.github.io/cutmesh/validation.html)の形状、格子、OpenFOAM の設定を作り、結果を参照値と比べます
+（[README](../examples/validation/README.md)）。
+
 全コマンドのオプションは、ドキュメントのページの「マニュアル」→「コマンドとオプション」にあります。
 
 ## 設定と入力の検査
