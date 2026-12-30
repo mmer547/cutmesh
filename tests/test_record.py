@@ -294,6 +294,22 @@ class Run(Requests):
             self.assertTrue(os.path.exists(self.out(a["path"])), a)
         self.assertNotIn("evidence", [a["role"] for a in doc["artifacts"]])
 
+    @unittest.skipUnless(os.name == "nt", "other systems replace a file that is open")
+    def test_file_open_in_another_process(self):
+        """a virus scanner or a reader has a file of the record open for a moment"""
+        p = os.path.join(self.d, "x.json")
+        record._write_json(p, {"a": 1})
+        f = open(p)
+        t = threading.Timer(0.3, f.close)
+        t.start()
+        record._write_json(p, {"a": 2})
+        t.join()
+        with open(p) as f:
+            self.assertEqual(json.load(f), {"a": 2})
+        with open(p), self.assertRaises(PermissionError):
+            record._write_json(p, {"a": 3}, wait=0.0)
+        self.assertFalse(os.path.exists(p + ".tmp"))
+
     def test_progress(self):
         seen = []
         real = record._Progress._write

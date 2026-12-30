@@ -430,16 +430,28 @@ def _metrics(native):
 
 
 # ------------------------------------------------------------------ files
-def _write_json(path, v):
-    """write v to path through a file beside it: a reader sees the old or the new file, never a part"""
+def _write_json(path, v, wait=5.0):
+    """write v to path through a file beside it: a reader sees the old or the new file, never a part.
+    On Windows a file that another process has open (a virus scanner, a reader) cannot be replaced:
+    try again for wait seconds"""
     tmp = path + ".tmp"
+    end = time.monotonic() + wait
     try:
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             f.write(rpt.dumps(v))
-        os.replace(tmp, path)
+        while True:
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if os.name != "nt" or time.monotonic() >= end:
+                    raise
+                time.sleep(0.02)
     except BaseException:
-        if os.path.exists(tmp):
+        try:
             os.remove(tmp)
+        except OSError:
+            pass
         raise
 
 
@@ -477,7 +489,7 @@ class _Progress:
             try:
                 _write_json(self.path, dict({"schema_version": EXTRA_VERSION, "tool": TOOL}, **self.ids,
                                             stage=self.stage, elapsed_s=round(max(time.time() - self.t0, 0.0), 3),
-                                            iteration=None, monitors={}))
+                                            iteration=None, monitors={}), wait=0.0)
                 return True
             except OSError:              # (on Windows, while a reader has the file open: the next one does it)
                 return False
