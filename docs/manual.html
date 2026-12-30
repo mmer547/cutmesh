@@ -469,7 +469,7 @@ wheel には入っています。リポジトリから直接使う場合は、Ru
 <ul>
   <li><strong>エラーで止める</strong>（見つかった問題をまとめて 1 つのエラーにする）: 必須キーがない、ファイルが見つからない、値の型・範囲が不正、
   回転ゾーンの名前の重複・<code>cylinder</code> と <code>stl</code> の両方/どちらもなし、回転ゾーンどうしの重なり、JSON として読めない。</li>
-  <li><strong>警告</strong>（<code>WARNING: meshDict:</code>）: 知らないキー（近いキー名を示す）、<code>surfaceRefinement</code> などにある名前が STL の solid にない。</li>
+  <li><strong>警告</strong>（<code>WARNING: meshDict:</code>）: 知らないキー（近いキー名を示す）、2 回以上書いたキー（最後の値だけを使う。v3.0.0 から）、<code>surfaceRefinement</code> などにある名前が STL の solid にない。</li>
   <li><code>cutmesh</code> コマンドはこれらのエラーをトレースバックなしで <code>ERROR: ...</code> と表示し、終了コード 1 を返します（引数の誤りも v2.0.0 から 1。1.x では 2）。メッシュを作らずにこれらの検査だけを行うには <code>cutmesh validate meshDict.json</code> を使います。</li>
 </ul>
 <p><strong>入力 STL の自動修正</strong>: cutmesh が入力を直したときは、必ずログに <code>REPAIR:</code> で始まる行を出します。黙って直すことはしません。</p>
@@ -516,6 +516,7 @@ cutmesh mesh mycase/meshDict.json</code></pre>
   <li><a href="https://github.com/mmer547/cutmesh/blob/main/AGENTS.md"><code>AGENTS.md</code></a>（リポジトリ直下）: できること・できないこと、手順（ひな形 → <code>validate</code> → <code>mesh</code> → <code>check</code> → 直す）、警告のコードと直し方の表。リポジトリを開いたエージェントが読みます。</li>
   <li>Agent Skill <a href="https://github.com/mmer547/cutmesh/blob/main/skills/cutmesh/SKILL.md"><code>skills/cutmesh/SKILL.md</code></a>: 同じ手順をスキルにしたもの。Claude Code では、フォルダー <code>skills/cutmesh</code> を <code>~/.claude/skills/</code>（全プロジェクト）かプロジェクトの <code>.claude/skills/</code> に写すと、STL からメッシュを作る依頼で使われます。</li>
   <li><a href="llms.txt"><code>llms.txt</code></a>（ドキュメントサイトの直下、llmstxt.org の形式）: 概要と各ページへの案内。</li>
+  <li>条件と判定を記録して実行する方法は「<a href="#record">記録を残す実行</a>」、Python からの呼び方は「<a href="#api">Python から使う</a>」にあります。</li>
   <li><code>--json</code> の結果と <code>cutmesh_report.json</code>、警告のコード、終了コードは「<a href="#cmd-cutmesh">コマンドとオプション</a>」にあります。</li>
 </ul>
 
@@ -552,8 +553,8 @@ cutmesh run r001.json --json</code></pre>
   <tr><td><code>report.json</code></td><td>結果。最後に書きます。なければ、実行中か、強制終了した実行です</td></tr>
   <tr><td><code>resolved_input.json</code></td><td>使った meshDict。同じ版の <code>cutmesh mesh</code> に渡すと、同じ格子になります</td></tr>
   <tr><td><code>effective_values.json</code></td><td>省略した設定に使った値と、その出所。読むためのもので、入力には使いません</td></tr>
-  <tr><td><code>manifest.json</code></td><td>日時、時間、環境、並列数、形状ファイルの SHA-256、判定の基準、変更の履歴</td></tr>
-  <tr><td><code>evidence.json</code></td><td>検査の一覧と結果、判定しなかった理由、ファイルの SHA-256</td></tr>
+  <tr><td><code>manifest.json</code></td><td>日時、時間、環境（関係するライブラリの版も）、並列数、形状ファイルの SHA-256、判定の基準、変更の履歴</td></tr>
+  <tr><td><code>evidence.json</code></td><td>検査の一覧と結果（上限を超えた面は、悪い順に 3 か所の位置も）、判定しなかった理由、ファイルの SHA-256</td></tr>
   <tr><td><code>progress.json</code>、<code>run.log</code>、<code>request.json</code></td><td>進み具合（最後に終わった段階と経過時間）、ログ、受け取った要求</td></tr>
 </table></div>
 <h3>判定の読み方</h3>
@@ -573,6 +574,21 @@ cutmesh run r001.json --json</code></pre>
   <li>その格子で流れをうまく計算できるかは判定しません。<code>validation_status</code> は常に <code>not_evaluated</code>、順位付けの可否 <code>eligible_for_ranking</code> は常に <code>false</code> です。</li>
   <li>要求を読めないときは、<code>"kind": "intake_error"</code> の JSON を返し、何も書きません。<code>--tracking-id</code> で渡した名前は、その JSON に入ります。</li>
 </ul>
+<p><code>errors</code> と <code>warnings</code> には、<code>cutmesh mesh</code> と同じコードのほかに、次のコードがあります。<code>path</code> は、要求ファイルの中の位置（JSON Pointer）です。</p>
+<div class="table-wrap"><table>
+  <tr><th>コード</th><th>意味</th></tr>
+  <tr><td><code>request.not_readable</code>、<code>request.invalid_json</code>、<code>request.invalid</code></td><td>要求ファイルを開けない、JSON として正しくない、要求を作れない</td></tr>
+  <tr><td><code>request.unsupported_version</code>、<code>request.wrong_tool</code>、<code>request.unidentified</code></td><td><code>schema_version</code>、<code>tool</code>、<code>case_id</code>・<code>run_id</code>・<code>operation</code> が使えない</td></tr>
+  <tr><td><code>request.unknownKey</code>、<code>request.parameters</code></td><td>要求にないキーがある、<code>parameters</code> がオブジェクトでない</td></tr>
+  <tr><td><code>request.operation</code></td><td>要求の <code>operation</code> とコマンドが違う</td></tr>
+  <tr><td><code>request.outputDir</code></td><td><code>output_dir</code> が空でない、または書けない</td></tr>
+  <tr><td><code>request.case</code></td><td><code>parameters</code> の <code>case</code> が、実行先と違う（<code>run</code>）か、書かれていない（<code>check</code>）</td></tr>
+  <tr><td><code>request.parent</code>、<code>request.caseId</code></td><td>元の実行の記録を使えない、変更の有無と <code>case_id</code> が合わない</td></tr>
+  <tr><td><code>quality.</code>＋検査の名前</td><td>必須の検査に違反。検査の名前は <code>evidence.json</code> の <code>checks</code> と同じ</td></tr>
+  <tr><td><code>quality.criteriaMissing</code>、<code>quality.notEvaluated</code></td><td>警告：上限の指定がない、または必須の検査が行われなかったので、判定していない</td></tr>
+  <tr><td><code>lineage.versionChanged</code></td><td>警告：元の実行と cutmesh の版が違う</td></tr>
+  <tr><td><code>check.meshChanged</code></td><td>警告：格子が、実行の後に変わっている</td></tr>
+</table></div>
 <h3>条件を変えて実行する</h3>
 <pre><code>cutmesh request runs/r001 --case-id case02 --run-id r002 --set surfaceRefinement.walls=2 -o r002.json
 cutmesh run r002.json --parent runs/r001 --reason "壁を細かくする" --json</code></pre>

@@ -38,6 +38,7 @@
     <li><a href="#showcase">実用的な形状</a></li>
     <li><a href="#heated-duct">名前付き領域と共役熱伝達</a></li>
     <li><a href="#buildings">外部流れ（建物）</a></li>
+    <li><a href="#study">パラメータスタディ</a></li>
     <li><a href="#reproduce">画像の作り方</a></li>
   </ol>
 </nav>
@@ -417,6 +418,16 @@ python -m cutmesh meshDict.json             # → case/constant/polyMesh</code><
   "case": "case"
 }</code></pre>
 </details>
+
+<h2 id="study">パラメータスタディ（<code>examples/study</code>）</h2>
+<p>正方形ダクトの格子を、<code>baseCellSize</code> 3 通りと表面のレベル 2 通りの、全 6 通りで作る例です。実行ごとに<a href="manual.html#record">記録</a>を残します（v3.0.0 から）。</p>
+<pre><code>cd examples/study
+python study.py --out runs</code></pre>
+<ul>
+  <li>変えてよい設定、範囲、ケース数と時間と再試行の上限は、<code>study.json</code> に書きます。上限に達すると、残りを実行せずに止まります。</li>
+  <li>最初のケースをほかのケースの親とし、変えた設定と理由を <code>runs/rNNN/manifest.json</code> に残します。</li>
+  <li><code>runs/summary.json</code> に、ケースごとのセル数、品質、合否が並びます。順位は付けません。</li>
+</ul>
 
 <h2 id="reproduce">画像の作り方</h2>
 <p>このページの画像は、次のスクリプトで作り直せます（境界層なし・ありの両方で、Rust 拡張ありで約 2 分）。</p>

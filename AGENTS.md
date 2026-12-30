@@ -21,6 +21,8 @@ meshDict reference is at https://mmer547.github.io/cutmesh/en/meshdict.html.
   two cyclicAMI patches + `dynamicMeshDict`). It also does named regions for conjugate heat transfer
   (`regions`), a cylindrical base mesh (`baseMesh`), prism layers (`addLayers`) and a decomposed case
   (`decompose`).
+- It keeps a record of a run where asked (`cutmesh run`, below): the input in effect, a verdict on the quality, what
+  changed from an earlier run, and checksums. It can be called from Python as well (`cutmesh.mesh` and others).
 - An STL with holes (not watertight) meshes with `insidePoint`, a point in the fluid: the fluid is filled
   from it without crossing the STL. Holes smaller than about 1.5 cells of the surface level are closed; through
   a larger one meshing stops with the error `insidePoint.leak` (`at`: near the hole, `file`: the path out, VTK).

@@ -210,6 +210,7 @@
   <div class="card"><h3>狭い隙間と薄い壁</h3><p>セルより薄い隙間・壁を検出して細分化し、流体の閉塞や壁の消失（リーク）を防ぎます。隙間の幅に合わせた自動細分化もあります。</p></div>
   <div class="card"><h3>境界層</h3><p>壁パッチにプリズム層を追加します。cutmesh 以外で作った polyMesh にも使えます。</p></div>
   <div class="card"><h3>円筒ベースメッシュ</h3><p>回転機械向けに、八分木の根を軸まわりの同心ブロックにできます。</p></div>
+  <div class="card"><h3>記録を残す実行と Python API</h3><p><code>cutmesh run</code> は、使った入力、品質の判定、変更点、チェックサムを格子と一緒に残します。Python のスクリプトや AI エージェントからも使えます（<a href="manual.html#record">記録を残す実行</a>、<a href="manual.html#api">Python から使う</a>。v3.0.0 から）。</p></div>
   <div class="card"><h3>依存が少ない</h3><p>Python 3.9+、numpy、scipy だけで動きます。メッシュ生成に OpenFOAM は不要です。Rust 拡張でメッシュ生成のほぼ全段階を並列化し、大幅に速くなります（攪拌槽の例で約 100 倍）。</p></div>
 </div>
 

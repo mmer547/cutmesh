@@ -32,6 +32,8 @@ https://mmer547.github.io/cutmesh/ ）にあります。
 - **分割済みケース（任意）**: `processor*` も書く（`decompose`）
 - **AI エージェント向け**: 結果を JSON で出し（`--json`）、警告に変わらないコードを付ける。品質基準（`meshQuality`）を
   破れば終了コードで分かる。手順は `AGENTS.md`
+- **記録を残す実行と Python API**: `cutmesh run` は、使った入力、品質の判定、変更点、チェックサムを格子と一緒に残す。
+  Python からは `cutmesh.mesh` などで呼べる（v3.0.0 から）
 - **依存が少ない**: Python 3.9+, numpy, scipy（断面図に matplotlib）。メッシュ生成に OpenFOAM は不要。
   メッシュ生成のほぼ全段階を Rust 拡張で並列化している（wheel に入っている）
 
@@ -106,7 +108,7 @@ cutmesh templates                                   # ひな形の一覧（内�
 cutmesh init --template mrf -o mycase/meshDict.json # ひな形から meshDict を作る
 ```
 
-AI エージェント向けに、手順と警告の直し方をまとめた [`AGENTS.md`](AGENTS.md)、Agent Skill の [`skills/cutmesh/SKILL.md`](skills/cutmesh/SKILL.md)、ドキュメントサイトの [`llms.txt`](https://mmer547.github.io/cutmesh/llms.txt) があります（マニュアルの「ひな形と AI エージェント」）。攪拌槽・加熱ダクト・建物などの 5 ケースで、エージェントがこれらだけを読んで品質基準を満たすメッシュまで進めた記録が [`benchmark/agent_check/`](benchmark/agent_check/README.md) にあります。
+AI エージェント向けに、手順と警告の直し方をまとめた [`AGENTS.md`](AGENTS.md)、Agent Skill の [`skills/cutmesh/SKILL.md`](skills/cutmesh/SKILL.md)、ドキュメントサイトの [`llms.txt`](https://mmer547.github.io/cutmesh/llms.txt) があります（マニュアルの「ひな形と AI エージェント」）。攪拌槽・加熱ダクト・建物などの課題で、エージェントがこれらだけを読んでメッシュを作った記録（警告からの修正、記録を残す実行、届かない基準で止まる試験も）が [`benchmark/agent_check/`](benchmark/agent_check/README.md) にあります。
 
 ## ドキュメント
 
@@ -114,12 +116,13 @@ AI エージェント向けに、手順と警告の直し方をまとめた [`AG
 |---|---|
 | マニュアル（インストール、使い方、meshDict の全キー、回転ゾーン、スライディングメッシュ、円筒ベースメッシュ、境界層、コマンドとオプション、既知の制約） | [ドキュメントのサイト](https://mmer547.github.io/cutmesh/manual.html) |
 | meshDict のキーの一覧（検索・入力の補助つき） | [meshDict リファレンス](https://mmer547.github.io/cutmesh/meshdict.html)、仕様の JSON スキーマ [`docs/meshdict.schema.json`](docs/meshdict.schema.json) |
+| 記録を残す実行、Python API | [マニュアルの「記録を残す実行」](https://mmer547.github.io/cutmesh/manual.html#record)と[「Python から使う」](https://mmer547.github.io/cutmesh/manual.html#api)、スタディの例 [`examples/study`](examples/study/) |
 | 実行例とメッシュの画像 | [実行例](https://mmer547.github.io/cutmesh/examples.html) |
 | 詳しい説明（例題のファイル、meshDict の表、各機能の詳細、Rust 拡張と書き出し形式、アルゴリズム、検証結果、診断ツール、入力の検査と STL の修正、既知の制約） | [詳細ガイド](docs/guide.md) |
 | 版ごとの変更 | [CHANGELOG](CHANGELOG.md)、[Releases](https://github.com/mmer547/cutmesh/releases) |
 | meshDict の互換性（メジャー版のあいだキーの削除・改名・意味の変更をしない。2.0 も 1.x のキーをすべて保つ） | [マニュアルの「meshDict の互換性」](https://mmer547.github.io/cutmesh/manual.html#compat) |
 | ベンチマークと品質ゲート | [`benchmark/README.md`](benchmark/README.md) |
-| 今後の計画 | [issue #68](https://github.com/mmer547/cutmesh/issues/68) |
+| 計画と不具合 | [Issues](https://github.com/mmer547/cutmesh/issues) |
 
 ## ライセンス
 

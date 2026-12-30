@@ -481,6 +481,9 @@ buildings 2,702 対 1,887）。各部分のセル数は 1 セル以内でそろ�
 `python benchmark/render_mesh.py CASE [-o OUT]` はメッシュの画像（壁面の 3D 図 `overview.png`、内部の切り口と
 3 断面 `cut.png`。品質の悪いセルは赤）を描き、`python benchmark/stl_check.py model.stl` は入力 STL だけを診断します。
 多数の STL をまとめて通して比べるには `benchmark/run_bench.py` を使います（`benchmark/README.md`）。
+`examples/study` は、変えてよい設定と範囲、ケース数と時間の上限を決めて、条件違いの格子を記録つきで作る例です
+（[README](../examples/study/README.md)）。
+
 全コマンドのオプションは、ドキュメントのページの「マニュアル」→「コマンドとオプション」にあります。
 
 ## 設定と入力の検査
@@ -492,7 +495,7 @@ buildings 2,702 対 1,887）。各部分のセル数は 1 セル以内でそろ�
   `hangingSnap` が `"free"`/`"constrained"` 以外など）、回転ゾーンの名前の重複・`cylinder` と `stl` の両方/どちらもなし、
   回転ゾーンどうしの重なり（面が接するだけなら可）、JSON として読めない。
 - **警告（`WARNING: meshDict:`）**: 知らないキー（綴りの誤りで設定が黙って無視されるのを防ぐ。近いキー名を示す。
-  `addLayers`・回転ゾーン・`baseMesh` などの中のキーも対象）、`surfaceRefinement`・`patchTypes`・
+  `addLayers`・回転ゾーン・`baseMesh` などの中のキーも対象）、2 回以上書いたキー（最後の値だけを使う。v3.0.0 から）、`surfaceRefinement`・`patchTypes`・
   `nonRotatingPatches`・`addLayers.patches` にある名前が STL の solid にない。
 - `_` または `//` で始まるキーはコメントとして扱い、検査しない。
 

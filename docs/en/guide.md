@@ -20,6 +20,9 @@ The meshDicts in `examples/stirred_tank` (how to run them: [README](../../README
 | `meshDict_stator_1mm.json` | Rotor–stator with a stationary ring 1 mm outside the blades. `python make_geometry.py --stator 1` generates `tank_stator_1mm.stl`. The interface lies halfway across the gap. About 600,000 cells and 10 seconds. |
 | `meshDict_stator.json` | Rotor–stator with a 0.5 mm gap (`--stator 0.5`). The smallest cells (0.195 mm) line the entire interface, producing about 2 million cells (about 30 seconds and 3.5 GB of memory). |
 
+`examples/study` makes meshes of different settings with a record of each run, within ranges and limits of cases and time
+fixed beforehand ([README](../../examples/study/README.md)).
+
 ## meshDict.json
 
 | Key | Description | Default |
@@ -519,7 +522,7 @@ cutmesh validates `meshDict.json` before meshing (`cutmesh/config.py`).
   or a zone's `stl`), invalid value types or ranges (negative levels, `mergeRatio` ≥ 1, or `hangingSnap` other than
   `"free"` or `"constrained"`), duplicate rotating-zone names, zones with both or neither of `cylinder` and `stl`,
   overlapping zones (touching surfaces are allowed), and invalid JSON.
-- **Warnings (`WARNING: meshDict:`).** Unknown keys, including nested keys in `addLayers`, rotating zones, and `baseMesh`,
+- **Warnings (`WARNING: meshDict:`).** Keys given more than once (only the last value is used; since v3.0.0). Unknown keys, including nested keys in `addLayers`, rotating zones, and `baseMesh`,
   are reported with suggestions so typos are visible. Names in `surfaceRefinement`, `patchTypes`, `nonRotatingPatches`,
   and `addLayers.patches` are also checked against the STL solids.
 - Keys starting with `_` or `//` are treated as comments and skipped.
