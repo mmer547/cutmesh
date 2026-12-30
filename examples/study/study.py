@@ -62,12 +62,13 @@ def main():
         if i >= limits["max_cases"]:
             stopped = f"max_cases {limits['max_cases']}"
             break
+        code, doc, started = None, None, False
         for attempt in range(1 + limits["max_retries"]):
             left = end - time.time()
             if left <= 0:
                 stopped = f"max_seconds {limits['max_seconds']}"
                 break
-            n += 1
+            n, started = n + 1, True
             run, request = f"r{n:03d}", os.path.join(out, f"r{n:03d}.json")
             code, doc = cutmesh("request", source, "--case-id", f"case{i + 1:02d}", "--run-id", run, "--output-dir", run,
                                 "-o", request, *(x for k, v in values.items() for x in ("--set", f"{k}={json.dumps(v)}")))
@@ -75,9 +76,12 @@ def main():
                 more = [] if parent is None else ["--parent", parent, "--reason",
                                                   "study: " + ", ".join(f"{k} {v}" for k, v in values.items())]
                 code, doc = cutmesh("run", request, *more, timeout=left)
+            if code is None and time.time() >= end:      # killed at the time limit
+                stopped = f"max_seconds {limits['max_seconds']}"
+                break
             if not (code and any(e["retryable"] for e in doc.get("errors", ()))):
                 break
-        if stopped:
+        if not started:
             break
         metrics = (doc or {}).get("metrics", {})
         rows.append({"case_id": f"case{i + 1:02d}", "run_id": run, "values": values, "exit_code": code,
@@ -86,6 +90,8 @@ def main():
                      **{k: metrics.get(k, {}).get("value") for k in ("cells", "max_non_orthogonality", "max_skewness")}})
         r = rows[-1]
         print(f"{r['case_id']} {run} {values}: exit {code}, quality {r['quality_status']}, {r['cells']} cells", flush=True)
+        if stopped:
+            break
         if parent is None:
             if code not in (0, 2):
                 stopped = "the first case failed: there is nothing to compare with"

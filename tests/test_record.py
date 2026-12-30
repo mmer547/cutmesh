@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
@@ -612,6 +613,9 @@ class MakeRequest(Requests):
         self.assertEqual((rc, req["parameters"]["case"]), (0, "made/runs/r9/case"))
         rc, doc, _ = self.cli("check", check)
         self.assertEqual((rc, doc["quality_status"]), (0, "passed"))
+        rc, req, err = self.request_command(out, "--case-id", "case01", "--run-id", "c2", "--operation", "check", "-o",
+                                            os.path.join(self.d, "check2.json"))
+        self.assertEqual((rc, req["parameters"]["case"]), (0, "made/runs/r9/case"))
         rc, again, _ = self.request_command(out, *self.IDS, "-o", os.path.join(self.d, "made", "second.json"))
         with open(out, encoding="utf-8") as f:
             self.assertEqual(again, json.load(f))
@@ -688,6 +692,32 @@ class Study(unittest.TestCase):
         bad["variables"]["baseCellSize"]["max"] = 0.05
         q, s, _ = self.run_study(bad)
         self.assertEqual((q.returncode, s), (1, None))
+
+    def test_the_last_case_killed_at_the_limit(self):
+        """is a stopped study too"""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("study", os.path.join(self.DIR, "study.py"))
+        study = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(study)
+        runs = []
+
+        def cutmesh_(command, *args, timeout=None):
+            if command == "request":
+                return 0, {}
+            runs.append(timeout)
+            if len(runs) < 3:
+                return 0, {"quality_status": "passed", "metrics": {}}
+            time.sleep(timeout + 0.01)
+            return None, None
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "study.json"), "w", encoding="utf-8") as f:
+                json.dump(self.study(max_seconds=1), f)
+            argv = ["study.py", os.path.join(d, "study.json"), "--out", os.path.join(d, "out")]
+            with mock.patch.object(study, "cutmesh", cutmesh_), mock.patch.object(sys, "argv", argv),                     redirect_stdout(io.StringIO()):
+                self.assertEqual(study.main(), 1)
+            with open(os.path.join(d, "out", "summary.json"), encoding="utf-8") as f:
+                s = json.load(f)
+        self.assertEqual((s["stopped"], [r["usable"] for r in s["cases"]]), ("max_seconds 1", [True, True, False]))
 
 
 class ValidateAndCheck(Requests):

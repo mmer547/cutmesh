@@ -1044,7 +1044,10 @@ def make_request(source, case_id, run_id, *, settings=(), operation="run", outpu
             md = _strict_json(f.read())
     except (ValueError, RecursionError) as e:
         raise ConfigError(f"{path}: not valid JSON: {e}") from None
+    ran_to = None
     if is_request(md):
+        if md.get("operation") == "run" and isinstance(md.get("output_dir"), str):
+            ran_to = os.path.join(md["output_dir"], "case")
         md = md["parameters"]
     if not isinstance(md, dict):
         raise ConfigError(f"{path}: a meshDict is a JSON object, got {type(md).__name__}")
@@ -1052,7 +1055,7 @@ def make_request(source, case_id, run_id, *, settings=(), operation="run", outpu
 
     def move(p):
         return _relative(os.path.join(base, p), folder)
-    case = md.get("case", "case" if is_run else ".")
+    case = ran_to or md.get("case", "case" if is_run else ".")      # (for a check: where the mesh is)
     md = _map_files({k: v for k, v in md.items() if not k.startswith(("_", "//")) and k != "case"}, move)
     if operation == "check" and isinstance(case, str):
         md["case"] = move(case)
