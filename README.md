@@ -47,7 +47,7 @@ wheel（`cutmesh-<版>-cp39-abi3-<OS>.whl`。Linux・Windows・macOS、Python 3.
 Rust 拡張が入っているので、ビルドは要りません。PyPI には公開していません。
 
 ```bash
-pip install cutmesh-1.0.2-cp39-abi3-win_amd64.whl     # ダウンロードした wheel のファイル名
+pip install cutmesh-3.0.0-cp39-abi3-win_amd64.whl     # ダウンロードした wheel のファイル名
 cutmesh --version
 ```
 
@@ -117,16 +117,18 @@ AI エージェント向けに、手順と警告の直し方をまとめた [`AG
 | マニュアル（インストール、使い方、meshDict の全キー、回転ゾーン、スライディングメッシュ、円筒ベースメッシュ、境界層、コマンドとオプション、既知の制約） | [ドキュメントのサイト](https://mmer547.github.io/cutmesh/manual.html) |
 | meshDict のキーの一覧（検索・入力の補助つき） | [meshDict リファレンス](https://mmer547.github.io/cutmesh/meshdict.html)、仕様の JSON スキーマ [`docs/meshdict.schema.json`](docs/meshdict.schema.json) |
 | 記録を残す実行、Python API | [マニュアルの「記録を残す実行」](https://mmer547.github.io/cutmesh/manual.html#record)と[「Python から使う」](https://mmer547.github.io/cutmesh/manual.html#api)、スタディの例 [`examples/study`](examples/study/) |
+| Q&A（うまくいかないときの見る所と、設定の変え方） | [Q&A](https://mmer547.github.io/cutmesh/faq.html) |
+| 計算事例（解析解や文献の値と比べた 10 の事例） | [計算事例](https://mmer547.github.io/cutmesh/validation.html)、作り方は [`examples/validation`](examples/validation/) |
 | 実行例とメッシュの画像 | [実行例](https://mmer547.github.io/cutmesh/examples.html) |
 | 詳しい説明（例題のファイル、meshDict の表、各機能の詳細、Rust 拡張と書き出し形式、アルゴリズム、検証結果、診断ツール、入力の検査と STL の修正、既知の制約） | [詳細ガイド](docs/guide.md) |
 | 版ごとの変更 | [CHANGELOG](CHANGELOG.md)、[Releases](https://github.com/mmer547/cutmesh/releases) |
-| meshDict の互換性（メジャー版のあいだキーの削除・改名・意味の変更をしない。2.0 も 1.x のキーをすべて保つ） | [マニュアルの「meshDict の互換性」](https://mmer547.github.io/cutmesh/manual.html#compat) |
+| meshDict の互換性（メジャー版のあいだキーの削除・改名・意味の変更をしない。2.0 も 3.0 も、それまでのキーをすべて保つ） | [マニュアルの「meshDict の互換性」](https://mmer547.github.io/cutmesh/manual.html#compat) |
 | ベンチマークと品質ゲート | [`benchmark/README.md`](benchmark/README.md) |
 | 計画と不具合 | [Issues](https://github.com/mmer547/cutmesh/issues) |
 
 ## ライセンス
 
-MIT ライセンスです（[LICENSE](LICENSE)）。
+MIT ライセンスです（[LICENSE](LICENSE)）。wheel に組み込まれる Rust のクレートと標準ライブラリの著作権表示は [LICENSE-THIRD-PARTY.txt](LICENSE-THIRD-PARTY.txt) にあります。
 
 ## 商標
 

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Validation cases — cutmesh</title>
+<meta name="description" content="Ten flow and heat conduction cases computed on cutmesh meshes with OpenFOAM, compared with exact solutions and published values.">
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" hreflang="ja" href="../validation.html">
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html">cut<span>mesh</span></a>
+  <nav class="site-nav">
+    <a href="manual.html">Manual</a>
+    <a href="examples.html">Examples</a>
+    <a href="validation.html" aria-current="page">Validation</a>
+    <a href="faq.html">Q&amp;A</a>
+    <a href="meshdict.html">Build a meshDict</a>
+    <a href="https://github.com/mmer547/cutmesh">GitHub</a>
+    <a href="../validation.html" lang="ja" hreflang="ja">日本語</a>
+  </nav>
+</div></header>
+
+<main class="page doc">
+<nav class="toc" aria-label="Table of contents">
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#run">Running the cases</a></li>
+    <li><a href="#order">Errors on finer meshes</a></li>
+    <li><a href="#gap">Narrow gap (eccentric annulus)</a></li>
+    <li><a href="#wall-functions">Turbulent pipe with wall functions (Re = 100,000)</a></li>
+    <li><a href="#thin-wall">Two ducts with a thin wall between them</a></li>
+    <li><a href="#layers">Heat conduction in a cylinder of two layers</a></li>
+    <li><a href="#rotor">Rotating cylinder (MRF and AMI)</a></li>
+    <li><a href="#sphere">Flow about a sphere (Re = 100)</a></li>
+    <li><a href="#cylinder">Cylinder in a channel (3D, Re = 20)</a></li>
+    <li><a href="#plate">Turbulent flat plate (Re = 5 million per metre)</a></li>
+    <li><a href="#airfoil">NACA 0012 airfoil (Re = 6 million)</a></li>
+    <li><a href="#sources">Sources and rights</a></li>
+  </ol>
+</nav>
+
+<article class="content">
+<h1>Validation cases</h1>
+<p>Ten cases computed on cutmesh meshes and compared with exact solutions or published values. The solver is OpenFOAM v2606 (openfoam.com).</p>
+<div class="table-wrap"><table>
+  <tr><th>Case</th><th>What it uses</th><th>Main differences</th><th>Compared with</th></tr>
+  <tr><td><a href="#order">Errors on finer meshes</a></td><td>cut cells, level changes, layers</td><td>order over 8 to 64 cells: diffusion 1.9, laminar pipe 1.0</td><td>exact solution</td></tr>
+  <tr><td><a href="#gap">Narrow gap (eccentric annulus)</a></td><td>narrow gap (0.02 wide)</td><td>speed in the gap (6 cells) +2.55%</td><td>exact solution</td></tr>
+  <tr><td><a href="#wall-functions">Turbulent pipe with wall functions (Re = 100,000)</a></td><td>thick layers for wall functions</td><td>friction −6.30% (k-ω SST), −3.08% (k-ε)</td><td>Prandtl's law <a href="#ref-prandtl">[1]</a></td></tr>
+  <tr><td><a href="#thin-wall">Two ducts with a thin wall between them</a></td><td>thin wall (<code>fillThinWalls</code>), turned against the grid</td><td>flow −0.13%</td><td>exact solution</td></tr>
+  <tr><td><a href="#layers">Heat conduction in a cylinder of two layers</a></td><td>named regions (<code>regions</code>)</td><td>heat flow +0.01%</td><td>exact solution</td></tr>
+  <tr><td><a href="#rotor">Rotating cylinder (MRF and AMI)</a></td><td>rotating zone (<code>rotatingZones</code>), layers</td><td>torque of the inner cylinder +0.22% (MRF), −0.04% (AMI)</td><td>exact solution</td></tr>
+  <tr><td><a href="#sphere">Flow about a sphere (Re = 100)</a></td><td>external flow (<code>externalFlow</code>), layers</td><td>drag −0.03%</td><td>published computation <a href="#ref-fornberg">[4]</a></td></tr>
+  <tr><td><a href="#cylinder">Cylinder in a channel (3D, Re = 20)</a></td><td>external flow, layers</td><td>drag −0.10%, lift −1.79%</td><td>published computation <a href="#ref-john">[2]</a></td></tr>
+  <tr><td><a href="#plate">Turbulent flat plate (Re = 5 million per metre)</a></td><td>thin layers that resolve the wall (first layer 5 µm)</td><td>skin friction +1.13%</td><td>same turbulence model <a href="#ref-tmr">[6]</a></td></tr>
+  <tr><td><a href="#airfoil">NACA 0012 airfoil (Re = 6 million)</a></td><td>sharp trailing edge, thin layers (first layer 0.9 µm)</td><td>at 10°: lift −1.98%, drag +4.50%</td><td>same turbulence model <a href="#ref-tmr">[6]</a></td></tr>
+</table></div>
+<ul>
+  <li>A case passes when the differences are within 5% (for the cylinder, within the ranges the benchmark gives). Two cases are outside: the narrow gap with only 3 cells across it, and the pipe with wall functions and k-ω SST. The target for the order of convergence was 1.8, which some of the problems do not reach. All of them are shown as they are.</li>
+  <li>The differences come from the discretization, the convergence and the size of the domain as well as from the mesh. They do not guarantee the accuracy for other shapes or conditions.</li>
+  <li>The flat plate and the airfoil are compared with computations with the same turbulence model, not with experiments. How well the model fits experiments is not examined.</li>
+</ul>
+<h2 id="run">Running the cases</h2>
+<p>The scripts in <a href="https://github.com/mmer547/cutmesh/tree/main/examples/validation"><code>examples/validation</code></a> make every shape, mesh and solver setup.</p>
+<pre><code>cd examples/validation
+python make_case.py --list                  # the names of the cases
+python make_case.py rotor_mrf --np 4        # the shape, the mesh and the OpenFOAM files in runs/rotor_mrf
+runs/rotor_mrf/Allrun                       # solve (load the environment of OpenFOAM v2606 first)
+python check_case.py runs/rotor_mrf         # compare with the reference values
+python plot.py runs/rotor_mrf               # draw the figure (needs matplotlib)</code></pre>
+<p>The rotating cylinder with MRF takes about 20 seconds, the airfoil (3.67 million cells) one to two hours on 15 processes.</p>
+<h2 id="order">Errors on finer meshes</h2>
+<p>With second-order schemes, halving the cells divides the errors by four (order 2). Two problems with known solutions show whether that holds with cut cells, level changes and layers: diffusion in a ball of diameter 1, and laminar flow through a pipe turned against the grid.</p>
+<figure>
+  <a class="img" href="../images/validation_order.png"><img src="../images/validation_order.png" alt="Errors against the cells across, on logarithmic axes: diffusion with a constant wall value follows the line of order 2, with a varying one that of order 1; the laminar pipe levels off" loading="lazy"></a>
+  <figcaption>Errors (rms) against the cells across the diameter. The dashed lines show orders 1 and 2</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>Problem</th><th>Errors (8, 16, 32, 64 cells)</th><th>Order from mesh to mesh</th><th>Overall</th></tr>
+  <tr><td>Diffusion, uniform cells</td><td>2.3%, 0.62%, 0.17%, 0.048%</td><td>1.86, 1.92, 1.80</td><td>1.86</td></tr>
+  <tr><td>Diffusion, half of it one level finer</td><td>1.1%, 0.4%, 0.11%, 0.032%</td><td>1.44, 1.87, 1.74</td><td>1.68</td></tr>
+  <tr><td>Diffusion, 3 layers</td><td>3.5%, 0.73%, 0.19%, 0.052%</td><td>2.26, 1.92, 1.89</td><td>2.02</td></tr>
+  <tr><td>Laminar pipe, uniform cells</td><td>2.7%, 0.9%, 0.45%, 0.36%</td><td>1.58, 0.99, 0.33</td><td>0.97</td></tr>
+  <tr><td>Laminar pipe, 3 layers</td><td>3.3%, 0.94%, 0.41%, 0.33%</td><td>1.80, 1.19, 0.32</td><td>1.10</td></tr>
+  <tr><td>Diffusion, value varying along the wall</td><td>0.35%, 0.22%, 0.088%, 0.044%</td><td>0.66, 1.31, 1.00</td><td>0.99</td></tr>
+  <tr><td>The same in a sheared block of blockMesh</td><td>0.74%, 0.41%, 0.21%, 0.11%</td><td>0.86, 0.92, 0.96</td><td>0.92</td></tr>
+</table></div>
+<ul>
+  <li><strong>Diffusion with a constant value on the wall</strong>: the errors fall with an order near 2, a little lower with a change of level.</li>
+  <li><strong>Diffusion with a value that varies along the wall</strong>: the order drops to 1 on oblique walls. It does so on a blockMesh mesh too, made without cutmesh, so the cause seems to be how OpenFOAM treats the wall, not the mesh.</li>
+  <li><strong>Laminar pipe</strong>: on fine meshes the errors of the speed level off. What is left sits at the outlet. With the exact speed set there too, in a separate run with 16, 32 and 64 cells, they went on falling: 0.88%, 0.31% and 0.12%. The order is still only about 1.4, not 2; why was not examined. With 64 cells the pressure drop is off by +0.05% (uniform cells) and −0.09% (layers).</li>
+  <li>The gradients are by least squares (<code>leastSquares</code>). With the common <code>Gauss linear</code>, the order from 32 to 64 cells fell to 1.6 for diffusion with uniform cells.</li>
+  <li>On curved walls, joining the wall faces within a cell adds to the errors on fine meshes (by about 30% with 64 cells). It is to be improved (<a href="https://github.com/mmer547/cutmesh/issues/180">#180</a>).</li>
+</ul>
+<h2 id="gap">Narrow gap (eccentric annulus)</h2>
+<p>Developed laminar flow in a pipe of radius 1 with an inner cylinder of radius 0.8 placed 0.18 off its axis, which leaves a gap of only 0.02 at the narrowest. The case shows how many cells a narrow gap needs. The speed obeys the equation of heat conduction and is solved as such.</p>
+<figure>
+  <a class="img" href="../images/validation_annulus.png"><img src="../images/validation_annulus.png" alt="Speed in the section of the eccentric annulus, and a close-up of the cells in the narrowest gap" loading="lazy"></a>
+  <figcaption>Left: the speed in the section. Right: the cells around the narrowest gap (the mesh with 6 cells across; colours for the speed in the gap)</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>Cells across the gap</th><th>Cells</th><th>Flow rate</th><th>Speed at the narrowest gap</th></tr>
+  <tr><td>3</td><td>28,914</td><td>−1.10%</td><td>+8.30%</td></tr>
+  <tr><td>6</td><td>233,302</td><td>−0.06%</td><td>+2.55%</td></tr>
+  <tr><td>13</td><td>1,858,556</td><td>−0.01%</td><td>+0.70%</td></tr>
+</table></div>
+<p>With 3 cells across, the speed in the gap is off by more than 5%: use 6 or more. It is the mean over the 30° at the narrowest gap, against the exact speed at the same cells.</p>
+<h2 id="wall-functions">Turbulent pipe with wall functions (Re = 100,000)</h2>
+<p>Developed turbulent flow in a smooth pipe, where wall functions stand in for the finest cells at the wall. A piece one diameter long is closed on itself with periodic ends, and the friction factor follows from the pressure gradient that keeps the mean speed. It is compared with Prandtl's law, for three thicknesses of the first layer, which set y<sup>+</sup>.</p>
+<figure>
+  <a class="img" href="../images/validation_turbulent.png"><img src="../images/validation_turbulent.png" alt="Friction factor against y+ for the two turbulence models, with the line of Prandtl's law and a band of 5% about it" loading="lazy"></a>
+  <figcaption>Left: speed and mesh in the section of the pipe. Right: the friction factor against the mean y<sup>+</sup>. The band is 5% about Prandtl's law</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>Model</th><th>First layer / diameter</th><th>Mean y<sup>+</sup></th><th>Friction factor</th><th>Difference</th><th>Difference (blockMesh wedge)</th></tr>
+  <tr><td>k-ω SST</td><td>0.016</td><td>36</td><td>0.01666</td><td>−7.39%</td><td>−6.46%</td></tr>
+  <tr><td>k-ω SST</td><td>0.024</td><td>55</td><td>0.01686</td><td>−6.30%</td><td>−5.53%</td></tr>
+  <tr><td>k-ω SST</td><td>0.036</td><td>82</td><td>0.01697</td><td>−5.71%</td><td>−4.62%</td></tr>
+  <tr><td>k-ε</td><td>0.016</td><td>37</td><td>0.01740</td><td>−3.29%</td><td>−2.86%</td></tr>
+  <tr><td>k-ε</td><td>0.024</td><td>56</td><td>0.01744</td><td>−3.08%</td><td>−2.85%</td></tr>
+  <tr><td>k-ε</td><td>0.036</td><td>82</td><td>0.01723</td><td>−4.26%</td><td>−3.46%</td></tr>
+</table></div>
+<p>Prandtl's law gives 0.01799. The meshes have about 30,000 cells and 2 layers (1 with a first layer of 0.036). k-ε is within 5% and k-ω SST is not. To tell the causes apart, a wedge of 5° with the same thicknesses at the wall was made with blockMesh, without cutmesh. There, too, k-ω SST is 4.6 to 6.5% low. Most of the difference comes from the turbulence model and the wall functions, and the cutmesh meshes add about 1 point.</p>
+<h2 id="thin-wall">Two ducts with a thin wall between them</h2>
+<p>Laminar flows run in opposite directions through two square ducts (side 1 m, length 2 m) with a wall of 0.02 m between them. If fluid were joined across the wall the flow rates would change, so they show whether the thin wall is kept. The ducts are turned by 17° and 10° against the grid.</p>
+<figure>
+  <a class="img" href="../images/validation_thin_wall.png"><img src="../images/validation_thin_wall.png" alt="Section of the two ducts, red and blue for the opposite flows, and a close-up of the cells at the thin wall" loading="lazy"></a>
+  <figcaption>Left: the speed along the ducts at z = 0.4 m. Right: the cells at the wall between the ducts, the white band</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>Mesh</th><th>Cells</th><th>Flow rate, duct 1</th><th>Flow rate, duct 2</th></tr>
+  <tr><td>1/32 m</td><td>142,063</td><td>−0.10%</td><td>−0.05%</td></tr>
+  <tr><td>1/64 m</td><td>1,059,867</td><td>−0.13%</td><td>−0.13%</td></tr>
+</table></div>
+<p>The wall is 0.64 (coarse mesh) and 1.28 times as thick as a cell. The exact flow rate is 0.03514 m³/s. The differences do not shrink on the finer mesh: at 1/16 m they are +0.5%, so errors of opposite sign probably cancel here. A wall thicker than 1.3 cells has its faces in the right place. Those of a thinner one are off by up to a quarter of a cell in places, so that the wall is kept.</p>
+<h2 id="layers">Heat conduction in a cylinder of two layers</h2>
+<p>Heat passes through the wall of a cylinder of radii 1 to 3 m, which conducts ten times as well inside a radius of 2 m as outside. The inner face is at 1 K and the outer at 0 K. The case shows whether the interface of the regions keeps its shape.</p>
+<figure>
+  <a class="img" href="../images/validation_layers.png"><img src="../images/validation_layers.png" alt="Temperature in a section of the cylinder and over the radius, where the calculated points lie on the exact curve" loading="lazy"></a>
+  <figcaption>Left: the temperature in a section (dashed: the interface). Right: over the radius, points calculated and line exact</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>Mesh</th><th>Cells</th><th>Heat flow</th><th>Temperature error, rms</th><th>Temperature error, largest</th></tr>
+  <tr><td>1/16 m</td><td>105,703</td><td>+0.01%</td><td>0.064%</td><td>0.46%</td></tr>
+  <tr><td>1/32 m</td><td>833,587</td><td>+0.01%</td><td>0.033%</td><td>0.37%</td></tr>
+</table></div>
+<p>The temperature errors are relative to the difference between the two faces.</p>
+<h2 id="rotor">Rotating cylinder (MRF and AMI)</h2>
+<p>Laminar flow between a turning cylinder of radius 1 m and a fixed one of 2 m. The interface of the rotating zone lies in the middle of the flow, at 1.5 m. It is computed in a rotating frame (MRF) and with a sliding mesh (AMI, one turn).</p>
+<figure>
+  <a class="img" href="../images/validation_rotor.png"><img src="../images/validation_rotor.png" alt="Speed in a section between the cylinders and over the radius, where the points of MRF and AMI lie on the exact curve" loading="lazy"></a>
+  <figcaption>Left: speed and mesh in a section (dashed: the interface of the zone). Right: the circumferential speed over the radius, points calculated and line exact</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>Method</th><th>Torque, inner</th><th>Torque, outer</th><th>Speed error, rms</th><th>Speed error, largest</th></tr>
+  <tr><td>MRF</td><td>+0.22%</td><td>+0.49%</td><td>0.23%</td><td>4.4%</td></tr>
+  <tr><td>AMI</td><td>−0.04%</td><td>−0.61%</td><td>0.30%</td><td>0.6%</td></tr>
+</table></div>
+<p>The mesh has 26,672 cells. The speed errors are relative to the speed of the inner cylinder. In the AMI mesh, 8 faces are over checkMesh's skewness limit of 4 (4.67 at most).</p>
+<h2 id="sphere">Flow about a sphere (Re = 100)</h2>
+<p>Steady laminar flow about a sphere in a uniform stream, with an axisymmetric eddy behind it. The domain is 40 × 30 × 30 diameters, the cells on the sphere are 1/32 of its diameter, and it has 4 layers.</p>
+<figure>
+  <a class="img" href="../images/validation_sphere.png"><img src="../images/validation_sphere.png" alt="Speed in a section through the sphere, and a close-up of the layers on it" loading="lazy"></a>
+  <figcaption>Left: speed in a section through the sphere (colours up to 1.1). Right: the cells and layers on the sphere</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>Quantity</th><th>Calculated</th><th>Reference</th><th>Difference</th></tr>
+  <tr><td>Drag coefficient <a href="#ref-fornberg">[4]</a></td><td>1.085</td><td>1.085</td><td>−0.03%</td></tr>
+  <tr><td>Length of the eddy / diameter <a href="#ref-johnson">[5]</a></td><td>0.8588</td><td>0.88</td><td>−2.41%</td></tr>
+</table></div>
+<p>The mesh has 663,752 cells. The two reference values were checked in later papers that quote these.</p>
+<h2 id="cylinder">Cylinder in a channel (3D, Re = 20)</h2>
+<p>Laminar flow about a cylinder of diameter 0.1 m across a square channel (0.41 m), known as the DFG benchmark 3D-1Q. The cells on the cylinder are 1/40 of its diameter, and it has 4 layers.</p>
+<figure>
+  <a class="img" href="../images/validation_cylinder_3d.png"><img src="../images/validation_cylinder_3d.png" alt="Speed in the middle of the channel, and a close-up of the mesh at the cylinder" loading="lazy"></a>
+  <figcaption>Top: speed in the middle of the channel (z = 0.205 m). Bottom: the cells and layers at the cylinder (same colours)</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>Quantity</th><th>Calculated</th><th>Reference</th><th>Difference</th><th>Range of the benchmark <a href="#ref-schaefer">[3]</a></th></tr>
+  <tr><td>Drag coefficient <a href="#ref-john">[2]</a></td><td>6.179</td><td>6.185</td><td>−0.10%</td><td>6.05–6.25</td></tr>
+  <tr><td>Lift coefficient <a href="#ref-john">[2]</a></td><td>0.00923</td><td>0.0094</td><td>−1.79%</td><td>0.008–0.010</td></tr>
+  <tr><td>Pressure difference, front to back [Pa] <a href="#ref-john">[2]</a></td><td>0.1696</td><td>0.1708</td><td>−0.72%</td><td>0.165–0.175</td></tr>
+</table></div>
+<p>The mesh has 978,584 cells. The pressures are taken 0.1 mm off the cylinder.</p>
+<h2 id="plate">Turbulent flat plate (Re = 5 million per metre)</h2>
+<p>The turbulent boundary layer that grows along a plate 2 m long, with the Spalart–Allmaras model solved down to the wall, without wall functions. The first layer is 5 µm thick, and each layer is 1.2 times as thick as the last.</p>
+<figure>
+  <a class="img" href="../images/validation_plate.png"><img src="../images/validation_plate.png" alt="Skin friction along the plate, with the reference point at x = 0.97 m just below the curves" loading="lazy"></a>
+  <figcaption>Skin friction along the plate. The diamond is the value of another code (CFL3D) with the same turbulence model</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>Cells on the plate</th><th>Cells</th><th>Skin friction at x = 0.97 m</th><th>Difference</th><th>Drag coefficient</th><th>Difference</th></tr>
+  <tr><td>10 mm</td><td>83,826</td><td>0.002737</td><td>+1.17%</td><td>0.00289</td><td>+1.20%</td></tr>
+  <tr><td>5 mm</td><td>306,770</td><td>0.002736</td><td>+1.13%</td><td>0.00289</td><td>+0.94%</td></tr>
+</table></div>
+<p>The reference values are 0.002706 for the skin friction and 0.00286 for the drag <a href="#ref-tmr">[6]</a>. checkMesh fails only on the aspect ratio (1,000 at most), as the first layer is very thin for the width of its cells.</p>
+<h2 id="airfoil">NACA 0012 airfoil (Re = 6 million)</h2>
+<p>Flow about an airfoil with a sharp trailing edge at 0° and 10°, with the Spalart–Allmaras model. The cells on the wing are 1.6 mm (half of that at the leading edge) and the first layer is 0.9 µm thick. The far field is 10 chords away; at 10° its values include the velocity of a vortex that fits the lift.</p>
+<figure>
+  <a class="img" href="../images/validation_airfoil.png"><img src="../images/validation_airfoil.png" alt="Speed about the airfoil at 10°, and the pressure coefficient on the wing" loading="lazy"></a>
+  <figcaption>Left: speed at 10° (colours up to 1.8). Right: the pressure coefficient on the wing. Both are calculated</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>Angle</th><th>Quantity</th><th>Calculated</th><th>Reference</th><th>Difference</th></tr>
+  <tr><td>0°</td><td>Drag coefficient</td><td>0.00837</td><td>0.00819</td><td>+2.18%</td></tr>
+  <tr><td>10°</td><td>Lift coefficient</td><td>1.069</td><td>1.091</td><td>−1.98%</td></tr>
+  <tr><td>10°</td><td>Drag coefficient</td><td>0.01286</td><td>0.01231</td><td>+4.50%</td></tr>
+</table></div>
+<p>The mesh has 3,666,870 cells, and the reference values are those of CFL3D in <a href="#ref-tmr">[6]</a>, whose far field is 500 chords away. At 10° the difference in drag is close to the 5% allowed. checkMesh fails only on the aspect ratio.</p>
+<h2 id="sources">Sources and rights</h2>
+<ol>
+  <li id="ref-prandtl">Prandtl’s friction law for smooth pipes, 1/√<i>f</i> = 2 log<sub>10</sub>(Re √<i>f</i>) − 0.8; for example F. M. White, <i>Viscous Fluid Flow</i>, McGraw-Hill.</li>
+  <li id="ref-john">V. John, Higher order finite element methods and multigrid solvers in a benchmark problem for the 3D Navier–Stokes equations, <i>Int. J. Numer. Meth. Fluids</i> 40 (2002) 775–798. <a href="https://doi.org/10.1002/fld.377">doi:10.1002/fld.377</a></li>
+  <li id="ref-schaefer">M. Schäfer, S. Turek, Benchmark computations of laminar flow around a cylinder, in: <i>Flow Simulation with High-Performance Computers II</i>, Vieweg, 1996, 547–566. <a href="https://doi.org/10.1007/978-3-322-89849-4_39">doi:10.1007/978-3-322-89849-4_39</a></li>
+  <li id="ref-fornberg">B. Fornberg, Steady viscous flow past a sphere at high Reynolds numbers, <i>J. Fluid Mech.</i> 190 (1988) 471–489. <a href="https://doi.org/10.1017/S0022112088001417">doi:10.1017/S0022112088001417</a></li>
+  <li id="ref-johnson">T. A. Johnson, V. C. Patel, Flow past a sphere up to a Reynolds number of 300, <i>J. Fluid Mech.</i> 378 (1999) 19–70. <a href="https://doi.org/10.1017/S0022112098003206">doi:10.1017/S0022112098003206</a></li>
+  <li id="ref-tmr">Turbulence Modeling Resource, <a href="https://tmbwg.github.io/turbmodels/flatplate_sa.html">2D zero pressure gradient flat plate</a>, <a href="https://tmbwg.github.io/turbmodels/naca0012_val_sa.html">2D NACA 0012 airfoil</a></li>
+</ol>
+<ul>
+  <li>Only the numbers compared with are taken from the sources. None of their figures, tables, data files or geometry files are included.</li>
+  <li>The shapes are made by the scripts of this repository from dimensions and published formulas, and every figure is drawn from the results computed here. Both are under the MIT license of cutmesh.</li>
+  <li>The authors and organizations of the sources have not reviewed these results and do not endorse cutmesh.</li>
+</ul>
+</article>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  cutmesh is an independent tool that writes meshes (<code>constant/polyMesh</code>) for OpenFOAM.
+  This offering is not approved or endorsed by OpenCFD Limited, producer and distributor of the OpenFOAM software via www.openfoam.com,
+  and owner of the OPENFOAM® and OpenCFD® trade marks.
+</div></footer>
+</body>
+</html>

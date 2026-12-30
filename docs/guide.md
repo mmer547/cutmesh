@@ -484,6 +484,9 @@ buildings 2,702 対 1,887）。各部分のセル数は 1 セル以内でそろ�
 `examples/study` は、変えてよい設定と範囲、ケース数と時間の上限を決めて、条件違いの格子を記録つきで作る例です
 （[README](../examples/study/README.md)）。
 
+`examples/validation` は、[計算事例](https://mmer547.github.io/cutmesh/validation.html)の形状、格子、OpenFOAM の設定を作り、結果を参照値と比べます
+（[README](../examples/validation/README.md)）。
+
 全コマンドのオプションは、ドキュメントのページの「マニュアル」→「コマンドとオプション」にあります。
 
 ## 設定と入力の検査
@@ -508,10 +511,10 @@ STL が空・途中で切れている・頂点の行が壊れている・三角�
 ## meshDict の互換性
 
 - 版番号は `MAJOR.MINOR.PATCH`（`cutmesh --version`、ログの先頭）。
-- **メジャー版のあいだ（2.x のあいだ）、meshDict のキーは削除・改名・意味の変更をしない**。ある版で書いた meshDict は、
-  同じメジャー版のそれ以降の版でも同じ意味で読める。2.0 で外したキー・意味を変えたキーはなく、1.x の meshDict は 2.x でも
-  同じ意味で読める。仕様は `docs/meshdict.schema.json` とマニュアル。1.0 と 2.0 のキーの一覧
-  （`tests/data/meshdict_1.0.json`・`meshdict_2.0.json`）を `tests/test_meshdict_frozen.py` が確かめる。
+- **メジャー版のあいだ（3.x のあいだ）、meshDict のキーは削除・改名・意味の変更をしない**。ある版で書いた meshDict は、
+  同じメジャー版のそれ以降の版でも同じ意味で読める。2.0 でも 3.0 でも、外したキー・意味を変えたキーはなく、
+  1.x と 2.x の meshDict は 3.x でも同じ意味で読める。仕様は `docs/meshdict.schema.json` とマニュアル。1.0・2.0・3.0 の
+  キーの一覧（`tests/data/meshdict_1.0.json`・`meshdict_2.0.json`・`meshdict_3.0.json`）を `tests/test_meshdict_frozen.py` が確かめる。
 - 新しいキーは追加することがある。既定値は、そのキーがなかったときと同じ動作になる値にする。
 - キーを廃止・改名するときは、古いキーを少なくとも 1 つのマイナー版のあいだ新しいキーとして読み、`WARNING: meshDict: ... is
   deprecated` を出す（`cutmesh/config.py` の `DEPRECATED_KEYS`）。古いキーを外すのは次のメジャー版。

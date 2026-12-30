@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q&amp;A — cutmesh</title>
+<meta name="description" content="What to look at and which settings to change when a cutmesh mesh, or OpenFOAM on it, goes wrong.">
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" hreflang="ja" href="../faq.html">
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html">cut<span>mesh</span></a>
+  <nav class="site-nav">
+    <a href="manual.html">Manual</a>
+    <a href="examples.html">Examples</a>
+    <a href="validation.html">Validation</a>
+    <a href="faq.html" aria-current="page">Q&amp;A</a>
+    <a href="meshdict.html">Build a meshDict</a>
+    <a href="https://github.com/mmer547/cutmesh">GitHub</a>
+    <a href="../faq.html" lang="ja" hreflang="ja">日本語</a>
+  </nav>
+</div></header>
+
+<main class="page doc">
+<nav class="toc" aria-label="Contents">
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#first">Where to start</a>
+      <ol>
+        <li><a href="#first">Something is wrong. Where do I look first?</a></li>
+      </ol></li>
+    <li><a href="#size">No mesh, or the wrong shape</a>
+      <ol>
+        <li><a href="#size">It stops with “the mesh has no cells” or a memory error</a></li>
+        <li><a href="#open">It says that the STL is open, or that the fluid leaks out</a></li>
+        <li><a href="#gap">A narrow gap closes, and the fluid falls apart</a></li>
+        <li><a href="#wall">The fluid joins across a thin wall</a></li>
+        <li><a href="#channel">A small channel of its own is missing from the mesh</a></li>
+        <li><a href="#solid">A body is missing, or its inside is meshed</a></li>
+        <li><a href="#edge">Edges come out rounded or chipped</a></li>
+      </ol></li>
+    <li><a href="#quality">Mesh quality</a>
+      <ol>
+        <li><a href="#quality">Non-orthogonality or skewness is over checkMesh’s limits</a></li>
+        <li><a href="#small">There are extremely small cells</a></li>
+      </ol></li>
+    <li><a href="#layers-missing">Layers</a>
+      <ol>
+        <li><a href="#layers-missing">Layers are missing or thin in places</a></li>
+        <li><a href="#layers-jump">The cells jump in size outside the layers</a></li>
+        <li><a href="#layers-yplus">How do I aim for a y<sup>+</sup>?</a></li>
+        <li><a href="#layers-retry">I want to try layer settings quickly</a></li>
+      </ol></li>
+    <li><a href="#diverge">Running OpenFOAM</a>
+      <ol>
+        <li><a href="#diverge">The solver diverges</a></li>
+        <li><a href="#velocity">It does not diverge, but a few cells have absurd speeds</a></li>
+        <li><a href="#accuracy">Finer meshes do not bring the result closer</a></li>
+        <li><a href="#aspect">checkMesh fails on the aspect ratio alone</a></li>
+        <li><a href="#rotating">A rotating zone (MRF or AMI) does not work</a></li>
+      </ol></li>
+    <li><a href="#cost">Cells, memory and reports</a>
+      <ol>
+        <li><a href="#cost">I want fewer cells or less memory</a></li>
+        <li><a href="#report">It still does not work. What now?</a></li>
+      </ol></li>
+  </ol>
+</nav>
+
+<article class="content">
+<h1>Q&amp;A</h1>
+<p>What to look at and which settings to change when a mesh or a run goes wrong, from the validation of cutmesh and the problems solved so far.</p>
+<p>The JSON shows only what to add to the meshDict. The figures in the tables were measured with v3.0.0 on simple shapes. Other shapes give other values: take them as a guide to the trend.</p>
+
+<h2>Where to start</h2>
+<h3 id="first">Something is wrong. Where do I look first?</h3>
+<p>This order narrows the cause down.</p>
+<ol>
+  <li>Check the settings and the STL with <code>cutmesh validate meshDict.json</code>. It makes no mesh, so it is quick.</li>
+  <li>Read the <code>WARNING</code> lines of <code>cutmesh mesh</code>, or <code>warnings</code> in <code>CASE/cutmesh_report.json</code>. The entries come with a remedy (<code>hint</code>) and, where there is one, the place.</li>
+  <li>Look at <code>checks</code> (leaks, volume, number of fluid regions) and <code>quality</code> (non-orthogonality, skewness) in the report.</li>
+  <li>Look at the place in ParaView.</li>
+  <li>Change one setting at a time, and compare.</li>
+</ol>
+<p>What to do for each warning code is <a href="https://github.com/mmer547/cutmesh/blob/main/AGENTS.md#warning-codes">listed in AGENTS.md</a>. <a href="manual.html#record"><code>cutmesh run</code></a> keeps a record of what you changed.</p>
+
+<h2>No mesh, or the wrong shape</h2>
+<h3 id="size">It stops with “the mesh has no cells” or a memory error</h3>
+<p>Check the unit of the STL first. cutmesh reads the coordinates as metres, so an STL in millimetres is 1,000 times too large, and the estimated number of cells explodes for the same <code>baseCellSize</code>.</p>
+<ul>
+  <li><code>cutmesh validate</code> prints the size of the shape, the smallest cell and an estimate of the number of cells.</li>
+  <li>If the unit is right, start with a <code>baseCellSize</code> of about 1/20 of the passage or the body, and refine only the surfaces, by 1 to 3 levels.</li>
+</ul>
+
+<h3 id="open">It says that the STL is open, or that the fluid leaks out</h3>
+<p>Closing the holes in a CAD or STL tool is the surest way. If you cannot, give a point in the fluid as <code>insidePoint</code>, and the STL is meshed with its holes.</p>
+<pre><code>{"insidePoint": [0.5, 0.2, 0.3]}</code></pre>
+<ul>
+  <li>Holes smaller than about 1.5 surface cells are closed. It depends on their shape and place, so one near that size may leak.</li>
+  <li>At a larger hole it stops with <code>insidePoint.leak</code>, the place of the hole and a VTK file with the path out.</li>
+  <li>Refining the surface does not help against a leak: the hole only gets larger in cells.</li>
+</ul>
+
+<h3 id="gap">A narrow gap closes, and the fluid falls apart</h3>
+<p>A gap narrower than the cells can close in the mesh. When that cuts the fluid, the warning is <code>fluid.separateRegions</code>. <code>autoGapRefinement</code> measures the gaps and refines only there.</p>
+<pre><code>{"autoGapRefinement": {"cellsAcross": 6, "maxLevel": 5}}</code></pre>
+<p>Tried on two rooms joined by a slit 0.02 m wide, with base cells of 0.05 m:</p>
+<div class="table-wrap"><table>
+  <tr><th>Setting</th><th>Fluid</th><th>Cells</th></tr>
+  <tr><td>Defaults</td><td>in two parts</td><td>8,000</td></tr>
+  <tr><td><code>"autoGapRefinement": true</code> (3 cells across)</td><td>joined</td><td>10,820</td></tr>
+  <tr><td><code>"cellsAcross": 6</code></td><td>joined</td><td>55,460</td></tr>
+  <tr><td>All surfaces by 3 levels</td><td>joined</td><td>557,524</td></tr>
+</table></div>
+<p>Three cells keep the gap open, but 6 or more are advised to resolve the flow in it. In the <a href="validation.html#gap">eccentric annulus</a>, the speed in the gap was off by +8.3% with 3 cells and by +2.6% with 6.</p>
+
+<h3 id="wall">The fluid joins across a thin wall</h3>
+<p>The warning is <code>leak.throughWall</code>. The places are in the log and in <code>CASE/cutmesh_leaks.vtk</code>. Try this, in order:</p>
+<ol>
+  <li>If <code>fillThinWalls</code> is 0, put it back to the default, 3.</li>
+  <li>If the leak stays, refine the solid of that wall with <code>surfaceRefinement</code>, to cells about as thick as the wall.</li>
+  <li>Raise <code>fillThinWalls</code> only when <code>leak.fillThinWallsExhausted</code> is reported too.</li>
+</ol>
+<p>Tried on two ducts with a wall of 0.02 m between them, turned against the grid, with base cells of 0.125 m:</p>
+<div class="table-wrap"><table>
+  <tr><th><code>fillThinWalls</code></th><th>Level of the wall</th><th>Leak lines</th><th>Cells</th></tr>
+  <tr><td>0</td><td>0</td><td>251</td><td>2,217</td></tr>
+  <tr><td>3 (default)</td><td>0</td><td>0</td><td>17,337</td></tr>
+  <tr><td>0</td><td>2 (0.031 m)</td><td>792</td><td>38,908</td></tr>
+  <tr><td>0</td><td>3 (0.016 m)</td><td>0</td><td>167,557</td></tr>
+</table></div>
+<p>A plate of zero thickness (the same triangles twice, facing both ways) is removed when the STL is repaired: give it a thickness. <code>fillThinWalls</code> does not work on a cylindrical base mesh; refine the wall there.</p>
+
+<h3 id="channel">A small channel of its own is missing from the mesh</h3>
+<p>A region not joined to the main fluid is taken for a scrap and removed when it holds less than 0.1% of the volume. There is no warning, but the log gives its place and volume. To keep it, a cooling channel for example, set <code>minRegionVolume</code> to 0.</p>
+<pre><code>{"minRegionVolume": 0}</code></pre>
+<p>With two channels by design, <code>fluid.separateRegions</code> is still reported. Leave it if the number of regions is what you expect.</p>
+
+<h3 id="solid">A body is missing, or its inside is meshed</h3>
+<ul>
+  <li><code>boundary.solidLost</code>: the body is smaller than the cells and left no faces. Refine that solid with <code>surfaceRefinement</code>.</li>
+  <li><code>fluid.bothSides</code>: there is fluid on both sides of the surface. Check that <code>insidePoint</code> or <code>externalFlow.seed</code> is not in a body, and that the body has no large hole.</li>
+  <li>In STLs from others, openings such as air intakes may be open, or have their lids as solids of their own. Check which solids you take.</li>
+</ul>
+
+<h3 id="edge">Edges come out rounded or chipped</h3>
+<p>Refine near the edges only. <code>featureLevel</code> is for all feature edges, <code>featureRefinement</code> for those of one solid or between two.</p>
+<pre><code>{"featureLevel": 3, "featureRefinement": {"wing": 5, "wing/fuselage": 6}}</code></pre>
+<p>A fold of less than 30° does not count as an edge; lower <code>featureAngle</code> to catch it. In concave corners a chamfer of about one cell can remain.</p>
+
+<h2>Mesh quality</h2>
+<h3 id="quality">Non-orthogonality or skewness is over checkMesh’s limits</h3>
+<p>The limits are 70° and a skewness of 4. <code>checks.checkMeshLimits</code> in the report gives the places.</p>
+<ul>
+  <li>Give the limits in <code>meshQuality</code> from the start. They also bound the merging of small cells, so a lower limit can lower the angle.</li>
+  <li>If the faces sit in one place, refine there by one level with <code>refinementRegions</code>.</li>
+  <li>If it came with the layers, compare with a mesh without <code>addLayers</code>.</li>
+</ul>
+<pre><code>{"meshQuality": {"maxNonOrtho": 60, "maxSkewness": 4}}</code></pre>
+<p>For the thin wall above (base cells of 1/16 m, about 34,000 cells), the largest angle was 64.2° with a limit of 65° and 59.6° with 60°. With 50° it stopped at 56.1° and broke the limit: lowering it does not always work, and then the place needs finer cells.</p>
+<p>Leave <code>snapTolerance</code> at its default, 0.3. Outside 0.2 to 0.45, faces of high skewness are more likely.</p>
+
+<h3 id="small">There are extremely small cells</h3>
+<ul>
+  <li><code>mesh.wallPockets</code> reports groups of tiny cells at a wall, where the pressure can become extreme. Look at the places in <code>checks.wallPockets</code>, and refine around them with <code>refinementRegions</code>.</li>
+  <li>Others can appear elsewhere when the mesh changes, so look for the warning again.</li>
+  <li>If <code>fillThinGaps</code> is above 0, put it back to 0: it makes small cells deep in wedges that close, as between a tyre and the ground. To keep a gap open, use <code>autoGapRefinement</code>.</li>
+</ul>
+
+<h2>Layers</h2>
+<h3 id="layers-missing">Layers are missing or thin in places</h3>
+<p>Most often the layers are too thick in all. The total is <code>finalLayerThickness</code> × (1 + 1/r + 1/r² + …), as a fraction of the wall cell (r is <code>expansionRatio</code>, with <code>nLayers</code> terms). Keep it to 0.6 to 0.8 of a wall cell.</p>
+<p>On a ball with 32 cells across, expansion ratio 1.2:</p>
+<div class="table-wrap"><table>
+  <tr><th><code>nLayers</code></th><th><code>finalLayerThickness</code></th><th>Total / wall cell</th><th>Points of full thickness</th><th>Points without layers</th></tr>
+  <tr><td>3</td><td>0.3</td><td>0.76</td><td>100%</td><td>0%</td></tr>
+  <tr><td>5</td><td>0.3</td><td>1.08</td><td>92%</td><td>0%</td></tr>
+  <tr><td>3</td><td>0.5</td><td>1.26</td><td>89%</td><td>0%</td></tr>
+  <tr><td>5</td><td>0.5</td><td>1.79</td><td>68%</td><td>11%</td></tr>
+</table></div>
+<p>If the layers must be that thick, larger wall cells (a lower surface level) are another way.</p>
+<p>In narrow gaps they are held to 0.3 of the distance to the opposite wall (<code>maxGapFraction</code>). For a rotor and stator 1 mm apart, going from 0.3 to 0.15 in <code>finalLayerThickness</code> raised the points of full thickness from 79% to 97%. The price is a larger jump to the cells outside (next question).</p>
+<pre><code>{"addLayers": {"patches": ["rotor"], "nLayers": 3, "expansionRatio": 1.2, "finalLayerThickness": 0.15}}</code></pre>
+
+<h3 id="layers-jump">The cells jump in size outside the layers</h3>
+<p><code>layers.thicknessRatio</code> in the report is the thickness of the cell outside over that of the outermost layer. The closer its median is to <code>expansionRatio</code>, the smoother. On the ball above, with 3 layers, it was 4.1 for a <code>finalLayerThickness</code> of 0.15, 2.0 for 0.3 and 1.2 for 0.5.</p>
+<ul>
+  <li>If it is large, add layers or make the last one thicker. Too thick brings back the problem above, so start from 0.3.</li>
+  <li>With layers on part of a wall, the flow can be disturbed where they begin. Give them to the faces upstream too.</li>
+</ul>
+
+<h3 id="layers-yplus">How do I aim for a y<sup>+</sup>?</h3>
+<p>Give the target, the speed, a length and the kinematic viscosity in <code>yPlus</code>. The first layer then follows from the formula for a flat plate.</p>
+<pre><code>{"addLayers": {"patches": ["walls"], "nLayers": 3, "yPlus": {"target": 50, "velocity": 10, "length": 0.5, "nu": 1.5e-5}}}</code></pre>
+<ul>
+  <li>It is an estimate. Check it with OpenFOAM’s <code>yPlus</code> after the run, and correct <code>target</code> or <code>firstLayerThickness</code>.</li>
+  <li>For thin layers that resolve the wall (y<sup>+</sup> about 1), raise <code>nLayers</code> so that the last layer is not far thinner than the cells.</li>
+  <li>With wall functions the turbulence model matters too. In the <a href="validation.html#wall-functions">pipe</a> at Re = 100,000, the friction was off by −3 to −4% with k-ε and −6 to −7% with k-ω SST.</li>
+</ul>
+
+<h3 id="layers-retry">I want to try layer settings quickly</h3>
+<p>After a first run, change only <code>addLayers</code> and use <code>--layers-only</code>: only the layers are made again, with the same result as a full run.</p>
+<pre><code>cutmesh mesh meshDict.json --layers-only</code></pre>
+
+<h2>Running OpenFOAM</h2>
+<h3 id="diverge">The solver diverges</h3>
+<p>Tell the mesh from the solver settings.</p>
+<ol>
+  <li>Look at <code>checkMesh</code> and at cutmesh’s warnings (<code>mesh.wallPockets</code>, <code>mesh.openCells</code>, <code>mesh.facePyramids</code>, <code>leak.throughWall</code>).</li>
+  <li>Write the results shortly before it diverges, and find the cells with the largest and smallest speed and pressure. If they stay in one place, suspect the mesh or the boundary condition there.</li>
+  <li>Start with first-order upwind for the velocity, and go back to the second-order scheme once it has settled.</li>
+  <li>Run on a mesh without layers. If that works, look at their thickness and number.</li>
+</ol>
+<pre><code>divSchemes
+{
+    div(phi,U)      bounded Gauss upwind;                     // the first few hundred iterations
+//  div(phi,U)      bounded Gauss linearUpwind grad(U);       // after that
+}</code></pre>
+<p>A car in external flow, on a mesh of an earlier version (about 550,000 cells, simpleFoam), diverged when started with the second-order scheme, and did not with first-order upwind for the first 400 iterations (<a href="https://github.com/mmer547/cutmesh/issues/71">#71</a>). Do not stay with first order to the end: it costs accuracy.</p>
+
+<h3 id="velocity">It does not diverge, but a few cells have absurd speeds</h3>
+<p>Residuals and drag may not show it, so watch the largest speed too. If it is far beyond a few times the inflow, look at the place.</p>
+<ul>
+  <li><strong>Near a moving ground or wall</strong>: use <code>translatingWallVelocity</code> instead of <code>fixedValue</code>. It takes out the component normal to the face, so no fluid passes through slightly tilted faces.</li>
+  <li><strong>Where layers end</strong>: make them thinner in all, so that they end in fewer places.</li>
+  <li><strong>Deep in a dead end</strong>, such as the wedge where a body touches the ground: refine it, or fill it in the geometry with a small step.</li>
+</ul>
+<p>For a car with an inflow of 16 m/s, on a mesh of an earlier version, changing the condition of the ground alone took the mean of the largest speed from 178 to 44 m/s (<a href="https://github.com/mmer547/cutmesh/issues/158">#158</a>). The tilted faces of the ground were mended in v2.17.0.</p>
+
+<h3 id="accuracy">Finer meshes do not bring the result closer</h3>
+<p>Compare two or more meshes. If the difference hardly moves, suspect something other than the mesh first.</p>
+<ul>
+  <li>The boundary conditions (inlet profile, place of the outlet, distance of the far field) and the turbulence model</li>
+  <li>Convergence: not only the residuals, but whether the quantity you compare has stopped moving</li>
+  <li>The schemes. For <a href="validation.html#order">diffusion in a ball</a>, <code>leastSquares</code> gradients instead of <code>Gauss linear</code> raised the order on fine meshes from 1.6 to 1.8.</li>
+  <li>The value you compare with: its error, and the area and length it is based on</li>
+</ul>
+<p>The <a href="validation.html">validation cases</a> give the differences for problems with a known answer.</p>
+
+<h3 id="aspect">checkMesh fails on the aspect ratio alone</h3>
+<p>Thin layers that resolve the wall make flat cells, which can fail this check. The <a href="validation.html#plate">flat plate</a> (1,000 at most) and the NACA 0012 airfoil were run as they were, after checking that nothing else failed. Do not leave failures on non-orthogonality, skewness, negative volumes or open cells.</p>
+
+<h3 id="rotating">A rotating zone (MRF or AMI) does not work</h3>
+<ul>
+  <li>Its cylinder must not cut walls or baffles. Keep it a few cells away from both the rotor and the still parts.</li>
+  <li>An interface in a narrow gap raises the cells and the memory steeply. Choose <code>surfaceLevel</code> for the width of the gap, and look at the estimate of <code>cutmesh validate</code> first.</li>
+  <li>If OpenFOAM rejects the AMI dictionaries, check <code>openfoam</code>: <code>&quot;com&quot;</code> (the default) for openfoam.com, <code>&quot;org10&quot;</code> to <code>&quot;org12&quot;</code> for openfoam.org.</li>
+  <li>See the example of a <a href="examples.html#stator">rotor and stator with a narrow gap</a>.</li>
+</ul>
+
+<h2>Cells, memory and reports</h2>
+<h3 id="cost">I want fewer cells or less memory</h3>
+<ul>
+  <li>Reckon with 1.5 to 2 GB per million cells.</li>
+  <li>One more level on a whole surface gives about 4 times the cells. Refine only where it is needed: in the gap above, 10,000 cells did what took 550,000.</li>
+  <li>For that there are <code>refinementRegions</code> (boxes, cylinders and others), <code>distanceRefinement</code> (distance from a wall), <code>curvatureRefinement</code> (curved surfaces) and <code>autoGapRefinement</code> (gaps).</li>
+  <li><code>bufferLayers</code> of 1 instead of 2 saves cells between the levels, at the price of a more sudden change in size.</li>
+</ul>
+
+<h3 id="report">It still does not work. What now?</h3>
+<p>Open an <a href="https://github.com/mmer547/cutmesh/issues">issue on GitHub</a> with:</p>
+<ul>
+  <li>the versions of cutmesh (<code>cutmesh --version</code>) and OpenFOAM</li>
+  <li><code>meshDict.json</code> and <code>cutmesh_report.json</code></li>
+  <li>the coordinates of the place, and what you expected</li>
+  <li>the STL or, if it cannot be public, a simple shape with the same problem</li>
+</ul>
+<p>Issues are public: do not attach confidential shapes or files.</p>
+</article>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  cutmesh is an independent tool that writes meshes (<code>constant/polyMesh</code>) for OpenFOAM.
+  This offering is not approved or endorsed by OpenCFD Limited, producer and distributor of the OpenFOAM software via www.openfoam.com,
+  and owner of the OPENFOAM® and OpenCFD® trade marks.
+</div></footer>
+</body>
+</html>

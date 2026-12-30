@@ -65,8 +65,7 @@ are filled from it).
 
 ## Runs with a record
 
-For a parameter study, or a mesh that others must be able to trust and repeat (needs a version whose
-`cutmesh capabilities` works):
+For a parameter study, or a mesh that others must be able to trust and repeat (from 3.0.0):
 
 ```bash
 cutmesh request meshDict.json --case-id case01 --run-id r001 -o r001.json

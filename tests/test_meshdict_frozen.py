@@ -1,6 +1,6 @@
 """The meshDict specification is frozen at each major version (the manual's "meshDict
-compatibility"): every key path of the snapshots tests/data/meshdict_1.0.json and
-meshdict_2.0.json (2.0 removed no key, so a 1.x meshDict reads the same) must stay in the schema (cutmesh/schema.py)
+compatibility"): every key path of the snapshots tests/data/meshdict_1.0.json, meshdict_2.0.json and
+meshdict_3.0.json (2.0 and 3.0 removed no key, so a 1.x meshDict reads the same) must stay in the schema (cutmesh/schema.py)
 with the same types (or more), the same allowed values (or more), bounds that are the same or
 looser, no new restriction (an enum, a bound, a closed object, any other validation
 keyword) and no new required key.  Restrictions may be dropped.  A new sub-schema counts as
@@ -27,7 +27,8 @@ sys.path.insert(0, ROOT)
 from cutmesh import config, schema  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
-SNAPSHOTS = [os.path.join(DATA, "meshdict_1.0.json"), os.path.join(DATA, "meshdict_2.0.json")]
+SNAPSHOTS = [os.path.join(DATA, "meshdict_1.0.json"), os.path.join(DATA, "meshdict_2.0.json"),
+             os.path.join(DATA, "meshdict_3.0.json")]
 SNAPSHOT = SNAPSHOTS[-1]                  # the one of the current major version
 
 

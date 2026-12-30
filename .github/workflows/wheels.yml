@@ -65,6 +65,12 @@ jobs:
           manylinux: auto
           rust-toolchain: stable
 
+      # before the test, so that no package it installs can change the wheel; the release still waits for the test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheel-${{ matrix.os }}-${{ matrix.target }}
+          path: dist/*.whl
+
       - name: Install the wheel and mesh an example
         if: matrix.test
         shell: bash
@@ -86,11 +92,14 @@ jobs:
           python -c "import json; json.dump({'schema_version': '1.0', 'tool': 'cutmesh', 'case_id': 'tank', 'run_id': 'r1', 'operation': 'run', 'output_dir': 'case_run', 'parameters': dict(json.load(open('meshDict.json', encoding='utf-8')), case='case_run/case')}, open('request.json', 'w'))"
           cutmesh run request.json --json
           test -f case_run/report.json
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: wheel-${{ matrix.os }}-${{ matrix.target }}
-          path: dist/*.whl
+          # the notices of the Rust crates in the extension are in the wheel
+          python -c "from importlib.metadata import files; assert any(f.name == 'LICENSE-THIRD-PARTY.txt' for f in files('cutmesh'))"
+          # an external flow by the mesh boolean: the record names the version of manifold3d
+          python -m pip install manifold3d==3.5.5
+          cd ../buildings
+          python -c "import json; json.dump({'schema_version': '1.0', 'tool': 'cutmesh', 'case_id': 'buildings', 'run_id': 'r1', 'operation': 'run', 'output_dir': 'case_run', 'parameters': json.load(open('meshDict.json', encoding='utf-8')) | {'case': 'case_run/case'}}, open('request.json', 'w'))"
+          cutmesh run request.json --json
+          python -c "import json; from importlib.metadata import version; e = json.load(open('case_run/manifest.json', encoding='utf-8'))['environment']; print(e); assert 'manifold3d ' + version('manifold3d') in e"
 
   sdist:
     runs-on: ubuntu-latest

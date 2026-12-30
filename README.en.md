@@ -49,7 +49,7 @@ Windows, or macOS and any Python 3.9 or later) and install it. The Rust extensio
 arm64 (Apple Silicon) wheel comes with major versions (vX.0.0) only; for the others, install from the sdist (needs Rust).
 
 ```bash
-pip install cutmesh-1.0.2-cp39-abi3-win_amd64.whl     # the file name of the wheel you downloaded
+pip install cutmesh-3.0.0-cp39-abi3-win_amd64.whl     # the file name of the wheel you downloaded
 cutmesh --version
 ```
 
@@ -119,16 +119,18 @@ For AI agents there are [`AGENTS.md`](AGENTS.md) (the workflow and what to do ab
 | Manual: installation, usage, every meshDict key, rotating zones, sliding meshes, cylindrical base meshes, boundary layers, commands and options, known limitations | [Documentation site](https://mmer547.github.io/cutmesh/en/manual.html) |
 | meshDict keys, searchable, with an input helper | [meshDict reference](https://mmer547.github.io/cutmesh/en/meshdict.html); the JSON schema [`docs/en/meshdict.schema.json`](docs/en/meshdict.schema.json) is the specification |
 | Runs with a record, Python API | [Runs with a record](https://mmer547.github.io/cutmesh/en/manual.html#record) and [Using cutmesh from Python](https://mmer547.github.io/cutmesh/en/manual.html#api) in the manual, and a study in [`examples/study`](examples/study/) |
+| Q&A: what to look at and which settings to change when something goes wrong | [Q&A](https://mmer547.github.io/cutmesh/en/faq.html) |
+| Validation cases (10 cases compared with exact solutions and published values) | [Validation cases](https://mmer547.github.io/cutmesh/en/validation.html); [`examples/validation`](examples/validation/) makes them |
 | Examples and mesh images | [Examples](https://mmer547.github.io/cutmesh/en/examples.html) |
 | Details: example files, the meshDict table, each feature in depth, Rust acceleration and export format, the algorithm, validation results, diagnostic tools, input checks and STL repair, known limitations | [Detailed guide](docs/en/guide.md) |
 | Changes by version | [CHANGELOG](CHANGELOG.en.md), [Releases](https://github.com/mmer547/cutmesh/releases) |
-| meshDict compatibility: no keys removed, renamed, or given a new meaning within a major version (2.0 kept every 1.x key) | [Manual: meshDict compatibility](https://mmer547.github.io/cutmesh/en/manual.html#compat) |
+| meshDict compatibility: no keys removed, renamed, or given a new meaning within a major version (2.0 and 3.0 kept every earlier key) | [Manual: meshDict compatibility](https://mmer547.github.io/cutmesh/en/manual.html#compat) |
 | Benchmarks and the quality gate | [`benchmark/README.md`](benchmark/README.md) |
 | Plans and bugs | [Issues](https://github.com/mmer547/cutmesh/issues) |
 
 ## License
 
-cutmesh is released under the MIT License (see [LICENSE](LICENSE)).
+cutmesh is released under the MIT License (see [LICENSE](LICENSE)). The notices of the Rust crates and the Rust standard library that the wheels hold are in [LICENSE-THIRD-PARTY.txt](LICENSE-THIRD-PARTY.txt).
 
 ## Trademarks
 

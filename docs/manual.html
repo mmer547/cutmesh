@@ -14,6 +14,8 @@
   <nav class="site-nav">
     <a href="manual.html" aria-current="page">マニュアル</a>
     <a href="examples.html">実行例</a>
+    <a href="validation.html">計算事例</a>
+    <a href="faq.html">Q&amp;A</a>
     <a href="meshdict.html">meshDict 作成</a>
     <a href="https://github.com/mmer547/cutmesh">GitHub</a>
     <a href="en/manual.html" lang="en" hreflang="en">English</a>
@@ -487,7 +489,7 @@ wheel には入っています。リポジトリから直接使う場合は、Ru
 <h2 id="compat">meshDict の互換性</h2>
 <ul>
   <li><strong>版番号</strong>は <code>MAJOR.MINOR.PATCH</code> です（<code>cutmesh --version</code>、ログの先頭）。</li>
-  <li><strong>メジャー版のあいだ（2.x のあいだ）、meshDict のキーは削除・改名・意味の変更をしません。</strong>ある版で書いた meshDict は、同じメジャー版のそれ以降の版でも同じ意味で読めます。2.0 で外したキーや意味を変えたキーはなく、1.x で書いた meshDict は 2.x でも同じ意味で読め、同じ meshDict から v1.5.1 と同じメッシュができます。仕様は <a href="meshdict.schema.json">JSON スキーマ</a> とこのマニュアルです。1.0 と 2.0 のキーと型・選択肢・必須のキーの一覧（<code>tests/data/meshdict_1.0.json</code>・<code>meshdict_2.0.json</code>）をテスト（<code>tests/test_meshdict_frozen.py</code>）に持ち、削除や型・範囲の絞り込みはテストで止まります。</li>
+  <li><strong>メジャー版のあいだ（3.x のあいだ）、meshDict のキーは削除・改名・意味の変更をしません。</strong>ある版で書いた meshDict は、同じメジャー版のそれ以降の版でも同じ意味で読めます。2.0 でも 3.0 でも、外したキーや意味を変えたキーはありません。1.x と 2.x で書いた meshDict は 3.x でも同じ意味で読めます。3.0.0 は、v2.18.3 とメッシュの作り方も同じです。仕様は <a href="meshdict.schema.json">JSON スキーマ</a> とこのマニュアルです。1.0・2.0・3.0 のキーと型・選択肢・必須のキーの一覧（<code>tests/data/meshdict_1.0.json</code>・<code>meshdict_2.0.json</code>・<code>meshdict_3.0.json</code>）をテスト（<code>tests/test_meshdict_frozen.py</code>）に持ち、削除や型・範囲の絞り込みはテストで止まります。</li>
   <li><strong>新しいキー</strong>は追加することがあります。既定値は、そのキーがなかったときと同じ動作になる値にします。</li>
   <li><strong>キーを廃止・改名するとき</strong>は、古いキーを少なくとも 1 つのマイナー版のあいだ新しいキーとして読み、<code>WARNING: meshDict: 'old' is deprecated since x.y.z: read as 'new'</code> を出します。古いキーを外すのは次のメジャー版です。</li>
   <li><strong>メッシュ</strong>: 同じ meshDict でも、マイナー版ではメッシュの改良で結果が変わることがあります（更新情報と <a href="https://github.com/mmer547/cutmesh/blob/main/CHANGELOG.md">CHANGELOG</a> に書き、ベンチマークの品質ゲートで悪化していないことを確かめます）。パッチ版は、不具合の修正を除いてメッシュを変えません。</li>
@@ -611,11 +613,12 @@ cutmesh check c001.json --json</code></pre>
   <li>違う PC や OS では、ファイルは同じになるとは限りません。次の範囲に入れば、同じ格子とみなせます。</li>
 </ul>
 <div class="table-wrap"><table>
-  <tr><th>値</th><th>目安</th><th>Windows と Linux の実測の差（24 個の格子、16 個はセル数だけ）</th></tr>
-  <tr><td>セル数</td><td>0.1% 以内</td><td>最大 0.0025%（7 個で違い、最大 9 セル）</td></tr>
-  <tr><td>最大非直交角</td><td>0.5° 以内</td><td>0.1° 未満（8 個）</td></tr>
-  <tr><td>最大歪度</td><td>0.05 以内</td><td>0.01 未満（8 個）</td></tr>
-  <tr><td><code>quality_status</code></td><td>同じ</td><td>8 個とも同じ基準に合格</td></tr>
+  <tr><th>値</th><th>目安</th><th>Windows と Linux の実測の差</th></tr>
+  <tr><td>セル数</td><td>0.1% 以内</td><td>最大 0.0025%（最大 11 セル）</td></tr>
+  <tr><td>最大非直交角</td><td>0.5° 以内</td><td>0.1° 未満</td></tr>
+  <tr><td>最大歪度</td><td>0.05 以内</td><td>最大 0.015</td></tr>
+  <tr><td>格子の体積</td><td>0.01% 以内</td><td>10<sup>−13</sup>% 以下（同じ PC の Windows と Linux。19 個の格子）</td></tr>
+  <tr><td><code>quality_status</code></td><td>同じ</td><td>8 個の格子で、同じ基準に合格</td></tr>
 </table></div>
 <h3>機能とスキーマを調べる</h3>
 <p><code>cutmesh capabilities</code> は、できること、制限、例を JSON で返します。<code>cutmesh schema 名前</code> は、<code>request</code>、<code>report</code>、<code>manifest</code>、<code>evidence</code> などの JSON スキーマを返します。</p>
@@ -701,7 +704,7 @@ cutmesh meshDict.json ...        # mesh と同じ（1.x からの書き方）。
   <tr><td><code>--parent DIR</code>、<code>--reason TEXT</code></td><td><code>run</code> で、元の実行の <code>output_dir</code> と、変えた理由。必ず両方を書く</td></tr>
   <tr><td><code>--tracking-id ID</code></td><td>要求を読めないときの答えに入れる、呼び出し側の名前</td></tr>
   <tr><td><code>--lang ja|en</code></td><td>スキーマの説明の言語</td></tr>
-  <tr><td><code>-h</code>, <code>--help</code></td><td>使い方を表示する</td></tr>
+  <tr><td><code>-h</code>, <code>--help</code></td><td>使い方を表示する。サブコマンドの後に書くと、そのサブコマンドの説明だけを出す（v3.0.0 から）</td></tr>
   <tr><td><code>--version</code></td><td>版を表示する（ログの先頭にも出る）</td></tr>
 </table></div>
 <p>終了コード（v2.0.0 から）: 0 = 成功、1 = 入力の誤り（meshDict・STL・ファイル・コマンドの引数。<code>ERROR: ...</code> と表示）、2 = メッシュが品質の基準を満たさない（<code>mesh</code> では <code>meshQuality</code> の <code>onViolation: "error"</code> と、v2.1.0 から <code>checkLeaks: "error"</code>。メッシュは書く。<code>check</code> では負の体積・閉じていないセル（v2.5.0 から）・<code>meshQuality</code>・リーク検査）、3 = その他の失敗、130 = Ctrl-C で中断（v3.0.0 から。ケースの格子は使わないでください）。1.x では引数の誤りが 2、品質の基準によるエラーが 1 でした。</p>

@@ -14,6 +14,8 @@
   <nav class="site-nav">
     <a href="manual.html">Manual</a>
     <a href="examples.html">Examples</a>
+    <a href="validation.html">Validation</a>
+    <a href="faq.html">Q&amp;A</a>
     <a href="meshdict.html">Build a meshDict</a>
     <a href="https://github.com/mmer547/cutmesh">GitHub</a>
     <a href="../index.html" lang="ja" hreflang="ja">日本語</a>
@@ -40,16 +42,18 @@
 
 <h2 id="news">News</h2>
 <ul class="news">
+  <li><time datetime="2026-12-30">2026-12-30</time><span class="ver">v3.0.0</span>
+    <p><strong>Runs with a record, and a Python API.</strong> <code>cutmesh run</code> keeps the input in effect, a verdict on the quality, what changed and checksums beside the mesh (<a href="manual.html#record">Runs with a record</a>). From Python, call <code>cutmesh.mesh</code> and others (<a href="manual.html#api">Using cutmesh from Python</a>). Ctrl-C gives exit code 130. The meshDict keys and the way meshes are made are those of v2.18.3.</p></li>
   <li><time datetime="2026-12-29">2026-12-29</time><span class="ver">v2.18.3</span>
     <p>The layers are no longer lost at the edge where a curved wall meets a flat face, such as a sphere cut by a symmetry plane. On a quarter sphere, the wall points without layers go from 31% to 0% (<a href="https://github.com/mmer547/cutmesh/issues/172">#172</a>).</p></li>
   <li><time datetime="2026-12-29">2026-12-29</time><span class="ver">v2.18.2</span>
     <p>The memory limit of v2.18.1 now also holds for an STL with many slender triangles: the points made are counted, not only estimated (<a href="https://github.com/mmer547/cutmesh/issues/170">#170</a>).</p></li>
-  <li><time datetime="2026-12-28">2026-12-28</time><span class="ver">v2.18.1</span>
-    <p>An STL that is large for the smallest cell no longer runs out of memory before meshing. For a large external flow (11.6 million cells) the peak memory goes from 28.4 GB to 18.0 GB (<a href="https://github.com/mmer547/cutmesh/issues/168">#168</a>).</p></li>
 </ul>
 <details class="news-more">
 <summary>Earlier news</summary>
 <ul class="news">
+  <li><time datetime="2026-12-28">2026-12-28</time><span class="ver">v2.18.1</span>
+    <p>An STL that is large for the smallest cell no longer runs out of memory before meshing. For a large external flow (11.6 million cells) the peak memory goes from 28.4 GB to 18.0 GB (<a href="https://github.com/mmer547/cutmesh/issues/168">#168</a>).</p></li>
   <li><time datetime="2026-12-27">2026-12-27</time><span class="ver">v2.18.0</span>
     <p>The thin wedge cells on top of each other at the ends of the layers become one cell, and the layers are no longer lost in a chain. In DrivAer with 5 layers, the points with full layers go from 49% to 74%, and the extreme velocities are gone (<a href="https://github.com/mmer547/cutmesh/issues/166">#166</a>).</p></li>
   <li><time datetime="2026-12-26">2026-12-26</time><span class="ver">v2.17.0</span>
@@ -231,6 +235,12 @@ cutmesh meshDict.json                 # → case/constant/polyMesh</code></pre>
   "case": "case"
 }</code></pre>
 <p>See the <a href="manual.html">manual</a> for settings and feature details.</p>
+
+<h2>Validation</h2>
+<p>Flows and heat conduction were computed on cutmesh meshes and compared with exact solutions and published values: errors on finer meshes, a narrow gap, a pipe with wall functions, a thin wall, a cylinder of two layers, a rotating cylinder, a sphere, a cylinder in a channel, a turbulent flat plate and the NACA 0012 airfoil. Two are off by more than 5%: the narrow gap with only 3 cells across it, and the pipe with k-ω SST and wall functions (<a href="validation.html">Validation cases</a>).</p>
+
+<h2>When something goes wrong</h2>
+<p>A gap closes, layers are missing, the solver diverges: the <a href="faq.html">Q&amp;A</a> says what to look at and which settings to change.</p>
 
 <h2>Examples</h2>
 <div class="grid three">

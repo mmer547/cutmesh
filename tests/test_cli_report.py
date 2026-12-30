@@ -210,6 +210,29 @@ class CLI(unittest.TestCase):
         self.assertEqual(rep["errors"][0]["code"], "file.notFound")
         self.assertEqual(self.cli("check")[0], 1)                 # neither meshDict nor -case
 
+    def test_help(self):
+        """--help of a command is about that command, with every option it takes"""
+        import cutmesh.__main__ as m
+        whole = self.cli("--help")[1]
+        for cmd in m.COMMANDS:
+            with self.subTest(command=cmd):
+                rc, out, _ = self.cli(cmd, "--help")
+                self.assertEqual(rc, 0)
+                self.assertTrue(out.startswith(f"usage:\n  cutmesh {cmd}"), out[:80])
+                usage, text = out.split("\n\n")[:2]
+                self.assertTrue(text.startswith(f"  {cmd} "), text)
+                for o in m._OPTIONS[cmd][0] | m._OPTIONS[cmd][1]:
+                    self.assertIn(o, out)
+                self.assertIn("exit codes", out)
+                self.assertLess(len(out), len(whole) / 2)
+                for other in set(m.COMMANDS) - {cmd}:
+                    self.assertNotIn(f"\n  cutmesh {other} ", out)
+        self.assertIn("usage:\n  cutmesh mesh", self.cli("m.json", "--help")[1])       # (as mesh)
+        rc, out, err = self.cli("study", "--help")
+        self.assertEqual((rc, out), (1, ""))
+        self.assertIn("no command and no file 'study'", err)
+        self.assertEqual(self.cli("version")[0], 1)
+
     def test_schema(self):
         rc, out, _ = self.cli("schema", "--report")
         self.assertEqual(rc, 0)

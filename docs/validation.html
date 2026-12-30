@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>計算事例 — cutmesh</title>
+<meta name="description" content="cutmesh で作った格子で流れと熱伝導を計算し、解析解や文献の値と比べた 10 の事例">
+<link rel="stylesheet" href="style.css">
+<link rel="alternate" hreflang="en" href="en/validation.html">
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html">cut<span>mesh</span></a>
+  <nav class="site-nav">
+    <a href="manual.html">マニュアル</a>
+    <a href="examples.html">実行例</a>
+    <a href="validation.html" aria-current="page">計算事例</a>
+    <a href="faq.html">Q&amp;A</a>
+    <a href="meshdict.html">meshDict 作成</a>
+    <a href="https://github.com/mmer547/cutmesh">GitHub</a>
+    <a href="en/validation.html" lang="en" hreflang="en">English</a>
+  </nav>
+</div></header>
+
+<main class="page doc">
+<nav class="toc" aria-label="目次">
+  <strong>目次</strong>
+  <ol>
+    <li><a href="#run">自分で計算する</a></li>
+    <li><a href="#order">格子を細かくしたときの誤差</a></li>
+    <li><a href="#gap">狭い隙間（偏心二重円管）</a></li>
+    <li><a href="#wall-functions">壁関数を使う乱流の円管（Re = 10 万）</a></li>
+    <li><a href="#thin-wall">薄い壁で仕切った 2 つの流路</a></li>
+    <li><a href="#layers">2 層の円筒の熱伝導</a></li>
+    <li><a href="#rotor">回転円筒（MRF と AMI）</a></li>
+    <li><a href="#sphere">球まわりの流れ（Re = 100）</a></li>
+    <li><a href="#cylinder">流路の中の円柱（3 次元、Re = 20）</a></li>
+    <li><a href="#plate">乱流の平板（Re = 500 万/m）</a></li>
+    <li><a href="#airfoil">NACA 0012 翼型（Re = 600 万）</a></li>
+    <li><a href="#sources">出典と権利</a></li>
+  </ol>
+</nav>
+
+<article class="content">
+<h1>計算事例</h1>
+<p>cutmesh で作った格子で計算し、解析解や、文献の値と比べた 10 の事例です。計算には OpenFOAM v2606（openfoam.com）を使いました。</p>
+<div class="table-wrap"><table>
+  <tr><th>事例</th><th>使う機能</th><th>主な差</th><th>比べる相手</th></tr>
+  <tr><td><a href="#order">格子を細かくしたときの誤差</a></td><td>切断セル、レベルの境目、レイヤー</td><td>誤差の次数（8〜64 分割の平均）：拡散 1.9、管の層流 1.0</td><td>解析解</td></tr>
+  <tr><td><a href="#gap">狭い隙間（偏心二重円管）</a></td><td>狭い隙間（幅 0.02）</td><td>隙間の速度（6 セル） +2.55%</td><td>解析解</td></tr>
+  <tr><td><a href="#wall-functions">壁関数を使う乱流の円管（Re = 10 万）</a></td><td>壁関数に合わせた厚いレイヤー</td><td>摩擦係数 −6.30% (k-ω SST), −3.08% (k-ε)</td><td>Prandtl の式 <a href="#ref-prandtl">[1]</a></td></tr>
+  <tr><td><a href="#thin-wall">薄い壁で仕切った 2 つの流路</a></td><td>薄い壁（<code>fillThinWalls</code>）、格子に対する傾き</td><td>流量 −0.13%</td><td>解析解</td></tr>
+  <tr><td><a href="#layers">2 層の円筒の熱伝導</a></td><td>名前付き領域（<code>regions</code>）</td><td>熱流量 +0.01%</td><td>解析解</td></tr>
+  <tr><td><a href="#rotor">回転円筒（MRF と AMI）</a></td><td>回転ゾーン（<code>rotatingZones</code>）、レイヤー</td><td>内筒のトルク +0.22% (MRF), −0.04% (AMI)</td><td>解析解</td></tr>
+  <tr><td><a href="#sphere">球まわりの流れ（Re = 100）</a></td><td>外部流れ（<code>externalFlow</code>）、レイヤー</td><td>抗力 −0.03%</td><td>文献の計算 <a href="#ref-fornberg">[4]</a></td></tr>
+  <tr><td><a href="#cylinder">流路の中の円柱（3 次元、Re = 20）</a></td><td>外部流れ、レイヤー</td><td>抗力 −0.10%、揚力 −1.79%</td><td>文献の計算 <a href="#ref-john">[2]</a></td></tr>
+  <tr><td><a href="#plate">乱流の平板（Re = 500 万/m）</a></td><td>壁まで解く薄いレイヤー（第 1 層 5 µm）</td><td>摩擦係数 +1.13%</td><td>同じ乱流モデルの計算 <a href="#ref-tmr">[6]</a></td></tr>
+  <tr><td><a href="#airfoil">NACA 0012 翼型（Re = 600 万）</a></td><td>鋭い後縁、薄いレイヤー（第 1 層 0.9 µm）</td><td>10° の揚力 −1.98%、抗力 +4.50%</td><td>同じ乱流モデルの計算 <a href="#ref-tmr">[6]</a></td></tr>
+</table></div>
+<ul>
+  <li>差が 5% 以内（円柱は、ベンチマークが示す範囲内）を合格とします。この範囲に入らなかったのは、3 セルで解いた狭い隙間と、k-ω SST で解いた壁関数の円管です。格子収束の次数は 1.8 以上を目標にしましたが、届かない問題もありました。どれも、そのまま載せています。</li>
+  <li>差は、格子だけでなく、離散化、反復の収束、領域の広さにもよります。ほかの形状や条件での精度を保証するものではありません。</li>
+  <li>平板と翼型で比べた相手は、実験ではなく、同じ乱流モデルの計算です。乱流モデルが実験に合うかどうかは確かめていません。</li>
+</ul>
+<h2 id="run">自分で計算する</h2>
+<p>形状、格子、計算条件は、すべて <a href="https://github.com/mmer547/cutmesh/tree/main/examples/validation"><code>examples/validation</code></a> のスクリプトで作れます。</p>
+<pre><code>cd examples/validation
+python make_case.py --list                  # 事例の名前
+python make_case.py rotor_mrf --np 4        # 形状、格子、OpenFOAM の設定を runs/rotor_mrf に作る
+runs/rotor_mrf/Allrun                       # 計算（先に OpenFOAM v2606 の環境を読み込む）
+python check_case.py runs/rotor_mrf         # 参照値と比べる
+python plot.py runs/rotor_mrf               # 図を描く（matplotlib が要る）</code></pre>
+<p>計算時間は、回転円筒の MRF で 20 秒ほど、翼型（367 万セル）では 15 並列で 1〜2 時間です。</p>
+<h2 id="order">格子を細かくしたときの誤差</h2>
+<p>2 次精度の計算では、セルの幅を半分にすると誤差が 1/4 になります（次数 2）。切断セル、レベルの境目、レイヤーのある格子でもそうなるかを、解の分かっている 2 つの問題で確かめました。直径 1 の球の中の拡散と、格子に対して斜めに置いた円管の層流です。</p>
+<figure>
+  <a class="img" href="images/validation_order.png"><img src="images/validation_order.png" alt="セルの数と誤差の両対数グラフ。壁の値が一定の拡散は傾き 2 の線に沿って減り、壁の値が変わる拡散は傾き 1 で減る。円管の層流は途中から減り方が鈍る" loading="lazy"></a>
+  <figcaption>誤差（二乗平均）と、直径あたりのセルの数。破線は、次数 1 と 2 の傾き</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>問題</th><th>誤差（8、16、32、64 分割）</th><th>次数（隣の格子の間）</th><th>全体</th></tr>
+  <tr><td>拡散、一様なセル</td><td>2.3%、0.62%、0.17%、0.048%</td><td>1.86、1.92、1.80</td><td>1.86</td></tr>
+  <tr><td>拡散、半分だけ 1 段細かい</td><td>1.1%、0.4%、0.11%、0.032%</td><td>1.44、1.87、1.74</td><td>1.68</td></tr>
+  <tr><td>拡散、レイヤー 3 層</td><td>3.5%、0.73%、0.19%、0.052%</td><td>2.26、1.92、1.89</td><td>2.02</td></tr>
+  <tr><td>円管の層流、一様なセル</td><td>2.7%、0.9%、0.45%、0.36%</td><td>1.58、0.99、0.33</td><td>0.97</td></tr>
+  <tr><td>円管の層流、レイヤー 3 層</td><td>3.3%、0.94%、0.41%、0.33%</td><td>1.80、1.19、0.32</td><td>1.10</td></tr>
+  <tr><td>拡散、壁の値が場所で変わる</td><td>0.35%、0.22%、0.088%、0.044%</td><td>0.66、1.31、1.00</td><td>0.99</td></tr>
+  <tr><td>同じ問題、blockMesh の傾けたブロック</td><td>0.74%、0.41%、0.21%、0.11%</td><td>0.86、0.92、0.96</td><td>0.92</td></tr>
+</table></div>
+<ul>
+  <li><strong>壁の値が一定の拡散</strong>：誤差は、ほぼ 2 次で減ります。レベルの境目があると、全体の次数は少し下がります。</li>
+  <li><strong>壁の値が場所で変わる拡散</strong>：斜めの壁では 1 次に下がります。cutmesh を使わない blockMesh の格子でも同じなので、格子ではなく、OpenFOAM の壁の扱いによるものと考えられます。</li>
+  <li><strong>円管の層流</strong>：速度の誤差は、細かい格子で減り方が鈍ります。残る誤差は出口に集まっています。出口にも解析解の速度を与えた別の計算（16、32、64 分割）では、誤差は 0.88%、0.31%、0.12% と減り続けました。それでも次数は約 1.4 で、2 には届きません。その理由は確かめていません。圧力損失の差は、64 分割で +0.05%（一様なセル）と −0.09%（レイヤー）です。</li>
+  <li>勾配の計算には、最小二乗（<code>leastSquares</code>）を使いました。よく使われる <code>Gauss linear</code> では、拡散の一様なセルで、32 分割から 64 分割への次数が 1.6 に下がりました。</li>
+  <li>曲がった壁では、1 つのセルの中の壁の面をまとめる処理が、細かい格子で誤差を増やします（64 分割で 3 割ほど）。改善の課題です（<a href="https://github.com/mmer547/cutmesh/issues/180">#180</a>）。</li>
+</ul>
+<h2 id="gap">狭い隙間（偏心二重円管）</h2>
+<p>半径 0.8 の内筒を 0.18 ずらして置いた、半径 1 の円管の中の、発達した層流です。隙間は、最も狭い所で 0.02 しかありません。狭い隙間に何セルあれば足りるかを確かめられます。速度の式は熱伝導と同じ形なので、熱伝導のソルバーで解きます。</p>
+<figure>
+  <a class="img" href="images/validation_annulus.png"><img src="images/validation_annulus.png" alt="偏心二重円管の断面の速度と、最も狭い隙間のセルの拡大" loading="lazy"></a>
+  <figcaption>左：断面の速度。右：最も狭い隙間のまわりのセル（6 セルの格子。色は隙間の中の速度）</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>隙間のセルの数</th><th>セル数</th><th>流量の差（全体）</th><th>最も狭い所の速度の差</th></tr>
+  <tr><td>3</td><td>28,914</td><td>−1.10%</td><td>+8.30%</td></tr>
+  <tr><td>6</td><td>233,302</td><td>−0.06%</td><td>+2.55%</td></tr>
+  <tr><td>13</td><td>1,858,556</td><td>−0.01%</td><td>+0.70%</td></tr>
+</table></div>
+<p>隙間に 3 セルでは、隙間の速度が 5% に収まりません。6 セル以上を勧めます。狭い所の速度は、狭い側の 30° の範囲の平均を、同じセルの位置での解析解と比べたものです。</p>
+<h2 id="wall-functions">壁関数を使う乱流の円管（Re = 10 万）</h2>
+<p>滑らかな円管の、発達した乱流です。壁の近くを細かく解かずに、壁関数で補います。長さ 1 直径の管の両端を周期境界でつなぎ、平均の流速を一定にする圧力勾配から摩擦係数を求めて、Prandtl の式と比べます。第 1 層の厚さを 3 通りに変え、壁の y<sup>+</sup> の影響も見ました。</p>
+<figure>
+  <a class="img" href="images/validation_turbulent.png"><img src="images/validation_turbulent.png" alt="壁の y+ に対する摩擦係数。2 つの乱流モデルの点と、Prandtl の式の線、その ±5% の帯" loading="lazy"></a>
+  <figcaption>左：管の断面の速さと格子。右：摩擦係数と、壁の y<sup>+</sup> の平均。帯は Prandtl の式の ±5%</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>乱流モデル</th><th>第 1 層の厚さ／直径</th><th>平均の y<sup>+</sup></th><th>摩擦係数</th><th>差</th><th>差（blockMesh のくさび形）</th></tr>
+  <tr><td>k-ω SST</td><td>0.016</td><td>36</td><td>0.01666</td><td>−7.39%</td><td>−6.46%</td></tr>
+  <tr><td>k-ω SST</td><td>0.024</td><td>55</td><td>0.01686</td><td>−6.30%</td><td>−5.53%</td></tr>
+  <tr><td>k-ω SST</td><td>0.036</td><td>82</td><td>0.01697</td><td>−5.71%</td><td>−4.62%</td></tr>
+  <tr><td>k-ε</td><td>0.016</td><td>37</td><td>0.01740</td><td>−3.29%</td><td>−2.86%</td></tr>
+  <tr><td>k-ε</td><td>0.024</td><td>56</td><td>0.01744</td><td>−3.08%</td><td>−2.85%</td></tr>
+  <tr><td>k-ε</td><td>0.036</td><td>82</td><td>0.01723</td><td>−4.26%</td><td>−3.46%</td></tr>
+</table></div>
+<p>Prandtl の式の値は 0.01799 です。格子は約 3 万セルで、レイヤーは 2 層（第 1 層が 0.036 のときは 1 層）です。k-ε は 5% に収まり、k-ω SST は収まりませんでした。原因を分けるため、壁ぎわの厚さが同じ格子を、cutmesh を使わずに blockMesh でも作りました（5° のくさび形）。k-ω SST は、この格子でも 4.6〜6.5% 低く出ます。差の大部分は乱流モデルと壁関数によるもので、cutmesh の格子で増える分は 1 ポイントほどです。</p>
+<h2 id="thin-wall">薄い壁で仕切った 2 つの流路</h2>
+<p>厚さ 0.02 m の壁をはさんで並ぶ 2 本の正方形の管（一辺 1 m、長さ 2 m）に、逆向きの層流を流します。壁を越えて流体がつながれば流量が変わるので、薄い壁が格子に残っているかを確かめられます。管は、格子の向きとそろわないように 17° と 10° 回してあります。</p>
+<figure>
+  <a class="img" href="images/validation_thin_wall.png"><img src="images/validation_thin_wall.png" alt="2 本の管の断面。赤と青で逆向きの流れを示す。右は薄い壁のまわりのセルの拡大" loading="lazy"></a>
+  <figcaption>左：断面 z = 0.4 m の、管に沿う速度。右：2 本の管の間の壁のまわりのセル。白い帯が壁</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>格子</th><th>セル数</th><th>管 1 の流量の差</th><th>管 2 の流量の差</th></tr>
+  <tr><td>1/32 m</td><td>142,063</td><td>−0.10%</td><td>−0.05%</td></tr>
+  <tr><td>1/64 m</td><td>1,059,867</td><td>−0.13%</td><td>−0.13%</td></tr>
+</table></div>
+<p>壁の厚さは、セルの 0.64 倍（粗い格子）と 1.28 倍です。流量の解析解は 0.03514 m³/s です。差は細かい格子でも小さくなっていません。1/16 m では +0.5% で、符号の違う誤差が打ち消し合っていると考えられます。壁がセルの 1.3 倍より厚ければ、壁の面は正確な位置にできます。それより薄いと、壁を残すために、面が最大でセルの 1/4 ほどずれる所があります。</p>
+<h2 id="layers">2 層の円筒の熱伝導</h2>
+<p>半径 1〜3 m の円筒の壁を伝わる熱を計算します。半径 2 m より内側は、外側の 10 倍熱を伝えます。内面を 1 K、外面を 0 K とします。領域の界面が円筒の形を保っているかを確かめる問題です。</p>
+<figure>
+  <a class="img" href="images/validation_layers.png"><img src="images/validation_layers.png" alt="円筒の断面の温度と、半径方向の温度分布。計算値が解析解の線に重なる" loading="lazy"></a>
+  <figcaption>左：断面の温度（破線は 2 層の界面）。右：半径方向の温度。点が計算、線が解析解</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>格子</th><th>セル数</th><th>熱流量の差</th><th>温度の誤差（二乗平均）</th><th>温度の誤差（最大）</th></tr>
+  <tr><td>1/16 m</td><td>105,703</td><td>+0.01%</td><td>0.064%</td><td>0.46%</td></tr>
+  <tr><td>1/32 m</td><td>833,587</td><td>+0.01%</td><td>0.033%</td><td>0.37%</td></tr>
+</table></div>
+<p>温度の誤差は、内面と外面の温度差に対する割合です。</p>
+<h2 id="rotor">回転円筒（MRF と AMI）</h2>
+<p>半径 1 m の内筒が回り、半径 2 m の外筒が止まっている、同心円筒の間の層流です。回転ゾーンの界面を、流れの途中の半径 1.5 m に置きました。回転座標系（MRF）とスライディングメッシュ（AMI、1 回転）の両方で計算します。</p>
+<figure>
+  <a class="img" href="images/validation_rotor.png"><img src="images/validation_rotor.png" alt="円筒の間の速度の断面と、半径方向の速度分布。MRF と AMI の点が解析解の線に重なる" loading="lazy"></a>
+  <figcaption>左：断面の速さと格子（破線は回転ゾーンの界面）。右：半径方向の周速。点が計算、線が解析解</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>方法</th><th>内筒のトルクの差</th><th>外筒のトルクの差</th><th>速度の誤差（二乗平均）</th><th>速度の誤差（最大）</th></tr>
+  <tr><td>MRF</td><td>+0.22%</td><td>+0.49%</td><td>0.23%</td><td>4.4%</td></tr>
+  <tr><td>AMI</td><td>−0.04%</td><td>−0.61%</td><td>0.30%</td><td>0.6%</td></tr>
+</table></div>
+<p>格子は 26,672 セルです。速度の誤差は、内筒の周速に対する割合です。AMI の格子には、歪度が checkMesh の目安の 4 を超える面が 8 つあります（最大 4.67）。</p>
+<h2 id="sphere">球まわりの流れ（Re = 100）</h2>
+<p>一様な流れに置いた球のまわりの、定常の層流です。球のうしろに、軸対称の渦ができます。領域は球の直径の 40 × 30 × 30 倍で、球の表面のセルは直径の 1/32、レイヤーは 4 層です。</p>
+<figure>
+  <a class="img" href="images/validation_sphere.png"><img src="images/validation_sphere.png" alt="球を通る断面の速さと、球の表面のレイヤーの拡大" loading="lazy"></a>
+  <figcaption>左：球を通る断面の速さ（色の範囲は 1.1 まで）。右：球の表面のセルとレイヤー</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>量</th><th>計算</th><th>参照値</th><th>差</th></tr>
+  <tr><td>抗力係数 <a href="#ref-fornberg">[4]</a></td><td>1.085</td><td>1.085</td><td>−0.03%</td></tr>
+  <tr><td>渦の長さ／直径 <a href="#ref-johnson">[5]</a></td><td>0.8588</td><td>0.88</td><td>−2.41%</td></tr>
+</table></div>
+<p>格子は 663,752 セルです。2 つの参照値は、原論文を引用したほかの論文で確かめたものです。</p>
+<h2 id="cylinder">流路の中の円柱（3 次元、Re = 20）</h2>
+<p>正方形断面（0.41 m）の流路を横切る、直径 0.1 m の円柱のまわりの層流です。DFG のベンチマーク 3D-1Q として知られています。円柱の表面のセルは直径の 1/40、レイヤーは 4 層です。</p>
+<figure>
+  <a class="img" href="images/validation_cylinder_3d.png"><img src="images/validation_cylinder_3d.png" alt="流路の中央の断面の速さと、円柱のまわりの格子の拡大" loading="lazy"></a>
+  <figcaption>上：流路の中央（z = 0.205 m）の速さ。下：円柱のまわりのセルとレイヤー（色は上と同じ範囲）</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>量</th><th>計算</th><th>参照値</th><th>差</th><th>ベンチマークの範囲 <a href="#ref-schaefer">[3]</a></th></tr>
+  <tr><td>抗力係数 <a href="#ref-john">[2]</a></td><td>6.179</td><td>6.185</td><td>−0.10%</td><td>6.05–6.25</td></tr>
+  <tr><td>揚力係数 <a href="#ref-john">[2]</a></td><td>0.00923</td><td>0.0094</td><td>−1.79%</td><td>0.008–0.010</td></tr>
+  <tr><td>前後の圧力差 [Pa] <a href="#ref-john">[2]</a></td><td>0.1696</td><td>0.1708</td><td>−0.72%</td><td>0.165–0.175</td></tr>
+</table></div>
+<p>格子は 978,584 セルです。圧力は、円柱の表面から 0.1 mm 離れた点で測りました。</p>
+<h2 id="plate">乱流の平板（Re = 500 万/m）</h2>
+<p>長さ 2 m の平板の上に育つ、乱流の境界層です。乱流モデルは Spalart–Allmaras で、壁関数を使わずに壁まで解きます。レイヤーは、第 1 層が 5 µm、成長率が 1.2 です。</p>
+<figure>
+  <a class="img" href="images/validation_plate.png"><img src="images/validation_plate.png" alt="平板に沿う摩擦係数の曲線。x = 0.97 m の参照値の点が曲線のすぐ下にある" loading="lazy"></a>
+  <figcaption>平板に沿う摩擦係数。ひし形は、同じ乱流モデルの別の計算（CFL3D）の値</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>平板の表面のセル</th><th>セル数</th><th>摩擦係数（x = 0.97 m）</th><th>差</th><th>抵抗係数</th><th>差</th></tr>
+  <tr><td>10 mm</td><td>83,826</td><td>0.002737</td><td>+1.17%</td><td>0.00289</td><td>+1.20%</td></tr>
+  <tr><td>5 mm</td><td>306,770</td><td>0.002736</td><td>+1.13%</td><td>0.00289</td><td>+0.94%</td></tr>
+</table></div>
+<p>参照値は、摩擦係数が 0.002706、抵抗係数が 0.00286 です <a href="#ref-tmr">[6]</a>。checkMesh は、縦横比（最大 1,000）だけが不合格です。第 1 層が、セルの幅に比べてとても薄いためです。</p>
+<h2 id="airfoil">NACA 0012 翼型（Re = 600 万）</h2>
+<p>鋭い後縁をもつ翼型のまわりの流れを、迎角 0° と 10° で計算します。乱流モデルは Spalart–Allmaras です。翼面のセルは 1.6 mm（前縁はその半分）、第 1 層の厚さは 0.9 µm です。遠方の境界は翼から 10 翼弦に置き、10° では揚力に見合う渦の速度を境界の値に加えました。</p>
+<figure>
+  <a class="img" href="images/validation_airfoil.png"><img src="images/validation_airfoil.png" alt="迎角 10° の翼型のまわりの速さと、翼面の圧力係数の曲線" loading="lazy"></a>
+  <figcaption>左：迎角 10° の速さ（色の範囲は 1.8 まで）。右：翼面の圧力係数。どちらも計算結果</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <tr><th>迎角</th><th>量</th><th>計算</th><th>参照値</th><th>差</th></tr>
+  <tr><td>0°</td><td>抗力係数</td><td>0.00837</td><td>0.00819</td><td>+2.18%</td></tr>
+  <tr><td>10°</td><td>揚力係数</td><td>1.069</td><td>1.091</td><td>−1.98%</td></tr>
+  <tr><td>10°</td><td>抗力係数</td><td>0.01286</td><td>0.01231</td><td>+4.50%</td></tr>
+</table></div>
+<p>格子は 3,666,870 セルで、参照値は <a href="#ref-tmr">[6]</a> の CFL3D の値です。参照の計算は、遠方の境界を 500 翼弦に置いています。10° の抗力の差は、合格とする 5% に近い値です。checkMesh は、縦横比だけが不合格です。</p>
+<h2 id="sources">出典と権利</h2>
+<ol>
+  <li id="ref-prandtl">Prandtl’s friction law for smooth pipes, 1/√<i>f</i> = 2 log<sub>10</sub>(Re √<i>f</i>) − 0.8; for example F. M. White, <i>Viscous Fluid Flow</i>, McGraw-Hill.</li>
+  <li id="ref-john">V. John, Higher order finite element methods and multigrid solvers in a benchmark problem for the 3D Navier–Stokes equations, <i>Int. J. Numer. Meth. Fluids</i> 40 (2002) 775–798. <a href="https://doi.org/10.1002/fld.377">doi:10.1002/fld.377</a></li>
+  <li id="ref-schaefer">M. Schäfer, S. Turek, Benchmark computations of laminar flow around a cylinder, in: <i>Flow Simulation with High-Performance Computers II</i>, Vieweg, 1996, 547–566. <a href="https://doi.org/10.1007/978-3-322-89849-4_39">doi:10.1007/978-3-322-89849-4_39</a></li>
+  <li id="ref-fornberg">B. Fornberg, Steady viscous flow past a sphere at high Reynolds numbers, <i>J. Fluid Mech.</i> 190 (1988) 471–489. <a href="https://doi.org/10.1017/S0022112088001417">doi:10.1017/S0022112088001417</a></li>
+  <li id="ref-johnson">T. A. Johnson, V. C. Patel, Flow past a sphere up to a Reynolds number of 300, <i>J. Fluid Mech.</i> 378 (1999) 19–70. <a href="https://doi.org/10.1017/S0022112098003206">doi:10.1017/S0022112098003206</a></li>
+  <li id="ref-tmr">Turbulence Modeling Resource, <a href="https://tmbwg.github.io/turbmodels/flatplate_sa.html">2D zero pressure gradient flat plate</a>, <a href="https://tmbwg.github.io/turbmodels/naca0012_val_sa.html">2D NACA 0012 airfoil</a></li>
+</ol>
+<ul>
+  <li>出典から引用したのは、比べるための数値だけです。出典の図、表、データファイル、形状データは載せていません。</li>
+  <li>形状は、寸法や公開された式からこのリポジトリのスクリプトで作りました。図は、すべてここで計算した結果から描いたものです。どちらも cutmesh と同じ MIT ライセンスです。</li>
+  <li>出典の著者や機関が、この結果を確認したり、cutmesh を推奨したりしているわけではありません。</li>
+</ul>
+</article>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  cutmesh は OpenFOAM の一部ではなく、OpenFOAM 用のメッシュ（<code>constant/polyMesh</code>）を書き出す独立したツールです。
+  This offering is not approved or endorsed by OpenCFD Limited, producer and distributor of the OpenFOAM software via www.openfoam.com,
+  and owner of the OPENFOAM® and OpenCFD® trade marks.
+</div></footer>
+</body>
+</html>

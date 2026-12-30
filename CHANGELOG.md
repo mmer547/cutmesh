@@ -2,6 +2,42 @@
 
 cutmesh の版ごとの変更です。ドキュメントサイトのトップの「更新情報」と同じ内容です。版の付け方と meshDict の互換性は、マニュアルの「meshDict の互換性」を見てください。
 
+## v3.0.0 (2026-12-30)
+
+**記録を残す実行。** `cutmesh run request.json` で、使った入力、品質の判定、実行環境、変更の履歴、ファイルの SHA-256 を、格子と一緒に残せるようになりました（[#175](https://github.com/mmer547/cutmesh/pull/175)、[#176](https://github.com/mmer547/cutmesh/pull/176)）。
+
+- `cutmesh request` で、meshDict や前の実行から要求ファイルを作ります。`--set` で設定を変えられます。
+- 品質は、合格、不合格、未評価を分けて示します。上限の指定がなければ、合格とはしません。`onViolation` が `"warn"` でも、上限に違反すれば終了コード 2 です。
+- `--parent` と `--reason` を付けると、元の実行から変えた設定と理由が残ります。
+- `resolved_input.json` から、同じ版、同じ PC で同じ格子を作り直せます。
+- `validate` と `check` も、要求ファイルを受け付けます。
+- `cutmesh capabilities` でできることと制限を、`cutmesh schema 名前` で入出力の JSON スキーマを返します。
+- 条件を変えて格子を作るスタディの例を、`examples/study` に置きました。
+
+**Python API。** `cutmesh.mesh`・`validate`・`check`・`run` を公開しました（[#174](https://github.com/mmer547/cutmesh/pull/174)）。CLI と同じ結果を返します。公開するのは `cutmesh.__all__` の名前だけです。
+
+**計算事例。** cutmesh で作った格子で流れと熱伝導を計算し、解析解や文献の値と比べた 10 の事例を、ドキュメントサイトの「[計算事例](https://mmer547.github.io/cutmesh/validation.html)」に載せました。差が 5% を超えたのは、狭い隙間を 3 セルで解いた場合と、k-ω SST と壁関数で解いた円管です。形状、格子、OpenFOAM の設定は `examples/validation` で作れます。
+
+**Q&A。** 格子や計算がうまくいかないときの見る所と設定の変え方を、ドキュメントサイトの「[Q&A](https://mmer547.github.io/cutmesh/faq.html)」にまとめました。
+
+**動作の変更**
+- wheel に組み込まれる Rust のクレートと標準ライブラリの著作権表示とライセンス文を、`LICENSE-THIRD-PARTY.txt` にまとめ、wheel に入れました。
+- `cutmesh run --help` のように、サブコマンドの後に `--help` を書くと、そのサブコマンドの説明だけを出します。
+- Ctrl-C で中断すると、終了コード 130 を返し、`--json` の結果とケースのレポートにも残します。
+- meshDict に同じキーが 2 回以上あると、警告 `meshDict.duplicateKey` を出します。使う値（最後のもの）は変わりません。
+- 日本語の Windows で、`cutmesh schema --lang en` の出力をファイルに送ると途中で止まるのを直しました。
+- meshDict のスキーマの数値に、すべて単位（`x-unit`）を付けました。
+- 警告の対処から「基準を緩める」を除きました。基準を変えるのは、それを決めた人です。
+
+**変わらないこと**
+- meshDict のキーは、削除も改名もしていません。1.x と 2.x の meshDict をそのまま使えます。
+- 格子の作り方は変えていません。例題の 16 個の格子は、v2.18.3 とすべて同じです。
+- これまでのコマンド、`cutmesh_report.json`、終了コード 0〜3 の意味も同じです。
+
+**AI エージェントでの確認。** 公開文書だけを渡したエージェントが、記録を残す実行と、設定を 1 つだけ変えた再実行を、人の手を借りずに行えました。届かない基準を渡した課題では、基準を緩めず、決めた回数で止まりました（`benchmark/agent_check`）。
+
+この版には、macOS arm64（Apple Silicon）の wheel もあります。
+
 ## v2.18.3 (2026-12-29)
 
 **曲面が平らな面に接する縁で、レイヤーが抜けるのを直す（[#172](https://github.com/mmer547/cutmesh/issues/172)）。** 対称面で切った球のような形では、縁の周りに向きの違う小さな壁の面や、壁のくぼみができ、そこからレイヤーが連鎖して抜けていました。

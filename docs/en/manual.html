@@ -14,6 +14,8 @@
   <nav class="site-nav">
     <a href="manual.html" aria-current="page">Manual</a>
     <a href="examples.html">Examples</a>
+    <a href="validation.html">Validation</a>
+    <a href="faq.html">Q&amp;A</a>
     <a href="meshdict.html">Build a meshDict</a>
     <a href="https://github.com/mmer547/cutmesh">GitHub</a>
     <a href="../manual.html" lang="ja" hreflang="ja">日本語</a>
@@ -488,7 +490,7 @@ The wheels include it. To run from a checkout, build it with the Rust toolchain 
 <h2 id="compat">meshDict compatibility</h2>
 <ul>
   <li><strong>Versions</strong> are <code>MAJOR.MINOR.PATCH</code> (<code>cutmesh --version</code> and the first line of the log).</li>
-  <li><strong>Within a major version (within 2.x), meshDict keys are not removed, renamed, or given a new meaning.</strong> A meshDict written for one version reads the same in every later version of the same major version. 2.0 removed no key and changed the meaning of none: a meshDict written for 1.x reads the same in 2.x and gives the same mesh as v1.5.1. The <a href="meshdict.schema.json">JSON schema</a> and this manual are the specification. A test (<code>tests/test_meshdict_frozen.py</code>) holds the 1.0 and 2.0 keys with their types, allowed values, and required keys (<code>tests/data/meshdict_1.0.json</code> and <code>meshdict_2.0.json</code>), and fails on a removed key or a narrowed type or range.</li>
+  <li><strong>Within a major version (within 3.x), meshDict keys are not removed, renamed, or given a new meaning.</strong> A meshDict written for one version reads the same in every later version of the same major version. Neither 2.0 nor 3.0 removed a key or changed the meaning of one: a meshDict written for 1.x or 2.x reads the same in 3.x. 3.0.0 also makes meshes in the same way as v2.18.3. The <a href="meshdict.schema.json">JSON schema</a> and this manual are the specification. A test (<code>tests/test_meshdict_frozen.py</code>) holds the 1.0, 2.0 and 3.0 keys with their types, allowed values, and required keys (<code>tests/data/meshdict_1.0.json</code>, <code>meshdict_2.0.json</code> and <code>meshdict_3.0.json</code>), and fails on a removed key or a narrowed type or range.</li>
   <li><strong>New keys</strong> may be added. Their defaults keep the behavior from before the key existed.</li>
   <li><strong>A key that must be retired or renamed</strong> is still read, as its replacement, for at least one minor version, with <code>WARNING: meshDict: 'old' is deprecated since x.y.z: read as 'new'</code>. The old key is removed at the next major version.</li>
   <li><strong>Meshes</strong>: with the same meshDict, a minor version may produce a different mesh when the meshing improves. The news and the <a href="https://github.com/mmer547/cutmesh/blob/main/CHANGELOG.en.md">CHANGELOG</a> list such changes, and the benchmark quality gate checks that they are not worse. Patch versions do not change meshes except to fix bugs.</li>
@@ -612,11 +614,12 @@ cutmesh check c001.json --json</code></pre>
   <li>On another machine or operating system the files may differ. Within these ranges, take the meshes as the same:</li>
 </ul>
 <div class="table-wrap"><table>
-  <tr><th>Figure</th><th>Range</th><th>Measured between Windows and Linux (24 meshes; 16 of them the cell count only)</th></tr>
-  <tr><td>Cell count</td><td>0.1%</td><td>0.0025% at most (7 differ, by 9 cells at most)</td></tr>
-  <tr><td>Largest non-orthogonality</td><td>0.5°</td><td>Below 0.1° (8 meshes)</td></tr>
-  <tr><td>Largest skewness</td><td>0.05</td><td>Below 0.01 (8 meshes)</td></tr>
-  <tr><td><code>quality_status</code></td><td>The same</td><td>All 8 meet the same limits on both</td></tr>
+  <tr><th>Figure</th><th>Range</th><th>Measured between Windows and Linux</th></tr>
+  <tr><td>Cell count</td><td>0.1%</td><td>0.0025% at most (11 cells at most)</td></tr>
+  <tr><td>Largest non-orthogonality</td><td>0.5°</td><td>Below 0.1°</td></tr>
+  <tr><td>Largest skewness</td><td>0.05</td><td>0.015 at most</td></tr>
+  <tr><td>Volume of the mesh</td><td>0.01%</td><td>10<sup>−13</sup>% at most (Windows and Linux on one machine; 19 meshes)</td></tr>
+  <tr><td><code>quality_status</code></td><td>The same</td><td>8 meshes meet the same limits on both</td></tr>
 </table></div>
 <h3>Capabilities and schemas</h3>
 <p><code>cutmesh capabilities</code> prints what this version can do, its limits and examples as JSON. <code>cutmesh schema NAME</code> prints the JSON schema of <code>request</code>, <code>report</code>, <code>manifest</code>, <code>evidence</code> and others.</p>
@@ -702,7 +705,7 @@ cutmesh meshDict.json ...        # the same as mesh (the 1.x form); python -m cu
   <tr><td><code>--parent DIR</code>, <code>--reason TEXT</code></td><td>With <code>run</code>: the <code>output_dir</code> of the run this one comes from, and why it is made. Give both.</td></tr>
   <tr><td><code>--tracking-id ID</code></td><td>A name of the caller's, given back in the answer to a request that cannot be read.</td></tr>
   <tr><td><code>--lang ja|en</code></td><td>Language of the schema's descriptions.</td></tr>
-  <tr><td><code>-h</code>, <code>--help</code></td><td>Show usage.</td></tr>
+  <tr><td><code>-h</code>, <code>--help</code></td><td>Show usage. After a subcommand, only that of the subcommand (since v3.0.0).</td></tr>
   <tr><td><code>--version</code></td><td>Show the version (also the first line of the log).</td></tr>
 </table></div>
 <p>Exit codes (since v2.0.0): 0 success; 1 the input is wrong (meshDict, STL, files or command-line arguments; printed as <code>ERROR: ...</code>); 2 the mesh breaks its quality criteria (<code>mesh</code>: <code>meshQuality</code> with <code>onViolation: "error"</code>, and since v2.1.0 <code>checkLeaks: "error"</code>; the mesh is written; <code>check</code>: negative volumes, open cells (since v2.5.0), <code>meshQuality</code> or the leak check); 3 any other failure; 130 interrupted with Ctrl-C (since v3.0.0; do not use the mesh in the case). In 1.x, argument errors returned 2 and quality-criteria errors 1.</p>
