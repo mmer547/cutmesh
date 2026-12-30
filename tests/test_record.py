@@ -176,6 +176,23 @@ class Run(Requests):
         self.assertNotIn("/baseCellSize", ev)
         self.assertNotIn("/addLayers/nLayers", ev)
 
+    def test_paths_through_a_link(self):
+        """the folder of the request reached through a link (or, on Windows, by its short name)"""
+        other = os.path.join(self.d, "other")
+        os.mkdir(os.path.join(self.d, "real folder"))
+        if os.name == "nt":
+            import ctypes
+            buf = ctypes.create_unicode_buffer(1024)
+            ctypes.windll.kernel32.GetShortPathNameW(os.path.join(self.d, "real folder"), buf, 1024)
+            other = buf.value
+        else:
+            os.symlink(os.path.join(self.d, "real folder"), other)
+        shutil.copyfile(os.path.join(self.d, "box.stl"), os.path.join(other, "box.stl"))
+        r = cutmesh.run(shutil.copyfile(self.request(), os.path.join(other, "request.json")))
+        self.assertTrue(r.ok, r.error)
+        with open(os.path.join(r.output_dir, "resolved_input.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["domain"], "../../box.stl")
+
     def test_no_criteria(self):
         for i, md in enumerate(({}, {"meshQuality": {"onViolation": "error"}})):
             with self.subTest(md=md):

@@ -272,11 +272,14 @@ def _map_files(md, f):
 
 def _relative(path, folder):
     """path from folder (as / separated text), or the absolute path where there is no such way
-    (another drive).  The real folder: .. leads out of that, not out of a link to it"""
+    (another drive).  Between the real folders: .. leads out of those, not out of a link or a short
+    (8.3) name; a link to the file itself keeps its name"""
+    path = os.path.abspath(path)
+    path = os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
     try:
-        return os.path.relpath(os.path.abspath(path), os.path.realpath(folder)).replace(os.sep, "/")
+        return os.path.relpath(path, os.path.realpath(folder)).replace(os.sep, "/")
     except ValueError:
-        return os.path.abspath(path).replace(os.sep, "/")
+        return path.replace(os.sep, "/")
 
 
 def effective_values(cfg):
