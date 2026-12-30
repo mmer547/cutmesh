@@ -11,6 +11,7 @@ The command line has the subcommands `cutmesh templates`, `init --template NAME`
 - [Runs with a record](https://mmer547.github.io/cutmesh/en/manual.html#record): requests, the files a run leaves, and how to read its verdict
 - [meshDict reference and editor](https://mmer547.github.io/cutmesh/en/meshdict.html): every key with its type, default and description
 - [meshDict JSON schema](https://mmer547.github.io/cutmesh/en/meshdict.schema.json): the machine-readable form of the reference (also `cutmesh schema --lang en`)
+- [Q&A](https://mmer547.github.io/cutmesh/en/faq.html): what to look at and which settings to change when a mesh or an OpenFOAM run goes wrong, with measured effects
 - [Validation cases](https://mmer547.github.io/cutmesh/en/validation.html): ten cases solved with OpenFOAM and compared with exact solutions and published values
 - [Examples](https://mmer547.github.io/cutmesh/en/examples.html): stirred tank (MRF, AMI, cylindrical base, layers), heated duct (regions), buildings (external flow), benchmark showcase
 

@@ -15,6 +15,7 @@
     <a href="manual.html">マニュアル</a>
     <a href="examples.html">実行例</a>
     <a href="validation.html">計算事例</a>
+    <a href="faq.html">Q&amp;A</a>
     <a href="meshdict.html">meshDict 作成</a>
     <a href="https://github.com/mmer547/cutmesh">GitHub</a>
     <a href="en/index.html" lang="en" hreflang="en">English</a>
@@ -237,6 +238,9 @@ cutmesh meshDict.json                 # → case/constant/polyMesh</code></pre>
 
 <h2>計算事例</h2>
 <p>cutmesh で作った格子で流れと熱伝導を計算し、解析解や文献の値と比べました。格子収束、狭い隙間、壁関数を使う円管、薄い壁、2 層の円筒、回転円筒、球、流路の中の円柱、乱流の平板、NACA 0012 翼型の 10 事例です。差が 5% を超えたのは、狭い隙間を 3 セルで解いた場合と、k-ω SST と壁関数で解いた円管です（<a href="validation.html">計算事例</a>）。</p>
+
+<h2>うまくいかないとき</h2>
+<p>隙間がふさがる、レイヤーが付かない、計算が発散する、といったときの見る所と設定の変え方を <a href="faq.html">Q&amp;A</a> にまとめています。</p>
 
 <h2>実行例</h2>
 <div class="grid three">

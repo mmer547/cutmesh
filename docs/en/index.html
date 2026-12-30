@@ -15,6 +15,7 @@
     <a href="manual.html">Manual</a>
     <a href="examples.html">Examples</a>
     <a href="validation.html">Validation</a>
+    <a href="faq.html">Q&amp;A</a>
     <a href="meshdict.html">Build a meshDict</a>
     <a href="https://github.com/mmer547/cutmesh">GitHub</a>
     <a href="../index.html" lang="ja" hreflang="ja">日本語</a>
@@ -237,6 +238,9 @@ cutmesh meshDict.json                 # → case/constant/polyMesh</code></pre>
 
 <h2>Validation</h2>
 <p>Flows and heat conduction were computed on cutmesh meshes and compared with exact solutions and published values: errors on finer meshes, a narrow gap, a pipe with wall functions, a thin wall, a cylinder of two layers, a rotating cylinder, a sphere, a cylinder in a channel, a turbulent flat plate and the NACA 0012 airfoil. Two are off by more than 5%: the narrow gap with only 3 cells across it, and the pipe with k-ω SST and wall functions (<a href="validation.html">Validation cases</a>).</p>
+
+<h2>When something goes wrong</h2>
+<p>A gap closes, layers are missing, the solver diverges: the <a href="faq.html">Q&amp;A</a> says what to look at and which settings to change.</p>
 
 <h2>Examples</h2>
 <div class="grid three">

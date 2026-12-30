@@ -18,6 +18,8 @@ cutmesh の版ごとの変更です。ドキュメントサイトのトップの
 
 **計算事例。** cutmesh で作った格子で流れと熱伝導を計算し、解析解や文献の値と比べた 10 の事例を、ドキュメントサイトの「[計算事例](https://mmer547.github.io/cutmesh/validation.html)」に載せました。差が 5% を超えたのは、狭い隙間を 3 セルで解いた場合と、k-ω SST と壁関数で解いた円管です。形状、格子、OpenFOAM の設定は `examples/validation` で作れます。
 
+**Q&A。** 格子や計算がうまくいかないときの見る所と設定の変え方を、ドキュメントサイトの「[Q&A](https://mmer547.github.io/cutmesh/faq.html)」にまとめました。
+
 **動作の変更**
 - wheel に組み込まれる Rust のクレートと標準ライブラリの著作権表示とライセンス文を、`LICENSE-THIRD-PARTY.txt` にまとめ、wheel に入れました。
 - `cutmesh run --help` のように、サブコマンドの後に `--help` を書くと、そのサブコマンドの説明だけを出します。

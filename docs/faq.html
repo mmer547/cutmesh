@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q&amp;A — cutmesh</title>
+<meta name="description" content="cutmesh の格子や、OpenFOAM の計算がうまくいかないときの、見る所と設定の変え方">
+<link rel="stylesheet" href="style.css">
+<link rel="alternate" hreflang="en" href="en/faq.html">
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html">cut<span>mesh</span></a>
+  <nav class="site-nav">
+    <a href="manual.html">マニュアル</a>
+    <a href="examples.html">実行例</a>
+    <a href="validation.html">計算事例</a>
+    <a href="faq.html" aria-current="page">Q&amp;A</a>
+    <a href="meshdict.html">meshDict 作成</a>
+    <a href="https://github.com/mmer547/cutmesh">GitHub</a>
+    <a href="en/faq.html" lang="en" hreflang="en">English</a>
+  </nav>
+</div></header>
+
+<main class="page doc">
+<nav class="toc" aria-label="目次">
+  <strong>目次</strong>
+  <ol>
+    <li><a href="#first">はじめに</a>
+      <ol>
+        <li><a href="#first">うまくいかないとき、どこから見ますか</a></li>
+      </ol></li>
+    <li><a href="#size">格子ができない、形が違う</a>
+      <ol>
+        <li><a href="#size">「セルがない」「メモリが足りない」というエラーで止まります</a></li>
+        <li><a href="#open">STL が閉じていない、流体が漏れる、と言われます</a></li>
+        <li><a href="#gap">狭い隙間がふさがり、流体が分かれてしまいます</a></li>
+        <li><a href="#wall">薄い壁を越えて、流体がつながります</a></li>
+        <li><a href="#channel">主流とは別の細い流路が、格子から消えます</a></li>
+        <li><a href="#solid">物体の面が消える、物体の中まで格子になります</a></li>
+        <li><a href="#edge">角が丸くなったり、欠けたりします</a></li>
+      </ol></li>
+    <li><a href="#quality">格子の品質</a>
+      <ol>
+        <li><a href="#quality">非直交角や歪度が、checkMesh の目安を超えます</a></li>
+        <li><a href="#small">極端に小さいセルができます</a></li>
+      </ol></li>
+    <li><a href="#layers-missing">レイヤー</a>
+      <ol>
+        <li><a href="#layers-missing">レイヤーが付かない所や、薄くなる所があります</a></li>
+        <li><a href="#layers-jump">レイヤーの外側で、セルの大きさが急に変わります</a></li>
+        <li><a href="#layers-yplus">y<sup>+</sup> を狙った値にするには、どうしますか</a></li>
+        <li><a href="#layers-retry">レイヤーの設定だけを、短い時間で試したいです</a></li>
+      </ol></li>
+    <li><a href="#diverge">OpenFOAM の計算</a>
+      <ol>
+        <li><a href="#diverge">計算が発散します</a></li>
+        <li><a href="#velocity">発散はしませんが、一部のセルだけ速度が異常に大きいです</a></li>
+        <li><a href="#accuracy">格子を細かくしても、結果が合いません</a></li>
+        <li><a href="#aspect">checkMesh が、縦横比だけで失敗します</a></li>
+        <li><a href="#rotating">回転ゾーン（MRF、AMI）がうまくいきません</a></li>
+      </ol></li>
+    <li><a href="#cost">セル数、メモリ、問い合わせ</a>
+      <ol>
+        <li><a href="#cost">セル数やメモリを減らしたいです</a></li>
+        <li><a href="#report">それでも直らないときは、どうしますか</a></li>
+      </ol></li>
+  </ol>
+</nav>
+
+<article class="content">
+<h1>Q&amp;A</h1>
+<p>格子や計算がうまくいかないときの、見る所と設定の変え方です。これまでの検証と不具合の対応で分かったことをまとめました。</p>
+<p>JSON は meshDict に足す部分だけを書いています。表の数値は v3.0.0 で、簡単な形を使って測りました。値はほかの形では変わるので、傾向を知るための目安にしてください。</p>
+
+<h2>はじめに</h2>
+<h3 id="first">うまくいかないとき、どこから見ますか</h3>
+<p>次の順に見ると、原因を絞れます。</p>
+<ol>
+  <li><code>cutmesh validate meshDict.json</code> で、設定と STL を確かめます。格子を作らないので、すぐ終わります。</li>
+  <li><code>cutmesh mesh</code> のログの <code>WARNING</code> の行か、<code>CASE/cutmesh_report.json</code> の <code>warnings</code> を見ます。警告には対処（<code>hint</code>）が付き、場所が分かるものは座標も出ます。</li>
+  <li>レポートの <code>checks</code>（リーク、体積、流体領域の数）と <code>quality</code>（非直交角、歪度）を見ます。</li>
+  <li>警告の場所を ParaView で見ます。</li>
+  <li>設定は 1 つずつ変えて、結果を比べます。</li>
+</ol>
+<p>警告コードごとの対処は、<a href="https://github.com/mmer547/cutmesh/blob/main/AGENTS.md#warning-codes">AGENTS.md の一覧</a>にあります。設定を変えた記録を残すなら、<a href="manual.html#record"><code>cutmesh run</code></a> が使えます。</p>
+
+<h2>格子ができない、形が違う</h2>
+<h3 id="size">「セルがない」「メモリが足りない」というエラーで止まります</h3>
+<p>まず、STL の単位を確かめてください。cutmesh は座標を m として読みます。mm で書いた STL は 1,000 倍の大きさになり、同じ <code>baseCellSize</code> でもセル数の見積もりが桁違いに増えます。</p>
+<ul>
+  <li><code>cutmesh validate</code> の出力で、形状の大きさ、最小のセル、セル数の見積もりを見ます。</li>
+  <li>単位が合っているなら、<code>baseCellSize</code> を流路の幅や物体の大きさの 1/20 ほどから始め、表面だけを 1〜3 段細かくします。</li>
+</ul>
+
+<h3 id="open">STL が閉じていない、流体が漏れる、と言われます</h3>
+<p>いちばん確実なのは、CAD か STL のツールで穴をふさぐことです。直せないときは、流体の中の 1 点を <code>insidePoint</code> に書くと、穴のあるまま格子を作れます。</p>
+<pre><code>{"insidePoint": [0.5, 0.2, 0.3]}</code></pre>
+<ul>
+  <li>ふさがるのは、表面のセルの約 1.5 倍より小さい穴です。形と位置によるので、近い大きさなら漏れることもあります。</li>
+  <li>大きい穴では <code>insidePoint.leak</code> のエラーで止まり、穴の位置と、外へ出る経路の VTK ファイルを出します。</li>
+  <li>漏れるときに表面を細かくすると、穴がセルに比べて大きくなり、逆効果です。</li>
+</ul>
+
+<h3 id="gap">狭い隙間がふさがり、流体が分かれてしまいます</h3>
+<p>隙間がセルより狭いと、格子の上でふさがることがあります。流路が切れたときは、警告 <code>fluid.separateRegions</code> が出ます。<code>autoGapRefinement</code> を足すと、隙間の幅を測り、そこだけを細かくします。</p>
+<pre><code>{"autoGapRefinement": {"cellsAcross": 6, "maxLevel": 5}}</code></pre>
+<p>2 つの部屋を幅 0.02 m のすきまでつないだ形で試しました（基本のセルは 0.05 m）。</p>
+<div class="table-wrap"><table>
+  <tr><th>設定</th><th>流体</th><th>セル数</th></tr>
+  <tr><td>既定</td><td>2 つに分かれる</td><td>8,000</td></tr>
+  <tr><td><code>"autoGapRefinement": true</code>（3 セル）</td><td>つながる</td><td>10,820</td></tr>
+  <tr><td><code>"cellsAcross": 6</code></td><td>つながる</td><td>55,460</td></tr>
+  <tr><td>全表面を 3 段</td><td>つながる</td><td>557,524</td></tr>
+</table></div>
+<p>つなぐだけなら 3 セルで足りますが、隙間の流れを精度よく解くには 6 セル以上を勧めます。<a href="validation.html#gap">偏心二重円管の事例</a>では、隙間の速度の差が 3 セルで +8.3%、6 セルで +2.6% でした。</p>
+
+<h3 id="wall">薄い壁を越えて、流体がつながります</h3>
+<p>警告 <code>leak.throughWall</code> が出ます。場所はログと <code>CASE/cutmesh_leaks.vtk</code> にあります。次の順に試してください。</p>
+<ol>
+  <li><code>fillThinWalls</code> を 0 にしていたら、既定の 3 に戻します。</li>
+  <li>それでも残るときは、その壁の solid を <code>surfaceRefinement</code> で、壁の厚さ程度のセルまで細かくします。</li>
+  <li><code>leak.fillThinWallsExhausted</code> も出たときだけ、<code>fillThinWalls</code> を増やします。</li>
+</ol>
+<p>厚さ 0.02 m の壁で仕切った 2 本の管を、格子に対して傾けて試しました（基本のセルは 0.125 m）。</p>
+<div class="table-wrap"><table>
+  <tr><th><code>fillThinWalls</code></th><th>壁の細分化</th><th>リークの線</th><th>セル数</th></tr>
+  <tr><td>0</td><td>0</td><td>251</td><td>2,217</td></tr>
+  <tr><td>3（既定）</td><td>0</td><td>0</td><td>17,337</td></tr>
+  <tr><td>0</td><td>2（0.031 m）</td><td>792</td><td>38,908</td></tr>
+  <tr><td>0</td><td>3（0.016 m）</td><td>0</td><td>167,557</td></tr>
+</table></div>
+<p>厚さゼロの板（向きが逆の同じ三角形の組）は、STL の修復で取り除かれます。板には厚さを付けてください。円筒ベースの格子では <code>fillThinWalls</code> が働かないので、壁を細かくします。</p>
+
+<h3 id="channel">主流とは別の細い流路が、格子から消えます</h3>
+<p>主流とつながっていない領域は、体積が全体の 0.1% 未満だと、切れ端とみなして削除します。警告は出ず、削除した領域の位置と体積をログに書きます。冷却流路などを残すには、<code>minRegionVolume</code> を 0 にしてください。</p>
+<pre><code>{"minRegionVolume": 0}</code></pre>
+<p>初めから 2 つの流路がある形では、残したあとも <code>fluid.separateRegions</code> の警告が出ます。領域の数が意図どおりなら、そのままで構いません。</p>
+
+<h3 id="solid">物体の面が消える、物体の中まで格子になります</h3>
+<ul>
+  <li><code>boundary.solidLost</code>：物体がセルより小さく、面が残りませんでした。その solid を <code>surfaceRefinement</code> で細かくします。</li>
+  <li><code>fluid.bothSides</code>：物体の表と裏の両方が流体になっています。<code>insidePoint</code> や <code>externalFlow.seed</code> が物体の中にないか、物体に大きな穴がないかを確かめます。</li>
+  <li>配布された STL では、吸気口などの開口や、ふたの面が別の solid になっていることがあります。どの solid を使うかを見直します。</li>
+</ul>
+
+<h3 id="edge">角が丸くなったり、欠けたりします</h3>
+<p>角の線の近くだけを細かくします。<code>featureLevel</code> はすべての特徴線、<code>featureRefinement</code> は solid ごと、または 2 つの solid の境目ごとのレベルです。</p>
+<pre><code>{"featureLevel": 3, "featureRefinement": {"wing": 5, "wing/fuselage": 6}}</code></pre>
+<p>30° より緩い折れは、角とみなしません。拾うには <code>featureAngle</code> を小さくします。壁どうしが交わる入隅では、細かくしてもセル 1 つ分ほどの面取りが残ることがあります。</p>
+
+<h2>格子の品質</h2>
+<h3 id="quality">非直交角や歪度が、checkMesh の目安を超えます</h3>
+<p>目安は、非直交角 70°、歪度 4 です。超えた面の場所は、レポートの <code>checks.checkMeshLimits</code> にあります。</p>
+<ul>
+  <li>初めから <code>meshQuality</code> に上限を書きます。この値は、小さいセルを統合するときの上限にもなるので、下げると非直交角が下がることがあります。</li>
+  <li>超えた面が狭い範囲に集まっているなら、そこを <code>refinementRegions</code> で 1 段細かくします。</li>
+  <li>レイヤーを付けて悪くなったなら、<code>addLayers</code> を外した格子と比べます。</li>
+</ul>
+<pre><code>{"meshQuality": {"maxNonOrtho": 60, "maxSkewness": 4}}</code></pre>
+<p>上の薄い壁の形（基本のセルは 1/16 m、約 3.4 万セル）では、最大の非直交角が、上限 65° で 64.2°、60° で 59.6° でした。上限 50° では 56.1° までしか下がらず、基準を満たせません。下げれば必ず届くわけではないので、届かないときは場所を見て細かくします。</p>
+<p><code>snapTolerance</code> は既定の 0.3 のまま使うことを勧めます。0.2〜0.45 の外では、歪度の大きい面が出やすくなります。</p>
+
+<h3 id="small">極端に小さいセルができます</h3>
+<ul>
+  <li>警告 <code>mesh.wallPockets</code> は、壁際の小さいセルの組を知らせます。圧力が極端な値になることがあるので、<code>checks.wallPockets</code> の場所を見て、まわりを <code>refinementRegions</code> で細かくします。</li>
+  <li>格子を変えると、別の場所に新しくできることがあります。変えたあとも、同じ警告を確かめてください。</li>
+  <li><code>fillThinGaps</code> を 0 より大きくしていたら、0 に戻します。タイヤと地面の間のような、先が閉じるくさびの奥に、小さいセルを作るためです。隙間を残したいときは <code>autoGapRefinement</code> を使います。</li>
+</ul>
+
+<h2>レイヤー</h2>
+<h3 id="layers-missing">レイヤーが付かない所や、薄くなる所があります</h3>
+<p>いちばん多い原因は、レイヤーの合計が厚すぎることです。合計は <code>finalLayerThickness</code> × (1 + 1/r + 1/r² + …) で、壁のセルの幅との比です（r は <code>expansionRatio</code>、項の数は <code>nLayers</code>）。壁のセルの 0.6〜0.8 倍に収めることを勧めます。</p>
+<p>球（直径あたり 32 セル）に、成長率 1.2 で付けた結果です。</p>
+<div class="table-wrap"><table>
+  <tr><th><code>nLayers</code></th><th><code>finalLayerThickness</code></th><th>合計／壁のセル</th><th>指定どおりの厚さの点</th><th>レイヤーなしの点</th></tr>
+  <tr><td>3</td><td>0.3</td><td>0.76</td><td>100%</td><td>0%</td></tr>
+  <tr><td>5</td><td>0.3</td><td>1.08</td><td>92%</td><td>0%</td></tr>
+  <tr><td>3</td><td>0.5</td><td>1.26</td><td>89%</td><td>0%</td></tr>
+  <tr><td>5</td><td>0.5</td><td>1.79</td><td>68%</td><td>11%</td></tr>
+</table></div>
+<p>合計を薄くできないときは、壁のセルを大きくする（表面のレベルを下げる）方法もあります。</p>
+<p>狭い隙間では、向かいの壁までの距離の 0.3 倍に抑えます（<code>maxGapFraction</code>）。隙間 1 mm のローター・ステーターでは、<code>finalLayerThickness</code> を 0.3 から 0.15 にすると、指定どおりの厚さの点が 79% から 97% に増えました。その代わり、外側のセルとの厚さの差は大きくなります（次の項目）。</p>
+<pre><code>{"addLayers": {"patches": ["rotor"], "nLayers": 3, "expansionRatio": 1.2, "finalLayerThickness": 0.15}}</code></pre>
+
+<h3 id="layers-jump">レイヤーの外側で、セルの大きさが急に変わります</h3>
+<p>レポートの <code>layers.thicknessRatio</code> が、外側のセルとレイヤーの一番外との厚さの比です。中央値が <code>expansionRatio</code> に近いほど滑らかです。上の球（3 層）では、<code>finalLayerThickness</code> が 0.15 で 4.1、0.3 で 2.0、0.5 で 1.2 でした。</p>
+<ul>
+  <li>比が大きいときは、層を増やすか、一番外の層を厚くします。厚くしすぎると前の項目の問題が出るので、0.3 から始めます。</li>
+  <li>壁の一部にだけ付けると、レイヤーが始まる縁で流れが乱れることがあります。上流側の面にも付けてください。</li>
+</ul>
+
+<h3 id="layers-yplus">y<sup>+</sup> を狙った値にするには、どうしますか</h3>
+<p><code>yPlus</code> に、目標、流速、代表長さ、動粘度を書くと、第 1 層の厚さを平板の式から決めます。</p>
+<pre><code>{"addLayers": {"patches": ["walls"], "nLayers": 3, "yPlus": {"target": 50, "velocity": 10, "length": 0.5, "nu": 1.5e-5}}}</code></pre>
+<ul>
+  <li>これは見積もりです。計算のあとで OpenFOAM の <code>yPlus</code> で確かめ、ずれていたら <code>target</code> か <code>firstLayerThickness</code> を直します。</li>
+  <li>壁まで解く（y<sup>+</sup> が 1 ほどの）薄いレイヤーでは、一番外の層がセルに比べて薄すぎないように、<code>nLayers</code> を増やします。</li>
+  <li>壁関数では、乱流モデルの差も出ます。<a href="validation.html#wall-functions">円管の事例</a>（Re = 10 万）では、摩擦係数の差が k-ε で −3〜−4%、k-ω SST で −6〜−7% でした。</li>
+</ul>
+
+<h3 id="layers-retry">レイヤーの設定だけを、短い時間で試したいです</h3>
+<p>1 回目の実行のあと、<code>addLayers</code> だけを変えて <code>--layers-only</code> を付けると、レイヤーだけを作り直します。結果は、全部を作り直したときと同じです。</p>
+<pre><code>cutmesh mesh meshDict.json --layers-only</code></pre>
+
+<h2>OpenFOAM の計算</h2>
+<h3 id="diverge">計算が発散します</h3>
+<p>格子と計算の設定を、分けて調べます。</p>
+<ol>
+  <li><code>checkMesh</code> と、cutmesh の警告（<code>mesh.wallPockets</code>、<code>mesh.openCells</code>、<code>mesh.facePyramids</code>、<code>leak.throughWall</code>）を確かめます。</li>
+  <li>発散する前の結果を書き出し、速度と圧力が最大、最小になるセルの場所を見ます。いつも同じ場所なら、そこの格子か境界条件を疑います。</li>
+  <li>速度の移流項を一次風上にして始めます。落ち着いてから、二次の風上に戻します。</li>
+  <li>レイヤーのない格子で計算します。これで流れるなら、レイヤーの厚さと層数を見直します。</li>
+</ol>
+<pre><code>divSchemes
+{
+    div(phi,U)      bounded Gauss upwind;                     // 始めの数百反復
+//  div(phi,U)      bounded Gauss linearUpwind grad(U);       // 落ち着いてから
+}</code></pre>
+<p>以前の版で作った車の外部流れの格子（約 55 万セル、simpleFoam）では、初めから二次の風上にすると発散し、始めの 400 反復を一次風上にすると発散しませんでした（<a href="https://github.com/mmer547/cutmesh/issues/71">#71</a>）。最後まで一次風上のままにすると、結果の精度が落ちます。</p>
+
+<h3 id="velocity">発散はしませんが、一部のセルだけ速度が異常に大きいです</h3>
+<p>残差や抗力だけでは気づきにくいので、最大速度も見てください。流入の数倍を大きく超えていたら、その場所を調べます。</p>
+<ul>
+  <li><strong>動く地面や壁の近く</strong>：速度の条件を <code>fixedValue</code> から <code>translatingWallVelocity</code> に変えます。面に垂直な成分を除くので、わずかに傾いた面から流体が出入りしません。</li>
+  <li><strong>レイヤーが途切れる縁</strong>：レイヤーの合計を薄くして、途切れる所を減らします。</li>
+  <li><strong>行き止まりの隙間の奥</strong>：物体と地面が触れるくさびなどです。隙間を細かくするか、形状の側で小さな段を付けて埋めます。</li>
+</ul>
+<p>車の外部流れ（以前の版の格子、流入 16 m/s）では、地面の条件を変えただけで、最大速度の平均が 178 m/s から 44 m/s に下がりました（<a href="https://github.com/mmer547/cutmesh/issues/158">#158</a>）。地面の面が傾く問題は、v2.17.0 で直しています。</p>
+
+<h3 id="accuracy">格子を細かくしても、結果が合いません</h3>
+<p>2 段階以上の格子で比べ、差がほとんど動かないなら、格子以外の原因を先に疑います。</p>
+<ul>
+  <li>境界条件（入口の速度分布、出口の位置、遠方境界までの距離）と、乱流モデル</li>
+  <li>反復の収束。残差だけでなく、比べる量が動かなくなったかを見ます。</li>
+  <li>離散化。勾配を <code>Gauss linear</code> から <code>leastSquares</code> にすると、<a href="validation.html#order">球の中の拡散</a>では、細かい格子での次数が 1.6 から 1.8 に上がりました。</li>
+  <li>比べる値の側（実験の誤差、断面積や代表長さの取り方）</li>
+</ul>
+<p>答えの分かっている問題での差は、<a href="validation.html">計算事例</a>にまとめています。</p>
+
+<h3 id="aspect">checkMesh が、縦横比だけで失敗します</h3>
+<p>壁まで解く薄いレイヤーでは、セルが壁に沿って平たくなるため、縦横比の検査に落ちることがあります。<a href="validation.html#plate">乱流の平板</a>（最大 1,000）と NACA 0012 の事例では、ほかの検査に問題がないことを確かめて、そのまま計算しました。非直交角、歪度、負の体積、開いたセルの失敗は、そのままにしないでください。</p>
+
+<h3 id="rotating">回転ゾーン（MRF、AMI）がうまくいきません</h3>
+<ul>
+  <li>ゾーンの円筒が、壁や邪魔板を切らないようにします。回転体と静止側の両方から、数セル離してください。</li>
+  <li>狭い隙間に界面を置くと、セル数とメモリが急に増えます。隙間の幅に合わせて <code>surfaceLevel</code> を決め、先に <code>cutmesh validate</code> で見積もりを見ます。</li>
+  <li>AMI で辞書のエラーが出るときは、<code>openfoam</code> の設定を確かめます。openfoam.com 版は <code>&quot;com&quot;</code>（既定）、openfoam.org 版は <code>&quot;org10&quot;</code>〜<code>&quot;org12&quot;</code> です。</li>
+  <li>例は、<a href="examples.html#stator">狭い隙間のローター・ステーター</a>にあります。</li>
+</ul>
+
+<h2>セル数、メモリ、問い合わせ</h2>
+<h3 id="cost">セル数やメモリを減らしたいです</h3>
+<ul>
+  <li>メモリは、100 万セルあたり 1.5〜2 GB が目安です。</li>
+  <li>表面全体のレベルを 1 上げると、セルは 4 倍ほどに増えます。必要な所だけを細かくします。上の隙間の例では、55 万セルが 1 万セルで済みました。</li>
+  <li>局所の細分化には、<code>refinementRegions</code>（箱、円筒など）、<code>distanceRefinement</code>（壁からの距離）、<code>curvatureRefinement</code>（曲がった面）、<code>autoGapRefinement</code>（隙間）があります。</li>
+  <li><code>bufferLayers</code> を 2 から 1 にすると、レベルの境目のセルが減ります。その分、大きさの変わり方は急になります。</li>
+</ul>
+
+<h3 id="report">それでも直らないときは、どうしますか</h3>
+<p><a href="https://github.com/mmer547/cutmesh/issues">GitHub の Issue</a> に、次のものを書いてください。</p>
+<ul>
+  <li>cutmesh の版（<code>cutmesh --version</code>）と、OpenFOAM の版</li>
+  <li><code>meshDict.json</code> と <code>cutmesh_report.json</code></li>
+  <li>問題の場所の座標と、期待した結果</li>
+  <li>STL。公開できないときは、同じ問題が起きる簡単な形</li>
+</ul>
+<p>Issue は公開されます。社外秘の形状やファイルは添えないでください。</p>
+</article>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  cutmesh は OpenFOAM の一部ではなく、OpenFOAM 用のメッシュ（<code>constant/polyMesh</code>）を書き出す独立したツールです。
+  This offering is not approved or endorsed by OpenCFD Limited, producer and distributor of the OpenFOAM software via www.openfoam.com,
+  and owner of the OPENFOAM® and OpenCFD® trade marks.
+</div></footer>
+</body>
+</html>
