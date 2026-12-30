@@ -693,31 +693,45 @@ class Study(unittest.TestCase):
         q, s, _ = self.run_study(bad)
         self.assertEqual((q.returncode, s), (1, None))
 
-    def test_the_last_case_killed_at_the_limit(self):
-        """is a stopped study too"""
+    def simulated(self, slow, spec):
+        """summary.json of the study spec with a cutmesh that answers at once, but for the third
+        `slow` command, which takes until its time limit; and the commands"""
         import importlib.util
-        spec = importlib.util.spec_from_file_location("study", os.path.join(self.DIR, "study.py"))
-        study = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(study)
-        runs = []
+        m = importlib.util.spec_from_file_location("study", os.path.join(self.DIR, "study.py"))
+        study = importlib.util.module_from_spec(m)
+        m.loader.exec_module(study)
+        commands = []
 
         def cutmesh_(command, *args, timeout=None):
-            if command == "request":
-                return 0, {}
-            runs.append(timeout)
-            if len(runs) < 3:
-                return 0, {"quality_status": "passed", "metrics": {}}
-            time.sleep(timeout + 0.01)
-            return None, None
+            commands.append(command)
+            if command == slow and commands.count(slow) == 3:
+                time.sleep(timeout + 0.01)
+                return None, None
+            return 0, {"quality_status": "passed", "metrics": {}}
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "study.json"), "w", encoding="utf-8") as f:
-                json.dump(self.study(max_seconds=1), f)
+                json.dump(spec, f)
             argv = ["study.py", os.path.join(d, "study.json"), "--out", os.path.join(d, "out")]
             with mock.patch.object(study, "cutmesh", cutmesh_), mock.patch.object(sys, "argv", argv),                     redirect_stdout(io.StringIO()):
                 self.assertEqual(study.main(), 1)
             with open(os.path.join(d, "out", "summary.json"), encoding="utf-8") as f:
-                s = json.load(f)
-        self.assertEqual((s["stopped"], [r["usable"] for r in s["cases"]]), ("max_seconds 1", [True, True, False]))
+                return json.load(f), commands
+
+    def test_the_last_case_at_the_time_limit(self):
+        """is a stopped study too, whether the run or the request took the time"""
+        for slow in ("run", "request"):
+            with self.subTest(slow=slow):
+                s, commands = self.simulated(slow, self.study(max_seconds=1))
+                self.assertEqual((s["stopped"], [r["usable"] for r in s["cases"]]),
+                                 ("max_seconds 1", [True, True, False]))
+                self.assertEqual(commands.count("run"), 3 if slow == "run" else 2)
+
+    def test_many_combinations(self):
+        """are not all made before the limit of cases counts"""
+        s = self.study(max_cases=2)
+        s["variables"] = {f"k{i}": {"unit": "1", "min": 0, "max": 9, "values": list(range(10))} for i in range(12)}
+        s, _ = self.simulated(None, s)
+        self.assertEqual((s["cases_planned"], len(s["cases"]), s["stopped"]), (10 ** 12, 2, "max_cases 2"))
 
 
 class ValidateAndCheck(Requests):

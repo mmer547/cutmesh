@@ -1061,8 +1061,10 @@ def make_request(source, case_id, run_id, *, settings=(), operation="run", outpu
         md["case"] = move(case)
     for key, value in settings:
         _set(md, key, value)
-    lines = []
-    validate_config(load_config(dict(md, _base=folder)), lines.append)
+    lines, there = [], md
+    if not os.path.isdir(folder):            # (not made yet: no way through it with .. but on Windows)
+        there = _map_files(md, lambda p: os.path.normpath(os.path.join(os.path.realpath(folder), p)))
+    validate_config(load_config(dict(there, _base=folder)), lines.append)
     bad = _unknown_keys(lines)
     if bad:
         raise ConfigError("\n".join(e["message"] for e in bad))

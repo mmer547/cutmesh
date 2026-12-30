@@ -12,6 +12,7 @@ are not ranked: that needs a simulation.
 import argparse
 import itertools
 import json
+import math
 import os
 import subprocess
 import sys
@@ -34,12 +35,13 @@ def cutmesh(*args, timeout=None):
 
 
 def combinations(variables):
-    """[{key: value}], checked against the ranges before anything is run"""
+    """(their number, {key: value} one by one), checked against the ranges before anything is run"""
     for key, v in variables.items():
         bad = [x for x in v["values"] if not v["min"] <= x <= v["max"]]
         if bad:
             sys.exit(f"{key}: {bad} outside {v['min']} to {v['max']} {v['unit']}")
-    return [dict(zip(variables, c)) for c in itertools.product(*(v["values"] for v in variables.values()))]
+    values = [v["values"] for v in variables.values()]
+    return math.prod(len(v) for v in values), (dict(zip(variables, c)) for c in itertools.product(*values))
 
 
 def main():
@@ -50,7 +52,7 @@ def main():
     with open(a.study, encoding="utf-8") as f:
         study = json.load(f)
     limits = study["limits"]
-    cases = combinations(study["variables"])
+    planned, cases = combinations(study["variables"])
     out = os.path.abspath(a.out)
     if os.path.isdir(out) and os.listdir(out):
         sys.exit(f"{out} is not empty")
@@ -71,8 +73,12 @@ def main():
             n, started = n + 1, True
             run, request = f"r{n:03d}", os.path.join(out, f"r{n:03d}.json")
             code, doc = cutmesh("request", source, "--case-id", f"case{i + 1:02d}", "--run-id", run, "--output-dir", run,
-                                "-o", request, *(x for k, v in values.items() for x in ("--set", f"{k}={json.dumps(v)}")))
-            if code == 0:
+                                "-o", request, *(x for k, v in values.items() for x in ("--set", f"{k}={json.dumps(v)}")),
+                                timeout=left)
+            left = end - time.time()
+            if left <= 0:
+                code, doc = None, None                   # (no time to run it)
+            elif code == 0:
                 more = [] if parent is None else ["--parent", parent, "--reason",
                                                   "study: " + ", ".join(f"{k} {v}" for k, v in values.items())]
                 code, doc = cutmesh("run", request, *more, timeout=left)
@@ -97,10 +103,10 @@ def main():
                 stopped = "the first case failed: there is nothing to compare with"
                 break
             parent = os.path.join(out, run)
-    summary = {"study": study, "cases_planned": len(cases), "stopped": stopped, "cases": rows}
+    summary = {"study": study, "cases_planned": planned, "stopped": stopped, "cases": rows}
     with open(os.path.join(out, "summary.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=1)
-    print(f"{sum(r['usable'] for r in rows)} of {len(cases)} cases usable" + (f"; stopped: {stopped}" if stopped else "")
+    print(f"{sum(r['usable'] for r in rows)} of {planned} cases usable" + (f"; stopped: {stopped}" if stopped else "")
           + f"; {os.path.join(out, 'summary.json')}")
     return 0 if rows and not stopped else 1
 
