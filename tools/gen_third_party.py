@@ -1,10 +1,13 @@
 """Write LICENSE-THIRD-PARTY.txt: the notices of what the wheels hold beside cutmesh, the Rust crates and the
 Rust standard library linked into cutmesh._core.  maturin puts it into the wheels with LICENSE.
 
-    python tools/gen_third_party.py      # after each change of rust/Cargo.lock (needs cargo and the network)
+    python tools/gen_third_party.py --rust 1.101.0     # after each change of rust/Cargo.lock (needs cargo and the network)
+
+--rust is the version that builds the wheels (the stable one of the day: the log of wheels.yml), not that of this machine.
 
 tests/test_third_party.py checks that it names every crate of rust/Cargo.lock with its version.
 """
+import argparse
 import io
 import json
 import os
@@ -93,8 +96,12 @@ def standard_library(rust):
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--rust", required=True, metavar="VERSION")
+    ap.add_argument("--out", default=OUT)
+    a = ap.parse_args()
     linked, build = crates()
-    rust = output("rustc", "--version").split()[1]
+    rust = a.rust
     std = standard_library(rust)
     d = os.path.dirname(next(p["manifest_path"] for p in build if p["name"] == "unicode-ident"))
     with open(os.path.join(d, "LICENSE-UNICODE"), encoding="utf-8") as f:
@@ -125,9 +132,9 @@ Used only to build the extension, not in it:
     for n, _, t in std:
         texts.setdefault(t, []).append(f"{n} (in the Rust standard library)")
     text = f"\n\n{DOUBLE}\n".join([head] + [", ".join(names) + f"\n{SINGLE}\n{t}" for t, names in texts.items()])
-    with open(OUT, "w", encoding="utf-8", newline="\n") as f:
+    with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(x.rstrip() for x in text.splitlines()) + "\n")
-    print(f"{OUT}: {len(linked)} crates linked, {len(build)} only to build, {len(std)} of the standard library")
+    print(f"{a.out}: {len(linked)} crates linked, {len(build)} only to build, {len(std)} of the standard library")
 
 
 if __name__ == "__main__":
