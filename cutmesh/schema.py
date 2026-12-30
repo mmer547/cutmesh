@@ -17,7 +17,8 @@ Besides the standard keywords, each property carries a few "x-" annotations for 
                 (box face -> name), "points" (list of points), "pairs" ([distance, level] list),
                 "numList" (numbers), "json" (JSON text)
     x-doc       anchor of the section in docs/manual.html
-    x-unit      unit shown next to the field
+    x-unit      unit shown next to the field: every number has one, its own or that of the value it is
+                part of ("1": a count, a level, a ratio; not shown)
 
     python -m cutmesh.schema            # print the schema
     python tools/gen_meshdict_schema.py # write the Japanese and English documentation assets
@@ -149,7 +150,7 @@ def _line(desc):
         "additionalProperties": False,
         "properties": {
             "points": _p("array", ("折れ線の点（2 つ以上）", "Points of the polyline (2 or more)"),
-                         has_default=False, minItems=2, widget="points",
+                         has_default=False, minItems=2, widget="points", unit="m",
                          items={"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}),
             "radius": _p("number", ("線からの距離", "Distance from the line"), has_default=False,
                          exclusiveMinimum=0, unit="m"),
@@ -379,7 +380,7 @@ def _top(D):
                    "levels": _p("array", (
                        "[距離, レベル] の組の並び（例 [[0.05, 4], [0.2, 3]]）",
                        "List of [distance, level] pairs (e.g. [[0.05, 4], [0.2, 3]])",
-                   ), has_default=False, minItems=1, widget="pairs",
+                   ), has_default=False, minItems=1, widget="pairs", unit="[m, 1]",
                        items={"type": "array", "minItems": 2, "maxItems": 2,
                               "prefixItems": [{"type": "number", "exclusiveMinimum": 0},
                                               {"type": "integer", "minimum": 0}]})}}))
@@ -1008,6 +1009,29 @@ def _localize_descriptions(schema, locale):
         _localize_descriptions(schema["additionalProperties"], locale)
 
 
+def _fill_units(p, key=None, unit=None):
+    """x-unit of the numbers that have none yet (nor what they are part of): the thicknesses of the
+    layers depend on relativeSizes, the others are counts, levels and ratios"""
+    unit = p.get("x-unit", unit)
+    types = p.get("type")
+    if unit is None and {"number", "integer"} & set(types if isinstance(types, list) else [types]):
+        p["x-unit"] = _THICKNESS_UNIT if key in _THICKNESSES else "1"
+    elif unit is None and types == "array" and (p.get("items") or {}).get("type") == "number":
+        p["x-unit"] = unit = "1"                 # (a direction: beside its description)
+    for k, v in (p.get("properties") or {}).items():
+        _fill_units(v, k, unit)
+    subs = [p.get("items"), p.get("additionalProperties")] + p.get("prefixItems", [])
+    for k in ("anyOf", "oneOf"):
+        subs += p.get(k, [])
+    for v in subs:
+        if isinstance(v, dict):
+            _fill_units(v, None, unit)
+
+
+_THICKNESSES = ("finalLayerThickness", "firstLayerThickness", "minThickness")
+_THICKNESS_UNIT = "1 (relativeSizes) / m"
+
+
 def meshdict_schema(language="ja"):
     from .mesher import DEFAULTS
     from .layers import DEFAULTS as LD
@@ -1040,6 +1064,7 @@ def meshdict_schema(language="ja"):
         "x-patchTypes": PATCH_TYPES,
     }
     _localize_descriptions(schema, locale)
+    _fill_units(schema)
     return schema
 
 

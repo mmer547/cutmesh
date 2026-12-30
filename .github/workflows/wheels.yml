@@ -80,6 +80,12 @@ jobs:
           cutmesh templates
           cutmesh init --template mrf -o case_init/meshDict.json
           python -c "import json; json.load(open('case_init/meshDict.json'))"
+          # the schemas are in the wheel, and a request leaves its record
+          python -c "import cutmesh; print([len(cutmesh.get_schema(n)) for n in cutmesh.capabilities()['schemas']])"
+          python -c "import cutmesh, os; assert os.path.isfile(os.path.join(os.path.dirname(cutmesh.__file__), 'schemas', 'LICENSE.schemas.txt'))"
+          python -c "import json; json.dump({'schema_version': '1.0', 'tool': 'cutmesh', 'case_id': 'tank', 'run_id': 'r1', 'operation': 'run', 'output_dir': 'case_run', 'parameters': dict(json.load(open('meshDict.json', encoding='utf-8')), case='case_run/case')}, open('request.json', 'w'))"
+          cutmesh run request.json --json
+          test -f case_run/report.json
 
       - uses: actions/upload-artifact@v7
         with:

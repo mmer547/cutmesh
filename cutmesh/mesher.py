@@ -78,10 +78,12 @@ class Timer:
     the peak of the process, else sampled every 0.05 s).  T.mark(part) inside a stage ends a
     part of it (the time since the stage began or the last mark; a part marked again adds
     up); the parts are logged under the stage line and recorded in parts as (stage, part,
-    seconds), the time after the last mark as "other"."""
+    seconds), the time after the last mark as "other".  T.progress, if set, is called with the
+    name of each stage that ended."""
 
     def __init__(self, log):
         from . import memory
+        self.progress = None
         self.t0 = time.time(); self.t = self.t0; self.log = log; self.steps = []
         self.parts = []
         self.memory = []
@@ -129,6 +131,8 @@ class Timer:
                 self.log(f"            {part}: {dt:.2f}s")
         self._pend = {}
         self.t = self._tm = now
+        if self.progress is not None:
+            self.progress(name)
 
 
 def load_config(path):
@@ -3007,6 +3011,7 @@ def _stage_input(S):
     """the input read and checked (read_input), and the layout of the base mesh"""
     cfg, log = S.use("cfg", "log")
     T = Timer(log)
+    T.progress = cfg.get("_progress")
     log(f"cutmesh {__version__}")
     checks = {}                          # results of the checks, for the JSON report (report.py)
     I = read_input(cfg, log)
@@ -5196,14 +5201,16 @@ def final_patches(patches, cfg, log=print):
     return patches
 
 
-def run(config_path, case_dir=None, log=print, check=True, report=True, layers_only=False, snappy=False):
+def run(config_path, case_dir=None, log=print, check=True, report=True, layers_only=False, snappy=False,
+        progress=None):
     """mesh the case of a meshDict: generate, layers, sliding interfaces, write, decompose, check.
     layers_only: the mesh before the layers from an earlier run of the case (prelayers.py)
     instead of generate, for other addLayers settings.  snappy: config_path None, the meshDict
     made from the snappyHexMesh case case_dir (snappy.py; the report's convert holds it and its notes).
     Also builds the JSON report of the run (report.py): R["report"], or the .report of the
     exception that stopped it, Ctrl-C too (a MeshQualityError also carries the mesh as .result); report True
-    writes it to CASE/cutmesh_report.json when the case directory is known"""
+    writes it to CASE/cutmesh_report.json when the case directory is known.  progress: called with the
+    name of each stage (of the log) that ended"""
     from . import report as rpt
     lines, ctx, t0 = [], {"case": case_dir}, time.time()
 
@@ -5217,7 +5224,7 @@ def run(config_path, case_dir=None, log=print, check=True, report=True, layers_o
             d, notes = convert(case_dir, log_all)
             ctx["convert"] = {"file": None, "meshDict": dict(d), "notes": notes}
             config_path = dict(d, _base=case_dir)
-        R = _run(config_path, case_dir, log_all, check, ctx, layers_only)
+        R = _run(config_path, case_dir, log_all, check, ctx, layers_only, progress)
     except (Exception, KeyboardInterrupt) as e:
         R = ctx.get("R")
         if isinstance(e, MeshQualityError):
@@ -5240,8 +5247,9 @@ def run(config_path, case_dir=None, log=print, check=True, report=True, layers_o
     return R
 
 
-def _run(config_path, case_dir, log, check, ctx, layers_only=False):
+def _run(config_path, case_dir, log, check, ctx, layers_only=False, progress=None):
     cfg = load_config(config_path)
+    cfg["_progress"] = progress
     case_dir = case_dir or _rel(cfg, cfg.get("case", "."))
     ctx["case"] = case_dir
     cfg["_case"] = case_dir          # (where read_input writes the path of an insidePoint leak)
@@ -5259,6 +5267,7 @@ def _run(config_path, case_dir, log, check, ctx, layers_only=False):
         if cfg.get("addLayers") is None:
             raise ConfigError("--layers-only: the meshDict has no addLayers")
         T = Timer(log)
+        T.progress = progress
         log(f"cutmesh {__version__}")
         # the meshDict validated and the input read as a full run does (its warnings too)
         in_warn = []

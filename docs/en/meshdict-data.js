@@ -219,7 +219,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "basic",
    "x-advanced": true,
-   "x-doc": "md-basic"
+   "x-doc": "md-basic",
+   "x-unit": "1"
   },
   "surfaceRefinement": {
    "type": "object",
@@ -227,7 +228,8 @@ window.MESHDICT_SCHEMA = {
    "default": {},
    "additionalProperties": {
     "type": "integer",
-    "minimum": 0
+    "minimum": 0,
+    "x-unit": "1"
    },
    "x-group": "refine",
    "x-widget": "solidLevels",
@@ -242,7 +244,8 @@ window.MESHDICT_SCHEMA = {
    "default": null,
    "minimum": 0,
    "x-group": "refine",
-   "x-doc": "md-refine"
+   "x-doc": "md-refine",
+   "x-unit": "1"
   },
   "featureRefinement": {
    "type": "object",
@@ -250,7 +253,8 @@ window.MESHDICT_SCHEMA = {
    "default": {},
    "additionalProperties": {
     "type": "integer",
-    "minimum": 0
+    "minimum": 0,
+    "x-unit": "1"
    },
    "x-group": "refine",
    "x-widget": "solidLevels",
@@ -471,7 +475,8 @@ window.MESHDICT_SCHEMA = {
          "minItems": 3,
          "maxItems": 3
         },
-        "x-widget": "points"
+        "x-widget": "points",
+        "x-unit": "m"
        },
        "radius": {
         "type": "number",
@@ -506,7 +511,8 @@ window.MESHDICT_SCHEMA = {
      "level": {
       "type": "integer",
       "description": "Refinement level",
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      }
     }
    },
@@ -554,7 +560,8 @@ window.MESHDICT_SCHEMA = {
         }
        ]
       },
-      "x-widget": "pairs"
+      "x-widget": "pairs",
+      "x-unit": "[m, 1]"
      }
     }
    },
@@ -593,7 +600,8 @@ window.MESHDICT_SCHEMA = {
      "maxLevel": {
       "type": "integer",
       "description": "Maximum level",
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      }
     }
    },
@@ -606,7 +614,8 @@ window.MESHDICT_SCHEMA = {
    "default": 2,
    "minimum": 0,
    "x-group": "refine",
-   "x-doc": "md-refine"
+   "x-doc": "md-refine",
+   "x-unit": "1"
   },
   "gapRefinement": {
    "type": [
@@ -629,7 +638,8 @@ window.MESHDICT_SCHEMA = {
     "level": {
      "type": "integer",
      "description": "Refinement level",
-     "minimum": 0
+     "minimum": 0,
+     "x-unit": "1"
     }
    },
    "x-group": "refine",
@@ -662,12 +672,14 @@ window.MESHDICT_SCHEMA = {
      "cellsAcross": {
       "type": "number",
       "description": "Number of cells across the gap",
-      "exclusiveMinimum": 0
+      "exclusiveMinimum": 0,
+      "x-unit": "1"
      },
      "maxLevel": {
       "type": "integer",
       "description": "Maximum level (defaults to the maximum surface level + 2)",
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      }
     }
    },
@@ -676,12 +688,14 @@ window.MESHDICT_SCHEMA = {
      "type": "number",
      "description": "Number of cells across the gap",
      "default": 3,
-     "exclusiveMinimum": 0
+     "exclusiveMinimum": 0,
+     "x-unit": "1"
     },
     "maxLevel": {
      "type": "integer",
      "description": "Maximum level (defaults to the maximum surface level + 2)",
-     "minimum": 0
+     "minimum": 0,
+     "x-unit": "1"
     }
    },
    "x-group": "refine",
@@ -803,19 +817,22 @@ window.MESHDICT_SCHEMA = {
       },
       "minItems": 3,
       "maxItems": 3,
-      "x-widget": "vec3"
+      "x-widget": "vec3",
+      "x-unit": "1"
      },
      "surfaceLevel": {
       "type": "integer",
       "description": "Refinement level on the zone surface",
       "default": 0,
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      },
      "volumeLevel": {
       "type": "integer",
       "description": "Refinement level inside the zone",
       "default": 0,
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      },
      "omega": {
       "type": "number",
@@ -853,12 +870,14 @@ window.MESHDICT_SCHEMA = {
        "level": {
         "type": "integer",
         "description": "Refinement level",
-        "minimum": 0
+        "minimum": 0,
+        "x-unit": "1"
        },
        "bufferLayers": {
         "type": "integer",
         "description": "Number of buffer cells",
-        "minimum": 0
+        "minimum": 0,
+        "x-unit": "1"
        }
       },
       "x-advanced": true
@@ -1001,13 +1020,15 @@ window.MESHDICT_SCHEMA = {
       "type": "integer",
       "description": "Refinement level at the region's surface",
       "default": 0,
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      },
      "volumeLevel": {
       "type": "integer",
       "description": "Refinement level inside the region",
       "default": 0,
-      "minimum": 0
+      "minimum": 0,
+      "x-unit": "1"
      }
     }
    },
@@ -1048,7 +1069,8 @@ window.MESHDICT_SCHEMA = {
    "default": 0.3,
    "minimum": 0,
    "x-group": "snap",
-   "x-doc": "md-snap"
+   "x-doc": "md-snap",
+   "x-unit": "1"
   },
   "featureSnapTolerance": {
    "type": "number",
@@ -1056,7 +1078,8 @@ window.MESHDICT_SCHEMA = {
    "default": 0.5,
    "minimum": 0,
    "x-group": "snap",
-   "x-doc": "md-snap"
+   "x-doc": "md-snap",
+   "x-unit": "1"
   },
   "featureSnapMax": {
    "type": "number",
@@ -1065,7 +1088,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "snap",
    "x-advanced": true,
-   "x-doc": "md-snap"
+   "x-doc": "md-snap",
+   "x-unit": "1"
   },
   "concaveSnapMax": {
    "type": "number",
@@ -1074,7 +1098,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "snap",
    "x-advanced": true,
-   "x-doc": "md-snap"
+   "x-doc": "md-snap",
+   "x-unit": "1"
   },
   "mergeRatio": {
    "type": "number",
@@ -1083,7 +1108,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "exclusiveMaximum": 1,
    "x-group": "snap",
-   "x-doc": "md-snap"
+   "x-doc": "md-snap",
+   "x-unit": "1"
   },
   "mergeMaxNonOrtho": {
    "type": "number",
@@ -1151,7 +1177,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "thin",
    "x-advanced": true,
-   "x-doc": "md-thin"
+   "x-doc": "md-thin",
+   "x-unit": "1"
   },
   "fillThinWalls": {
    "type": "integer",
@@ -1160,7 +1187,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "thin",
    "x-advanced": true,
-   "x-doc": "md-thin"
+   "x-doc": "md-thin",
+   "x-unit": "1"
   },
   "thinCutCells": {
    "type": "integer",
@@ -1169,7 +1197,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "thin",
    "x-advanced": true,
-   "x-doc": "md-thin"
+   "x-doc": "md-thin",
+   "x-unit": "1"
   },
   "thinCutFraction": {
    "type": "number",
@@ -1179,7 +1208,8 @@ window.MESHDICT_SCHEMA = {
    "exclusiveMaximum": 1,
    "x-group": "thin",
    "x-advanced": true,
-   "x-doc": "md-thin"
+   "x-doc": "md-thin",
+   "x-unit": "1"
   },
   "minRegionVolume": {
    "type": "number",
@@ -1189,7 +1219,8 @@ window.MESHDICT_SCHEMA = {
    "exclusiveMaximum": 1,
    "x-group": "thin",
    "x-advanced": true,
-   "x-doc": "md-thin"
+   "x-doc": "md-thin",
+   "x-unit": "1"
   },
   "checkLeaks": {
    "type": [
@@ -1221,7 +1252,8 @@ window.MESHDICT_SCHEMA = {
    "minimum": 0,
    "x-group": "check",
    "x-advanced": true,
-   "x-doc": "md-check"
+   "x-doc": "md-check",
+   "x-unit": "1"
   },
   "writeFormat": {
    "type": "string",
@@ -1253,7 +1285,8 @@ window.MESHDICT_SCHEMA = {
     "maxSkewness": {
      "type": "number",
      "description": "Skewness limit",
-     "exclusiveMinimum": 0
+     "exclusiveMinimum": 0,
+     "x-unit": "1"
     },
     "relaxed": {
      "type": "object",
@@ -1270,7 +1303,8 @@ window.MESHDICT_SCHEMA = {
       "maxSkewness": {
        "type": "number",
        "description": "Skewness limit",
-       "exclusiveMinimum": 0
+       "exclusiveMinimum": 0,
+       "x-unit": "1"
       }
      }
     },
@@ -1298,7 +1332,8 @@ window.MESHDICT_SCHEMA = {
     "n": {
      "type": "integer",
      "description": "Number of processors",
-     "minimum": 1
+     "minimum": 1,
+     "x-unit": "1"
     },
     "method": {
      "type": "string",
@@ -1399,7 +1434,8 @@ window.MESHDICT_SCHEMA = {
      },
      "minItems": 3,
      "maxItems": 3,
-     "x-widget": "vec3"
+     "x-widget": "vec3",
+     "x-unit": "1"
     },
     "zRange": {
      "type": "array",
@@ -1415,7 +1451,8 @@ window.MESHDICT_SCHEMA = {
     "nz": {
      "type": "integer",
      "description": "Number of axial divisions (use nz or dz)",
-     "minimum": 1
+     "minimum": 1,
+     "x-unit": "1"
     },
     "dz": {
      "type": "number",
@@ -1442,7 +1479,8 @@ window.MESHDICT_SCHEMA = {
      "description": "Maximum cell size ratio across block boundaries (greater than 1: cells halve in size, so a ratio up to 1 cannot be met)",
      "default": 2.5,
      "exclusiveMinimum": 0,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "core": {
      "type": "object",
@@ -1461,7 +1499,8 @@ window.MESHDICT_SCHEMA = {
       "n": {
        "type": "integer",
        "description": "Number of divisions along an edge",
-       "minimum": 1
+       "minimum": 1,
+       "x-unit": "1"
       }
      },
      "x-advanced": true
@@ -1485,12 +1524,14 @@ window.MESHDICT_SCHEMA = {
        "nr": {
         "type": "integer",
         "description": "Radial divisions",
-        "minimum": 1
+        "minimum": 1,
+        "x-unit": "1"
        },
        "nTheta": {
         "type": "integer",
         "description": "Divisions around",
-        "minimum": 4
+        "minimum": 4,
+        "x-unit": "1"
        },
        "radii": {
         "type": "array",
@@ -1533,19 +1574,22 @@ window.MESHDICT_SCHEMA = {
      "type": "integer",
      "description": "Number of layers",
      "default": 3,
-     "minimum": 1
+     "minimum": 1,
+     "x-unit": "1"
     },
     "expansionRatio": {
      "type": "number",
      "description": "Ratio of successive layer thicknesses away from the wall",
      "default": 1.2,
-     "exclusiveMinimum": 0
+     "exclusiveMinimum": 0,
+     "x-unit": "1"
     },
     "finalLayerThickness": {
      "type": "number",
      "description": "Thickness of the innermost layer, expressed as a fraction of the local cell size if relativeSizes is enabled",
      "default": 0.3,
-     "exclusiveMinimum": 0
+     "exclusiveMinimum": 0,
+     "x-unit": "1 (relativeSizes) / m"
     },
     "firstLayerThickness": {
      "type": [
@@ -1554,7 +1598,8 @@ window.MESHDICT_SCHEMA = {
      ],
      "description": "Thickness of the layer at the wall, given instead of finalLayerThickness (not both); a fraction of the local cell size if relativeSizes is enabled",
      "default": null,
-     "exclusiveMinimum": 0
+     "exclusiveMinimum": 0,
+     "x-unit": "1 (relativeSizes) / m"
     },
     "yPlus": {
      "type": [
@@ -1574,7 +1619,8 @@ window.MESHDICT_SCHEMA = {
       "target": {
        "type": "number",
        "description": "Target y+",
-       "exclusiveMinimum": 0
+       "exclusiveMinimum": 0,
+       "x-unit": "1"
       },
       "velocity": {
        "type": "number",
@@ -1607,22 +1653,26 @@ window.MESHDICT_SCHEMA = {
        "nLayers": {
         "type": "integer",
         "description": "Number of layers",
-        "minimum": 1
+        "minimum": 1,
+        "x-unit": "1"
        },
        "expansionRatio": {
         "type": "number",
         "description": "Expansion ratio",
-        "exclusiveMinimum": 0
+        "exclusiveMinimum": 0,
+        "x-unit": "1"
        },
        "finalLayerThickness": {
         "type": "number",
         "description": "Thickness of the outermost layer",
-        "exclusiveMinimum": 0
+        "exclusiveMinimum": 0,
+        "x-unit": "1 (relativeSizes) / m"
        },
        "firstLayerThickness": {
         "type": "number",
         "description": "Thickness of the layer at the wall",
-        "exclusiveMinimum": 0
+        "exclusiveMinimum": 0,
+        "x-unit": "1 (relativeSizes) / m"
        },
        "yPlus": {
         "type": "object",
@@ -1632,7 +1682,8 @@ window.MESHDICT_SCHEMA = {
          "target": {
           "type": "number",
           "description": "Target y+",
-          "exclusiveMinimum": 0
+          "exclusiveMinimum": 0,
+          "x-unit": "1"
          },
          "velocity": {
           "type": "number",
@@ -1667,7 +1718,8 @@ window.MESHDICT_SCHEMA = {
      "type": "number",
      "description": "Omit layers where their total thickness would fall below this value (relative to the local cell size when relativeSizes is enabled; when it is disabled and this is left out, 0.05 x the local cell size).",
      "default": 0.05,
-     "minimum": 0
+     "minimum": 0,
+     "x-unit": "1 (relativeSizes) / m"
     },
     "maxNonOrtho": {
      "type": "number",
@@ -1696,7 +1748,8 @@ window.MESHDICT_SCHEMA = {
       "maxSkewness": {
        "type": "number",
        "description": "Skewness limit",
-       "exclusiveMinimum": 0
+       "exclusiveMinimum": 0,
+       "x-unit": "1"
       }
      }
     },
@@ -1707,39 +1760,45 @@ window.MESHDICT_SCHEMA = {
      ],
      "description": "Treat cells adjacent to faces above this skewness limit as invalid. null disables the check.",
      "default": 4.0,
-     "exclusiveMinimum": 0
+     "exclusiveMinimum": 0,
+     "x-unit": "1"
     },
     "maxGapFraction": {
      "type": "number",
      "description": "Limit total thickness to this fraction of the distance to the opposing wall. Set to 0 to disable.",
      "default": 0.3,
-     "minimum": 0
+     "minimum": 0,
+     "x-unit": "1"
     },
     "maxThicknessSlope": {
      "type": "number",
      "description": "Maximum change in total thickness along the wall, so layers taper gradually at their ends",
      "default": 1.0,
-     "minimum": 0
+     "minimum": 0,
+     "x-unit": "1"
     },
     "minEndThickness": {
      "type": "number",
      "description": "Omit layers at a point that is the only extruded point of a layer face, where its thickness was cut below this fraction of its target (it would make thin spike cells beside the large cell outside the layers). Set to 0 to disable. Since v2.14.0.",
      "default": 0.5,
      "minimum": 0,
-     "maximum": 1
+     "maximum": 1,
+     "x-unit": "1"
     },
     "minVolumeRatio": {
      "type": "number",
      "description": "Omit the layers that were made thinner than their target where the outermost layer cell has less than this fraction of the volume of the cell outside it (thin layers cut in narrow gaps or at bad cells beside a much larger cell). Layers at their target thickness stay. Set to 0 to disable. Since v2.14.0.",
      "default": 0.05,
      "minimum": 0,
-     "maximum": 1
+     "maximum": 1,
+     "x-unit": "1"
     },
     "minNormalCos": {
      "type": "number",
      "description": "Omit layers where the cosine between vertex and face normals is below this threshold, at sharp convex edges.",
      "default": 0.25,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "wallNonOrthMargin": {
      "type": [
@@ -1762,7 +1821,8 @@ window.MESHDICT_SCHEMA = {
      "description": "Merge wall vertices closer than this value times the local edge length. Set to 0 to disable.",
      "default": 0.1,
      "minimum": 0,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "concaveSlide": {
      "type": [
@@ -1771,35 +1831,40 @@ window.MESHDICT_SCHEMA = {
      ],
      "description": "At concave corners, slide vertices that would intersect the other wall's layers along their own wall. null disables this.",
      "default": 0.5,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "nRings": {
      "type": "integer",
      "description": "Number of edges from the wall over which interior vertices are displaced",
      "default": 6,
      "minimum": 0,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "nSmooth": {
      "type": "integer",
      "description": "Number of Laplacian smoothing iterations for interior displacements",
      "default": 60,
      "minimum": 0,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "nIter": {
      "type": "integer",
      "description": "Number of iterations that halve layer thickness at invalid cells",
      "default": 8,
      "minimum": 0,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     },
     "nCollapseIter": {
      "type": "integer",
      "description": "Number of subsequent iterations that suppress layers",
      "default": 60,
      "minimum": 0,
-     "x-advanced": true
+     "x-advanced": true,
+     "x-unit": "1"
     }
    },
    "x-group": "layers",

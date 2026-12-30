@@ -1990,6 +1990,12 @@ fn tets_ok(points: PyReadonlyArray2<'_, f64>, polys: Vec<Vec<usize>>, cf: PyRead
     Ok(true)
 }
 
+/// the threads the parallel loops run on (RAYON_NUM_THREADS, or the processors)
+#[pyfunction]
+fn num_threads() -> usize {
+    rayon::current_num_threads()
+}
+
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // the version of the crate (rust/Cargo.toml, equal to cutmesh.__version__): cutmesh
@@ -2054,5 +2060,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(faceops::assemble_occurrences, m)?)?;
     m.add_function(wrap_pyfunction!(dcut::pieces_volume_bad, m)?)?;
     m.add_function(wrap_pyfunction!(fhook::feature_hook_py, m)?)?;
+    m.add_function(wrap_pyfunction!(num_threads, m)?)?;
     Ok(())
 }

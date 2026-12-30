@@ -5,7 +5,7 @@
 __version__ = "2.18.3"
 
 # The public names (cutmesh/api.py).  Everything else in the package is internal.
-__all__ = ["CutmeshError", "Result", "__version__", "check", "mesh", "validate"]
+__all__ = ["CutmeshError", "Result", "__version__", "capabilities", "check", "get_schema", "mesh", "run", "validate"]
 
 
 def __getattr__(name):
