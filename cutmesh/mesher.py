@@ -2296,6 +2296,23 @@ class _Pieces:
                        np.concatenate([[0]] + [p.vptr[1:] + o for p, o in zip(parts, vo)]),
                        np.concatenate([p.verts for p in parts] + [np.zeros(0, np.int64)]))
 
+    def renamed(self, alias):
+        """with the vertices of alias {id: id} renamed; an edge that loses its length so goes,
+        and a face left with less than three vertices"""
+        m = np.arange(max(int(self.verts.max(initial=0)), *alias) + 1)
+        m[list(alias)] = list(alias.values())
+        v = m[self.verts]
+        n = np.diff(self.vptr)
+        face = np.repeat(np.arange(len(n)), n)
+        prev = np.arange(len(v)) - 1
+        prev[self.vptr[:-1]] = self.vptr[1:] - 1
+        keep = v != v[prev]
+        cnt = np.bincount(face[keep], minlength=len(n))
+        good = cnt >= 3
+        nf = np.add.reduceat(np.append(good, False).astype(np.int64), self.fptr[:-1]) \
+            if len(self) else np.zeros(0, np.int64)
+        return _Pieces(self.leaf, self.zone, _ptr(nf), self.key[good], _ptr(cnt[good]), v[keep & good[face]])
+
     def per_vertex(self):
         """piece of each entry of verts"""
         nv = np.diff(self.vptr)
@@ -4133,7 +4150,12 @@ def _stage_domain_cut(S):
             def feat_closest(x):
                 cp, d = dom_feat.closest(np.asarray(x)[None])
                 return cp[0], d[0]
-            alloc = make_alloc(ctx, phi_d, feat_closest, 1e-6 * hmin, 0.05 * hmin)
+            fixed = None
+            if pc.curved_rims and not any(_leaf_at_rim(pc, leaf_faces(c), pts) for c in clip):
+                pc.set_tolerance(False)
+            if pc.curved_rims:
+                fixed = sorted(set(int(v) for c in clip for _, p in leaf_faces(c) for v in p if phi_d[v] == 0))
+            alloc = make_alloc(ctx, phi_d, feat_closest, pc.tol_same, 0.05 * hmin, fixed)
         if mixed:
             # where the clip differs and the neighbour cannot be clipped (its
             # surroundings are not convex), the neighbour takes the clipped face (on the
@@ -4231,6 +4253,8 @@ def _stage_domain_cut(S):
                 nbad += vb[j][1] if vb is not None else _piece_bad(ctx.pos, comp, csize[ci])
                 pieces[2].append([comp, ci, -1])
             nsl += kept and cls[ci] > 0
+        if alloc.alias:
+            pieces[1] = pieces[1].renamed(alloc.alias)
         log(f"exact feature cut: {len(clip)} cells clipped by the STL planes ({nsl} solid-side cells"
             f" keeping a sliver, {nfac} slivers along faceted walls and {ngap} in thin gaps dropped,"
             f" {nbad} pieces not convex; {nback} cells left to the level-set cut where a neighbour"

@@ -61,8 +61,9 @@ class RimCut(unittest.TestCase):
 
 
 # cells across, angle, length.  The wedge was lost to: the level-set cut; the sliver rule (a cap on one wall);
-# the rounding of the STL's coordinates in the convexity check; the rule for cells touching the wall
-CASES = ((16, 30, 2.02), (13, 38, 2.02), (12, 22, 2.02), (16, 38, 2.02), (13, 22, 2.04))
+# the rounding of the STL's coordinates in the convexity check; the rule for cells touching the wall; and two vertex
+# ids for one point of the rim (a loop through both; a chain of cells merged to a skewness over 4)
+CASES = ((16, 30, 2.02), (13, 38, 2.02), (12, 22, 2.02), (16, 38, 2.02), (13, 22, 2.04), (19, 15, 2.03), (16, 38, 2.04))
 
 
 if __name__ == "__main__":

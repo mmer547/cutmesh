@@ -24,11 +24,11 @@ import numpy as np
 class PlaneClip:
     def __init__(self, dom, pts, phi, hmin, feat, ccv=None, feature_angle=30.0, curved_rims=False):
         self.cos_feat = float(np.cos(np.radians(feature_angle)))
-        self.curved_rims = bool(curved_rims)
+        self.hmin = hmin
+        self.set_tolerance(curved_rims)
         self.dom = dom
         self.pts = pts
         self.phi = phi
-        self.hmin = hmin
         self.feat = feat
         self.ccv = ccv
         T = dom.tris
@@ -97,6 +97,13 @@ class PlaneClip:
         roots = [find(i) for i in range(len(pl))]
         u = {r: k for k, r in enumerate(sorted(set(roots)))}
         return np.array([u[r] for r in roots], np.int64)
+
+    def set_tolerance(self, rims):
+        """points closer than tol_same are one, and lie on the same planes.  At a curved rim a
+        cell vertex snapped onto it is off the planes of its facets by the rounding of the
+        STL's coordinates (3e-5 h met).  rims False: no curved rim is clipped"""
+        self.curved_rims = bool(rims)
+        self.tol_same = (1e-4 if rims else 1e-6) * self.hmin
 
     def is_rim(self, groups):
         """planes with these groups: a faceted curved wall meets another wall"""
@@ -189,7 +196,14 @@ class PlaneClip:
         if not len(pl):
             return False
         X = np.array([ctx.pos[v] for v in poly])
-        return bool((np.abs(X @ self.n[pl].T - self.d[pl]) < 1e-6 * self.hmin).all(0).any())
+        return bool((np.abs(X @ self.n[pl].T - self.d[pl]) < self.tol_on(X)).all(0).any())
+
+    def tol_on(self, X):
+        """how far off a plane a point of the polygon X is on it: at a curved rim also by the
+        facet that the crossing of its edge was made with (make_alloc)"""
+        if not self.curved_rims:
+            return self.tol_same
+        return max(self.tol_same, 1e-3 * float(np.linalg.norm(X - X.mean(0), axis=1).max()))
 
     # ------------------------------------------------------------ one face
     def clip_face(self, fid, poly):
@@ -386,7 +400,13 @@ def clipped_face(pc, ctx, fid, poly, alloc):
         ids.pop()
     if len(set(ids)) < 3:
         return None
-    return ctx.sub_id((fid, tuple(sorted(ids)))), ids
+    key = (fid, tuple(sorted(ids)))                      # as the level-set cells name it
+    if alloc.alias:
+        ids = [alloc.alias.get(v, v) for v in ids]
+        ids = [v for k, v in enumerate(ids) if v != ids[k - 1]]
+        if len(set(ids)) < 3:
+            return None
+    return ctx.sub_id(key), ids
 
 
 def clip_cell(pc, ctx, faces, alloc, hook, creases=None, walls=None):
@@ -421,8 +441,6 @@ def clip_cell(pc, ctx, faces, alloc, hook, creases=None, walls=None):
         walls.update(f for f, p in neg if pc.on_one_plane(ctx, p, pl))
     for loop in _chain_loops(segs):
         polys = split_cap(pc, ctx, loop, pl, alloc)
-        if polys is None and pc.curved_rims and pl and pc.is_rim(np.asarray(pc.groups(pl))):
-            polys = split_pinched(pc, ctx, loop, pl, alloc)
         if polys is None:
             polys = hook(ctx, loop) if hook is not None else [loop]
         for poly in polys:
@@ -434,34 +452,6 @@ def clip_cell(pc, ctx, faces, alloc, hook, creases=None, walls=None):
     return neg
 
 
-def split_pinched(pc, ctx, loop, pl, alloc):
-    """split_cap of a loop that passes one point twice under two vertex ids: two crossings of
-    cell edges moved onto the same point of a crease, each shared with a level-set cell
-    already.  The loop is cut there in two, each with its own caps; the edge of no length
-    between the two vertices closes both.  None if there is no such point, or a part does not
-    split."""
-    X = np.array([ctx.pos[v] for v in loop])
-    m = len(loop)
-    at = [(i, j) for i in range(m) for j in range(i + 2, m)
-          if j - i < m - 1 and np.linalg.norm(X[i] - X[j]) < 1e-6 * pc.hmin]
-    if len(at) != 1:
-        return None
-    i, j = at[0]
-    out = []
-    for part in (loop[i:j + 1], loop[j:] + loop[:i + 1]):
-        Q = np.array([ctx.pos[v] for v in part])
-        if np.linalg.norm(np.cross(Q - Q[0], np.roll(Q, -1, 0) - Q[0]).sum(0)) < 1e-6 * pc.hmin ** 2:
-            if pl and (np.abs(Q @ pc.n[pl].T - pc.d[pl]).min(1) < 1e-6 * pc.hmin).all():
-                out.append(part)                         # there and back along one edge: no area
-                continue
-            return None                                  # an edge into the fluid is no wall
-        polys = split_cap(pc, ctx, part, pl, alloc)
-        if polys is None:
-            return None
-        out.extend(polys)
-    return out
-
-
 def split_cap(pc, ctx, loop, pl, alloc):
     """The cap loop (on the walls) in one polygon per wall plane: the run of loop
     vertices on the plane, closed through the point where it meets the planes of the
@@ -470,7 +460,7 @@ def split_cap(pc, ctx, loop, pl, alloc):
     if not pl:
         return None
     X = np.array([ctx.pos[v] for v in loop])
-    tol = 1e-6 * pc.hmin
+    tol = pc.tol_on(X)
     onp = np.abs(X @ pc.n[pl].T - pc.d[pl]) < tol                      # (vertex, plane)
     if not onp.any(1).all():
         return None
@@ -584,7 +574,7 @@ def split_cap(pc, ctx, loop, pl, alloc):
     return out
 
 
-def make_alloc(ctx, phi, feat_closest, tol, weld):
+def make_alloc(ctx, phi, feat_closest, tol, weld, fixed=None):
     """Vertex ids for the records of clip_face, shared by all faces: an original vertex
     is itself; the crossing of an edge with a sign change of the level set is the
     level-set cut's crossing (moved onto the exact point), so the cells cut by the level
@@ -593,8 +583,16 @@ def make_alloc(ctx, phi, feat_closest, tol, weld):
     A point closer than weld to a crease (feature_closest(x) -> (point, distance)) goes
     onto it: a face snapped onto one wall and passing just under the crease would
     otherwise leave a band of the other wall a fraction of a cell wide, which no flat
-    cap follows (on a faceted curved wall it tilts towards the first wall)."""
+    cap follows (on a faceted curved wall it tilts towards the first wall).
+    fixed (the ids of the original vertices on the walls, or None): a crossing that comes to
+    lie on one of them, or on another crossing, while it has an id of its own already (from a
+    cell cut by the level set) is that vertex.  alloc.alias {its id: that vertex} says so:
+    clipped_face applies it, and the caller to the cells cut before (#184).  Then also the
+    crossings of one edge within a hundredth of its length are one: two faces of the edge can
+    take it from different facets of a curved wall."""
     at = {}
+    on_edge = {}
+    alias = {}
     n0 = len(phi)
     nb = [np.array(d) for d in np.ndindex(3, 3, 3)]
 
@@ -613,6 +611,20 @@ def make_alloc(ctx, phi, feat_closest, tol, weld):
         if r[0] == "v":
             return r[1]
         x = np.asarray(x, float)
+        near = None
+        if r[0] == "e" and fixed is not None:
+            a, b = ctx.pos[r[1]], ctx.pos[r[2]]
+            lim = 0.01 * float(np.linalg.norm(np.asarray(a) - np.asarray(b)))
+            near = on_edge.setdefault((r[1], r[2]), [])
+            for y, v in near:
+                if np.linalg.norm(y - x) < lim:
+                    return v
+        v = place(r, x)
+        if near is not None:
+            near.append((x, v))
+        return v
+
+    def place(r, x):
         cp, d = feat_closest(x)
         on = d < weld
         if on:
@@ -630,6 +642,12 @@ def make_alloc(ctx, phi, feat_closest, tol, weld):
                 ctx.pos[v] = x.tolist()
                 if on:
                     ctx.onfeat.add(v)
+                if fixed is not None:
+                    u = find(x)
+                    if u is not None:
+                        if u != v:
+                            alias[v] = u
+                        return v
                 put(v, x)
                 return v
         v = find(x)
@@ -643,4 +661,8 @@ def make_alloc(ctx, phi, feat_closest, tol, weld):
                 ctx.onfeat.add(v)
             put(v, x)
         return v
+    if fixed is not None:
+        for v in fixed:
+            put(int(v), np.asarray(ctx.pos[int(v)], float))
+    alloc.alias = alias
     return alloc
