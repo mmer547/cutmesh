@@ -26,6 +26,9 @@ fixed beforehand ([README](../../examples/study/README.md)).
 `examples/validation` makes the shapes, meshes and OpenFOAM files of the [validation cases](https://mmer547.github.io/cutmesh/en/validation.html)
 and compares the results with the reference values ([README](../../examples/validation/README.md)).
 
+`benchmark/vv` holds the V&V tests: the volume of a sphere and the pressure drop of a turned pipe against exact solutions, at 21
+combinations of cell size and position or angle in the grid, recorded so that versions can be compared ([README](../../benchmark/vv/README.md), in Japanese).
+
 ## meshDict.json
 
 | Key | Description | Default |

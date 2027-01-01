@@ -1,0 +1,9 @@
+{
+  "_": "Targets of issue #181, fixed before the first measurement. They are not relaxed to fit results: a change here needs a reason of its own. pipe.section is not a target: it catches a section that OpenFOAM did not cut whole, or cut twice. Errors and spreads are relative (0.001 = 0.1 %).",
+  "version": 1,
+  "mesh": {"maxNonOrtho": 70, "maxSkewness": 4},
+  "sphere": {"stl_volume_error": 1e-4, "volume_error": 1e-3, "spread": 1e-3, "lattice": 1e-6},
+  "pipe": {"pressure_error": 0.01, "spread": 0.01, "max_iterations": 5000, "window": 100, "residual_p": 1e-6,
+           "residual_U": 1e-7, "pressure_variation": 1e-4, "flow_imbalance": 1e-5, "section": 0.05},
+  "asymptotic": {"formal_order": 2, "within": 0.5}
+}
