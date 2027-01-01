@@ -28,6 +28,11 @@ from .collapse import collapse_skewed_faces
 # decomposition leaves (#183)
 TET_SLIVER_DENT = 0.05
 
+# the angle in degrees up to which the wall faces of one cell are joined (mergeWallFaces): only those of
+# flat walls, as joining those of a curved wall moves it off the STL (#180).  The layers join those of
+# their own patches (layers.LAYER_WALL_ANGLE)
+FLAT_WALL_ANGLE = 0.1
+
 DEFAULTS = {
     "bufferLayers": 2,          # cells per level in refinement transitions
     "padding": 1,               # base cells around the STL bounding box
@@ -4966,7 +4971,8 @@ def _stage_assemble(S):
         log(f"degenerate faces: {nw} vertices joined to a vertex at the same point, {nd} faces folded onto a"
             " point or a line dropped")
     if cfg["mergeWallFaces"]:
-        nn_, vv, owner, patches, nj = merge_coplanar_wall_faces(P, nn_, vv, owner, len(neighbour), patches)
+        nn_, vv, owner, patches, nj = merge_coplanar_wall_faces(P, nn_, vv, owner, len(neighbour), patches,
+                                                                max_angle=FLAT_WALL_ANGLE)
         log(f"wall faces: {nj} coplanar pieces joined to their neighbour in the same cell")
         nn_, vv, owner, patches, nsk = join_skewed_wall_faces(P, nn_, vv, owner, neighbour, patches, nC)
         if nsk:
@@ -5532,7 +5538,7 @@ def quality_limit(cfg, key, own_key=None, spec=None):
 
 def layer_spec(cfg):
     """addLayers with meshQuality's criteria where addLayers leaves them out"""
-    spec = dict(cfg["addLayers"] or {})
+    spec = dict(cfg["addLayers"] or {}, _joinWalls=cfg["mergeWallFaces"])
     mq = cfg.get("meshQuality") or {}
     for k in ("maxNonOrtho", "maxSkewness"):
         if k not in spec and k in mq:
