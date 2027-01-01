@@ -1,0 +1,4651 @@
+{
+ "schema": "cutmesh-vv-1",
+ "campaign": {
+  "id": "40d4524e746c",
+  "set": "full",
+  "cases": [
+   "sphere_n16_s000",
+   "sphere_n16_s025",
+   "sphere_n16_s050",
+   "sphere_n16_s075",
+   "sphere_n32_s000",
+   "sphere_n32_s025",
+   "sphere_n32_s050",
+   "sphere_n32_s075",
+   "sphere_n64_s000",
+   "sphere_n64_s025",
+   "sphere_n64_s050",
+   "sphere_n64_s075",
+   "pipe_n12_a00",
+   "pipe_n12_a15",
+   "pipe_n12_a45",
+   "pipe_n24_a00",
+   "pipe_n24_a15",
+   "pipe_n24_a45",
+   "pipe_n48_a00",
+   "pipe_n48_a15",
+   "pipe_n48_a45"
+  ],
+  "started": "2027-01-01T06:57:21Z",
+  "environment": {
+   "cutmesh": "3.0.0",
+   "core_sha256": "fc0a9c15c1488062f2dfa7678b0efaf1a76dcbc0fed7fa964bef0d56548092b7",
+   "git_sha": "90ac64c95aa2b521a7b7c123cf3d245305cdf538",
+   "git_dirty": false,
+   "python": "3.11.18",
+   "numpy": "2.4.6",
+   "scipy": "1.17.1",
+   "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+   "machine": "x86_64",
+   "cpus": 4,
+   "openfoam": {
+    "image": "opencfd/openfoam-default:2512",
+    "digest": "[\"opencfd/openfoam-default@sha256:33fb575aa9980d2bc42fd58c75ae698c489293ba30c991380fe3f899c622f319\"]",
+    "native": false,
+    "processes": 4,
+    "version": "2512"
+   }
+  },
+  "inputs": {
+   "sphere_n16_s000": "1c9ceec02bf037410034e7e8f36b3f155facd3c31de6947e54c69b51135b0713",
+   "sphere_n16_s025": "fe0ee5934ecfea65d62b5eb811770a33049933f4d534943617794f05f624e8d1",
+   "sphere_n16_s050": "0244909a5b0bc9d4d853b86749dee78b0f542ad8c06bacfcf2db42780e6b8853",
+   "sphere_n16_s075": "b030a13156a3bab6f44f80bff3094215252a7f0ad52a90b112fab152236b8aa3",
+   "sphere_n32_s000": "ab7f6f1278200eb388f41e700b879dbee8a041accdfea5e04730093a4847dbd6",
+   "sphere_n32_s025": "bcf1705ebe5fe2f40fd63735d908420748e4aa977b6d5d0d4aef38fd5067b43a",
+   "sphere_n32_s050": "d7f935baa11f546a7c3ff9cc7894c10732dbf28becd04490e4d342c873d9f3f0",
+   "sphere_n32_s075": "d8a5d75bdde4727bdb6dd541a64b090224b72d932e1aac85e2b1de52e8bc0088",
+   "sphere_n64_s000": "02c4b9f1cfe890b8e77d5995c25122374d294dbc1717346b5b0a053141f27eb0",
+   "sphere_n64_s025": "22f5eebcfeb5296aac2f714ec0f98b3cfadbb9857dc07747ab51df9ae444c49a",
+   "sphere_n64_s050": "31001cb90cc64941d7ae663bf636af07ff0b548ee422ba2e02d4c4ef3b3718ae",
+   "sphere_n64_s075": "7e776bdf53b21d5c298d4b8b4942a1c571cd4ba806b913a141c2824849209db6",
+   "pipe_n12_a00": "780eb13a6e51367daaf598bc0c420b9593211ce025d4954d6e6add8c1aa07d74",
+   "pipe_n12_a15": "0c456af5cfdac36a8ddd1affb67efc43c6537b37c582cb75fe45538993eb8d74",
+   "pipe_n12_a45": "8057e92de6951f867186d56dcf447355e3d3bfb8da1fe301186228b3ddbc17bc",
+   "pipe_n24_a00": "60f7d2eb0a97ad2b328992c29b442c047f37da675636cda2cb7f6585c64d8155",
+   "pipe_n24_a15": "4aebbf3e501fe98634e511614170b3b6b2b158876de80434beea7e5ec744a6e3",
+   "pipe_n24_a45": "cbd654926edc1eeffaf7e79d49c8fb9e6a5d23ed57f8db59ad0b536118bca696",
+   "pipe_n48_a00": "6e9ea4bf6e5c928c982ab82e950bcf9f31090038be155c1663b45ee968317704",
+   "pipe_n48_a15": "5bea0a68003531c66eb8c9605d6ec9a2b9d2ccaa89e662df9454a99c89557f2a",
+   "pipe_n48_a45": "587cd565ad8a0db5d130593f96d099f1d78418a83aff346ead401183b3a7687a"
+  }
+ },
+ "criteria": {
+  "_": "Targets of issue #181, fixed before the first measurement. They are not relaxed to fit results: a change here needs a reason of its own. pipe.section is not a target: it catches a section that OpenFOAM did not cut whole, or cut twice. Errors and spreads are relative (0.001 = 0.1 %).",
+  "version": 1,
+  "mesh": {
+   "maxNonOrtho": 70,
+   "maxSkewness": 4
+  },
+  "sphere": {
+   "stl_volume_error": 0.0001,
+   "volume_error": 0.001,
+   "spread": 0.001,
+   "lattice": 1e-06
+  },
+  "pipe": {
+   "pressure_error": 0.01,
+   "spread": 0.01,
+   "max_iterations": 5000,
+   "window": 100,
+   "residual_p": 1e-06,
+   "residual_U": 1e-07,
+   "pressure_variation": 0.0001,
+   "flow_imbalance": 1e-05,
+   "section": 0.05
+  },
+  "asymptotic": {
+   "formal_order": 2,
+   "within": 0.5
+  }
+ },
+ "verdict": {
+  "verification_status": "passed",
+  "cases_status": "passed",
+  "validation_status": "not_evaluated",
+  "validation_reason": "no comparison with measurements was made",
+  "cases": {
+   "sphere_n16_s000": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.009745646822741039,
+     "stl": -0.009712164433652748,
+     "stl_exact": -3.3810764795583204e-05
+    }
+   },
+   "sphere_n16_s025": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.009585102880286689,
+     "stl": -0.009551615062901142,
+     "stl_exact": -3.381076479580525e-05
+    }
+   },
+   "sphere_n16_s050": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.009544855974017108,
+     "stl": -0.009511366795806442,
+     "stl_exact": -3.381076479624934e-05
+    }
+   },
+   "sphere_n16_s075": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.009585102879683616,
+     "stl": -0.009551615062298069,
+     "stl_exact": -3.381076479580525e-05
+    }
+   },
+   "sphere_n32_s000": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.0025392409326827625,
+     "stl": -0.0025055148812613837,
+     "stl_exact": -3.3810764795583204e-05
+    }
+   },
+   "sphere_n32_s025": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.00259964493524234,
+     "stl": -0.002565920926190346,
+     "stl_exact": -3.3810764801023296e-05
+    }
+   },
+   "sphere_n32_s050": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.002553374917459106,
+     "stl": -0.00251964934393456,
+     "stl_exact": -3.381076479580525e-05
+    }
+   },
+   "sphere_n32_s075": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.0026041472615335737,
+     "stl": -0.002570423404717248,
+     "stl_exact": -3.381076479747058e-05
+    }
+   },
+   "sphere_n64_s000": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.0006898900843341771,
+     "stl": -0.0006561015028321293,
+     "stl_exact": -3.3810764795583204e-05
+    }
+   },
+   "sphere_n64_s025": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.0006887439745889568,
+     "stl": -0.0006549553543365727,
+     "stl_exact": -3.381076479380685e-05
+    }
+   },
+   "sphere_n64_s050": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.000691262529314729,
+     "stl": -0.0006574739942123431,
+     "stl_exact": -3.3810764801023296e-05
+    }
+   },
+   "sphere_n64_s075": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.0006899443182415421,
+     "stl": -0.0006561557385732497,
+     "stl_exact": -3.3810764795583204e-05
+    }
+   },
+   "pipe_n12_a00": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.005408801790619422
+    }
+   },
+   "pipe_n12_a15": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": 0.005833020064695216
+    }
+   },
+   "pipe_n12_a45": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.004764485909048877
+    }
+   },
+   "pipe_n24_a00": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.0009591397806877344
+    }
+   },
+   "pipe_n24_a15": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": 0.002034767931028192
+    }
+   },
+   "pipe_n24_a45": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.00102361399366524
+    }
+   },
+   "pipe_n48_a00": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": -0.00020859912947279735
+    }
+   },
+   "pipe_n48_a15": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": 0.0011457192760722101
+    }
+   },
+   "pipe_n48_a45": {
+    "status": "passed",
+    "reasons": [],
+    "errors": {
+     "exact": 0.0002432148145523616
+    }
+   }
+  },
+  "unexpected_results": [],
+  "targets": [
+   {
+    "name": "sphere: error",
+    "kind": "sphere",
+    "status": "passed",
+    "limit": 0.001,
+    "measured": 0.000691262529314729,
+    "reason": null
+   },
+   {
+    "name": "sphere: error against the STL",
+    "kind": "sphere",
+    "status": "passed",
+    "limit": 0.001,
+    "measured": 0.0006574739942123431,
+    "reason": null
+   },
+   {
+    "name": "sphere: spread",
+    "kind": "sphere",
+    "status": "passed",
+    "limit": 0.001,
+    "measured": 2.5185547257722263e-06,
+    "reason": null
+   },
+   {
+    "name": "sphere: improvement",
+    "kind": "sphere",
+    "limit": 0.009745646822741039,
+    "measured": 0.000691262529314729,
+    "reason": null,
+    "status": "passed"
+   },
+   {
+    "name": "pipe: error",
+    "kind": "pipe",
+    "status": "passed",
+    "limit": 0.01,
+    "measured": 0.0011457192760722101,
+    "reason": null
+   },
+   {
+    "name": "pipe: spread",
+    "kind": "pipe",
+    "status": "passed",
+    "limit": 0.01,
+    "measured": 0.0013543184055450075,
+    "reason": null
+   },
+   {
+    "name": "pipe: improvement",
+    "kind": "pipe",
+    "limit": 0.005833020064695216,
+    "measured": 0.0011457192760722101,
+    "reason": "not needed: the coarsest mesh is within the target",
+    "status": "passed"
+   }
+  ],
+  "spreads": [
+   {
+    "kind": "sphere",
+    "n": 16,
+    "min": -0.009745646822741039,
+    "max": -0.009544855974017108,
+    "spread": 0.00020079084872393071
+   },
+   {
+    "kind": "sphere",
+    "n": 32,
+    "min": -0.0026041472615335737,
+    "max": -0.0025392409326827625,
+    "spread": 6.490632885081116e-05
+   },
+   {
+    "kind": "sphere",
+    "n": 64,
+    "min": -0.000691262529314729,
+    "max": -0.0006887439745889568,
+    "spread": 2.5185547257722263e-06
+   },
+   {
+    "kind": "pipe",
+    "n": 12,
+    "min": -0.005408801790619422,
+    "max": 0.005833020064695216,
+    "spread": 0.011241821855314638
+   },
+   {
+    "kind": "pipe",
+    "n": 24,
+    "min": -0.00102361399366524,
+    "max": 0.002034767931028192,
+    "spread": 0.003058381924693432
+   },
+   {
+    "kind": "pipe",
+    "n": 48,
+    "min": -0.00020859912947279735,
+    "max": 0.0011457192760722101,
+    "spread": 0.0013543184055450075
+   }
+  ],
+  "series": [
+   {
+    "n": [
+     16,
+     32,
+     64
+    ],
+    "errors": [
+     -0.009745646822741039,
+     -0.0025392409326827625,
+     -0.0006898900843341771
+    ],
+    "monotonic": true,
+    "order": 1.9622609610743171,
+    "order_from_exact": [
+     1.9403606511619538,
+     1.8799588596185666
+    ],
+    "asymptotic": true,
+    "gci_fine": 0.0007985870162427704,
+    "kind": "sphere",
+    "shift": 0.0
+   },
+   {
+    "n": [
+     16,
+     32,
+     64
+    ],
+    "errors": [
+     -0.009585102880286689,
+     -0.00259964493524234,
+     -0.0006887439745889568
+    ],
+    "monotonic": true,
+    "order": 1.870101689995465,
+    "order_from_exact": [
+     1.8824793264253235,
+     1.916274892933913
+    ],
+    "asymptotic": true,
+    "gci_fine": 0.000900093151953323,
+    "kind": "sphere",
+    "shift": 0.25
+   },
+   {
+    "n": [
+     16,
+     32,
+     64
+    ],
+    "errors": [
+     -0.009544855974017108,
+     -0.002553374917459106,
+     -0.000691262529314729
+    ],
+    "monotonic": true,
+    "order": 1.9086579549603455,
+    "order_from_exact": [
+     1.9023180411423313,
+     1.8850997573506505
+    ],
+    "asymptotic": true,
+    "gci_fine": 0.0008455867952204823,
+    "kind": "sphere",
+    "shift": 0.5
+   },
+   {
+    "n": [
+     16,
+     32,
+     64
+    ],
+    "errors": [
+     -0.009585102879683616,
+     -0.0026041472615335737,
+     -0.0006899443182415421
+    ],
+    "monotonic": true,
+    "order": 1.86668074739114,
+    "order_from_exact": [
+     1.879982883283797,
+     1.9162591941444667
+    ],
+    "asymptotic": true,
+    "gci_fine": 0.0009045988042343765,
+    "kind": "sphere",
+    "shift": 0.75
+   },
+   {
+    "n": [
+     12,
+     24,
+     48
+    ],
+    "errors": [
+     -0.005408801790619422,
+     -0.0009591397806877344,
+     -0.00020859912947279735
+    ],
+    "monotonic": true,
+    "order": 2.567693636000108,
+    "order_from_exact": [
+     2.4954960423568844,
+     2.2010079452006273
+    ],
+    "asymptotic": false,
+    "gci_fine": null,
+    "kind": "pipe",
+    "angle": 0
+   },
+   {
+    "n": [
+     12,
+     24,
+     48
+    ],
+    "errors": [
+     0.005833020064695216,
+     0.002034767931028192,
+     0.0011457192760722101
+    ],
+    "monotonic": true,
+    "order": 2.095001396240477,
+    "order_from_exact": [
+     1.5193787749213112,
+     0.8286106633705911
+    ],
+    "asymptotic": false,
+    "gci_fine": null,
+    "kind": "pipe",
+    "angle": 15
+   },
+   {
+    "n": [
+     12,
+     24,
+     48
+    ],
+    "errors": [
+     -0.004764485909048877,
+     -0.00102361399366524,
+     0.0002432148145523616
+    ],
+    "monotonic": true,
+    "order": 1.562152989609524,
+    "order_from_exact": [
+     2.2186487793725136,
+     2.0733687623503507
+    ],
+    "asymptotic": false,
+    "gci_fine": null,
+    "kind": "pipe",
+    "angle": 45
+   }
+  ]
+ },
+ "rows": [
+  {
+   "name": "sphere_n16_s000",
+   "kind": "sphere",
+   "n": 16,
+   "shift": 0.0,
+   "angle": null,
+   "status": "passed",
+   "error": -0.009745646822741039,
+   "error_stl": -0.009712164433652748,
+   "stl_error": -3.3810764795583204e-05,
+   "area_error": -0.004874978551217657,
+   "radius_rms": 0.003357791263684116,
+   "radius_max": 0.006114090684873008,
+   "h": 0.0062500000000000056,
+   "origin_x": -9.172805197984787e-17,
+   "origin_y": -9.172805197984651e-17,
+   "origin_z": -9.172805197984569e-17,
+   "phase": 1.0000036354540498e-09,
+   "pressure_drop": null,
+   "iterations": null,
+   "flow_imbalance": null,
+   "area_A": null,
+   "area_B": null,
+   "flow_A": null,
+   "flow_B": null,
+   "speed_rms_A": null,
+   "speed_rms_B": null,
+   "cells": 30856,
+   "max_non_orthogonality": 42.80287324726554,
+   "max_skewness": 1.2754178167315784,
+   "warnings": "",
+   "mesh_seconds": 10.95,
+   "solver_seconds": null,
+   "seconds": 21.3,
+   "mesh_peak_GB": 0.546,
+   "solver_peak_GB": null,
+   "run_id": "sphere_n16_s000-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "sphere_n16_s025",
+   "kind": "sphere",
+   "n": 16,
+   "shift": 0.25,
+   "angle": null,
+   "status": "passed",
+   "error": -0.009585102880286689,
+   "error_stl": -0.009551615062901142,
+   "stl_error": -3.381076479580525e-05,
+   "area_error": -0.004855406864885947,
+   "radius_rms": 0.003301091706210505,
+   "radius_max": 0.006139836644855734,
+   "h": 0.0062500000000000056,
+   "origin_x": -9.299712520946359e-17,
+   "origin_y": -9.16434788717342e-17,
+   "origin_z": -9.164347887173415e-17,
+   "phase": 0.2500000010000001,
+   "pressure_drop": null,
+   "iterations": null,
+   "flow_imbalance": null,
+   "area_A": null,
+   "area_B": null,
+   "flow_A": null,
+   "flow_B": null,
+   "speed_rms_A": null,
+   "speed_rms_B": null,
+   "cells": 30800,
+   "max_non_orthogonality": 45.82811911653316,
+   "max_skewness": 1.9853858597485283,
+   "warnings": "",
+   "mesh_seconds": 11.24,
+   "solver_seconds": null,
+   "seconds": 21.67,
+   "mesh_peak_GB": 0.546,
+   "solver_peak_GB": null,
+   "run_id": "sphere_n16_s025-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "sphere_n16_s050",
+   "kind": "sphere",
+   "n": 16,
+   "shift": 0.5,
+   "angle": null,
+   "status": "passed",
+   "error": -0.009544855974017108,
+   "error_stl": -0.009511366795806442,
+   "stl_error": -3.381076479624934e-05,
+   "area_error": -0.004878114905117359,
+   "radius_rms": 0.00327615701464561,
+   "radius_max": 0.006148575322871164,
+   "h": 0.0062500000000000056,
+   "origin_x": -9.474095811248171e-17,
+   "origin_y": -9.192175342722079e-17,
+   "origin_z": -9.193794406113983e-17,
+   "phase": 0.5000000010000036,
+   "pressure_drop": null,
+   "iterations": null,
+   "flow_imbalance": null,
+   "area_A": null,
+   "area_B": null,
+   "flow_A": null,
+   "flow_B": null,
+   "speed_rms_A": null,
+   "speed_rms_B": null,
+   "cells": 30788,
+   "max_non_orthogonality": 49.15790865461578,
+   "max_skewness": 1.7792468659105554,
+   "warnings": "",
+   "mesh_seconds": 10.91,
+   "solver_seconds": null,
+   "seconds": 21.13,
+   "mesh_peak_GB": 0.546,
+   "solver_peak_GB": null,
+   "run_id": "sphere_n16_s050-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "sphere_n16_s075",
+   "kind": "sphere",
+   "n": 16,
+   "shift": 0.75,
+   "angle": null,
+   "status": "passed",
+   "error": -0.009585102879683616,
+   "error_stl": -0.009551615062298069,
+   "stl_error": -3.381076479580525e-05,
+   "area_error": -0.0048554068603425815,
+   "radius_rms": 0.003301091704004357,
+   "radius_max": 0.006139836644839636,
+   "h": 0.0062500000000000056,
+   "origin_x": -9.596595083245394e-17,
+   "origin_y": -9.164347887173425e-17,
+   "origin_z": -9.164347887173492e-17,
+   "phase": 0.7500000010000001,
+   "pressure_drop": null,
+   "iterations": null,
+   "flow_imbalance": null,
+   "area_A": null,
+   "area_B": null,
+   "flow_A": null,
+   "flow_B": null,
+   "speed_rms_A": null,
+   "speed_rms_B": null,
+   "cells": 30800,
+   "max_non_orthogonality": 45.828119116533315,
+   "max_skewness": 1.9853858597485157,
+   "warnings": "",
+   "mesh_seconds": 11.26,
+   "solver_seconds": null,
+   "seconds": 21.46,
+   "mesh_peak_GB": 0.546,
+   "solver_peak_GB": null,
+   "run_id": "sphere_n16_s075-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "sphere_n32_s000",
+   "kind": "sphere",
+   "n": 32,
+   "shift": 0.0,
+   "angle": null,
+   "status": "passed",
+   "error": -0.0025392409326827625,
+   "error_stl": -0.0025055148812613837,
+   "stl_error": -3.3810764795583204e-05,
+   "area_error": -0.0012179945830552708,
+   "radius_rms": 0.000889999956929431,
+   "radius_max": 0.0022526232735076146,
+   "h": 0.0031250000000000028,
+   "origin_x": -9.150659404910963e-17,
+   "origin_y": -9.150659404910503e-17,
+   "origin_z": -9.15065940491049e-17,
+   "phase": 1.0000036354540498e-09,
+   "pressure_drop": null,
+   "iterations": null,
+   "flow_imbalance": null,
+   "area_A": null,
+   "area_B": null,
+   "flow_A": null,
+   "flow_B": null,
+   "speed_rms_A": null,
+   "speed_rms_B": null,
+   "cells": 36432,
+   "max_non_orthogonality": 45.91469029279695,
+   "max_skewness": 2.2221903759049884,
+   "warnings": "",
+   "mesh_seconds": 11.43,
+   "solver_seconds": null,
+   "seconds": 21.65,
+   "mesh_peak_GB": 0.591,
+   "solver_peak_GB": null,
+   "run_id": "sphere_n32_s000-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "sphere_n32_s025",
+   "kind": "sphere",
+   "n": 32,
+   "shift": 0.25,
+   "angle": null,
+   "status": "passed",
+   "error": -0.00259964493524234,
+   "error_stl": -0.002565920926190346,
+   "stl_error": -3.3810764801023296e-05,
+   "area_error": -0.0012438618783142674,
+   "radius_rms": 0.0009127798290067682,
+   "radius_max": 0.0022556084256624143,
+   "h": 0.0031250000000000028,
+   "origin_x": -9.21625081825178e-17,
+   "origin_y": -9.195744592415744e-17,
+   "origin_z": -9.195744592415782e-17,
+   "phase": 0.25000000099999653,
+   "pressure_drop": null,
+   "iterations": null,
+   "flow_imbalance": null,
+   "area_A": null,
+   "area_B": null,
+   "flow_A": null,
+   "flow_B": null,
+   "speed_rms_A": null,
+   "speed_rms_B": null,
+   "cells": 36756,
+   "max_non_orthogonality": 54.38719933955035,
+   "max_skewness": 2.1825445376388033,
+   "warnings": "",
+   "mesh_seconds": 11.81,
+   "solver_seconds": null,
+   "seconds": 22.07,
+   "mesh_peak_GB": 0.593,
+   "solver_peak_GB": null,
+   "run_id": "sphere_n32_s025-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "sphere_n32_s050",
+   "kind": "sphere",
+   "n": 32,
+   "shift": 0.5,
+   "angle": null,
+   "status": "passed",
+   "error": -0.002553374917459106,
+   "error_stl": -0.00251964934393456,
+   "stl_error": -3.381076479580525e-05,
+   "area_error": -0.001240336007731213,
+   "radius_rms": 0.0008927657654594818,
+   "radius_max": 0.0019888684145976665,
+   "h": 0.0031250000000000028,
+   "origin_x": -9.133413942750995e-17,
+   "origin_y": -9.180370242246186e-17,
+   "origin_z": -9.180370242246182e-17,
+   "phase": 0.5000000009999965,
+   "pressure_drop": null,
+   "iterations": null,
+   "flow_imbalance": null,
+   "area_A": null,
+   "area_B": null,
+   "flow_A": null,
+   "flow_B": null,
+   "speed_rms_A": null,
+   "speed_rms_B": null,
+   "cells": 36808,
+   "max_non_orthogonality": 46.24046344363338,
+   "max_skewness": 1.9866092091822323,
+   "warnings": "",
+   "mesh_seconds": 11.49,
+   "solver_seconds": null,
+   "seconds": 21.82,
+   "mesh_peak_GB": 0.592,
+   "solver_peak_GB": null,
+   "run_id": "sphere_n32_s050-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "sphere_n32_s075",
+   "kind": "sphere",
+   "n": 32,
+   "shift": 0.75,
+   "angle": null,
+   "status": "passed",
+   "error": -0.0026041472615335737,
+   "error_stl": -0.002570423404717248,
+   "stl_error": -3.381076479747058e-05,
+   "area_error": -0.0012392917604862053,
+   "radius_rms": 0.0009161163738088093,
+   "radius_max": 0.00225232532925157,
+   "h": 0.0031250000000000028,
+   "origin_x": -9.42780257631955e-17,
+   "origin_y": -9.185201854098008e-17,
+   "origin_z": -9.185201854098018e-17,
+   "phase": 0.7500000010000036,
+   "pressure_drop": null,
+   "iterations": null,
+   "flow_imbalance": null,
+   "area_A": null,
+   "area_B": null,
+   "flow_A": null,
+   "flow_B": null,
+   "speed_rms_A": null,
+   "speed_rms_B": null,
+   "cells": 36824,
+   "max_non_orthogonality": 54.3871993395503,
+   "max_skewness": 2.182544537638805,
+   "warnings": "",
+   "mesh_seconds": 11.6,
+   "solver_seconds": null,
+   "seconds": 22.78,
+   "mesh_peak_GB": 0.594,
+   "solver_peak_GB": null,
+   "run_id": "sphere_n32_s075-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "sphere_n64_s000",
+   "kind": "sphere",
+   "n": 64,
+   "shift": 0.0,
+   "angle": null,
+   "status": "passed",
+   "error": -0.0006898900843341771,
+   "error_stl": -0.0006561015028321293,
+   "stl_error": -3.3810764795583204e-05,
+   "area_error": -0.00032681053485561495,
+   "radius_rms": 0.00024368015843303768,
+   "radius_max": 0.0006783961645192571,
+   "h": 0.0015625000000000014,
+   "origin_x": -9.250493438540171e-17,
+   "origin_y": -9.2504934385409e-17,
+   "origin_z": -9.250493438540869e-17,
+   "phase": 1.000017846308765e-09,
+   "pressure_drop": null,
+   "iterations": null,
+   "flow_imbalance": null,
+   "area_A": null,
+   "area_B": null,
+   "flow_A": null,
+   "flow_B": null,
+   "speed_rms_A": null,
+   "speed_rms_B": null,
+   "cells": 66016,
+   "max_non_orthogonality": 53.98873230173161,
+   "max_skewness": 2.408070658535043,
+   "warnings": "",
+   "mesh_seconds": 12.99,
+   "solver_seconds": null,
+   "seconds": 24.19,
+   "mesh_peak_GB": 0.606,
+   "solver_peak_GB": null,
+   "run_id": "sphere_n64_s000-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "sphere_n64_s025",
+   "kind": "sphere",
+   "n": 64,
+   "shift": 0.25,
+   "angle": null,
+   "status": "passed",
+   "error": -0.0006887439745889568,
+   "error_stl": -0.0006549553543365727,
+   "stl_error": -3.381076479380685e-05,
+   "area_error": -0.00032395540957697033,
+   "radius_rms": 0.00024354145803238443,
+   "radius_max": 0.0007355503280288556,
+   "h": 0.0015625000000000014,
+   "origin_x": -9.329961912318581e-17,
+   "origin_y": -9.264612507496657e-17,
+   "origin_z": -9.26461250749669e-17,
+   "phase": 0.25000000100001785,
+   "pressure_drop": null,
+   "iterations": null,
+   "flow_imbalance": null,
+   "area_A": null,
+   "area_B": null,
+   "flow_A": null,
+   "flow_B": null,
+   "speed_rms_A": null,
+   "speed_rms_B": null,
+   "cells": 66864,
+   "max_non_orthogonality": 50.883667340113476,
+   "max_skewness": 2.6864928233532237,
+   "warnings": "",
+   "mesh_seconds": 12.57,
+   "solver_seconds": null,
+   "seconds": 23.77,
+   "mesh_peak_GB": 0.605,
+   "solver_peak_GB": null,
+   "run_id": "sphere_n64_s025-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "sphere_n64_s050",
+   "kind": "sphere",
+   "n": 64,
+   "shift": 0.5,
+   "angle": null,
+   "status": "passed",
+   "error": -0.000691262529314729,
+   "error_stl": -0.0006574739942123431,
+   "stl_error": -3.3810764801023296e-05,
+   "area_error": -0.0003254563949073308,
+   "radius_rms": 0.0002443788824869353,
+   "radius_max": 0.0006726847597454677,
+   "h": 0.0015625000000000014,
+   "origin_x": -9.271178366247302e-17,
+   "origin_y": -9.266386331470883e-17,
+   "origin_z": -9.266386331470855e-17,
+   "phase": 0.5000000010000036,
+   "pressure_drop": null,
+   "iterations": null,
+   "flow_imbalance": null,
+   "area_A": null,
+   "area_B": null,
+   "flow_A": null,
+   "flow_B": null,
+   "speed_rms_A": null,
+   "speed_rms_B": null,
+   "cells": 66668,
+   "max_non_orthogonality": 54.41502812766375,
+   "max_skewness": 2.3431222258155464,
+   "warnings": "",
+   "mesh_seconds": 12.99,
+   "solver_seconds": null,
+   "seconds": 24.49,
+   "mesh_peak_GB": 0.595,
+   "solver_peak_GB": null,
+   "run_id": "sphere_n64_s050-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "sphere_n64_s075",
+   "kind": "sphere",
+   "n": 64,
+   "shift": 0.75,
+   "angle": null,
+   "status": "passed",
+   "error": -0.0006899443182415421,
+   "error_stl": -0.0006561557385732497,
+   "stl_error": -3.3810764795583204e-05,
+   "area_error": -0.0003238209984079976,
+   "radius_rms": 0.0002442044473051798,
+   "radius_max": 0.0007355503288397625,
+   "h": 0.0015625000000000014,
+   "origin_x": -9.3491996616444e-17,
+   "origin_y": -9.250777223766805e-17,
+   "origin_z": -9.250777223766765e-17,
+   "phase": 0.7500000010000178,
+   "pressure_drop": null,
+   "iterations": null,
+   "flow_imbalance": null,
+   "area_A": null,
+   "area_B": null,
+   "flow_A": null,
+   "flow_B": null,
+   "speed_rms_A": null,
+   "speed_rms_B": null,
+   "cells": 66784,
+   "max_non_orthogonality": 51.63749259907011,
+   "max_skewness": 2.6864928233529164,
+   "warnings": "",
+   "mesh_seconds": 12.95,
+   "solver_seconds": null,
+   "seconds": 24.15,
+   "mesh_peak_GB": 0.605,
+   "solver_peak_GB": null,
+   "run_id": "sphere_n64_s075-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "pipe_n12_a00",
+   "kind": "pipe",
+   "n": 12,
+   "shift": null,
+   "angle": 0,
+   "status": "passed",
+   "error": -0.005408801790619422,
+   "error_stl": null,
+   "stl_error": null,
+   "area_error": null,
+   "radius_rms": null,
+   "radius_max": null,
+   "h": 0.0008333333333333334,
+   "origin_x": null,
+   "origin_y": null,
+   "origin_z": null,
+   "phase": null,
+   "pressure_drop": 0.3182691834270017,
+   "iterations": 424,
+   "flow_imbalance": 1.1675849107596297e-12,
+   "area_A": 7.811402687409395e-05,
+   "area_B": 7.81140268741344e-05,
+   "flow_A": 7.854004043987517e-07,
+   "flow_B": 7.852803585752189e-07,
+   "speed_rms_A": 0.03487451639731381,
+   "speed_rms_B": 0.03352254663341268,
+   "cells": 29090,
+   "max_non_orthogonality": 65.10297812111958,
+   "max_skewness": 2.3243239196622265,
+   "warnings": "",
+   "mesh_seconds": 1.41,
+   "solver_seconds": 7.54,
+   "seconds": 10.77,
+   "mesh_peak_GB": 0.228,
+   "solver_peak_GB": 0.326,
+   "run_id": "pipe_n12_a00-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "pipe_n12_a15",
+   "kind": "pipe",
+   "n": 12,
+   "shift": null,
+   "angle": 15,
+   "status": "passed",
+   "error": 0.005833020064695216,
+   "error_stl": null,
+   "stl_error": null,
+   "area_error": null,
+   "radius_rms": null,
+   "radius_max": null,
+   "h": 0.0008333333333333334,
+   "origin_x": null,
+   "origin_y": null,
+   "origin_z": null,
+   "phase": null,
+   "pressure_drop": 0.32186656642070244,
+   "iterations": 446,
+   "flow_imbalance": 1.003167628464856e-09,
+   "area_A": 7.80717980402956e-05,
+   "area_B": 7.807766178872066e-05,
+   "flow_A": 7.888060269690007e-07,
+   "flow_B": 7.865628657959161e-07,
+   "speed_rms_A": 0.050053120153154225,
+   "speed_rms_B": 0.051661426761401556,
+   "cells": 28932,
+   "max_non_orthogonality": 45.602100380765194,
+   "max_skewness": 2.06118664258744,
+   "warnings": "",
+   "mesh_seconds": 4.33,
+   "solver_seconds": 7.18,
+   "seconds": 13.31,
+   "mesh_peak_GB": 0.228,
+   "solver_peak_GB": 0.325,
+   "run_id": "pipe_n12_a15-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "pipe_n12_a45",
+   "kind": "pipe",
+   "n": 12,
+   "shift": null,
+   "angle": 45,
+   "status": "passed",
+   "error": -0.004764485909048877,
+   "error_stl": null,
+   "stl_error": null,
+   "area_error": null,
+   "radius_rms": null,
+   "radius_max": null,
+   "h": 0.0008333333333333334,
+   "origin_x": null,
+   "origin_y": null,
+   "origin_z": null,
+   "phase": null,
+   "pressure_drop": 0.3184753645091043,
+   "iterations": 527,
+   "flow_imbalance": 9.641978475033022e-12,
+   "area_A": 7.80582411170061e-05,
+   "area_B": 7.803720805350286e-05,
+   "flow_A": 7.855715271819406e-07,
+   "flow_B": 7.841191815915115e-07,
+   "speed_rms_A": 0.034070493355204755,
+   "speed_rms_B": 0.03232741220247984,
+   "cells": 27577,
+   "max_non_orthogonality": 67.7743723655148,
+   "max_skewness": 2.0854875568971143,
+   "warnings": "",
+   "mesh_seconds": 5.75,
+   "solver_seconds": 8.44,
+   "seconds": 16.0,
+   "mesh_peak_GB": 0.239,
+   "solver_peak_GB": 0.323,
+   "run_id": "pipe_n12_a45-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "pipe_n24_a00",
+   "kind": "pipe",
+   "n": 24,
+   "shift": null,
+   "angle": 0,
+   "status": "passed",
+   "error": -0.0009591397806877344,
+   "error_stl": null,
+   "stl_error": null,
+   "area_error": null,
+   "radius_rms": null,
+   "radius_max": null,
+   "h": 0.0004166666666666667,
+   "origin_x": null,
+   "origin_y": null,
+   "origin_z": null,
+   "phase": null,
+   "pressure_drop": 0.31969307527017987,
+   "iterations": 663,
+   "flow_imbalance": 1.6096251973755893e-13,
+   "area_A": 7.841929195715192e-05,
+   "area_B": 7.841929195715894e-05,
+   "flow_A": 7.853981634492993e-07,
+   "flow_B": 7.853981633745312e-07,
+   "speed_rms_A": 0.013342530594812252,
+   "speed_rms_B": 0.013340674643620097,
+   "cells": 224640,
+   "max_non_orthogonality": 39.952509817328895,
+   "max_skewness": 1.5351730905944585,
+   "warnings": "",
+   "mesh_seconds": 5.42,
+   "solver_seconds": 55.64,
+   "seconds": 66.2,
+   "mesh_peak_GB": 0.729,
+   "solver_peak_GB": 0.599,
+   "run_id": "pipe_n24_a00-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "pipe_n24_a15",
+   "kind": "pipe",
+   "n": 24,
+   "shift": null,
+   "angle": 15,
+   "status": "passed",
+   "error": 0.002034767931028192,
+   "error_stl": null,
+   "stl_error": null,
+   "area_error": null,
+   "radius_rms": null,
+   "radius_max": null,
+   "h": 0.0004166666666666667,
+   "origin_x": null,
+   "origin_y": null,
+   "origin_z": null,
+   "phase": null,
+   "pressure_drop": 0.320651125737929,
+   "iterations": 617,
+   "flow_imbalance": 2.8932918556189853e-10,
+   "area_A": 7.840906897917029e-05,
+   "area_B": 7.841877259339567e-05,
+   "flow_A": 7.857609125042207e-07,
+   "flow_B": 7.856161862792246e-07,
+   "speed_rms_A": 0.015019078248107703,
+   "speed_rms_B": 0.015192937543277609,
+   "cells": 224426,
+   "max_non_orthogonality": 45.71680744948453,
+   "max_skewness": 2.900566131385572,
+   "warnings": "",
+   "mesh_seconds": 24.25,
+   "solver_seconds": 50.68,
+   "seconds": 80.08,
+   "mesh_peak_GB": 0.756,
+   "solver_peak_GB": 0.605,
+   "run_id": "pipe_n24_a15-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "pipe_n24_a45",
+   "kind": "pipe",
+   "n": 24,
+   "shift": null,
+   "angle": 45,
+   "status": "passed",
+   "error": -0.00102361399366524,
+   "error_stl": null,
+   "stl_error": null,
+   "area_error": null,
+   "radius_rms": null,
+   "radius_max": null,
+   "h": 0.0004166666666666667,
+   "origin_x": null,
+   "origin_y": null,
+   "origin_z": null,
+   "phase": null,
+   "pressure_drop": 0.31967244352202706,
+   "iterations": 729,
+   "flow_imbalance": 3.302832272671854e-13,
+   "area_A": 7.840449750809602e-05,
+   "area_B": 7.840508065984879e-05,
+   "flow_A": 7.859247739406153e-07,
+   "flow_B": 7.859383312998579e-07,
+   "speed_rms_A": 0.010518049588581192,
+   "speed_rms_B": 0.012463915124308745,
+   "cells": 223020,
+   "max_non_orthogonality": 50.30854384874497,
+   "max_skewness": 1.28129135612198,
+   "warnings": "",
+   "mesh_seconds": 36.52,
+   "solver_seconds": 64.32,
+   "seconds": 105.93,
+   "mesh_peak_GB": 0.797,
+   "solver_peak_GB": 0.596,
+   "run_id": "pipe_n24_a45-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "pipe_n48_a00",
+   "kind": "pipe",
+   "n": 48,
+   "shift": null,
+   "angle": 0,
+   "status": "passed",
+   "error": -0.00020859912947279735,
+   "error_stl": null,
+   "stl_error": null,
+   "area_error": null,
+   "radius_rms": null,
+   "radius_max": null,
+   "h": 0.00020833333333333335,
+   "origin_x": null,
+   "origin_y": null,
+   "origin_z": null,
+   "phase": null,
+   "pressure_drop": 0.31993324827856867,
+   "iterations": 958,
+   "flow_imbalance": 1.6985994545169535e-14,
+   "area_A": 7.850803052995984e-05,
+   "area_B": 7.850803052994783e-05,
+   "flow_A": 7.853981633990618e-07,
+   "flow_B": 7.853981634005314e-07,
+   "speed_rms_A": 0.003558000774161883,
+   "speed_rms_B": 0.003540324914110349,
+   "cells": 1770240,
+   "max_non_orthogonality": 55.82919818094703,
+   "max_skewness": 1.3463000552382378,
+   "warnings": "",
+   "mesh_seconds": 31.58,
+   "solver_seconds": 953.32,
+   "seconds": 1019.11,
+   "mesh_peak_GB": 2.911,
+   "solver_peak_GB": 2.706,
+   "run_id": "pipe_n48_a00-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "pipe_n48_a15",
+   "kind": "pipe",
+   "n": 48,
+   "shift": null,
+   "angle": 15,
+   "status": "passed",
+   "error": 0.0011457192760722101,
+   "error_stl": null,
+   "stl_error": null,
+   "area_error": null,
+   "radius_rms": null,
+   "radius_max": null,
+   "h": 0.00020833333333333335,
+   "origin_x": null,
+   "origin_y": null,
+   "origin_z": null,
+   "phase": null,
+   "pressure_drop": 0.32036663016834305,
+   "iterations": 816,
+   "flow_imbalance": 4.3830067162641194e-11,
+   "area_A": 7.850732360720149e-05,
+   "area_B": 7.850764674569686e-05,
+   "flow_A": 7.855445391601155e-07,
+   "flow_B": 7.854099032274799e-07,
+   "speed_rms_A": 0.0047514432893839146,
+   "speed_rms_B": 0.004584773298331665,
+   "cells": 1766089,
+   "max_non_orthogonality": 49.226799852205836,
+   "max_skewness": 3.2404341785873814,
+   "warnings": "",
+   "mesh_seconds": 133.71,
+   "solver_seconds": 771.12,
+   "seconds": 941.41,
+   "mesh_peak_GB": 2.966,
+   "solver_peak_GB": 2.64,
+   "run_id": "pipe_n48_a15-40d4524e746c",
+   "reasons": ""
+  },
+  {
+   "name": "pipe_n48_a45",
+   "kind": "pipe",
+   "n": 48,
+   "shift": null,
+   "angle": 45,
+   "status": "passed",
+   "error": 0.0002432148145523616,
+   "error_stl": null,
+   "stl_error": null,
+   "area_error": null,
+   "radius_rms": null,
+   "radius_max": null,
+   "h": 0.00020833333333333335,
+   "origin_x": null,
+   "origin_y": null,
+   "origin_z": null,
+   "phase": null,
+   "pressure_drop": 0.3200778287406567,
+   "iterations": 716,
+   "flow_imbalance": 1.0054091056974158e-12,
+   "area_A": 7.849723767055678e-05,
+   "area_B": 7.848753048292313e-05,
+   "flow_A": 7.85544556640625e-07,
+   "flow_B": 7.85495556970504e-07,
+   "speed_rms_A": 0.0036120322795061086,
+   "speed_rms_B": 0.003980895265780743,
+   "cells": 1763884,
+   "max_non_orthogonality": 56.9115697362395,
+   "max_skewness": 1.968925703694433,
+   "warnings": "",
+   "mesh_seconds": 191.97,
+   "solver_seconds": 692.84,
+   "seconds": 918.57,
+   "mesh_peak_GB": 3.121,
+   "solver_peak_GB": 2.763,
+   "run_id": "pipe_n48_a45-40d4524e746c",
+   "reasons": ""
+  }
+ ],
+ "results": [
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "pipe_n12_a00",
+   "campaign": "40d4524e746c",
+   "inputs": "780eb13a6e51367daaf598bc0c420b9593211ce025d4954d6e6add8c1aa07d74",
+   "case": {
+    "name": "pipe_n12_a00",
+    "kind": "pipe",
+    "n": 12,
+    "angle": 0,
+    "segments": 512,
+    "mesher": "cutmesh"
+   },
+   "started": "2027-01-01T07:01:52Z",
+   "run_id": "pipe_n12_a00-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "solver": {
+     "status": "passed",
+     "detail": "exit codes [0, 0, 0]"
+    },
+    "convergence": {
+     "status": "passed",
+     "detail": null
+    },
+    "sections": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 65.10297812111958,
+    "max_skewness": 2.3243239196622265,
+    "cells": 29090,
+    "faces": 91003,
+    "points": 33017,
+    "min_cell_volume": 1.2595427742275544e-10,
+    "closedness": 1.473229506122654e-16,
+    "flow_target": 7.853981633974484e-07,
+    "scale": 0.9910010544085378,
+    "inlet_area": 7.816242563807024e-05,
+    "h": 0.0008333333333333334,
+    "grid_origin": [
+     0.0,
+     -0.005,
+     -0.005
+    ],
+    "convergence": {
+     "iterations": 424,
+     "window": 100,
+     "status": "passed",
+     "reasons": [],
+     "figures": {
+      "residual_Ux": 4.129542978419298e-11,
+      "residual_Uy": 2.897696528408597e-08,
+      "residual_Uz": 3.005750956626315e-08,
+      "residual_p": 3.824203702660956e-12,
+      "pressure_variation": 1.8362047993214507e-12,
+      "flow_imbalance": 1.1675849107596297e-12
+     }
+    },
+    "sections": {
+     "A": {
+      "position": 0.05,
+      "area": 7.811402687409395e-05,
+      "flow": 7.854004043987517e-07,
+      "pressure": 0.476061371118902,
+      "speed_rms_error": 0.03487451639731381,
+      "speed_max_error": 0.11275969592597943,
+      "profile": [
+       {
+        "r": 0.0,
+        "u": 0.01958363478129347,
+        "exact": 0.02,
+        "n": 1
+       },
+       {
+        "r": 0.16666666666658808,
+        "u": 0.019031436705301424,
+        "exact": 0.01944444444444497,
+        "n": 5
+       },
+       {
+        "r": 0.23570226039540468,
+        "u": 0.018479117438225622,
+        "exact": 0.018888888888889937,
+        "n": 6
+       },
+       {
+        "r": 0.3605719461223724,
+        "u": 0.01699240635384531,
+        "exact": 0.017393162393153746,
+        "n": 13
+       },
+       {
+        "r": 0.471404520791987,
+        "u": 0.015164299410265057,
+        "exact": 0.015555555555537542,
+        "n": 4
+       },
+       {
+        "r": 0.5180308511298103,
+        "u": 0.014245577872633948,
+        "exact": 0.01462962962962983,
+        "n": 15
+       },
+       {
+        "r": 0.6481660008310873,
+        "u": 0.011198906498863771,
+        "exact": 0.011565656565663524,
+        "n": 22
+       },
+       {
+        "r": 0.7306447573792216,
+        "u": 0.008939768975849085,
+        "exact": 0.009316239316244587,
+        "n": 13
+       },
+       {
+        "r": 0.8563897295588191,
+        "u": 0.005104378591516956,
+        "exact": 0.005317460317447,
+        "n": 28
+       },
+       {
+        "r": 0.9942696240468859,
+        "u": 0.0003267458888652025,
+        "exact": 0.00022267342288455816,
+        "n": 40
+       }
+      ]
+     },
+     "B": {
+      "position": 0.15,
+      "area": 7.81140268741344e-05,
+      "flow": 7.852803585752189e-07,
+      "pressure": 0.15779218769190026,
+      "speed_rms_error": 0.03352254663341268,
+      "speed_max_error": 0.08715425614777808,
+      "profile": [
+       {
+        "r": 0.0,
+        "u": 0.01958549204907853,
+        "exact": 0.02,
+        "n": 2
+       },
+       {
+        "r": 0.16666666666679622,
+        "u": 0.019032945815720723,
+        "exact": 0.01944444444444358,
+        "n": 6
+       },
+       {
+        "r": 0.2357022603956991,
+        "u": 0.018480319831314866,
+        "exact": 0.01888888888888716,
+        "n": 4
+       },
+       {
+        "r": 0.3558159978577908,
+        "u": 0.01705952523089658,
+        "exact": 0.017460317460307954,
+        "n": 14
+       },
+       {
+        "r": 0.48729089812975673,
+        "u": 0.014858233006316977,
+        "exact": 0.015246913580239212,
+        "n": 9
+       },
+       {
+        "r": 0.5270462766947447,
+        "u": 0.014060294523534602,
+        "exact": 0.014444444444444132,
+        "n": 8
+       },
+       {
+        "r": 0.6485771267385616,
+        "u": 0.011187690544172693,
+        "exact": 0.01155555555556185,
+        "n": 20
+       },
+       {
+        "r": 0.732606255395284,
+        "u": 0.00888205399974762,
+        "exact": 0.009259259259264761,
+        "n": 12
+       },
+       {
+        "r": 0.8555946814131353,
+        "u": 0.005128716718989101,
+        "exact": 0.0053448275861932935,
+        "n": 29
+       },
+       {
+        "r": 0.994269624047168,
+        "u": 0.0003265789156095999,
+        "exact": 0.0002226734228732823,
+        "n": 40
+       }
+      ]
+     }
+    },
+    "pressure_drop": 0.3182691834270017
+   },
+   "seconds": {
+    "mesh": 1.41,
+    "solver": 7.54,
+    "total": 10.77
+   },
+   "peak_GB": {
+    "mesh": 0.228,
+    "solver": 0.326
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "8b3233c4e7b1f72fe58598a3de1e1e6f1378638fbfa875659e6e0fc06f4d429e",
+   "files": {
+    "surface.stl": "160695057c9218f70616db39f045561c43290f5e1438b367a547b39e5fa4cd52",
+    "meshDict.json": "ef14090d399c1fce2abf2cdb9e59e4c753734118abfecdc15136f75edf6e5e09"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "pipe_n12_a15",
+   "campaign": "40d4524e746c",
+   "inputs": "0c456af5cfdac36a8ddd1affb67efc43c6537b37c582cb75fe45538993eb8d74",
+   "case": {
+    "name": "pipe_n12_a15",
+    "kind": "pipe",
+    "n": 12,
+    "angle": 15,
+    "segments": 512,
+    "mesher": "cutmesh"
+   },
+   "started": "2027-01-01T07:02:02Z",
+   "run_id": "pipe_n12_a15-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "solver": {
+     "status": "passed",
+     "detail": "exit codes [0, 0, 0]"
+    },
+    "convergence": {
+     "status": "passed",
+     "detail": null
+    },
+    "sections": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 45.602100380765194,
+    "max_skewness": 2.06118664258744,
+    "cells": 28932,
+    "faces": 92174,
+    "points": 32674,
+    "min_cell_volume": 6.031090391070381e-11,
+    "closedness": 1.3622906404633305e-16,
+    "flow_target": 7.853981633974484e-07,
+    "scale": 0.9908942393053825,
+    "inlet_area": 7.812242456564254e-05,
+    "h": 0.0008333333333333334,
+    "grid_origin": [
+     -0.00129409522551,
+     -0.00482962830137,
+     -0.00499998744301
+    ],
+    "convergence": {
+     "iterations": 446,
+     "window": 100,
+     "status": "passed",
+     "reasons": [],
+     "figures": {
+      "residual_Ux": 2.838289504766751e-09,
+      "residual_Uy": 4.109713062378054e-09,
+      "residual_Uz": 1.574444534853731e-08,
+      "residual_p": 5.231527508940219e-10,
+      "pressure_variation": 8.951063848461339e-10,
+      "flow_imbalance": 1.003167628464856e-09
+     }
+    },
+    "sections": {
+     "A": {
+      "position": 0.05,
+      "area": 7.80717980402956e-05,
+      "flow": 7.888060269690007e-07,
+      "pressure": 0.4831470284743922,
+      "speed_rms_error": 0.050053120153154225,
+      "speed_max_error": 0.13208311530178898,
+      "profile": [
+       {
+        "r": 0.056025828764738266,
+        "u": 0.019609611627591856,
+        "exact": 0.019937222130224485,
+        "n": 1
+       },
+       {
+        "r": 0.14617578648777718,
+        "u": 0.01907934742094126,
+        "exact": 0.01955506371423289,
+        "n": 4
+       },
+       {
+        "r": 0.25019708130612367,
+        "u": 0.018441885566486058,
+        "exact": 0.01872293109273833,
+        "n": 8
+       },
+       {
+        "r": 0.34642328882771184,
+        "u": 0.01702262402088466,
+        "exact": 0.01759465032418593,
+        "n": 15
+       },
+       {
+        "r": 0.44832554432985156,
+        "u": 0.015494388742595159,
+        "exact": 0.01596444259931801,
+        "n": 15
+       },
+       {
+        "r": 0.5629798513203602,
+        "u": 0.013362744911583957,
+        "exact": 0.013637966874818564,
+        "n": 22
+       },
+       {
+        "r": 0.6620853527867738,
+        "u": 0.010792947151411174,
+        "exact": 0.011228306248498677,
+        "n": 13
+       },
+       {
+        "r": 0.742855541090265,
+        "u": 0.008658449879696438,
+        "exact": 0.008953534081226198,
+        "n": 19
+       },
+       {
+        "r": 0.853555707299423,
+        "u": 0.005166491265743585,
+        "exact": 0.005406825688647032,
+        "n": 27
+       },
+       {
+        "r": 0.9876858408712116,
+        "u": 0.0006066677936783869,
+        "exact": 0.00047838169395522076,
+        "n": 66
+       }
+      ]
+     },
+     "B": {
+      "position": 0.15,
+      "area": 7.807766178872066e-05,
+      "flow": 7.865628657959161e-07,
+      "pressure": 0.16128046205368976,
+      "speed_rms_error": 0.051661426761401556,
+      "speed_max_error": 0.17601265256023033,
+      "profile": [
+       {
+        "r": 0.06608274527404434,
+        "u": 0.019592671440200184,
+        "exact": 0.019912661415540916,
+        "n": 1
+       },
+       {
+        "r": 0.17211566435562103,
+        "u": 0.018890790810617304,
+        "exact": 0.01938460694968445,
+        "n": 5
+       },
+       {
+        "r": 0.27399248741434146,
+        "u": 0.018131070134398363,
+        "exact": 0.01849106831251,
+        "n": 5
+       },
+       {
+        "r": 0.34119235619031396,
+        "u": 0.017163277487809502,
+        "exact": 0.01766389641350006,
+        "n": 10
+       },
+       {
+        "r": 0.43252618831360296,
+        "u": 0.015886184519871293,
+        "exact": 0.01624707555576271,
+        "n": 15
+       },
+       {
+        "r": 0.5382383342715338,
+        "u": 0.013865686886316812,
+        "exact": 0.014188304684518871,
+        "n": 18
+       },
+       {
+        "r": 0.6475689709885761,
+        "u": 0.011325143231805234,
+        "exact": 0.011601392374759713,
+        "n": 19
+       },
+       {
+        "r": 0.7530019065159885,
+        "u": 0.008286469600623427,
+        "exact": 0.00863865388964037,
+        "n": 21
+       },
+       {
+        "r": 0.8492959208290651,
+        "u": 0.005257802079449951,
+        "exact": 0.0055590631118601465,
+        "n": 20
+       },
+       {
+        "r": 0.9772890462912108,
+        "u": 0.0010512331204466548,
+        "exact": 0.0008763891724116318,
+        "n": 63
+       }
+      ]
+     }
+    },
+    "pressure_drop": 0.32186656642070244
+   },
+   "seconds": {
+    "mesh": 4.33,
+    "solver": 7.18,
+    "total": 13.31
+   },
+   "peak_GB": {
+    "mesh": 0.228,
+    "solver": 0.325
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "e89431b435e8b84a1c3e32427bddf997adb36aedf535b852db35e3200c835bfa",
+   "files": {
+    "surface.stl": "ae08f483b199cdaf8992d1b42b43648b125150f096431d7a533e7f42dcf592ff",
+    "meshDict.json": "1d9cba1016655052bc7872547192469c0d6785e1c77950d181192ffbfd8e65e8"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "pipe_n12_a45",
+   "campaign": "40d4524e746c",
+   "inputs": "8057e92de6951f867186d56dcf447355e3d3bfb8da1fe301186228b3ddbc17bc",
+   "case": {
+    "name": "pipe_n12_a45",
+    "kind": "pipe",
+    "n": 12,
+    "angle": 45,
+    "segments": 512,
+    "mesher": "cutmesh"
+   },
+   "started": "2027-01-01T07:02:16Z",
+   "run_id": "pipe_n12_a45-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "solver": {
+     "status": "passed",
+     "detail": "exit codes [0, 0, 0]"
+    },
+    "convergence": {
+     "status": "passed",
+     "detail": null
+    },
+    "sections": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 67.7743723655148,
+    "max_skewness": 2.0854875568971143,
+    "cells": 27577,
+    "faces": 90871,
+    "points": 30936,
+    "min_cell_volume": 4.748064495232731e-11,
+    "closedness": 1.2988767540905234e-16,
+    "flow_target": 7.853981633974484e-07,
+    "scale": 0.9815202347436781,
+    "inlet_area": 7.815842998255726e-05,
+    "h": 0.0008333333333333334,
+    "grid_origin": [
+     -0.00353552629327,
+     -0.00353552629327,
+     -0.005
+    ],
+    "convergence": {
+     "iterations": 527,
+     "window": 100,
+     "status": "passed",
+     "reasons": [],
+     "figures": {
+      "residual_Ux": 2.187503696170681e-10,
+      "residual_Uy": 2.186828421016321e-10,
+      "residual_Uz": 3.110539122770586e-08,
+      "residual_p": 1.959245916044221e-11,
+      "pressure_variation": 9.88289311498747e-12,
+      "flow_imbalance": 9.641978475033022e-12
+     }
+    },
+    "sections": {
+     "A": {
+      "position": 0.05,
+      "area": 7.80582411170061e-05,
+      "flow": 7.855715271819406e-07,
+      "pressure": 0.47751042997932347,
+      "speed_rms_error": 0.034070493355204755,
+      "speed_max_error": 0.05112899553934057,
+      "profile": [
+       {
+        "r": 0.07800423857963432,
+        "u": 0.019412029746443998,
+        "exact": 0.01987830677527223,
+        "n": 2
+       },
+       {
+        "r": 0.1752443382616016,
+        "u": 0.018919188783386852,
+        "exact": 0.019382709705933632,
+        "n": 6
+       },
+       {
+        "r": 0.22944812890809677,
+        "u": 0.01848617624007928,
+        "exact": 0.01894707112281147,
+        "n": 4
+       },
+       {
+        "r": 0.35723015979207184,
+        "u": 0.016985453757295637,
+        "exact": 0.017436970281847434,
+        "n": 17
+       },
+       {
+        "r": 0.44079898870248874,
+        "u": 0.01566588764350871,
+        "exact": 0.01610933485883302,
+        "n": 9
+       },
+       {
+        "r": 0.5404789748130658,
+        "u": 0.013703238782349006,
+        "exact": 0.014137566034522042,
+        "n": 24
+       },
+       {
+        "r": 0.6530953237863891,
+        "u": 0.01103970406629526,
+        "exact": 0.011462060744354824,
+        "n": 24
+       },
+       {
+        "r": 0.7477414620176958,
+        "u": 0.008339139498548864,
+        "exact": 0.008805064181750257,
+        "n": 19
+       },
+       {
+        "r": 0.8501251362974616,
+        "u": 0.005347975408079271,
+        "exact": 0.005525622519278439,
+        "n": 34
+       },
+       {
+        "r": 0.983511251825696,
+        "u": 0.000620035912038995,
+        "exact": 0.0006391481661925777,
+        "n": 67
+       }
+      ]
+     },
+     "B": {
+      "position": 0.15,
+      "area": 7.803720805350286e-05,
+      "flow": 7.841191815915115e-07,
+      "pressure": 0.15903506547021917,
+      "speed_rms_error": 0.03232741220247984,
+      "speed_max_error": 0.04749128208483542,
+      "profile": [
+       {
+        "r": 0.11785113015039919,
+        "u": 0.019312417003243633,
+        "exact": 0.019721690791852636,
+        "n": 4
+       },
+       {
+        "r": 0.20416754093985093,
+        "u": 0.018759343895458302,
+        "exact": 0.019166135236296216,
+        "n": 8
+       },
+       {
+        "r": 0.37010565221910335,
+        "u": 0.01685691095369821,
+        "exact": 0.017253570524960196,
+        "n": 22
+       },
+       {
+        "r": 0.48550879880984776,
+        "u": 0.014895841628819184,
+        "exact": 0.015285346268059706,
+        "n": 9
+       },
+       {
+        "r": 0.5389023290620022,
+        "u": 0.01378525576687978,
+        "exact": 0.014166135235853137,
+        "n": 12
+       },
+       {
+        "r": 0.642474611591404,
+        "u": 0.011349771772632132,
+        "exact": 0.011723231426222194,
+        "n": 36
+       },
+       {
+        "r": 0.7636565250693458,
+        "u": 0.007899966327380846,
+        "exact": 0.008334808172210058,
+        "n": 19
+       },
+       {
+        "r": 0.862185273363455,
+        "u": 0.0050699262642547125,
+        "exact": 0.0051188194169126296,
+        "n": 37
+       },
+       {
+        "r": 0.9867604663977252,
+        "u": 0.0005587683468770519,
+        "exact": 0.0005056954552741621,
+        "n": 67
+       }
+      ]
+     }
+    },
+    "pressure_drop": 0.3184753645091043
+   },
+   "seconds": {
+    "mesh": 5.75,
+    "solver": 8.44,
+    "total": 16.0
+   },
+   "peak_GB": {
+    "mesh": 0.239,
+    "solver": 0.323
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "24dc8269c40bce5b6e860be66d5edefc53b9cc6dafeb0f2db8b9e495459b33d9",
+   "files": {
+    "surface.stl": "47d15bea7941c7656b182a5c3283a86cf62e919641be299212001746bcdde149",
+    "meshDict.json": "ca81f718de0254a73cf7b1742c5d51370366364b9d016229decc368b18d7f529"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "pipe_n24_a00",
+   "campaign": "40d4524e746c",
+   "inputs": "60f7d2eb0a97ad2b328992c29b442c047f37da675636cda2cb7f6585c64d8155",
+   "case": {
+    "name": "pipe_n24_a00",
+    "kind": "pipe",
+    "n": 24,
+    "angle": 0,
+    "segments": 512,
+    "mesher": "cutmesh"
+   },
+   "started": "2027-01-01T07:02:32Z",
+   "run_id": "pipe_n24_a00-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "solver": {
+     "status": "passed",
+     "detail": "exit codes [0, 0, 0]"
+    },
+    "convergence": {
+     "status": "passed",
+     "detail": null
+    },
+    "sections": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 39.952509817328895,
+    "max_skewness": 1.5351730905944585,
+    "cells": 224640,
+    "faces": 691660,
+    "points": 239041,
+    "min_cell_volume": 2.463886451273281e-11,
+    "closedness": 1.5091693977513693e-16,
+    "flow_target": 7.853981633974484e-07,
+    "scale": 0.9977078662882135,
+    "inlet_area": 7.84145544417062e-05,
+    "h": 0.0004166666666666667,
+    "grid_origin": [
+     0.0,
+     -0.005,
+     -0.005
+    ],
+    "convergence": {
+     "iterations": 663,
+     "window": 100,
+     "status": "passed",
+     "reasons": [],
+     "figures": {
+      "residual_Ux": 1.060946648353506e-12,
+      "residual_Uy": 1.714356537333461e-08,
+      "residual_Uz": 1.494717301389451e-08,
+      "residual_p": 2.602315293587938e-13,
+      "pressure_variation": 7.377778943329362e-13,
+      "flow_imbalance": 1.6096251973755893e-13
+     }
+    },
+    "sections": {
+     "A": {
+      "position": 0.05,
+      "area": 7.841929195715192e-05,
+      "flow": 7.853981634492993e-07,
+      "pressure": 0.47887639599285364,
+      "speed_rms_error": 0.013342530594812252,
+      "speed_max_error": 0.08130037167390415,
+      "profile": [
+       {
+        "r": 0.0666666666667185,
+        "u": 0.01978682791724915,
+        "exact": 0.019888888888888717,
+        "n": 5
+       },
+       {
+        "r": 0.16429894827858,
+        "u": 0.019342921543809802,
+        "exact": 0.01944444444444462,
+        "n": 16
+       },
+       {
+        "r": 0.2531871342725339,
+        "u": 0.01861463468134192,
+        "exact": 0.018715277777778035,
+        "n": 16
+       },
+       {
+        "r": 0.34004402499289643,
+        "u": 0.01757412968791209,
+        "exact": 0.01767361111110576,
+        "n": 32
+       },
+       {
+        "r": 0.44405938900506914,
+        "u": 0.015943873265797843,
+        "exact": 0.016041666666671058,
+        "n": 40
+       },
+       {
+        "r": 0.5464775351073128,
+        "u": 0.01391112638746146,
+        "exact": 0.014006410256408731,
+        "n": 52
+       },
+       {
+        "r": 0.6476440218868517,
+        "u": 0.011499730524511637,
+        "exact": 0.011592592592591522,
+        "n": 60
+       },
+       {
+        "r": 0.7523012016180495,
+        "u": 0.00857464894064531,
+        "exact": 0.008665123456794085,
+        "n": 72
+       },
+       {
+        "r": 0.8535456666235688,
+        "u": 0.005318150648187166,
+        "exact": 0.005416666666655283,
+        "n": 72
+       },
+       {
+        "r": 0.9689064222536597,
+        "u": 0.0012442164573913082,
+        "exact": 0.0011997958670020023,
+        "n": 132
+       }
+      ]
+     },
+     "B": {
+      "position": 0.15,
+      "area": 7.841929195715894e-05,
+      "flow": 7.853981633745312e-07,
+      "pressure": 0.1591833207226738,
+      "speed_rms_error": 0.013340674643620097,
+      "speed_max_error": 0.08129390077529994,
+      "profile": [
+       {
+        "r": 0.06666666666688503,
+        "u": 0.019787650394731786,
+        "exact": 0.01988888888888816,
+        "n": 5
+       },
+       {
+        "r": 0.1642989482788453,
+        "u": 0.01934363417505621,
+        "exact": 0.019444444444442887,
+        "n": 16
+       },
+       {
+        "r": 0.2531871342726404,
+        "u": 0.018615185927285987,
+        "exact": 0.018715277777776995,
+        "n": 16
+       },
+       {
+        "r": 0.34004402499296116,
+        "u": 0.017574491617656514,
+        "exact": 0.01767361111110489,
+        "n": 32
+       },
+       {
+        "r": 0.4491448990955611,
+        "u": 0.015849506732912882,
+        "exact": 0.015946969696972922,
+        "n": 44
+       },
+       {
+        "r": 0.550350663032952,
+        "u": 0.013828308706721826,
+        "exact": 0.013923611111108776,
+        "n": 48
+       },
+       {
+        "r": 0.6476440218869004,
+        "u": 0.011499582415239885,
+        "exact": 0.011592592592590252,
+        "n": 60
+       },
+       {
+        "r": 0.7523012016180615,
+        "u": 0.008574464230458316,
+        "exact": 0.008665123456793739,
+        "n": 72
+       },
+       {
+        "r": 0.853545666623572,
+        "u": 0.005318001793984104,
+        "exact": 0.0054166666666551665,
+        "n": 72
+       },
+       {
+        "r": 0.9689064222536901,
+        "u": 0.0012441765859804526,
+        "exact": 0.0011997958670008143,
+        "n": 132
+       }
+      ]
+     }
+    },
+    "pressure_drop": 0.31969307527017987
+   },
+   "seconds": {
+    "mesh": 5.42,
+    "solver": 55.64,
+    "total": 66.2
+   },
+   "peak_GB": {
+    "mesh": 0.729,
+    "solver": 0.599
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "ca46bbc8c1e62043e115f088f980434d6e774a123717322de7547c5340aba0d9",
+   "files": {
+    "surface.stl": "160695057c9218f70616db39f045561c43290f5e1438b367a547b39e5fa4cd52",
+    "meshDict.json": "c36493c9b63897146d318b3b40937bebf9dddcb27736e01e030e6a8cdcd40363"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "pipe_n24_a15",
+   "campaign": "40d4524e746c",
+   "inputs": "4aebbf3e501fe98634e511614170b3b6b2b158876de80434beea7e5ec744a6e3",
+   "case": {
+    "name": "pipe_n24_a15",
+    "kind": "pipe",
+    "n": 24,
+    "angle": 15,
+    "segments": 512,
+    "mesher": "cutmesh"
+   },
+   "started": "2027-01-01T07:03:38Z",
+   "run_id": "pipe_n24_a15-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "solver": {
+     "status": "passed",
+     "detail": "exit codes [0, 0, 0]"
+    },
+    "convergence": {
+     "status": "passed",
+     "detail": null
+    },
+    "sections": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 45.71680744948453,
+    "max_skewness": 2.900566131385572,
+    "cells": 224426,
+    "faces": 694627,
+    "points": 239194,
+    "min_cell_volume": 7.194773174229659e-12,
+    "closedness": 1.5181381450467283e-16,
+    "flow_target": 7.853981633974484e-07,
+    "scale": 0.9975071570522637,
+    "inlet_area": 7.840794997530816e-05,
+    "h": 0.0004166666666666667,
+    "grid_origin": [
+     -0.00129409451089,
+     -0.00482962830137,
+     -0.00499999982749
+    ],
+    "convergence": {
+     "iterations": 617,
+     "window": 100,
+     "status": "passed",
+     "reasons": [],
+     "figures": {
+      "residual_Ux": 1.998679560016096e-09,
+      "residual_Uy": 2.692065399715112e-09,
+      "residual_Uz": 2.894261286989986e-08,
+      "residual_p": 3.294391515550133e-10,
+      "pressure_variation": 2.91405788388488e-11,
+      "flow_imbalance": 2.8932918556189853e-10
+     }
+    },
+    "sections": {
+     "A": {
+      "position": 0.05,
+      "area": 7.840906897917029e-05,
+      "flow": 7.857609125042207e-07,
+      "pressure": 0.4810263544122762,
+      "speed_rms_error": 0.015019078248107703,
+      "speed_max_error": 0.0708440797375573,
+      "profile": [
+       {
+        "r": 0.062294329938155375,
+        "u": 0.01980662564177842,
+        "exact": 0.019903569401003882,
+        "n": 7
+       },
+       {
+        "r": 0.14999414176102221,
+        "u": 0.019457108437163605,
+        "exact": 0.01953677711287738,
+        "n": 14
+       },
+       {
+        "r": 0.24897623816038794,
+        "u": 0.018658654035083266,
+        "exact": 0.01874489518296666,
+        "n": 25
+       },
+       {
+        "r": 0.3457905469103737,
+        "u": 0.01748216758727823,
+        "exact": 0.017597803316776916,
+        "n": 43
+       },
+       {
+        "r": 0.4410746042004759,
+        "u": 0.016006205710201258,
+        "exact": 0.01609197126502203,
+        "n": 52
+       },
+       {
+        "r": 0.5509088700475139,
+        "u": 0.01382134385387329,
+        "exact": 0.01390775874297591,
+        "n": 67
+       },
+       {
+        "r": 0.6580895305463572,
+        "u": 0.011215953357856127,
+        "exact": 0.011325407009181384,
+        "n": 78
+       },
+       {
+        "r": 0.7484884487422139,
+        "u": 0.00869415220986064,
+        "exact": 0.00878408500479317,
+        "n": 74
+       },
+       {
+        "r": 0.8488112665242383,
+        "u": 0.005454538819007288,
+        "exact": 0.005572102351884521,
+        "n": 100
+       },
+       {
+        "r": 0.9738622281077152,
+        "u": 0.001031678475520496,
+        "exact": 0.0010112796529215017,
+        "n": 172
+       }
+      ]
+     },
+     "B": {
+      "position": 0.15,
+      "area": 7.841877259339567e-05,
+      "flow": 7.856161862792246e-07,
+      "pressure": 0.16037522867434723,
+      "speed_rms_error": 0.015192937543277609,
+      "speed_max_error": 0.07667451377069343,
+      "profile": [
+       {
+        "r": 0.07538035686914349,
+        "u": 0.01979573978791794,
+        "exact": 0.01987330049660422,
+        "n": 10
+       },
+       {
+        "r": 0.16005405473913514,
+        "u": 0.019386535506427487,
+        "exact": 0.01946942050103169,
+        "n": 17
+       },
+       {
+        "r": 0.26159031094444624,
+        "u": 0.018524310934544784,
+        "exact": 0.01861962947646027,
+        "n": 27
+       },
+       {
+        "r": 0.35138198524408626,
+        "u": 0.017424739404985734,
+        "exact": 0.017520722214379867,
+        "n": 35
+       },
+       {
+        "r": 0.4440892817401695,
+        "u": 0.015957266190236737,
+        "exact": 0.016038893821411233,
+        "n": 49
+       },
+       {
+        "r": 0.5515346152856939,
+        "u": 0.013807063082136457,
+        "exact": 0.013892734302450572,
+        "n": 69
+       },
+       {
+        "r": 0.6537064320144577,
+        "u": 0.01133095323885207,
+        "exact": 0.011438426283992895,
+        "n": 70
+       },
+       {
+        "r": 0.7507120762062556,
+        "u": 0.00862239052509768,
+        "exact": 0.008712079943927888,
+        "n": 89
+       },
+       {
+        "r": 0.8519292352539185,
+        "u": 0.005354909107127627,
+        "exact": 0.005468563745877925,
+        "n": 88
+       },
+       {
+        "r": 0.9702751559985671,
+        "u": 0.001186520461908956,
+        "exact": 0.001148758009124394,
+        "n": 175
+       }
+      ]
+     }
+    },
+    "pressure_drop": 0.320651125737929
+   },
+   "seconds": {
+    "mesh": 24.25,
+    "solver": 50.68,
+    "total": 80.08
+   },
+   "peak_GB": {
+    "mesh": 0.756,
+    "solver": 0.605
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "f53b5821b75500aaa5ab69ef7bc160a92dd572bc195fbd233f77b259f057b999",
+   "files": {
+    "surface.stl": "ae08f483b199cdaf8992d1b42b43648b125150f096431d7a533e7f42dcf592ff",
+    "meshDict.json": "af6245a9958bfb79745e108c00239664b9c86568267de876a2fcf68a29cf54ab"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "pipe_n24_a45",
+   "campaign": "40d4524e746c",
+   "inputs": "cbd654926edc1eeffaf7e79d49c8fb9e6a5d23ed57f8db59ad0b536118bca696",
+   "case": {
+    "name": "pipe_n24_a45",
+    "kind": "pipe",
+    "n": 24,
+    "angle": 45,
+    "segments": 512,
+    "mesher": "cutmesh"
+   },
+   "started": "2027-01-01T07:04:58Z",
+   "run_id": "pipe_n24_a45-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "solver": {
+     "status": "passed",
+     "detail": "exit codes [0, 0, 0]"
+    },
+    "convergence": {
+     "status": "passed",
+     "detail": null
+    },
+    "sections": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 50.30854384874497,
+    "max_skewness": 1.28129135612198,
+    "cells": 223020,
+    "faces": 697367,
+    "points": 234952,
+    "min_cell_volume": 1.6987375720296833e-11,
+    "closedness": 1.273650741961283e-16,
+    "flow_target": 7.853981633974484e-07,
+    "scale": 0.9968441703326238,
+    "inlet_area": 7.821021065603786e-05,
+    "h": 0.0004166666666666667,
+    "grid_origin": [
+     -0.00353553390593,
+     -0.00353553390593,
+     -0.005
+    ],
+    "convergence": {
+     "iterations": 729,
+     "window": 100,
+     "status": "passed",
+     "reasons": [],
+     "figures": {
+      "residual_Ux": 1.33409188473976e-11,
+      "residual_Uy": 1.334077466907268e-11,
+      "residual_Uz": 3.253168858064289e-08,
+      "residual_p": 1.596894884302756e-12,
+      "pressure_variation": 2.4268781428915536e-13,
+      "flow_imbalance": 3.302832272671854e-13
+     }
+    },
+    "sections": {
+     "A": {
+      "position": 0.05,
+      "area": 7.840449750809602e-05,
+      "flow": 7.859247739406153e-07,
+      "pressure": 0.4789665169140448,
+      "speed_rms_error": 0.010518049588581192,
+      "speed_max_error": 0.03564403973489922,
+      "profile": [
+       {
+        "r": 0.07564778880900669,
+        "u": 0.019764677880192965,
+        "exact": 0.01987631562782201,
+        "n": 8
+       },
+       {
+        "r": 0.16493308056683917,
+        "u": 0.019330199920672617,
+        "exact": 0.019441263185795612,
+        "n": 20
+       },
+       {
+        "r": 0.25809863276493406,
+        "u": 0.018543356921664613,
+        "exact": 0.01865342968975312,
+        "n": 30
+       },
+       {
+        "r": 0.34784595355952136,
+        "u": 0.017458291899126975,
+        "exact": 0.017567059644714635,
+        "n": 40
+       },
+       {
+        "r": 0.44492720090753923,
+        "u": 0.01591666863397536,
+        "exact": 0.016023532197527963,
+        "n": 58
+       },
+       {
+        "r": 0.5496674804266156,
+        "u": 0.01383394940516145,
+        "exact": 0.01393859072255205,
+        "n": 76
+       },
+       {
+        "r": 0.6532918567847733,
+        "u": 0.011347147483113858,
+        "exact": 0.01144872241003046,
+        "n": 84
+       },
+       {
+        "r": 0.7544458046962154,
+        "u": 0.008501317214568547,
+        "exact": 0.008600298203264462,
+        "n": 96
+       },
+       {
+        "r": 0.8501210472576071,
+        "u": 0.00542975124091737,
+        "exact": 0.005530027525401466,
+        "n": 102
+       },
+       {
+        "r": 0.9711792297961009,
+        "u": 0.001138225828121958,
+        "exact": 0.001112836187748139,
+        "n": 221
+       }
+      ]
+     },
+     "B": {
+      "position": 0.15,
+      "area": 7.840508065984879e-05,
+      "flow": 7.859383312998579e-07,
+      "pressure": 0.1592940733920177,
+      "speed_rms_error": 0.012463915124308745,
+      "speed_max_error": 0.056016174180582835,
+      "profile": [
+       {
+        "r": 0.05737999289897792,
+        "u": 0.019805812572073114,
+        "exact": 0.019906875976787846,
+        "n": 6
+       },
+       {
+        "r": 0.14333350921514967,
+        "u": 0.019482103160474475,
+        "exact": 0.019582801902900734,
+        "n": 16
+       },
+       {
+        "r": 0.2543719714236577,
+        "u": 0.01858817210330469,
+        "exact": 0.018687938369890827,
+        "n": 43
+       },
+       {
+        "r": 0.358393807162051,
+        "u": 0.017326064365906297,
+        "exact": 0.017424402983519802,
+        "n": 42
+       },
+       {
+        "r": 0.45643161935702364,
+        "u": 0.01571779730411962,
+        "exact": 0.01581454661043089,
+        "n": 70
+       },
+       {
+        "r": 0.5531183359734264,
+        "u": 0.013766739994111207,
+        "exact": 0.013861648056774038,
+        "n": 78
+       },
+       {
+        "r": 0.6489911843232448,
+        "u": 0.011464874338627801,
+        "exact": 0.011557945659755342,
+        "n": 88
+       },
+       {
+        "r": 0.7464153466075913,
+        "u": 0.008753486633115334,
+        "exact": 0.008842909507468846,
+        "n": 101
+       },
+       {
+        "r": 0.8498029683491521,
+        "u": 0.005450184566253775,
+        "exact": 0.005543352790209394,
+        "n": 119
+       },
+       {
+        "r": 0.9732503990892597,
+        "u": 0.0011052299997907698,
+        "exact": 0.0010354889782082204,
+        "n": 217
+       }
+      ]
+     }
+    },
+    "pressure_drop": 0.31967244352202706
+   },
+   "seconds": {
+    "mesh": 36.52,
+    "solver": 64.32,
+    "total": 105.93
+   },
+   "peak_GB": {
+    "mesh": 0.797,
+    "solver": 0.596
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "45af1cc941eb91ab05336daa5e6e477f760b18600b6c6d7bb9feb19ece3601fb",
+   "files": {
+    "surface.stl": "47d15bea7941c7656b182a5c3283a86cf62e919641be299212001746bcdde149",
+    "meshDict.json": "388bec7745560010abc77c89ea0227f98f11d40da8eb671fcc4c6482ab439512"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "pipe_n48_a00",
+   "campaign": "40d4524e746c",
+   "inputs": "6e9ea4bf6e5c928c982ab82e950bcf9f31090038be155c1663b45ee968317704",
+   "case": {
+    "name": "pipe_n48_a00",
+    "kind": "pipe",
+    "n": 48,
+    "angle": 0,
+    "segments": 512,
+    "mesher": "cutmesh"
+   },
+   "started": "2027-01-01T07:06:44Z",
+   "run_id": "pipe_n48_a00-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "solver": {
+     "status": "passed",
+     "detail": "exit codes [0, 0, 0]"
+    },
+    "convergence": {
+     "status": "passed",
+     "detail": null
+    },
+    "sections": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 55.82919818094703,
+    "max_skewness": 1.3463000552382378,
+    "cells": 1770240,
+    "faces": 5366300,
+    "points": 1819157,
+    "min_cell_volume": 2.2617642557897823e-12,
+    "closedness": 1.4766170267368502e-16,
+    "flow_target": 7.853981633974484e-07,
+    "scale": 0.9994212840363644,
+    "inlet_area": 7.850930864021217e-05,
+    "h": 0.00020833333333333335,
+    "grid_origin": [
+     0.0,
+     -0.005,
+     -0.005
+    ],
+    "convergence": {
+     "iterations": 958,
+     "window": 100,
+     "status": "passed",
+     "reasons": [],
+     "figures": {
+      "residual_Ux": 3.009959152204009e-13,
+      "residual_Uy": 2.852854951202796e-08,
+      "residual_Uz": 2.86734446857813e-08,
+      "residual_p": 2.272958744416268e-13,
+      "pressure_variation": 2.928213227448851e-13,
+      "flow_imbalance": 1.6985994545169535e-14
+     }
+    },
+    "sections": {
+     "A": {
+      "position": 0.05,
+      "area": 7.850803052995984e-05,
+      "flow": 7.853981633990618e-07,
+      "pressure": 0.479570240744487,
+      "speed_rms_error": 0.003558000774161883,
+      "speed_max_error": 0.0387677022117961,
+      "profile": [
+       {
+        "r": 0.07052658347120094,
+        "u": 0.01986222394250997,
+        "exact": 0.01988756613756612,
+        "n": 21
+       },
+       {
+        "r": 0.15554586404291035,
+        "u": 0.019479970747387308,
+        "exact": 0.019505208333333506,
+        "n": 48
+       },
+       {
+        "r": 0.2509739531838137,
+        "u": 0.018697798625333863,
+        "exact": 0.018722826086955014,
+        "n": 92
+       },
+       {
+        "r": 0.3523648781429633,
+        "u": 0.017474231779515077,
+        "exact": 0.01749894781144628,
+        "n": 132
+       },
+       {
+        "r": 0.4484550765411128,
+        "u": 0.01594112657720585,
+        "exact": 0.01596547067901263,
+        "n": 144
+       },
+       {
+        "r": 0.5489686773471494,
+        "u": 0.013928791887617826,
+        "exact": 0.013952651515151598,
+        "n": 220
+       },
+       {
+        "r": 0.65202166109784,
+        "u": 0.011458755733867988,
+        "exact": 0.011482090643276299,
+        "n": 228
+       },
+       {
+        "r": 0.7501826948273065,
+        "u": 0.008705528358424416,
+        "exact": 0.008728233830844326,
+        "n": 268
+       },
+       {
+        "r": 0.8510038805261511,
+        "u": 0.005475779227489474,
+        "exact": 0.005497829861109394,
+        "n": 320
+       },
+       {
+        "r": 0.9623979847553285,
+        "u": 0.0014563556519542062,
+        "exact": 0.001454854292585239,
+        "n": 420
+       }
+      ]
+     },
+     "B": {
+      "position": 0.15,
+      "area": 7.850803052994783e-05,
+      "flow": 7.853981634005314e-07,
+      "pressure": 0.15963699246591834,
+      "speed_rms_error": 0.003540324914110349,
+      "speed_max_error": 0.038766803498367294,
+      "profile": [
+       {
+        "r": 0.07052658347144272,
+        "u": 0.019862430006881433,
+        "exact": 0.019887566137565406,
+        "n": 21
+       },
+       {
+        "r": 0.15554586404300197,
+        "u": 0.01948015284930413,
+        "exact": 0.019505208333332868,
+        "n": 48
+       },
+       {
+        "r": 0.2518712572880209,
+        "u": 0.018688544570540755,
+        "exact": 0.01871343085106219,
+        "n": 94
+       },
+       {
+        "r": 0.3516569195442243,
+        "u": 0.017484170677577786,
+        "exact": 0.01750880636070742,
+        "n": 138
+       },
+       {
+        "r": 0.44950897656957034,
+        "u": 0.015921244155963937,
+        "exact": 0.01594554819720432,
+        "n": 151
+       },
+       {
+        "r": 0.5497343552816002,
+        "u": 0.013912461093021541,
+        "exact": 0.013936337355455528,
+        "n": 221
+       },
+       {
+        "r": 0.65202978222549,
+        "u": 0.01145835317052532,
+        "exact": 0.011481729852170698,
+        "n": 233
+       },
+       {
+        "r": 0.7500750873052309,
+        "u": 0.008708796660280163,
+        "exact": 0.008731549815496766,
+        "n": 271
+       },
+       {
+        "r": 0.8510353275834392,
+        "u": 0.005474638818617132,
+        "exact": 0.005496720679010622,
+        "n": 324
+       },
+       {
+        "r": 0.9622966040276423,
+        "u": 0.0014600964095122528,
+        "exact": 0.0014587365257462408,
+        "n": 424
+       }
+      ]
+     }
+    },
+    "pressure_drop": 0.31993324827856867
+   },
+   "seconds": {
+    "mesh": 31.58,
+    "solver": 953.32,
+    "total": 1019.11
+   },
+   "peak_GB": {
+    "mesh": 2.911,
+    "solver": 2.706
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "a85bd43f1690947ba7f0a062d440e5ac6bbb4640e9960630244f7638b10233dd",
+   "files": {
+    "surface.stl": "160695057c9218f70616db39f045561c43290f5e1438b367a547b39e5fa4cd52",
+    "meshDict.json": "c459fb2b28613b54f53222688c8daa79feb4c690e4ee413a5e9d5a3d0985eb87"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "pipe_n48_a15",
+   "campaign": "40d4524e746c",
+   "inputs": "5bea0a68003531c66eb8c9605d6ec9a2b9d2ccaa89e662df9454a99c89557f2a",
+   "case": {
+    "name": "pipe_n48_a15",
+    "kind": "pipe",
+    "n": 48,
+    "angle": 15,
+    "segments": 512,
+    "mesher": "cutmesh"
+   },
+   "started": "2027-01-01T07:23:43Z",
+   "run_id": "pipe_n48_a15-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "solver": {
+     "status": "passed",
+     "detail": "exit codes [0, 0, 0]"
+    },
+    "convergence": {
+     "status": "passed",
+     "detail": null
+    },
+    "sections": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 49.226799852205836,
+    "max_skewness": 3.2404341785873814,
+    "cells": 1766089,
+    "faces": 5384953,
+    "points": 1825167,
+    "min_cell_volume": 9.226672659245663e-13,
+    "closedness": 1.8650865740859857e-16,
+    "flow_target": 7.853981633974484e-07,
+    "scale": 0.9994142007158991,
+    "inlet_area": 7.847024204041768e-05,
+    "h": 0.00020833333333333335,
+    "grid_origin": [
+     -0.00129409451089,
+     -0.00482962830137,
+     -0.00499999982749
+    ],
+    "convergence": {
+     "iterations": 816,
+     "window": 100,
+     "status": "passed",
+     "reasons": [],
+     "figures": {
+      "residual_Ux": 1.187407128509422e-09,
+      "residual_Uy": 1.622753672961024e-09,
+      "residual_Uz": 3.98790185189031e-08,
+      "residual_p": 2.073623518843778e-10,
+      "pressure_variation": 5.250608975382321e-11,
+      "flow_imbalance": 4.3830067162641194e-11
+     }
+    },
+    "sections": {
+     "A": {
+      "position": 0.05,
+      "area": 7.850732360720149e-05,
+      "flow": 7.855445391601155e-07,
+      "pressure": 0.4805154635401445,
+      "speed_rms_error": 0.0047514432893839146,
+      "speed_max_error": 0.037842267469065424,
+      "profile": [
+       {
+        "r": 0.062400564179353996,
+        "u": 0.019893472291753832,
+        "exact": 0.019909102548145197,
+        "n": 22
+       },
+       {
+        "r": 0.15723542106316216,
+        "u": 0.019479006755829805,
+        "exact": 0.019491778734831513,
+        "n": 72
+       },
+       {
+        "r": 0.25250520717833824,
+        "u": 0.018691134358608225,
+        "exact": 0.01870640857070689,
+        "n": 117
+       },
+       {
+        "r": 0.3510512352185589,
+        "u": 0.017504122123133705,
+        "exact": 0.017520968793222864,
+        "n": 158
+       },
+       {
+        "r": 0.45201661319448666,
+        "u": 0.015881099672920087,
+        "exact": 0.015896109148818026,
+        "n": 208
+       },
+       {
+        "r": 0.5493124046437086,
+        "u": 0.013926824653868393,
+        "exact": 0.013947653297945648,
+        "n": 252
+       },
+       {
+        "r": 0.6512347486326524,
+        "u": 0.011479151370621513,
+        "exact": 0.011502142070024642,
+        "n": 300
+       },
+       {
+        "r": 0.7501961199057088,
+        "u": 0.00870377389306021,
+        "exact": 0.008727131772261336,
+        "n": 329
+       },
+       {
+        "r": 0.8499411998800772,
+        "u": 0.005504858347503948,
+        "exact": 0.005534474366434659,
+        "n": 400
+       },
+       {
+        "r": 0.9647165946699614,
+        "u": 0.0013744900995434773,
+        "exact": 0.0013657957668007795,
+        "n": 561
+       }
+      ]
+     },
+     "B": {
+      "position": 0.15,
+      "area": 7.850764674569686e-05,
+      "flow": 7.854099032274799e-07,
+      "pressure": 0.16014883337180147,
+      "speed_rms_error": 0.004584773298331665,
+      "speed_max_error": 0.03869868797164253,
+      "profile": [
+       {
+        "r": 0.06635503757387792,
+        "u": 0.019889578310350486,
+        "exact": 0.01990262732945866,
+        "n": 21
+       },
+       {
+        "r": 0.15648031165252627,
+        "u": 0.019476505381153537,
+        "exact": 0.019491513300010956,
+        "n": 71
+       },
+       {
+        "r": 0.2583425830248682,
+        "u": 0.01863402663275843,
+        "exact": 0.018649119652626823,
+        "n": 116
+       },
+       {
+        "r": 0.35432292576710067,
+        "u": 0.01746109013208964,
+        "exact": 0.017475316979015106,
+        "n": 150
+       },
+       {
+        "r": 0.45059517553297557,
+        "u": 0.01590355567130644,
+        "exact": 0.01592229313448707,
+        "n": 206
+       },
+       {
+        "r": 0.5533626940214055,
+        "u": 0.013839575838347818,
+        "exact": 0.013857816872837717,
+        "n": 264
+       },
+       {
+        "r": 0.651376329225168,
+        "u": 0.011477091800986267,
+        "exact": 0.011499498864392589,
+        "n": 277
+       },
+       {
+        "r": 0.7511063666405841,
+        "u": 0.008673623399094044,
+        "exact": 0.008698739976681745,
+        "n": 357
+       },
+       {
+        "r": 0.8521627140959259,
+        "u": 0.005431345827201009,
+        "exact": 0.00545998349434015,
+        "n": 375
+       },
+       {
+        "r": 0.9631734231476271,
+        "u": 0.0014299174287178847,
+        "exact": 0.0014243797247660435,
+        "n": 557
+       }
+      ]
+     }
+    },
+    "pressure_drop": 0.32036663016834305
+   },
+   "seconds": {
+    "mesh": 133.71,
+    "solver": 771.12,
+    "total": 941.41
+   },
+   "peak_GB": {
+    "mesh": 2.966,
+    "solver": 2.64
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "5e1d440d5f7d2429120d7f7b3c4c89b702d24f77b1966d35371dfa1f63dbfbca",
+   "files": {
+    "surface.stl": "ae08f483b199cdaf8992d1b42b43648b125150f096431d7a533e7f42dcf592ff",
+    "meshDict.json": "b55007096c0dd6ba3213b0e240fb81c450ba4b2b089dd50ac5f535ad9bb2f886"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "pipe_n48_a45",
+   "campaign": "40d4524e746c",
+   "inputs": "587cd565ad8a0db5d130593f96d099f1d78418a83aff346ead401183b3a7687a",
+   "case": {
+    "name": "pipe_n48_a45",
+    "kind": "pipe",
+    "n": 48,
+    "angle": 45,
+    "segments": 512,
+    "mesher": "cutmesh"
+   },
+   "started": "2027-01-01T07:39:25Z",
+   "run_id": "pipe_n48_a45-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "solver": {
+     "status": "passed",
+     "detail": "exit codes [0, 0, 0]"
+    },
+    "convergence": {
+     "status": "passed",
+     "detail": null
+    },
+    "sections": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 56.9115697362395,
+    "max_skewness": 1.968925703694433,
+    "cells": 1763884,
+    "faces": 5390228,
+    "points": 1821738,
+    "min_cell_volume": 1.1006143264187373e-12,
+    "closedness": 1.5558962088037885e-16,
+    "flow_target": 7.853981633974484e-07,
+    "scale": 0.9993945077030021,
+    "inlet_area": 7.812979036972484e-05,
+    "h": 0.00020833333333333335,
+    "grid_origin": [
+     -0.00353553390593,
+     -0.00353553390593,
+     -0.005
+    ],
+    "convergence": {
+     "iterations": 716,
+     "window": 100,
+     "status": "passed",
+     "reasons": [],
+     "figures": {
+      "residual_Ux": 2.334031286421119e-11,
+      "residual_Uy": 2.335471138336658e-11,
+      "residual_Uz": 3.925213519567176e-08,
+      "residual_p": 4.012486586133641e-12,
+      "pressure_variation": 5.50427758927441e-13,
+      "flow_imbalance": 1.0054091056974158e-12
+     }
+    },
+    "sections": {
+     "A": {
+      "position": 0.05,
+      "area": 7.849723767055678e-05,
+      "flow": 7.85544556640625e-07,
+      "pressure": 0.4800832126912947,
+      "speed_rms_error": 0.0036120322795061086,
+      "speed_max_error": 0.02239489998432534,
+      "profile": [
+       {
+        "r": 0.069660823441724,
+        "u": 0.019868188818157367,
+        "exact": 0.01989148102982753,
+        "n": 28
+       },
+       {
+        "r": 0.15470237262027556,
+        "u": 0.019484789542116316,
+        "exact": 0.019508137980803548,
+        "n": 70
+       },
+       {
+        "r": 0.2514734642833846,
+        "u": 0.01869448818664659,
+        "exact": 0.01871796593718908,
+        "n": 133
+       },
+       {
+        "r": 0.35173555892503305,
+        "u": 0.017484354841183363,
+        "exact": 0.017508053684861375,
+        "n": 192
+       },
+       {
+        "r": 0.45313218014515205,
+        "u": 0.01585217530446197,
+        "exact": 0.01587623235391697,
+        "n": 246
+       },
+       {
+        "r": 0.5522591565363452,
+        "u": 0.013859060086562253,
+        "exact": 0.013883440143685066,
+        "n": 291
+       },
+       {
+        "r": 0.6522575366717853,
+        "u": 0.011449664625210104,
+        "exact": 0.01147466937333957,
+        "n": 340
+       },
+       {
+        "r": 0.7513269155629664,
+        "u": 0.00866824903212803,
+        "exact": 0.008693742433116573,
+        "n": 387
+       },
+       {
+        "r": 0.8494667723454578,
+        "u": 0.0055255061919510726,
+        "exact": 0.005551880839453703,
+        "n": 439
+       },
+       {
+        "r": 0.9623548116788069,
+        "u": 0.0014661547780606128,
+        "exact": 0.001455037766666914,
+        "n": 664
+       }
+      ]
+     },
+     "B": {
+      "position": 0.15,
+      "area": 7.848753048292313e-05,
+      "flow": 7.85495556970504e-07,
+      "pressure": 0.160005383950638,
+      "speed_rms_error": 0.003980895265780743,
+      "speed_max_error": 0.027023869183512954,
+      "profile": [
+       {
+        "r": 0.06624859240744993,
+        "u": 0.019878304336514194,
+        "exact": 0.019899842055301556,
+        "n": 26
+       },
+       {
+        "r": 0.1532388954097384,
+        "u": 0.01949500034493227,
+        "exact": 0.019516636457525362,
+        "n": 72
+       },
+       {
+        "r": 0.25183099896601174,
+        "u": 0.01869156992720644,
+        "exact": 0.01871337832640061,
+        "n": 132
+       },
+       {
+        "r": 0.35076425812583606,
+        "u": 0.017501240643914062,
+        "exact": 0.01752334042644839,
+        "n": 176
+       },
+       {
+        "r": 0.44997354608772305,
+        "u": 0.015912509459828413,
+        "exact": 0.015935018845067216,
+        "n": 228
+       },
+       {
+        "r": 0.5517362864714255,
+        "u": 0.01387097350763542,
+        "exact": 0.013893907698530477,
+        "n": 294
+       },
+       {
+        "r": 0.6502110488752841,
+        "u": 0.011505575809530362,
+        "exact": 0.011529147982826319,
+        "n": 327
+       },
+       {
+        "r": 0.7509152239540585,
+        "u": 0.008680732290516668,
+        "exact": 0.008704948635673136,
+        "n": 404
+       },
+       {
+        "r": 0.8525568481545354,
+        "u": 0.005421734292774426,
+        "exact": 0.005446860770510064,
+        "n": 451
+       },
+       {
+        "r": 0.9638208344445758,
+        "u": 0.0014101405044551305,
+        "exact": 0.0013997402594607732,
+        "n": 650
+       }
+      ]
+     }
+    },
+    "pressure_drop": 0.3200778287406567
+   },
+   "seconds": {
+    "mesh": 191.97,
+    "solver": 692.84,
+    "total": 918.57
+   },
+   "peak_GB": {
+    "mesh": 3.121,
+    "solver": 2.763
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "2c0d424fccbdd4e91f5d1ad15eadf513c279604ce9f07825b3734fece0f9f822",
+   "files": {
+    "surface.stl": "47d15bea7941c7656b182a5c3283a86cf62e919641be299212001746bcdde149",
+    "meshDict.json": "78497083415a2b067fb9bef7c8caf17313c705eb383d64034be7ae8325ad32b8"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "sphere_n16_s000",
+   "campaign": "40d4524e746c",
+   "inputs": "1c9ceec02bf037410034e7e8f36b3f155facd3c31de6947e54c69b51135b0713",
+   "case": {
+    "name": "sphere_n16_s000",
+    "kind": "sphere",
+    "n": 16,
+    "shift": 0.0,
+    "divisions": 7
+   },
+   "started": "2027-01-01T06:57:21Z",
+   "run_id": "sphere_n16_s000-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "stl_volume": {
+     "status": "passed",
+     "detail": "-3.381e-05"
+    },
+    "lattice": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 42.80287324726554,
+    "max_skewness": 1.2754178167315784,
+    "cells": 30856,
+    "faces": 96084,
+    "points": 34242,
+    "min_cell_volume": 7.143321527998314e-08,
+    "closedness": 9.654203003675863e-17,
+    "stl_volume": 0.0005235810723232499,
+    "fluid_volume": 0.007481504033145504,
+    "body_volume": 0.0005184959668544983,
+    "lattice": {
+     "h": 0.0062500000000000056,
+     "origin": [
+      -9.172805197984787e-17,
+      -9.172805197984651e-17,
+      -9.172805197984569e-17
+     ],
+     "scatter": 9.769962616701378e-15,
+     "phase": 1.0000036354540498e-09
+    },
+    "area": 0.0312627745678688,
+    "area_error": -0.004874978551217657,
+    "radius_rms": 0.003357791263684116,
+    "radius_max": 0.006114090684873008
+   },
+   "seconds": {
+    "mesh": 10.95,
+    "total": 21.3
+   },
+   "peak_GB": {
+    "mesh": 0.546
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "39dea82867344afc9c6b05a8a216d194f7dce4d8fe1d0b55f1b34fde9df8e8d4",
+   "files": {
+    "surface.stl": "9b27f49c6958aead62ed759ccf7f80c3158bc9bd49ee0a273c8164bc50ac3a1e",
+    "meshDict.json": "d358cd5d70889d6f77c0c10abe6ac0da58ae99a8bfacfd961e57221638978e9f"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "sphere_n16_s025",
+   "campaign": "40d4524e746c",
+   "inputs": "fe0ee5934ecfea65d62b5eb811770a33049933f4d534943617794f05f624e8d1",
+   "case": {
+    "name": "sphere_n16_s025",
+    "kind": "sphere",
+    "n": 16,
+    "shift": 0.25,
+    "divisions": 7
+   },
+   "started": "2027-01-01T06:57:42Z",
+   "run_id": "sphere_n16_s025-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "stl_volume": {
+     "status": "passed",
+     "detail": "-3.381e-05"
+    },
+    "lattice": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 45.82811911653316,
+    "max_skewness": 1.9853858597485283,
+    "cells": 30800,
+    "faces": 96020,
+    "points": 34210,
+    "min_cell_volume": 6.114631446618937e-08,
+    "closedness": 1.0972651877503089e-16,
+    "stl_volume": 0.0005235810723232498,
+    "fluid_volume": 0.007481419972533805,
+    "body_volume": 0.0005185800274661971,
+    "lattice": {
+     "h": 0.0062500000000000056,
+     "origin": [
+      -9.299712520946359e-17,
+      -9.16434788717342e-17,
+      -9.164347887173415e-17
+     ],
+     "scatter": 9.769962616701378e-15,
+     "phase": 0.2500000010000001
+    },
+    "area": 0.03126338943052878,
+    "area_error": -0.004855406864885947,
+    "radius_rms": 0.003301091706210505,
+    "radius_max": 0.006139836644855734
+   },
+   "seconds": {
+    "mesh": 11.24,
+    "total": 21.67
+   },
+   "peak_GB": {
+    "mesh": 0.546
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "ec91649e8b75e31263cd77c9ee69c5d86c571fc2923dc06e5a7f6778c02f4da1",
+   "files": {
+    "surface.stl": "7936b2c80ac48aa6c85b792bacbfd6316ae10818034fa1357bfded252a7f9810",
+    "meshDict.json": "d358cd5d70889d6f77c0c10abe6ac0da58ae99a8bfacfd961e57221638978e9f"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "sphere_n16_s050",
+   "campaign": "40d4524e746c",
+   "inputs": "0244909a5b0bc9d4d853b86749dee78b0f542ad8c06bacfcf2db42780e6b8853",
+   "case": {
+    "name": "sphere_n16_s050",
+    "kind": "sphere",
+    "n": 16,
+    "shift": 0.5,
+    "divisions": 7
+   },
+   "started": "2027-01-01T06:58:04Z",
+   "run_id": "sphere_n16_s050-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "stl_volume": {
+     "status": "passed",
+     "detail": "-3.381e-05"
+    },
+    "lattice": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 49.15790865461578,
+    "max_skewness": 1.7792468659105554,
+    "cells": 30788,
+    "faces": 96052,
+    "points": 34219,
+    "min_cell_volume": 7.695165062022523e-08,
+    "closedness": 8.946643491867275e-17,
+    "stl_volume": 0.0005235810723232496,
+    "fluid_volume": 0.0074813988993029604,
+    "body_volume": 0.0005186011006970415,
+    "lattice": {
+     "h": 0.0062500000000000056,
+     "origin": [
+      -9.474095811248171e-17,
+      -9.192175342722079e-17,
+      -9.193794406113983e-17
+     ],
+     "scatter": 1.4210854715202004e-14,
+     "phase": 0.5000000010000036
+    },
+    "area": 0.0312626760364051,
+    "area_error": -0.004878114905117359,
+    "radius_rms": 0.00327615701464561,
+    "radius_max": 0.006148575322871164
+   },
+   "seconds": {
+    "mesh": 10.91,
+    "total": 21.13
+   },
+   "peak_GB": {
+    "mesh": 0.546
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "42926bd96b3f3e57434ce2a60ef04a46025650ab41c31e72a5197b385de06e39",
+   "files": {
+    "surface.stl": "8b0d5d23a38629e3feb028bdf980cc70974546690f0cf9c0fd012d76a5a3024e",
+    "meshDict.json": "d358cd5d70889d6f77c0c10abe6ac0da58ae99a8bfacfd961e57221638978e9f"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "sphere_n16_s075",
+   "campaign": "40d4524e746c",
+   "inputs": "b030a13156a3bab6f44f80bff3094215252a7f0ad52a90b112fab152236b8aa3",
+   "case": {
+    "name": "sphere_n16_s075",
+    "kind": "sphere",
+    "n": 16,
+    "shift": 0.75,
+    "divisions": 7
+   },
+   "started": "2027-01-01T06:58:25Z",
+   "run_id": "sphere_n16_s075-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "stl_volume": {
+     "status": "passed",
+     "detail": "-3.381e-05"
+    },
+    "lattice": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 45.828119116533315,
+    "max_skewness": 1.9853858597485157,
+    "cells": 30800,
+    "faces": 96020,
+    "points": 34210,
+    "min_cell_volume": 6.114631446423608e-08,
+    "closedness": 1.103806531083761e-16,
+    "stl_volume": 0.0005235810723232498,
+    "fluid_volume": 0.007481419972533489,
+    "body_volume": 0.0005185800274665128,
+    "lattice": {
+     "h": 0.0062500000000000056,
+     "origin": [
+      -9.596595083245394e-17,
+      -9.164347887173425e-17,
+      -9.164347887173492e-17
+     ],
+     "scatter": 1.4210854715202004e-14,
+     "phase": 0.7500000010000001
+    },
+    "area": 0.031263389430671515,
+    "area_error": -0.0048554068603425815,
+    "radius_rms": 0.003301091704004357,
+    "radius_max": 0.006139836644839636
+   },
+   "seconds": {
+    "mesh": 11.26,
+    "total": 21.46
+   },
+   "peak_GB": {
+    "mesh": 0.546
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "e7a219722dbbc61d0e099fdc8aad7802b3c5d73651177f6eb52181c6502827d6",
+   "files": {
+    "surface.stl": "63f5e7c10558106faa00cf7339641b4915d50e237d2c1055bf0f49ae70401f08",
+    "meshDict.json": "d358cd5d70889d6f77c0c10abe6ac0da58ae99a8bfacfd961e57221638978e9f"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "sphere_n32_s000",
+   "campaign": "40d4524e746c",
+   "inputs": "ab7f6f1278200eb388f41e700b879dbee8a041accdfea5e04730093a4847dbd6",
+   "case": {
+    "name": "sphere_n32_s000",
+    "kind": "sphere",
+    "n": 32,
+    "shift": 0.0,
+    "divisions": 7
+   },
+   "started": "2027-01-01T06:58:46Z",
+   "run_id": "sphere_n32_s000-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "stl_volume": {
+     "status": "passed",
+     "detail": "-3.381e-05"
+    },
+    "lattice": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 45.91469029279695,
+    "max_skewness": 2.2221903759049884,
+    "cells": 36432,
+    "faces": 116636,
+    "points": 42984,
+    "min_cell_volume": 8.439164696477711e-09,
+    "closedness": 1.3534349446344616e-16,
+    "stl_volume": 0.0005235810723232499,
+    "fluid_volume": 0.007477730767845005,
+    "body_volume": 0.0005222692321549972,
+    "lattice": {
+     "h": 0.0031250000000000028,
+     "origin": [
+      -9.150659404910963e-17,
+      -9.150659404910503e-17,
+      -9.15065940491049e-17
+     ],
+     "scatter": 1.5987211554602254e-14,
+     "phase": 1.0000036354540498e-09
+    },
+    "area": 0.03137766210755555,
+    "area_error": -0.0012179945830552708,
+    "radius_rms": 0.000889999956929431,
+    "radius_max": 0.0022526232735076146
+   },
+   "seconds": {
+    "mesh": 11.43,
+    "total": 21.65
+   },
+   "peak_GB": {
+    "mesh": 0.591
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "944c6f7a74f6ee4a82c7051e53f082d2d15ca2889b5a64c6939fbe4d24a01d96",
+   "files": {
+    "surface.stl": "9b27f49c6958aead62ed759ccf7f80c3158bc9bd49ee0a273c8164bc50ac3a1e",
+    "meshDict.json": "8edfec5d962429d9d7a418b0610e0160deb117b913c770dfe17066119948d119"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "sphere_n32_s025",
+   "campaign": "40d4524e746c",
+   "inputs": "bcf1705ebe5fe2f40fd63735d908420748e4aa977b6d5d0d4aef38fd5067b43a",
+   "case": {
+    "name": "sphere_n32_s025",
+    "kind": "sphere",
+    "n": 32,
+    "shift": 0.25,
+    "divisions": 7
+   },
+   "started": "2027-01-01T06:59:08Z",
+   "run_id": "sphere_n32_s025-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "stl_volume": {
+     "status": "passed",
+     "detail": "-3.381e-05"
+    },
+    "lattice": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 54.38719933955035,
+    "max_skewness": 2.1825445376388033,
+    "cells": 36756,
+    "faces": 117520,
+    "points": 43208,
+    "min_cell_volume": 7.703560035674294e-09,
+    "closedness": 1.2381655239153645e-16,
+    "stl_volume": 0.0005235810723232471,
+    "fluid_volume": 0.007477762395306786,
+    "body_volume": 0.0005222376046932157,
+    "lattice": {
+     "h": 0.0031250000000000028,
+     "origin": [
+      -9.21625081825178e-17,
+      -9.195744592415744e-17,
+      -9.195744592415782e-17
+     ],
+     "scatter": 1.5987211554602254e-14,
+     "phase": 0.25000000099999653
+    },
+    "area": 0.03137684946250801,
+    "area_error": -0.0012438618783142674,
+    "radius_rms": 0.0009127798290067682,
+    "radius_max": 0.0022556084256624143
+   },
+   "seconds": {
+    "mesh": 11.81,
+    "total": 22.07
+   },
+   "peak_GB": {
+    "mesh": 0.593
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "9924a2b05509177ebdb5079d0c7cc7ac1bcee453fbfd64442f755777ed006701",
+   "files": {
+    "surface.stl": "459b196a3144b853f298d07e1f6e602506c2f46837966cd0628cf93e61b11081",
+    "meshDict.json": "8edfec5d962429d9d7a418b0610e0160deb117b913c770dfe17066119948d119"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "sphere_n32_s050",
+   "campaign": "40d4524e746c",
+   "inputs": "d7f935baa11f546a7c3ff9cc7894c10732dbf28becd04490e4d342c873d9f3f0",
+   "case": {
+    "name": "sphere_n32_s050",
+    "kind": "sphere",
+    "n": 32,
+    "shift": 0.5,
+    "divisions": 7
+   },
+   "started": "2027-01-01T06:59:30Z",
+   "run_id": "sphere_n32_s050-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "stl_volume": {
+     "status": "passed",
+     "detail": "-3.381e-05"
+    },
+    "lattice": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 46.24046344363338,
+    "max_skewness": 1.9866092091822323,
+    "cells": 36808,
+    "faces": 117852,
+    "points": 43329,
+    "min_cell_volume": 7.85980970243684e-09,
+    "closedness": 1.126405751065584e-16,
+    "stl_volume": 0.0005235810723232498,
+    "fluid_volume": 0.007477738168382128,
+    "body_volume": 0.000522261831617874,
+    "lattice": {
+     "h": 0.0031250000000000028,
+     "origin": [
+      -9.133413942750995e-17,
+      -9.180370242246186e-17,
+      -9.180370242246182e-17
+     ],
+     "scatter": 1.5987211554602254e-14,
+     "phase": 0.5000000009999965
+    },
+    "area": 0.03137696023099922,
+    "area_error": -0.001240336007731213,
+    "radius_rms": 0.0008927657654594818,
+    "radius_max": 0.0019888684145976665
+   },
+   "seconds": {
+    "mesh": 11.49,
+    "total": 21.82
+   },
+   "peak_GB": {
+    "mesh": 0.592
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "bbe65f97ba4d6414c2ced72e8f8017fa36db4b5a2035ff46adafc918cd323319",
+   "files": {
+    "surface.stl": "7936b2c80ac48aa6c85b792bacbfd6316ae10818034fa1357bfded252a7f9810",
+    "meshDict.json": "8edfec5d962429d9d7a418b0610e0160deb117b913c770dfe17066119948d119"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "sphere_n32_s075",
+   "campaign": "40d4524e746c",
+   "inputs": "d8a5d75bdde4727bdb6dd541a64b090224b72d932e1aac85e2b1de52e8bc0088",
+   "case": {
+    "name": "sphere_n32_s075",
+    "kind": "sphere",
+    "n": 32,
+    "shift": 0.75,
+    "divisions": 7
+   },
+   "started": "2027-01-01T06:59:52Z",
+   "run_id": "sphere_n32_s075-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "stl_volume": {
+     "status": "passed",
+     "detail": "-3.381e-05"
+    },
+    "lattice": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 54.3871993395503,
+    "max_skewness": 2.182544537638805,
+    "cells": 36824,
+    "faces": 117756,
+    "points": 43291,
+    "min_cell_volume": 7.706644874245479e-09,
+    "closedness": 1.141394767640014e-16,
+    "stl_volume": 0.0005235810723232489,
+    "fluid_volume": 0.00747776475271932,
+    "body_volume": 0.0005222352472806823,
+    "lattice": {
+     "h": 0.0031250000000000028,
+     "origin": [
+      -9.42780257631955e-17,
+      -9.185201854098008e-17,
+      -9.185201854098018e-17
+     ],
+     "scatter": 1.7763568394002505e-14,
+     "phase": 0.7500000010000036
+    },
+    "area": 0.031376993036993955,
+    "area_error": -0.0012392917604862053,
+    "radius_rms": 0.0009161163738088093,
+    "radius_max": 0.00225232532925157
+   },
+   "seconds": {
+    "mesh": 11.6,
+    "total": 22.78
+   },
+   "peak_GB": {
+    "mesh": 0.594
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "a73f9618a861a1310edc61e6aa8ee9fd4d913367e2b2b578a8b8c3ca4cd0b5c4",
+   "files": {
+    "surface.stl": "724b5b7ae8c7778b75498d96242eb890e5ec72e2844b3a36f2e957ba2808183f",
+    "meshDict.json": "8edfec5d962429d9d7a418b0610e0160deb117b913c770dfe17066119948d119"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "sphere_n64_s000",
+   "campaign": "40d4524e746c",
+   "inputs": "02c4b9f1cfe890b8e77d5995c25122374d294dbc1717346b5b0a053141f27eb0",
+   "case": {
+    "name": "sphere_n64_s000",
+    "kind": "sphere",
+    "n": 64,
+    "shift": 0.0,
+    "divisions": 7
+   },
+   "started": "2027-01-01T07:00:15Z",
+   "run_id": "sphere_n64_s000-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "stl_volume": {
+     "status": "passed",
+     "detail": "-3.381e-05"
+    },
+    "lattice": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 53.98873230173161,
+    "max_skewness": 2.408070658535043,
+    "cells": 66016,
+    "faces": 219596,
+    "points": 84364,
+    "min_cell_volume": 9.555339201391818e-10,
+    "closedness": 1.2701951247548485e-16,
+    "stl_volume": 0.0005235810723232499,
+    "fluid_volume": 0.007476762450005158,
+    "body_volume": 0.0005232375499948441,
+    "lattice": {
+     "h": 0.0015625000000000014,
+     "origin": [
+      -9.250493438540171e-17,
+      -9.2504934385409e-17,
+      -9.250493438540869e-17
+     ],
+     "scatter": 3.197442310920451e-14,
+     "phase": 1.000017846308765e-09
+    },
+    "area": 0.031405659480143754,
+    "area_error": -0.00032681053485561495,
+    "radius_rms": 0.00024368015843303768,
+    "radius_max": 0.0006783961645192571
+   },
+   "seconds": {
+    "mesh": 12.99,
+    "total": 24.19
+   },
+   "peak_GB": {
+    "mesh": 0.606
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "a80d3894d966bd25c5375f9d46c78ade1a317d4bab4c9f10d4d19aa247de0b03",
+   "files": {
+    "surface.stl": "9b27f49c6958aead62ed759ccf7f80c3158bc9bd49ee0a273c8164bc50ac3a1e",
+    "meshDict.json": "7b56097109875f8f0174428f5c1ef85342d4d4751bc4934b4275e70908617413"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "sphere_n64_s025",
+   "campaign": "40d4524e746c",
+   "inputs": "22f5eebcfeb5296aac2f714ec0f98b3cfadbb9857dc07747ab51df9ae444c49a",
+   "case": {
+    "name": "sphere_n64_s025",
+    "kind": "sphere",
+    "n": 64,
+    "shift": 0.25,
+    "divisions": 7
+   },
+   "started": "2027-01-01T07:00:39Z",
+   "run_id": "sphere_n64_s025-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "stl_volume": {
+     "status": "passed",
+     "detail": "-3.381e-05"
+    },
+    "lattice": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 50.883667340113476,
+    "max_skewness": 2.6864928233532237,
+    "cells": 66864,
+    "faces": 222232,
+    "points": 85332,
+    "min_cell_volume": 9.651986945752283e-10,
+    "closedness": 1.2834796212889562e-16,
+    "stl_volume": 0.0005235810723232509,
+    "fluid_volume": 0.0074767618499034984,
+    "body_volume": 0.0005232381500965035,
+    "lattice": {
+     "h": 0.0015625000000000014,
+     "origin": [
+      -9.329961912318581e-17,
+      -9.264612507496657e-17,
+      -9.26461250749669e-17
+     ],
+     "scatter": 4.263256414560601e-14,
+     "phase": 0.25000000100001785
+    },
+    "area": 0.03140574917654976,
+    "area_error": -0.00032395540957697033,
+    "radius_rms": 0.00024354145803238443,
+    "radius_max": 0.0007355503280288556
+   },
+   "seconds": {
+    "mesh": 12.57,
+    "total": 23.77
+   },
+   "peak_GB": {
+    "mesh": 0.605
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "ee5957b53fffd22030068b0d53e5f7d8d52834f9521d5858ea4887c6a5ff5957",
+   "files": {
+    "surface.stl": "1adb611e614f8ccf683ddacd28c6b2d7f07c5a7bc9798b7c4c7484bb4ffb2aa2",
+    "meshDict.json": "7b56097109875f8f0174428f5c1ef85342d4d4751bc4934b4275e70908617413"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "sphere_n64_s050",
+   "campaign": "40d4524e746c",
+   "inputs": "31001cb90cc64941d7ae663bf636af07ff0b548ee422ba2e02d4c4ef3b3718ae",
+   "case": {
+    "name": "sphere_n64_s050",
+    "kind": "sphere",
+    "n": 64,
+    "shift": 0.5,
+    "divisions": 7
+   },
+   "started": "2027-01-01T07:01:03Z",
+   "run_id": "sphere_n64_s050-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "stl_volume": {
+     "status": "passed",
+     "detail": "-3.381e-05"
+    },
+    "lattice": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 54.41502812766375,
+    "max_skewness": 2.3431222258155464,
+    "cells": 66668,
+    "faces": 221452,
+    "points": 85017,
+    "min_cell_volume": 9.620410673269842e-10,
+    "closedness": 1.3819847632206867e-16,
+    "stl_volume": 0.0005235810723232471,
+    "fluid_volume": 0.007476763168615669,
+    "body_volume": 0.0005232368313843327,
+    "lattice": {
+     "h": 0.0015625000000000014,
+     "origin": [
+      -9.271178366247302e-17,
+      -9.266386331470883e-17,
+      -9.266386331470855e-17
+     ],
+     "scatter": 4.263256414560601e-14,
+     "phase": 0.5000000010000036
+    },
+    "area": 0.03140570202170489,
+    "area_error": -0.0003254563949073308,
+    "radius_rms": 0.0002443788824869353,
+    "radius_max": 0.0006726847597454677
+   },
+   "seconds": {
+    "mesh": 12.99,
+    "total": 24.49
+   },
+   "peak_GB": {
+    "mesh": 0.595
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "aa555642fd7b20858b68fb6d64e3a950091aa92e248b6ef8217f9dc96ed8670c",
+   "files": {
+    "surface.stl": "459b196a3144b853f298d07e1f6e602506c2f46837966cd0628cf93e61b11081",
+    "meshDict.json": "7b56097109875f8f0174428f5c1ef85342d4d4751bc4934b4275e70908617413"
+   },
+   "openfoam_version": "2512"
+  },
+  {
+   "schema": "cutmesh-vv-result-1",
+   "name": "sphere_n64_s075",
+   "campaign": "40d4524e746c",
+   "inputs": "7e776bdf53b21d5c298d4b8b4942a1c571cd4ba806b913a141c2824849209db6",
+   "case": {
+    "name": "sphere_n64_s075",
+    "kind": "sphere",
+    "n": 64,
+    "shift": 0.75,
+    "divisions": 7
+   },
+   "started": "2027-01-01T07:01:27Z",
+   "run_id": "sphere_n64_s075-40d4524e746c",
+   "gates": {
+    "validate": {
+     "status": "passed",
+     "detail": "exit code 0, status ok"
+    },
+    "request": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "run": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "record": {
+     "status": "passed",
+     "detail": null
+    },
+    "mesh_checks": {
+     "status": "passed",
+     "detail": null
+    },
+    "checkmesh": {
+     "status": "passed",
+     "detail": "exit code 0"
+    },
+    "stl_volume": {
+     "status": "passed",
+     "detail": "-3.381e-05"
+    },
+    "lattice": {
+     "status": "passed",
+     "detail": null
+    }
+   },
+   "values": {
+    "max_non_orthogonality": 51.63749259907011,
+    "max_skewness": 2.6864928233529164,
+    "cells": 66784,
+    "faces": 221964,
+    "points": 85239,
+    "min_cell_volume": 9.604477083012922e-10,
+    "closedness": 1.332928485640127e-16,
+    "stl_volume": 0.0005235810723232499,
+    "fluid_volume": 0.007476762478401965,
+    "body_volume": 0.0005232375215980366,
+    "lattice": {
+     "h": 0.0015625000000000014,
+     "origin": [
+      -9.3491996616444e-17,
+      -9.250777223766805e-17,
+      -9.250777223766765e-17
+     ],
+     "scatter": 4.263256414560601e-14,
+     "phase": 0.7500000010000178
+    },
+    "area": 0.03140575339920117,
+    "area_error": -0.0003238209984079976,
+    "radius_rms": 0.0002442044473051798,
+    "radius_max": 0.0007355503288397625
+   },
+   "seconds": {
+    "mesh": 12.95,
+    "total": 24.15
+   },
+   "peak_GB": {
+    "mesh": 0.605
+   },
+   "warnings": [],
+   "error": null,
+   "mesh_sha256": "23f2aafad997aee92acc4200297db2407f062e913ef2d54b1c24d62540358a39",
+   "files": {
+    "surface.stl": "81cda1eab9cf454204b5fdc0b0b7a3d570a2c90d65561689ea33278d3e77c442",
+    "meshDict.json": "7b56097109875f8f0174428f5c1ef85342d4d4751bc4934b4275e70908617413"
+   },
+   "openfoam_version": "2512"
+  }
+ ]
+}
