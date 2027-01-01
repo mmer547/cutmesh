@@ -444,6 +444,25 @@ def check_zone_overlap(zones, spacing):
         raise ConfigError("meshDict: " + "; ".join(probs) + " - rotating zones and regions must not overlap")
 
 
+def _leaf_at_rim(pc, faces, pts):
+    """PlaneClip.at_rim of a cell, within the reach of select_clip_cells"""
+    P = pts[sorted(set(int(v) for _, p in faces for v in p))]
+    return pc.at_rim(P, 1.5 * float(np.linalg.norm(P - P.mean(0), axis=1).max()))
+
+
+def _has_depth(pos, comp, walls, depth):
+    """a vertex of the piece comp ([(face id, polygon)]; walls: the ids of the faces on the
+    walls) is farther than depth from the plane of one of its wall faces"""
+    X = np.array([pos[v] for v in sorted(set(v for _, p in comp for v in p))])
+    for fid, p in comp:
+        if fid in walls:
+            Q = np.array([pos[v] for v in p])
+            n = _newell(Q)
+            if np.abs((X - Q.mean(0)) @ n).max() > depth * np.linalg.norm(n):
+                return True
+    return False
+
+
 def _newell(P):
     return np.cross(P, np.roll(P, -1, 0)).sum(0)
 
@@ -4056,9 +4075,13 @@ def _stage_domain_cut(S):
         # cut and solid-side cells next to a convex feature edge: clipped by the STL planes
         # (the concave edges whether or not vertices are snapped onto them)
         ccv = dom_ccv if dom_ccv is not None else             FeatureSet(dom.feature_edges(cfg["featureAngle"], concave_only=True), L=dom.L)
-        pc = PlaneClip(dom, pts, phi_d, hmin, dom_feat, ccv, cfg["featureAngle"])
+        pc = PlaneClip(dom, pts, phi_d, hmin, dom_feat, ccv, cfg["featureAngle"],
+                       curved_rims=cfg.get("addLayers") is None)
         pc.zero_edge = dict(ctx.zero_edge)
-        special = set(drop) | split_cells | set(opened) | set(cb)
+        special = split_cells | set(opened) | set(cb)
+        # cells touching the wall keep their own handling, but for those at a curved rim (away
+        # from the concave edges): clipped
+        special |= set(c for c in drop if not (pc.curved_rims and _leaf_at_rim(pc, leaf_faces(c), pts)))
         mphi = _core.leaf_min(np.ascontiguousarray(phi_d, float), leaf_vptr_full, fverts)
         cnd = np.nonzero((cls >= 0) & (mphi < 0.9 * csize))[0]
         if len(cnd):
@@ -4185,8 +4208,12 @@ def _stage_domain_cut(S):
                 # (bent over a crease, or in one wall plane); one between a chord and a
                 # faceted curved wall only resolves the facets: dropped, the chord is the
                 # wall there (as the level-set cut has it; the neighbours keep the shared
-                # faces as walls)
-                if cls[ci] > 0 and not any(fid in creases for fid, _ in comp):
+                # faces as walls).  The wedge along the rim of a curved wall is no such
+                # sliver, though its cap follows no crease (the end wall is a face of the
+                # cell, or of its neighbour): it reaches well into the fluid (#184)
+                if cls[ci] > 0 and not any(fid in creases for fid, _ in comp) \
+                        and not (pc.curved_rims and _leaf_at_rim(pc, leaf_faces(ci), pts)
+                                 and _has_depth(ctx.pos, comp, walls, 0.05 * csize[ci])):
                     nfac += 1
                     continue
                 # one between two opposite walls that do not meet in the cell (wall faces

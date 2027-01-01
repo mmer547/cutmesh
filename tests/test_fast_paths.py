@@ -924,6 +924,29 @@ class RustPlaneClip(unittest.TestCase):
             self.assertEqual(pl, B.planes(tris))
             np.testing.assert_array_equal(A.groups(pl), B.groups(pl))
 
+    @unittest.skipUnless(NUMPY_FMA, NO_FMA)
+    def test_curved_rims(self):
+        """the convexity check with and without curved_rims (the rim of a cylinder, #184)"""
+        from cutmesh.featclip import PlaneClip
+        from test_rim_cut import pipe
+        T = np.concatenate([t for _, t in pipe(22, 1.0, 64)[1]])
+        clip, pts, cells, _ = self._grid_cells(T, 0.11, 0.013)
+        old = clip()
+        n = []
+        for rims in (False, True):
+            A, B = (PlaneClip(old.dom, old.pts, old.phi, old.hmin, old.feat, curved_rims=rims) for _ in range(2))
+            A.zero_edge = B.zero_edge = {}
+            B.attach_rust(geometry._core)
+            Ps = [pts[np.unique([v for _, p in fl for v in p])] for fl in cells]
+            rs = [1.5 * float(np.linalg.norm(P - P.mean(0), axis=1).max()) for P in Ps]
+            a = A.convex_many(Ps, rs)
+            self.assertEqual(a, B.convex_many(Ps, rs))
+            for P, r, c in list(zip(Ps, rs, a))[::7]:
+                self.assertEqual(A.convex_at(P, r)[0], c)
+                self.assertEqual(B.convex_at(P, r)[0], c)
+            n.append(sum(a))
+        self.assertGreater(n[1], n[0] + 50)
+
     @staticmethod
     def _grid_cells(T, h, shift):
         """a regular grid around the STL triangles T, its vertices near the walls snapped

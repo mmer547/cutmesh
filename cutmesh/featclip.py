@@ -22,8 +22,9 @@ import numpy as np
 
 
 class PlaneClip:
-    def __init__(self, dom, pts, phi, hmin, feat, ccv=None, feature_angle=30.0):
+    def __init__(self, dom, pts, phi, hmin, feat, ccv=None, feature_angle=30.0, curved_rims=False):
         self.cos_feat = float(np.cos(np.radians(feature_angle)))
+        self.curved_rims = bool(curved_rims)
         self.dom = dom
         self.pts = pts
         self.phi = phi
@@ -53,7 +54,7 @@ class PlaneClip:
         self._rs = core.PlaneClipRs(self.dom._rs, np.ascontiguousarray(self.n, float),
                                     np.ascontiguousarray(self.d, float), float(self.eps), float(self.hmin),
                                     float(self.cos_feat), np.ascontiguousarray(self.pts, float),
-                                    np.ascontiguousarray(self.phi, float), dict(self.zero_edge))
+                                    np.ascontiguousarray(self.phi, float), dict(self.zero_edge), self.curved_rims)
         self.face_planes = _RsFacePlanes(self._rs)
 
     # ------------------------------------------------------------ planes near a point
@@ -97,15 +98,30 @@ class PlaneClip:
         u = {r: k for k, r in enumerate(sorted(set(roots)))}
         return np.array([u[r] for r in roots], np.int64)
 
+    def is_rim(self, groups):
+        """planes with these groups: a faceted curved wall meets another wall"""
+        return bool(groups.max() > 0 and len(groups) > groups.max() + 1)
+
+    def at_rim(self, P, r):
+        """a curved wall meets another wall within r of the points P, and the rims are clipped"""
+        tris = self.tris_near(P.mean(0), r) if self.curved_rims else ()
+        return len(tris) > 0 and self.is_rim(np.asarray(self.groups(self.planes(tris))))
+
+    def tol_convex(self, rim):
+        """tolerance of convex_at: at a rim the facets are off a convex shape by the rounding
+        of the STL's coordinates, several 1e-6 h at a few dozen cells across"""
+        return (1e-4 if rim else 1e-6) * self.hmin
+
     def convex_at(self, P, r):
         """The fluid near the points P (a cell's vertices) is the intersection of the
         half-spaces of the triangles within r: the signs of the plane function and of the
         level set agree on a grid over the cell (and at its vertices).
-        Not where a faceted curved wall meets another wall (a cylinder's rim): the clip
-        follows every facet there, leaving bands and bends a fraction of a cell wide
-        along the crease, where the level-set cut with its feature hooks gives the
-        layers a cleaner wall.  Flat walls meeting, or one curved wall (the apex of a
-        cone), are clipped."""
+        Without curved_rims, not where a faceted curved wall meets another wall (a cylinder's
+        rim): the clip follows every facet there, leaving bands and bends a fraction of a cell
+        wide along the crease, where the level-set cut with its feature hooks gives the layers a
+        cleaner wall.  (Without layers the clip is the better one: the level-set cut loses the
+        rim by up to a cell where the vertices next to it are snapped, #184.)  Flat walls
+        meeting, or one curved wall (the apex of a cone), are clipped."""
         if self._rs is not None:
             return self._rs.convex_at(np.ascontiguousarray(P, float), float(r))
         c = P.mean(0)
@@ -114,7 +130,8 @@ class PlaneClip:
             return False, []
         pl = self.planes(tris)
         g = self.groups(pl)
-        if g.max() > 0 and len(g) > g.max() + 1:
+        rim = self.is_rim(g)
+        if rim and not self.curved_rims:
             return False, pl
         lo, hi = P.min(0), P.max(0)
         g = np.linspace(0, 1, 4)
@@ -122,7 +139,7 @@ class PlaneClip:
         X = np.concatenate([P, G])
         s = (X @ self.n[pl].T - self.d[pl]).max(1)
         ph = self.dom.sdf(X)
-        tol = 1e-6 * self.hmin
+        tol = self.tol_convex(rim)
         bad = ((ph < -tol) & (s > tol)) | ((ph > tol) & (s < -tol))
         return not bad.any(), pl
 
@@ -142,25 +159,25 @@ class PlaneClip:
         tri_of = [ids[ptr[i]:ptr[i + 1]] for i in range(n)]
         g = np.linspace(0, 1, 4)
         unit = np.stack(np.meshgrid(g, g, g, indexing="ij"), -1).reshape(-1, 3)
-        todo, Xs, pls = [], [], []
+        todo, Xs, pls, tols = [], [], [], []
         for i in range(n):
             tris = tri_of[i]
             if not len(tris):
                 continue
             pl = self.planes(tris)
             gr = self.groups(pl)
-            if gr.max() > 0 and len(gr) > gr.max() + 1:
+            rim = self.is_rim(gr)
+            if rim and not self.curved_rims:
                 continue
             P = Ps[i]
             lo, hi = P.min(0), P.max(0)
             Xs.append(np.concatenate([P, lo + (hi - lo) * unit]))
-            todo.append(i); pls.append(pl)
+            todo.append(i); pls.append(pl); tols.append(self.tol_convex(rim))
         if not todo:
             return out
         ph_all = self.dom.sdf(np.concatenate(Xs))
-        tol = 1e-6 * self.hmin
         k = 0
-        for i, X, pl in zip(todo, Xs, pls):
+        for i, X, pl, tol in zip(todo, Xs, pls, tols):
             ph = ph_all[k:k + len(X)]; k += len(X)
             s = (X @ self.n[pl].T - self.d[pl]).max(1)
             bad = ((ph < -tol) & (s > tol)) | ((ph > tol) & (s < -tol))
@@ -404,6 +421,8 @@ def clip_cell(pc, ctx, faces, alloc, hook, creases=None, walls=None):
         walls.update(f for f, p in neg if pc.on_one_plane(ctx, p, pl))
     for loop in _chain_loops(segs):
         polys = split_cap(pc, ctx, loop, pl, alloc)
+        if polys is None and pc.curved_rims and pl and pc.is_rim(np.asarray(pc.groups(pl))):
+            polys = split_pinched(pc, ctx, loop, pl, alloc)
         if polys is None:
             polys = hook(ctx, loop) if hook is not None else [loop]
         for poly in polys:
@@ -413,6 +432,34 @@ def clip_cell(pc, ctx, faces, alloc, hook, creases=None, walls=None):
             if creases is not None and (len(polys) > 1 or pc.on_one_plane(ctx, poly, pl)):
                 creases.add(neg[-1][0])
     return neg
+
+
+def split_pinched(pc, ctx, loop, pl, alloc):
+    """split_cap of a loop that passes one point twice under two vertex ids: two crossings of
+    cell edges moved onto the same point of a crease, each shared with a level-set cell
+    already.  The loop is cut there in two, each with its own caps; the edge of no length
+    between the two vertices closes both.  None if there is no such point, or a part does not
+    split."""
+    X = np.array([ctx.pos[v] for v in loop])
+    m = len(loop)
+    at = [(i, j) for i in range(m) for j in range(i + 2, m)
+          if j - i < m - 1 and np.linalg.norm(X[i] - X[j]) < 1e-6 * pc.hmin]
+    if len(at) != 1:
+        return None
+    i, j = at[0]
+    out = []
+    for part in (loop[i:j + 1], loop[j:] + loop[:i + 1]):
+        Q = np.array([ctx.pos[v] for v in part])
+        if np.linalg.norm(np.cross(Q - Q[0], np.roll(Q, -1, 0) - Q[0]).sum(0)) < 1e-6 * pc.hmin ** 2:
+            if pl and (np.abs(Q @ pc.n[pl].T - pc.d[pl]).min(1) < 1e-6 * pc.hmin).all():
+                out.append(part)                         # there and back along one edge: no area
+                continue
+            return None                                  # an edge into the fluid is no wall
+        polys = split_cap(pc, ctx, part, pl, alloc)
+        if polys is None:
+            return None
+        out.extend(polys)
+    return out
 
 
 def split_cap(pc, ctx, loop, pl, alloc):
@@ -494,6 +541,13 @@ def split_cap(pc, ctx, loop, pl, alloc):
         i = starts[0]
         while o[i % m] and len(run) < m:
             run.append(i % m); i += 1
+        if pc.curved_rims and len(pl) > ng and len(act) == 2 and j == act[1]:
+            # loop edges along the crease lie on both walls: the first wall has them
+            both = on[:, act].all(1)
+            while len(run) > 2 and both[run[0]] and both[run[1]]:
+                run.pop(0)
+            while len(run) > 2 and both[run[-1]] and both[run[-2]]:
+                run.pop()
         poly = [loop[i] for i in run]
         Q = [X[i] for i in run]
         a, b = run[0], run[-1]

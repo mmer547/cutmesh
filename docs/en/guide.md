@@ -451,7 +451,10 @@ cutmesh stops with an error before meshing.
      vertex values. If the two cutting methods disagree on a shared face, plane-clip the neighbor if it is convex.
      If it uses special wall-contact handling or face splitting, let it adopt the plane-clipped face. Where the
      neighborhood is nonconvex, accepting the face can create zero- or negative-volume fragments, so use the standard
-     chamfered cut there.
+     chamfered cut there. Where a curved wall meets another wall, such as the end of a pipe, the planes are used only
+     without layers (`addLayers`): with the standard cut, a cell whose vertices next to the edge are all snapped onto the
+     walls loses the fluid along the edge, up to a cell wide ([#184](https://github.com/mmer547/cutmesh/issues/184)).
+     With layers the standard cut stays, as its wall faces are larger and take the layers better.
    - **Wall contact near concave edges (STL only).** Near re-entrant edges, such as a hole rim or an inside step corner,
      consecutive vertices can all lie on the wall (φ=0). Treating them all as fluid can create grid-dependent
      chamfers of 0–h. (a) For a run of φ=0 between N and P, test interior points on its edges for solid or fluid and
@@ -637,7 +640,8 @@ orientation is inconsistent.
   `python -m cutmesh.diagnose meshDict.json [CASE]` for an existing mesh. A line next to the free end of a wall (a sharp
   edge where the solid juts into the fluid) within the cell's reach does not count: around that end the fluid meets within
   one cell anyway. Re-entrant corners where walls meet can remain chamfered.
-- Cylinder rims and concave edges can be chamfered at cell scale, which usually has little effect on interfaces.
+- Without layers (`addLayers`), cylinder rims are cut exactly, though a chamfer can remain at a spot now and then. With
+  layers, and at the rims of rotating-zone interfaces, they can be chamfered at cell scale, as concave edges can.
   `exactFeatureCut` captures convex edges. Where a convex edge meets a concave edge or a curved surface near a nonconvex
   cell, the standard cut can leave a chamfer. At sharp concave edges, solid-side vertices are snapped onto the edge
   within `concaveSnapMax × h`. Where no solid-side vertex is nearby, such as where an edge meets a level transition,
