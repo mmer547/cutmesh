@@ -133,15 +133,17 @@ functions
 
 
 def solution(stop):
+    # (the correction of the non-orthogonality comes with every iteration of SIMPLE: more correctors within one change the
+    # time, not the solution.  PCG with tighter solves and one corrector: the same pressure drop to 9 digits, twice the time)
     limits = vc.CRITERIA["pipe"]
     ctrl = f"residualControl {{ p {limits['residual_p']}; U {limits['residual_U']}; }}" if stop else ""
     return f"""
 solvers
 {{
-    p {{ solver PCG; preconditioner {{ preconditioner GAMG; smoother DICGaussSeidel; tolerance 1e-30; relTol 0; }} tolerance 1e-13; relTol 0.01; }}
+    p {{ solver GAMG; smoother GaussSeidel; tolerance 1e-13; relTol 0.05; }}
     U {{ solver smoothSolver; smoother symGaussSeidel; tolerance 1e-14; relTol 0.01; }}
 }}
-SIMPLE {{ nNonOrthogonalCorrectors 1; consistent yes; {ctrl} }}
+SIMPLE {{ nNonOrthogonalCorrectors 0; consistent yes; {ctrl} }}
 relaxationFactors {{ equations {{ U 0.9; }} }}"""
 
 
