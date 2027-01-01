@@ -11,6 +11,7 @@ Exit code of run and judge: 0 passed (or, with a part of the cases, every case p
 import argparse
 import hashlib
 import json
+import math
 import os
 import platform
 import shutil
@@ -169,12 +170,12 @@ def make_mesh(case, folder, r, run_id):
 def measure_sphere(case, folder, r, m, figures):
     h, radius = vc.SPHERE_D / case["n"], vc.SPHERE_D / 2
     centre, limits = vc.sphere_centre(case, h), vc.CRITERIA["sphere"]
-    exact = vc.math.pi * vc.SPHERE_D ** 3 / 6
+    exact = math.pi * vc.SPHERE_D ** 3 / 6
     stl = vc.triangles_volume(vc.read_stl_triangles(os.path.join(folder, "surface.stl")))
     s = vm.sphere_surface(m, "sphere", centre, radius)
     at = vm.lattice(m, centre, radius, h)
     r["values"].update(stl_volume=stl, fluid_volume=figures["volume"], body_volume=vc.BOX ** 3 - figures["volume"], lattice=at,
-                       area=s["area"], area_error=s["area"] / (4 * vc.math.pi * radius ** 2) - 1, radius_rms=s["radius_rms"],
+                       area=s["area"], area_error=s["area"] / (4 * math.pi * radius ** 2) - 1, radius_rms=s["radius_rms"],
                        radius_max=s["radius_max"])
     r["gates"]["stl_volume"] = passed(abs(stl / exact - 1) <= limits["stl_volume_error"], f"{stl / exact - 1:+.3e}")
     # the grid has to stand still: cells of h next to the sphere, planes through the corner of the box, and so the
@@ -206,7 +207,7 @@ def run_pipe(case, folder, r, m, cf, sf, foam, log):
         f.writelines(f"{int(x[0])}," + ",".join("%.10g" % y for y in x[1:]) + "\n" for x in rows)
     s = vf.sections(case, folder)
     r["values"].update(sections=s, pressure_drop=s["A"]["pressure"] - s["B"]["pressure"])
-    area, tol = vc.math.pi * vc.PIPE_D ** 2 / 4, vc.CRITERIA["pipe"]["section"]
+    area, tol = math.pi * vc.PIPE_D ** 2 / 4, vc.CRITERIA["pipe"]["section"]
     wrong = [f"{k}: {n} off by {abs(v / ref - 1):.2e}" for k, x in s.items() for n, v, ref in
              (("area", x["area"], area), ("flow", x["flow"], vf.FLOW)) if not abs(v / ref - 1) <= tol]
     gates["sections"] = passed(not wrong, "; ".join(wrong) or None)

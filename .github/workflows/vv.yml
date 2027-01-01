@@ -1,0 +1,75 @@
+# Verification against exact solutions (benchmark/vv, #181): the volume of a sphere moved within the cells of the grid, and
+# the pressure drop of the laminar flow through a pipe turned against the grid (OpenFOAM v2512).  A pull request runs the 6
+# coarse cases: every check of them has to pass, and the targets, which are of the finest mesh, stay not evaluated.
+# Every night all 21 cases run and are judged by the targets of benchmark/vv/criteria.json.
+name: V&V
+
+on:
+  pull_request:
+  schedule:
+    - cron: "23 17 * * *"     # 02:23 in Japan
+  workflow_dispatch:
+    inputs:
+      set:
+        description: "the cases"
+        type: choice
+        options: [full, pr, diagnostics]
+        default: full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vv-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      VV_SET: ${{ github.event_name == 'pull_request' && 'pr' || inputs.set || 'full' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Install the Python packages
+        run: python -m pip install numpy==2.4.6 scipy==1.17.1 matplotlib==3.11.2 manifold3d==3.5.5
+
+      - name: Build the Rust extension
+        run: python tools/build_rust.py
+
+      - name: Pull OpenFOAM
+        run: docker pull -q opencfd/openfoam-default:2512
+
+      - name: Run the cases and judge them
+        run: python benchmark/vv/vv.py run --set "$VV_SET" --out vv_out
+
+      - name: Compare with the saved results
+        if: always()
+        run: |
+          cat vv_out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          { echo; echo "## Against the saved results"; echo
+            python benchmark/vv/vv.py compare benchmark/vv/reference.json vv_out; } >> "$GITHUB_STEP_SUMMARY" || true
+
+      # the logs, tables and records (the meshes of the cases that passed are taken away by vv.py)
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vv-results
+          path: |
+            vv_out
+            !vv_out/**/polyMesh
+            !vv_out/**/processor*
+            !vv_out/**/surface.stl
+          if-no-files-found: ignore

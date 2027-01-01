@@ -141,11 +141,12 @@ def sphere_surface(m, name, centre, radius):
 
 
 def lattice(m, centre, radius, h):
-    """the grid next to the sphere, from the points of the mesh 1.5 h to 3 h off it: the length of its edges, the
-    offset of its planes from 0 along each axis, and where the centre of the sphere lies in a cell (0 to 1, in x)"""
+    """the grid next to the sphere, from the points of the mesh 2 h to 3.5 h off it (nearer, the hanging vertices of a
+    level transition follow the vertices snapped onto the sphere): the length of its edges, the offset of its planes
+    from 0 along each axis, and where the centre of the sphere lies in a cell (0 to 1, in x)"""
     _, _, p, q, _, _ = fan(m)
     d = np.linalg.norm(p - centre, axis=1) - radius
-    near = (d > 1.5 * h) & (d < 3 * h)
+    near = (d > 2 * h) & (d < 3.5 * h)
     p, q = p[near], q[near]
     length = float(np.median(np.linalg.norm(q - p, axis=1)))
     # the phase of every plane as an angle: a mean that does not break at the end of a cell
