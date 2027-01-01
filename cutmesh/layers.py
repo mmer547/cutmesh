@@ -478,6 +478,43 @@ def _merge_close_wall_points(mesh, names, tol, log, max_rounds=10):
     return out, int(len(mem) - ok.sum()), int((~fkeep).sum())
 
 
+# the angle in degrees up to which the faces of one cell on a layer patch are joined
+LAYER_WALL_ANGLE = 5.0
+
+
+def _join_layer_walls(mesh, names, log):
+    """Join the faces of one cell on the patches names where they fold by up to LAYER_WALL_ANGLE
+    (mesher.merge_coplanar_wall_faces).  The mesh keeps those of curved walls apart (#180), but
+    the small ones have their centre far off the cell centre's normal: layers on them would go
+    over maxNonOrtho, and the layers end there and around.  Returns the mesh (the same object
+    when nothing was joined)."""
+    from .mesher import merge_coplanar_wall_faces
+    nn = np.asarray(mesh["faces"][0], np.int64)
+    vv = np.asarray(mesh["faces"][1], np.int64)
+    own = np.asarray(mesh["owner"], np.int64)
+    nI = len(mesh["neighbour"])
+    if any(len(fl) and np.max(fl) >= nI for fl, _ in (mesh.get("face_zones") or {}).values()):
+        return mesh                       # a zone of wall faces: left as it is
+    P, ptr = np.asarray(mesh["points"], float), _ptr(nn)
+    N, V, O, out_p, start, joined = [nn[:nI]], [vv[:ptr[nI]]], [own[:nI]], [], nI, 0
+    for p in mesh["patches"]:
+        f0, f1 = p["startFace"], p["startFace"] + p["nFaces"]
+        n, v, o, nj = nn[f0:f1], vv[ptr[f0]:ptr[f1]], own[f0:f1], 0
+        if p["name"] in names and f1 > f0:
+            n, v, o, _, nj = merge_coplanar_wall_faces(P, n, v, o, 0, [dict(p, startFace=0)], LAYER_WALL_ANGLE)
+        N.append(n); V.append(v); O.append(o)
+        out_p.append(dict(p, startFace=int(start), nFaces=len(n)))
+        start += len(n)
+        joined += nj
+    if not joined:
+        return mesh
+    log(f"addLayers: {joined} wall faces joined to their neighbour in the same cell")
+    v = np.concatenate(V)
+    used = np.zeros(len(P), bool); used[v] = True
+    return dict(mesh, points=P[used], faces=(np.concatenate(N), (np.cumsum(used) - 1)[v]), owner=np.concatenate(O),
+                patches=out_p)
+
+
 PATCH_KEYS = ("nLayers", "expansionRatio", "finalLayerThickness", "firstLayerThickness", "yPlus")
 THICKNESS_KEYS = ("finalLayerThickness", "firstLayerThickness", "yPlus")   # one of them sets the layers
 YPLUS_KEYS = ("target", "velocity", "length", "nu")
@@ -553,6 +590,9 @@ def add_layers(mesh, spec=None, log=print):
     of an earlier one where they meet, and leave them as they are elsewhere); layer_thickness
     is that of the last group, layer_passes those of all."""
     pl = (spec or {}).get("patchLayers") or {}
+    if (spec or {}).get("_joinWalls", True):
+        on = (spec or {}).get("patches") or [p["name"] for p in mesh["patches"] if p["type"] == "wall"]
+        mesh = _join_layer_walls(mesh, set(on) | set(pl), log)
     if not pl:
         out = _add_layers(mesh, spec, log)
         if out is not mesh:

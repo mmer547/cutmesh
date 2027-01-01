@@ -480,11 +480,13 @@ cutmesh stops with an error before meshing.
    to `mergeMaxNonOrtho`. If a small wall-side fragment cannot merge and has negative face-triangulation tetrahedra,
    such as a lens between a curved wall and a face on it, remove it and turn the exposed face into the neighboring cell's
    wall. Remove fragments with negative face pyramids in all cases. If only the tetrahedra are negative, remove the
-   fragment only when the exposed face lies within 0.4h of the STL.
+   fragment only when the exposed face lies within 0.05h of the STL (0.4h if a wall face of the fragment is skewed over 4).
 6. **Output.** Write internal faces in upper-triangular order, boundary faces grouped by patch, and cellZone and faceZone
    data. Remove unused points. Join edge-sharing wall fragments of a single cell, such as the wall faces of merged small
-   cells. On curved walls (such as a cone), merge neighboring fragments if their normals differ by at most 5° and
-   each is within 2.5° of the merged normal. This merges two faces with a bend up to 5° while keeping continuously
+   cells. Only fragments of flat walls are joined (normals within 0.1°). Those of curved walls stay apart, because
+   joining them moves the face centers off the STL and adds to the error of the wall position.
+   With `addLayers`, before the layers are made, the patches that get them also have neighboring fragments of curved
+   walls (such as a cone) merged if their normals differ by at most 5° and each is within 2.5° of the merged normal. This merges two faces with a bend up to 5° while keeping continuously
    curving strips separate. Small fragments otherwise have face centers far from the cell-center normal, so inserting
    layers can make their non-orthogonality exceed `maxNonOrtho`. Layer termination can then spread along the wall in strips.
    A face still skewed over 4 (a small triangle in a corner of the wall, for example) is mended by collapsing one of

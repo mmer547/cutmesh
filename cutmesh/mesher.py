@@ -24,6 +24,15 @@ from . import diagnose
 from .collapse import collapse_skewed_faces
 
 
+# how far off the STL, in cells, the walls may be that the removal of a cell failing only the tet
+# decomposition leaves (#183)
+TET_SLIVER_DENT = 0.05
+
+# the angle in degrees up to which the wall faces of one cell are joined (mergeWallFaces): only those of
+# flat walls, as joining those of a curved wall moves it off the STL (#180).  The layers join those of
+# their own patches (layers.LAYER_WALL_ANGLE)
+FLAT_WALL_ANGLE = 0.1
+
 DEFAULTS = {
     "bufferLayers": 2,          # cells per level in refinement transitions
     "padding": 1,               # base cells around the STL bounding box
@@ -4509,10 +4518,11 @@ def _stage_merge(S):
     # lens between a curved wall and an octree face lying on it) fail checkMesh or its
     # tet decomposition.  If they touch the wall they are removed: their faces become
     # walls of the neighbours.
-    # A cell failing only the tet test is removed if the faces it exposes stay close to
-    # the STL (no dent in the wall).  So is a cell with a wall face whose skewness is
-    # over checkMesh's limit (a thin slab along a wall, its wall faces far off the
-    # centre): checkMesh fails such a mesh.
+    # A cell failing only the tet test is removed if the faces it exposes stay on the STL
+    # (TET_SLIVER_DENT): checkMesh passes it, and the dent would be worse (#183: 0.34 cells in
+    # the wall of a pipe).  A cell with a wall face whose skewness is over checkMesh's limit
+    # (a thin slab along a wall, its wall faces far off the centre) may leave a larger one:
+    # checkMesh fails such a mesh.
     removed = np.zeros(nP, bool)
     tet_cand = []
     skewed = set()
@@ -4573,7 +4583,7 @@ def _stage_merge(S):
         for r, ex, hc in tet_cand:
             # no internal face at all (a sliver enclosed by walls): removing it exposes
             # nothing, so it goes as well (max() of the empty set used to crash here)
-            if max((dmap[v] for v in ex), default=0.0) < 0.4 * hc:
+            if max((dmap[v] for v in ex), default=0.0) < (0.4 if r in skewed else TET_SLIVER_DENT) * hc:
                 removed[r] = True
     # A pocket: small cells, together below quality.POCKET_RATIO of the one cell they share
     # faces with, their other faces walls (or faces of slivers removed above), that no merge
@@ -4961,7 +4971,8 @@ def _stage_assemble(S):
         log(f"degenerate faces: {nw} vertices joined to a vertex at the same point, {nd} faces folded onto a"
             " point or a line dropped")
     if cfg["mergeWallFaces"]:
-        nn_, vv, owner, patches, nj = merge_coplanar_wall_faces(P, nn_, vv, owner, len(neighbour), patches)
+        nn_, vv, owner, patches, nj = merge_coplanar_wall_faces(P, nn_, vv, owner, len(neighbour), patches,
+                                                                max_angle=FLAT_WALL_ANGLE)
         log(f"wall faces: {nj} coplanar pieces joined to their neighbour in the same cell")
         nn_, vv, owner, patches, nsk = join_skewed_wall_faces(P, nn_, vv, owner, neighbour, patches, nC)
         if nsk:
@@ -5527,7 +5538,7 @@ def quality_limit(cfg, key, own_key=None, spec=None):
 
 def layer_spec(cfg):
     """addLayers with meshQuality's criteria where addLayers leaves them out"""
-    spec = dict(cfg["addLayers"] or {})
+    spec = dict(cfg["addLayers"] or {}, _joinWalls=cfg["mergeWallFaces"])
     mq = cfg.get("meshQuality") or {}
     for k in ("maxNonOrtho", "maxSkewness"):
         if k not in spec and k in mq:
