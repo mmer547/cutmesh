@@ -487,6 +487,9 @@ buildings 2,702 対 1,887）。各部分のセル数は 1 セル以内でそろ�
 `examples/validation` は、[計算事例](https://mmer547.github.io/cutmesh/validation.html)の形状、格子、OpenFOAM の設定を作り、結果を参照値と比べます
 （[README](../examples/validation/README.md)）。
 
+`benchmark/vv` は、球の体積と傾斜円管の圧力損失を厳密解と比べる V&V 試験です。格子幅と、格子に対する位置や角度を変えた 21 件を、
+版の間で比べられる形で記録します（[README](../benchmark/vv/README.md)）。
+
 全コマンドのオプションは、ドキュメントのページの「マニュアル」→「コマンドとオプション」にあります。
 
 ## 設定と入力の検査
