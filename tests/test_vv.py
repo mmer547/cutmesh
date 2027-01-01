@@ -238,6 +238,10 @@ class Iterations(unittest.TestCase):
         self.assertEqual(r[1], {"Ux": 1.0, "p": 0.5})
         self.assertTrue(math.isnan(r[2]["Ux"]))
 
+    def test_why(self):
+        self.assertEqual(vf.why("a\n--> FOAM FATAL ERROR:\n no\n  file"), "FOAM FATAL ERROR: no file")
+        self.assertEqual(vf.why("x" * 999 + "\nno slots\n", 10), "x no slots")
+
     def test_checkmesh(self):
         self.assertEqual(vf.checkmesh_verdict(0, "\nMesh OK.\n"), "passed")
         for rc, t in ((1, "\nMesh OK.\n"), (0, "\nFailed 1 mesh checks.\n"), (0, ""), (0, "Mesh OK.\nFOAM FATAL ERROR")):

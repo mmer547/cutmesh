@@ -50,7 +50,9 @@ class OpenFOAM:
             cmd = ["docker", "run", "--rm", "--init", "--shm-size=1g", "-v", f"{case}:/case", "-w", "/case", "--entrypoint", "bash"]
             if hasattr(os, "getuid"):
                 cmd += ["-u", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
-            cmd += ["-e", "OMPI_ALLOW_RUN_AS_ROOT=1", "-e", "OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1", self.image, "-c",
+            cmd += ["-e", "OMPI_ALLOW_RUN_AS_ROOT=1", "-e", "OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1",
+                    # more processes than cores: the runners of GitHub have 2 cores of 2 threads
+                    "-e", "OMPI_MCA_rmaps_base_oversubscribe=1", self.image, "-c",
                     'for f in /usr/lib/openfoam/openfoam*/etc/bashrc; do . "$f"; done\n' + script]
         with open(os.path.join(case, log), "w", encoding="utf-8") as f:
             try:
@@ -81,6 +83,13 @@ def version_of(text):
     """the version in the banner of an OpenFOAM program"""
     m = re.search(r"^\|.*Version:\s*(\S+)", text, re.M) or re.search(r"^Build\s*:\s*(\S+)", text, re.M)
     return m.group(1) if m else None
+
+
+def why(text, n=300):
+    """what a program that failed said: from its fatal error, or else its last lines"""
+    at = text.find("FOAM FATAL")
+    words = " ".join((text[at:] if at >= 0 else text).split())
+    return words[:n] if at >= 0 else words[-n:]
 
 
 def checkmesh_verdict(rc, text):
@@ -316,7 +325,7 @@ def solve(case, folder, foam, log=print):
         whole += text
         if rc != 0 or "FOAM FATAL" in text or not re.search(r"^End\b", text, re.M):
             rc = rc or 1
-            conv = dict(conv, reasons=["simpleFoam failed"])
+            conv = dict(conv, reasons=["simpleFoam failed: " + why(text)])
             break
         rows = history(folder, whole)
         conv = convergence(rows, limits)
