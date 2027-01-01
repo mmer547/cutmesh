@@ -24,6 +24,10 @@ from . import diagnose
 from .collapse import collapse_skewed_faces
 
 
+# how far off the STL, in cells, the walls may be that the removal of a cell failing only the tet
+# decomposition leaves (#183)
+TET_SLIVER_DENT = 0.05
+
 DEFAULTS = {
     "bufferLayers": 2,          # cells per level in refinement transitions
     "padding": 1,               # base cells around the STL bounding box
@@ -4509,10 +4513,11 @@ def _stage_merge(S):
     # lens between a curved wall and an octree face lying on it) fail checkMesh or its
     # tet decomposition.  If they touch the wall they are removed: their faces become
     # walls of the neighbours.
-    # A cell failing only the tet test is removed if the faces it exposes stay close to
-    # the STL (no dent in the wall).  So is a cell with a wall face whose skewness is
-    # over checkMesh's limit (a thin slab along a wall, its wall faces far off the
-    # centre): checkMesh fails such a mesh.
+    # A cell failing only the tet test is removed if the faces it exposes stay on the STL
+    # (TET_SLIVER_DENT): checkMesh passes it, and the dent would be worse (#183: 0.34 cells in
+    # the wall of a pipe).  A cell with a wall face whose skewness is over checkMesh's limit
+    # (a thin slab along a wall, its wall faces far off the centre) may leave a larger one:
+    # checkMesh fails such a mesh.
     removed = np.zeros(nP, bool)
     tet_cand = []
     skewed = set()
@@ -4573,7 +4578,7 @@ def _stage_merge(S):
         for r, ex, hc in tet_cand:
             # no internal face at all (a sliver enclosed by walls): removing it exposes
             # nothing, so it goes as well (max() of the empty set used to crash here)
-            if max((dmap[v] for v in ex), default=0.0) < 0.4 * hc:
+            if max((dmap[v] for v in ex), default=0.0) < (0.4 if r in skewed else TET_SLIVER_DENT) * hc:
                 removed[r] = True
     # A pocket: small cells, together below quality.POCKET_RATIO of the one cell they share
     # faces with, their other faces walls (or faces of slivers removed above), that no merge
