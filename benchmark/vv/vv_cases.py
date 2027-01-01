@@ -21,6 +21,7 @@ SPHERE_DIVISIONS = 7            # 327680 triangles: the volume is 0.0034 % under
 PIPE_D = 0.01
 PIPE_L = 20 * PIPE_D
 PIPE_SEGMENTS = 512
+PIPE_LEVEL = 2                  # the level of the cells in the pipe
 SECTIONS = (5 * PIPE_D, 15 * PIPE_D)
 RHO, NU, SPEED = 1000.0, 1e-6, 0.01
 PRESSURE_DROP = 32 * RHO * NU * SPEED * (SECTIONS[1] - SECTIONS[0]) / PIPE_D ** 2       # 0.32 Pa
@@ -133,6 +134,11 @@ def mesh_dict(case):
                   baseCellSize=SPHERE_BASE, surfaceRefinement={"default": 0, "sphere": level}, featureLevel=0,
                   patchTypes={"sphere": "wall"})
     else:
-        md.update(domain="surface.stl", baseCellSize=PIPE_D / case["n"], surfaceRefinement={"default": 0}, featureLevel=0,
+        # cells of h everywhere in the pipe (a cylinder 1.2 D wide around it); four times as large outside, in the box
+        # around the turned pipe: with h there too the mesh is the same, and 45 degrees at D/h = 48 takes over 14 GB
+        axis, out = axes(case["angle"])[0], PIPE_D / 10
+        region = {"point1": (-out * axis).tolist(), "point2": ((PIPE_L + out) * axis).tolist(), "radius": 0.6 * PIPE_D}
+        md.update(domain="surface.stl", baseCellSize=2 ** PIPE_LEVEL * PIPE_D / case["n"], featureLevel=PIPE_LEVEL,
+                  surfaceRefinement={"default": PIPE_LEVEL}, refinementRegions=[{"cylinder": region, "level": PIPE_LEVEL}],
                   patchTypes={"inlet": "patch", "outlet": "patch", "wall": "wall"})
     return md

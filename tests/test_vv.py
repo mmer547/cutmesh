@@ -256,6 +256,11 @@ class Surfaces(unittest.TestCase):
         for c in vc.SPHERES:
             md = vc.mesh_dict(c)
             self.assertAlmostEqual(md["baseCellSize"] / 2 ** md["surfaceRefinement"]["sphere"], vc.SPHERE_D / c["n"], 15)
+        for c in vc.PIPES:                 # h at the wall and in the whole pipe
+            md = vc.mesh_dict(c)
+            (region,) = md["refinementRegions"]
+            self.assertEqual(region["level"], md["surfaceRefinement"]["default"])
+            self.assertAlmostEqual(md["baseCellSize"] / 2 ** region["level"], vc.PIPE_D / c["n"], 15)
 
     def test_sphere_volume(self):
         e = vc.triangles_volume(vc.unit_sphere(vc.SPHERE_DIVISIONS)) / (4 * math.pi / 3) - 1
