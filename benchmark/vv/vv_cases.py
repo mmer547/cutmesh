@@ -135,7 +135,7 @@ def mesh_dict(case):
                   patchTypes={"sphere": "wall"})
     else:
         # cells of h everywhere in the pipe (a cylinder 1.2 D wide around it); four times as large outside, in the box
-        # around the turned pipe: with h there too the mesh is the same, and 45 degrees at D/h = 48 takes over 14 GB
+        # around the turned pipe: with h there too the pressure drop changes by 0.05 % at D/h = 12 and 0.003 % at 24, and 45 degrees at D/h = 48 takes over 14 GB
         axis, out = axes(case["angle"])[0], PIPE_D / 10
         region = {"point1": (-out * axis).tolist(), "point2": ((PIPE_L + out) * axis).tolist(), "radius": 0.6 * PIPE_D}
         md.update(domain="surface.stl", baseCellSize=2 ** PIPE_LEVEL * PIPE_D / case["n"], featureLevel=PIPE_LEVEL,

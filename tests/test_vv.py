@@ -192,7 +192,7 @@ class Convergence(unittest.TestCase):
     def test_no_gci(self):
         """not monotonic; changing sign; of another order; coming to rest off the exact value"""
         for errors, monotonic in (((0.01, -0.01, 0.002), False), ((0.001, 0.004, 0.02), False), ((0.01, 0.01, 0.01), False),
-                                  ((0.016, 0.008, 0.004), True), ((0.116, 0.104, 0.101), True)):
+                                  ((0.016, 0.008, 0.004), True), ((0.116, 0.104, 0.101), True), ((-0.0048, -0.0010, 0.00024), True)):
             with self.subTest(errors):
                 s = vv_judge.series((1, 2, 4), errors)
                 self.assertEqual(s["monotonic"], monotonic)

@@ -85,7 +85,8 @@ def series(ns, errors):
     p = observed_order(e1, e2, e3)
     steps = [math.log2(abs(x / y)) if x and y else None for x, y in ((e1, e2), (e2, e3))]
     out = {"n": list(ns), "errors": list(errors), "monotonic": p is not None, "order": p, "order_from_exact": steps}
-    near = all(q is not None and abs(q - a["formal_order"]) <= a["within"] for q in [p, *steps])
+    # errors that change sign pass through the exact value by chance: their sizes give no order
+    near = (e1 > 0) == (e2 > 0) == (e3 > 0) and all(q is not None and abs(q - a["formal_order"]) <= a["within"] for q in [p, *steps])
     out["asymptotic"] = near
     out["gci_fine"] = 1.25 * abs((e3 - e2) / (1 + e3)) / (2 ** p - 1) if near else None
     return out
