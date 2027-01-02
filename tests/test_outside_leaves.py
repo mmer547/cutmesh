@@ -2,6 +2,7 @@
 (#185): the mesh must stay the same, bit for bit, and the work must follow the fluid."""
 import json
 import os
+import pathlib
 import sys
 import tempfile
 import unittest
@@ -44,7 +45,7 @@ class TestOutsideLeaves(unittest.TestCase):
             r = cutmesh.mesh(path, log=lambda s: None)
             self.assertEqual(r.exit_code, 0, r.error)
         poly = os.path.join(folder, name, "constant", "polyMesh")
-        return kept[0], {f: open(os.path.join(poly, f), "rb").read() for f in sorted(os.listdir(poly))}
+        return kept[0], {p.name: p.read_bytes() for p in sorted(pathlib.Path(poly).iterdir())}
 
     def test_same_mesh(self):
         for cfg in (dict(baseCellSize=0.1),
