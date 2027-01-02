@@ -3377,13 +3377,31 @@ def _stage_octree(S):
 
 def _stage_cells(S):
     """the polyhedral cells of the octree's leaves"""
-    T = S.use("T")
+    T, dom, hmin, log = S.use("T", "dom", "hmin", "log")
     oc = S.take("oc")
     ssrc = vsrc = None                  # done with them (memory: the samples' KD-trees)
+    leaves_total = len(oc.lev)
+    sides_known = dom._flood is not None or not (dom.repair["openEdges"] or dom.repair["nonManifoldEdges"])
+    if type(oc) is Octree and sides_known:
+        # The leaves outside the domain and far from the STL make no part of the mesh: left
+        # out before their cells are built (a slender pipe askew to the axes fills a few
+        # percent of its box, #185).  Kept: every leaf at a vertex that _stage_level_set
+        # calls near the STL (within sqrt(3) x the largest cell there, twice this leaf at
+        # most, + hmin), which includes the neighbours of all the cells the surface touches.
+        # Not on a surface whose rays give wrong sides far from it (through a hole).
+        drop = np.flatnonzero(~dom.inside(oc.centers()))
+        reach = 1.01 * (2.5 * np.sqrt(3) * oc.leaf_sizes(drop) + hmin) + dom._rmax
+        drop = drop[~dom.approx_below(oc.centers(drop), reach)]
+        if len(drop):
+            keep = np.ones(leaves_total, bool)
+            keep[drop] = False
+            oc.keep(keep)
+            log(f"left out {len(drop)} of {leaves_total} leaves: outside, away from the STL")
+        drop = keep = reach = None
+        T.mark("leaves outside")
     M = oc.build_cells()
     T.mark("build cells")
     nleaf = len(M["cell_size"])
-    leaves_total = nleaf
     pts = M["points"]
     hanging = M["hanging"]
     hang_par = M["hang_par"]

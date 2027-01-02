@@ -64,6 +64,44 @@ fn subdivide(
     Ok(())
 }
 
+/// Centroids in one primitive of the index.
+const BLOCK: usize = 16;
+/// The diagonal, in spacings, over which a block is stretched (16 in a square: about 4).
+const LONG: f64 = 6.0;
+
+fn bounds(points: &[V3]) -> (V3, V3) {
+    let (mut lower, mut upper) = (points[0], points[0]);
+    for p in &points[1..] {
+        for k in 0..3 {
+            lower[k] = lower[k].min(p[k]);
+            upper[k] = upper[k].max(p[k]);
+        }
+    }
+    (lower, upper)
+}
+
+/// Reorder the points, in the box lower-upper, so that each run of BLOCK of them is close
+/// together: halves, at a multiple of BLOCK, along the longest side of the box, and so on.
+fn group_nearby(points: &mut [V3], lower: V3, upper: V3) {
+    if points.len() <= BLOCK {
+        return;
+    }
+    let side = |k: usize| upper[k] - lower[k];
+    let axis = (1..3).fold(0, |a, k| if side(k) > side(a) { k } else { a });
+    let middle = points.len().div_ceil(BLOCK) / 2 * BLOCK;
+    points.select_nth_unstable_by(middle, |a, b| a[axis].total_cmp(&b[axis]));
+    let (mut left_upper, mut right_lower) = (upper, lower);
+    left_upper[axis] = points[middle][axis];
+    right_lower[axis] = points[middle][axis];
+    let (left, right) = points.split_at_mut(middle);
+    if left.len() > 4096 {
+        rayon::join(|| group_nearby(left, lower, left_upper), || group_nearby(right, right_lower, upper));
+    } else {
+        group_nearby(left, lower, left_upper);
+        group_nearby(right, right_lower, upper);
+    }
+}
+
 #[pyclass(frozen)]
 pub(super) struct CentroidSearch {
     centres: Vec<V3>,
@@ -101,27 +139,38 @@ impl CentroidSearch {
                 ));
             }
         };
+        // Blocks within a triangle: its depth-first order groups siblings.  Along a sliver
+        // they make a line, whose box, askew to the axes, takes in many others (#185): the
+        // centroids of blocks that long are grouped anew, whatever triangle they are from.
         let mut centres = Vec::with_capacity(pieces.iter().map(|(p, _)| p.len()).sum());
         let mut blocks = Vec::new();
         let (mut lo, mut hi) = (Vec::new(), Vec::new());
+        let mut add = |centres: &mut Vec<V3>, block: &[V3], (lower, upper): (V3, V3)| {
+            lo.push(lower);
+            hi.push(upper);
+            blocks.push(centres.len()..centres.len() + block.len());
+            centres.extend_from_slice(block);
+        };
+        let long2 = (LONG * spacing).powi(2);
+        let mut stretched = Vec::new();
         let mut rmax2 = 0.0_f64;
         for (points, radius2) in pieces {
             rmax2 = rmax2.max(radius2);
-            // Depth-first order groups siblings. Keep blocks within their input
-            // triangle even if consecutive triangles are on opposite walls.
-            for block in points.chunks(16) {
-                let (mut lower, mut upper) = (block[0], block[0]);
-                for p in &block[1..] {
-                    for k in 0..3 {
-                        lower[k] = lower[k].min(p[k]);
-                        upper[k] = upper[k].max(p[k]);
-                    }
+            for block in points.chunks(BLOCK) {
+                let b = bounds(block);
+                if dist2(b.0, b.1) > long2 {
+                    stretched.extend_from_slice(block);
+                } else {
+                    add(&mut centres, block, b);
                 }
-                lo.push(lower);
-                hi.push(upper);
-                blocks.push(centres.len()..centres.len() + block.len());
-                centres.extend_from_slice(block);
             }
+        }
+        if !stretched.is_empty() {
+            let (lower, upper) = bounds(&stretched);
+            group_nearby(&mut stretched, lower, upper);
+        }
+        for block in stretched.chunks(BLOCK) {
+            add(&mut centres, block, bounds(block));
         }
         Ok(Some(Self {
             centres,
