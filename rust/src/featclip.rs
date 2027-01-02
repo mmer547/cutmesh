@@ -100,6 +100,8 @@ pub struct PlaneClipRs {
     pts: Vec<V3>,
     phi: Vec<f64>,
     zero_edge: FxMap<(i64, i64, i64), i64>,
+    /// clip where a faceted curved wall meets another wall too
+    curved_rims: bool,
     cache: FxMap<i64, FaceClip>,
     face_planes: FxMap<i64, Vec<i64>>,
 }
@@ -155,7 +157,8 @@ impl PlaneClipRs {
         let pl = self.planes_of(tris);
         let g = self.groups_of(&pl);
         let gmax = *g.iter().max().unwrap();
-        if gmax > 0 && g.len() as i64 > gmax + 1 {
+        let rim = gmax > 0 && g.len() as i64 > gmax + 1;
+        if rim && !self.curved_rims {
             return (false, pl);
         }
         let mut lo = p[0];
@@ -188,7 +191,7 @@ impl PlaneClipRs {
             }
         }
         let (m, k) = (x.len(), pl.len());
-        let tol = 1e-6 * self.hmin;
+        let tol = if rim { 1e-4 } else { 1e-6 } * self.hmin;       // PlaneClip.tol_convex
         let mesh = self.mesh.get();
         let bad = x.iter().any(|&q| {
             let s = np_max(pl.iter().map(|&j| mm(m, k, q, self.n[j as usize]) - self.d[j as usize]));
@@ -461,6 +464,7 @@ impl PlaneClipRs {
         pts: PyReadonlyArray2<f64>,
         phi: PyReadonlyArray1<f64>,
         zero_edge: FxMap<(i64, i64, i64), i64>,
+        curved_rims: bool,
     ) -> PyResult<Self> {
         let n = crate::points(&n)?;
         let d = d.as_slice()?.to_vec();
@@ -479,6 +483,7 @@ impl PlaneClipRs {
             pts,
             phi,
             zero_edge,
+            curved_rims,
             cache: FxMap::default(),
             face_planes: FxMap::default(),
         })

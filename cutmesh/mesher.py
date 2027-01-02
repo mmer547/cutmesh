@@ -444,6 +444,25 @@ def check_zone_overlap(zones, spacing):
         raise ConfigError("meshDict: " + "; ".join(probs) + " - rotating zones and regions must not overlap")
 
 
+def _leaf_at_rim(pc, faces, pts):
+    """PlaneClip.at_rim of a cell, within the reach of select_clip_cells"""
+    P = pts[sorted(set(int(v) for _, p in faces for v in p))]
+    return pc.at_rim(P, 1.5 * float(np.linalg.norm(P - P.mean(0), axis=1).max()))
+
+
+def _has_depth(pos, comp, walls, depth):
+    """a vertex of the piece comp ([(face id, polygon)]; walls: the ids of the faces on the
+    walls) is farther than depth from the plane of one of its wall faces"""
+    X = np.array([pos[v] for v in sorted(set(v for _, p in comp for v in p))])
+    for fid, p in comp:
+        if fid in walls:
+            Q = np.array([pos[v] for v in p])
+            n = _newell(Q)
+            if np.abs((X - Q.mean(0)) @ n).max() > depth * np.linalg.norm(n):
+                return True
+    return False
+
+
 def _newell(P):
     return np.cross(P, np.roll(P, -1, 0)).sum(0)
 
@@ -2277,6 +2296,23 @@ class _Pieces:
                        np.concatenate([[0]] + [p.vptr[1:] + o for p, o in zip(parts, vo)]),
                        np.concatenate([p.verts for p in parts] + [np.zeros(0, np.int64)]))
 
+    def renamed(self, alias):
+        """with the vertices of alias {id: id} renamed; an edge that loses its length so goes,
+        and a face left with less than three vertices"""
+        m = np.arange(max(int(self.verts.max(initial=0)), *alias) + 1)
+        m[list(alias)] = list(alias.values())
+        v = m[self.verts]
+        n = np.diff(self.vptr)
+        face = np.repeat(np.arange(len(n)), n)
+        prev = np.arange(len(v)) - 1
+        prev[self.vptr[:-1]] = self.vptr[1:] - 1
+        keep = v != v[prev]
+        cnt = np.bincount(face[keep], minlength=len(n))
+        good = cnt >= 3
+        nf = np.add.reduceat(np.append(good, False).astype(np.int64), self.fptr[:-1]) \
+            if len(self) else np.zeros(0, np.int64)
+        return _Pieces(self.leaf, self.zone, _ptr(nf), self.key[good], _ptr(cnt[good]), v[keep & good[face]])
+
     def per_vertex(self):
         """piece of each entry of verts"""
         nv = np.diff(self.vptr)
@@ -4056,9 +4092,13 @@ def _stage_domain_cut(S):
         # cut and solid-side cells next to a convex feature edge: clipped by the STL planes
         # (the concave edges whether or not vertices are snapped onto them)
         ccv = dom_ccv if dom_ccv is not None else             FeatureSet(dom.feature_edges(cfg["featureAngle"], concave_only=True), L=dom.L)
-        pc = PlaneClip(dom, pts, phi_d, hmin, dom_feat, ccv, cfg["featureAngle"])
+        pc = PlaneClip(dom, pts, phi_d, hmin, dom_feat, ccv, cfg["featureAngle"],
+                       curved_rims=cfg.get("addLayers") is None)
         pc.zero_edge = dict(ctx.zero_edge)
-        special = set(drop) | split_cells | set(opened) | set(cb)
+        special = split_cells | set(opened) | set(cb)
+        # cells touching the wall keep their own handling, but for those at a curved rim (away
+        # from the concave edges): clipped
+        special |= set(c for c in drop if not (pc.curved_rims and _leaf_at_rim(pc, leaf_faces(c), pts)))
         mphi = _core.leaf_min(np.ascontiguousarray(phi_d, float), leaf_vptr_full, fverts)
         cnd = np.nonzero((cls >= 0) & (mphi < 0.9 * csize))[0]
         if len(cnd):
@@ -4110,7 +4150,12 @@ def _stage_domain_cut(S):
             def feat_closest(x):
                 cp, d = dom_feat.closest(np.asarray(x)[None])
                 return cp[0], d[0]
-            alloc = make_alloc(ctx, phi_d, feat_closest, 1e-6 * hmin, 0.05 * hmin)
+            fixed = None
+            if pc.curved_rims and not any(_leaf_at_rim(pc, leaf_faces(c), pts) for c in clip):
+                pc.set_tolerance(False)
+            if pc.curved_rims:
+                fixed = sorted(set(int(v) for c in clip for _, p in leaf_faces(c) for v in p if phi_d[v] == 0))
+            alloc = make_alloc(ctx, phi_d, feat_closest, pc.tol_same, 0.05 * hmin, fixed)
         if mixed:
             # where the clip differs and the neighbour cannot be clipped (its
             # surroundings are not convex), the neighbour takes the clipped face (on the
@@ -4185,8 +4230,12 @@ def _stage_domain_cut(S):
                 # (bent over a crease, or in one wall plane); one between a chord and a
                 # faceted curved wall only resolves the facets: dropped, the chord is the
                 # wall there (as the level-set cut has it; the neighbours keep the shared
-                # faces as walls)
-                if cls[ci] > 0 and not any(fid in creases for fid, _ in comp):
+                # faces as walls).  The wedge along the rim of a curved wall is no such
+                # sliver, though its cap follows no crease (the end wall is a face of the
+                # cell, or of its neighbour): it reaches well into the fluid (#184)
+                if cls[ci] > 0 and not any(fid in creases for fid, _ in comp) \
+                        and not (pc.curved_rims and _leaf_at_rim(pc, leaf_faces(ci), pts)
+                                 and _has_depth(ctx.pos, comp, walls, 0.05 * csize[ci])):
                     nfac += 1
                     continue
                 # one between two opposite walls that do not meet in the cell (wall faces
@@ -4204,6 +4253,8 @@ def _stage_domain_cut(S):
                 nbad += vb[j][1] if vb is not None else _piece_bad(ctx.pos, comp, csize[ci])
                 pieces[2].append([comp, ci, -1])
             nsl += kept and cls[ci] > 0
+        if alloc.alias:
+            pieces[1] = pieces[1].renamed(alloc.alias)
         log(f"exact feature cut: {len(clip)} cells clipped by the STL planes ({nsl} solid-side cells"
             f" keeping a sliver, {nfac} slivers along faceted walls and {ngap} in thin gaps dropped,"
             f" {nbad} pieces not convex; {nback} cells left to the level-set cut where a neighbour"

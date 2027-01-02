@@ -46,7 +46,8 @@ class ConcaveCorner(unittest.TestCase):
                 cylinder_stl(os.path.join(d, "s.stl"), 4.37 * cls.h, -3.13 * cls.h, 3.13 * cls.h)
                 with open(os.path.join(d, "m.json"), "w") as f:
                     json.dump({"domain": "s.stl", "baseCellSize": cls.h,
-                               "surfaceRefinement": {"default": 0}, "featureLevel": 0}, f)
+                               "surfaceRefinement": {"default": 0}, "featureLevel": 0,
+                               "addLayers": {}}, f)          # the mesh before the layers
                 cls._mesh = generate(load_config(os.path.join(d, "m.json")), log=lambda s: None)
         return cls._mesh
 
