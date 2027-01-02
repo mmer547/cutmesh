@@ -270,6 +270,19 @@ class RustOctree(unittest.TestCase):
             for k in A:
                 np.testing.assert_array_equal(np.asarray(A[k]), np.asarray(B[k]), err_msg=k)
 
+    def test_build_cells_leaves_left_out(self):
+        """some leaves dropped (Octree.keep): also where a whole finer neighbour, or a part
+        of it, is not there"""
+        rng = np.random.default_rng(8)
+        for args in CASES:
+            for frac in (0.1, 0.5):
+                oc = random_octree(*args)
+                oc.balance(lambda s: None)
+                oc.keep(rng.random(len(oc.lev)) > frac)
+                A, B = oc._build_cells_py(), oc.build_cells()
+                for k in A:
+                    np.testing.assert_array_equal(np.asarray(A[k]), np.asarray(B[k]), err_msg=k)
+
     def test_leaf_bad(self):
         rng = np.random.default_rng(5)
         for args in CASES:

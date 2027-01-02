@@ -115,6 +115,13 @@ class Octree:
             todo = todo[~hit]
         return out
 
+    def keep(self, mask):
+        """drop the leaves not in mask; build_cells then makes the cells of the others, the
+        same as with all the leaves, but for the faces towards the dropped ones"""
+        self.ijk = self.ijk[mask]
+        self.lev = self.lev[mask]
+        self._lk = None
+
     def track(self):
         """follow the current leaves through split() and balance(): afterwards the first
         len(self.src) leaves are the unsplit ones, self.src their indices now (the
@@ -308,8 +315,12 @@ class Octree:
                 inb = np.all((q >= 0) & (q < N), axis=1)
                 Nl_in[sel] = inb
                 cov[sel] = self.find_covering(l, q)
-            finer = Nl_in & (cov < 0)
             Q = base[:, None, :] + loc[None] * S[:, None, None]           # (n,4,3)
+            finer = Nl_in & (cov < 0) & (S >= 2)
+            # finer leaves there, or none (left out): a square of its own where the points
+            # of the sub-squares are not all there
+            for a, b in ((0, 2), (0, 1), (1, 2), (2, 3), (3, 0)):
+                finer &= vid_of(vkey((Q[:, a] + Q[:, b]) // 2)) >= 0
             own = ~finer
             quad_cell.append(np.nonzero(own)[0]); quad_axis.append(np.full(own.sum(), axis))
             quad_lat.append(Q[own])

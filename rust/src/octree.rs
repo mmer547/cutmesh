@@ -325,7 +325,14 @@ fn build(ijk: &[I3], lev: &[u32], n: I3, lmax: u32, periodic: [bool; 3]) -> Res 
                 q[*axis] += if *side { 1 } else { -1 };
                 let (inb, cov) = tree.covering(lev[i], q);
                 if inb && cov < 0 {
-                    m |= 1 << f;
+                    // finer leaves there, or none (the caller left them out): a square of
+                    // its own where the points of the sub-squares are not all there
+                    let (b, s, loc) = (base(i), size(i), HEX_FACES[f].2);
+                    let p = |k: usize| [b[0] + loc[k][0] * s, b[1] + loc[k][1] * s, b[2] + loc[k][2] * s];
+                    let there = |a: usize, c: usize| vt.vid(half(p(a), p(c))) >= 0;
+                    if s >= 2 && there(0, 2) && (0..4).all(|k| there(k, (k + 1) % 4)) {
+                        m |= 1 << f;
+                    }
                 }
             }
             m
