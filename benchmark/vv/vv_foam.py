@@ -147,9 +147,12 @@ SIMPLE {{ nNonOrthogonalCorrectors 0; consistent yes; {ctrl} }}
 relaxationFactors {{ equations {{ U 0.9; }} }}"""
 
 
+# The gradient takes the cells at the points of a cell too: with those at its faces alone (leastSquares) the cut cells at the
+# wall of a turned pipe give it an error of the first order, which 0 and 45 degrees hide by their symmetry (+0.11 % at 15
+# degrees, D/h = 48).
 SCHEMES = """
 ddtSchemes { default steadyState; }
-gradSchemes { default leastSquares; }
+gradSchemes { default pointCellsLeastSquares; }
 divSchemes { default none; div(phi,U) bounded Gauss linear; div((nuEff*dev2(T(grad(U))))) Gauss linear; }
 laplacianSchemes { default Gauss linear corrected; }
 interpolationSchemes { default linear; }
